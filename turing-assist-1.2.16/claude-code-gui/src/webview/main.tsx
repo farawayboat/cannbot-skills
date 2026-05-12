@@ -5,6 +5,9 @@
  * Sets up the VSCode API and mounts the root App component.
  *
  * @module webview/main
+ *
+ * NOTE: The actual entry point is entry.ts which patches unsupported DOM events
+ * (beforematch/beforetoggle) before any imports run.
  */
 
 import React from "react";

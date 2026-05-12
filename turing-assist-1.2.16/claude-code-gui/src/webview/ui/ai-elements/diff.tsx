@@ -288,9 +288,9 @@ export const DiffContent = ({
 			}
 		: undefined
 
-	// 根据当前 VSCode 主题选择 diff 主题（使用 ayu 配色）
+	// 根据当前 VSCode 主题选择 diff 主题
 	const options: DiffOptions = useMemo(() => ({
-		theme: isDark ? "ayu-dark" : "ayu-light",
+		theme: isDark ? "one-dark-pro" : "one-light",
 		disableLineNumbers: !showLineNumbers,
 		disableFileHeader: hideFileHeader,
 	}), [isDark, showLineNumbers, hideFileHeader])

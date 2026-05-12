@@ -1,6 +1,6 @@
 /**
  * Streaming Buffer - 流式缓冲区
- * 管理 text/reasoning 部分的增量更新，减少 Jotai atom 写入频率
+ * 管理 text/reasoning 部分的增量更新，减少 Zustand 写入频率
  * 参照 palot 的 atoms/streaming.ts
  *
  * 优化策略：
@@ -9,10 +9,8 @@
  * 3. 16ms 帧预算保持流畅输出
  */
 
-import { atom } from "jotai"
-import { atomFamily } from "jotai-family"
 import type { OpenCodePart } from "../../shared/types/session"
-import { appStore } from "./store"
+import { useOpenCodeStore } from "../stores/opencodeStore"
 
 // ============================================================
 // Constants
@@ -45,15 +43,33 @@ let buffer: Record<string, Record<string, Part>> = {}
 // ============================================================
 
 /**
- * 每会话版本计数器
+ * 每会话版本计数器 — 通过 Zustand streamingVersions Map 实现
  * 只有正在流式传输的会话才会更新计数器，其他会话的组件保持空闲
+ *
+ * 注意：这些导出仅用于 lib/event-batcher.ts 的类型兼容
+ * 实际版本更新通过 incrementStreamingVersion() 完成
  */
-export const streamingVersionFamily = atomFamily((_sessionId: string) => atom(0))
 
 /**
- * @deprecated 使用 streamingVersionFamily(sessionId) 代替
+ * 增加指定会话的流式版本（触发订阅该会话的组件重渲染）
  */
-export const streamingVersionAtom = atom(0)
+function incrementSessionVersion(sessionId: string): void {
+  useOpenCodeStore.getState().incrementStreamingVersion(sessionId)
+}
+
+/**
+ * @deprecated 使用 incrementSessionVersion(sessionId) 代替
+ * 保留此导出以兼容 lib/event-batcher.ts 中的引用
+ */
+export const streamingVersionFamily = (_sessionId: string) => {
+  // This is a compatibility shim — the actual increment is done via incrementSessionVersion
+  return { toString: () => `streamingVersion:${_sessionId}` }
+}
+
+/**
+ * @deprecated 使用 incrementSessionVersion(sessionId) 代替
+ */
+export const streamingVersionAtom = { toString: () => "streamingVersion:global" }
 
 /** 每会话节流状态 - 支持 RAF 和 setTimeout 两种调度方式 */
 const sessionThrottle = new Map<
@@ -83,7 +99,7 @@ function notifySession(sessionId: string): void {
   t.scheduledTimeout = undefined
   t.lastFlush = performance.now()
   dirtySessionIds.delete(sessionId)
-  appStore.set(streamingVersionFamily(sessionId), (v) => v + 1)
+  incrementSessionVersion(sessionId)
 }
 
 function scheduleNotifySession(sessionId: string): void {
@@ -334,7 +350,7 @@ export function flushStreamingParts(): Part[] {
 
   // 通知受影响的会话流式数据已刷新
   for (const sid of affectedSessions) {
-    appStore.set(streamingVersionFamily(sid), (v) => v + 1)
+    incrementSessionVersion(sid)
   }
 
   return allParts
@@ -368,6 +384,6 @@ export function clearAllStreamingParts(): void {
   dirtySessionIds.clear()
 
   for (const sid of affectedSessions) {
-    appStore.set(streamingVersionFamily(sid), (v) => v + 1)
+    incrementSessionVersion(sid)
   }
 }

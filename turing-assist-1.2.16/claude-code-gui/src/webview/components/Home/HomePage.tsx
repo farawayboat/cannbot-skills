@@ -2,7 +2,7 @@
  * HomePage
  *
  * Capability hub surfaced in place of the legacy welcome on first load.
- * Composes ContinueLastCard / CategoryTabs / TeamCardGrid / SkillQuickBar
+ * Composes CategoryTabs / TeamCardGrid / SkillQuickBar
  * and hands off navigation to the caller (Phase 3/4/5 will wire those up).
  *
  * Uses `container-type: inline-size` so the children responsive rules in
@@ -17,14 +17,12 @@ import type { PluginIndex, SkillIndex, TeamDetail } from "../../../shared/types/
 import { CategoryTabs, ALL_CATEGORY_ID } from "./CategoryTabs";
 import { TeamCardGrid } from "./TeamCardGrid";
 import { SkillQuickBar } from "./SkillQuickBar";
-import { ContinueLastCard, type LastSession } from "./ContinueLastCard";
 import "./home.css";
 
 export interface HomePageProps {
     onSelectTeam?: (teamName: string) => void;
     onSelectSkill?: (skillName: string) => void;
     onOpenMarket?: () => void;
-    onContinueLast?: (session: LastSession) => void;
     title?: string;
     subtitle?: string;
 }
@@ -46,7 +44,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     onSelectTeam,
     onSelectSkill,
     onOpenMarket,
-    onContinueLast,
     title = "能力中心",
     subtitle = "挑一个 Team 直接启动，或从常用 Skill 开始。",
 }) => {
@@ -133,8 +130,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </div>
                 </div>
             )}
-
-            <ContinueLastCard onContinue={onContinueLast} />
 
             <CategoryTabs
                 categories={categories}

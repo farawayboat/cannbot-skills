@@ -12,6 +12,8 @@ import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
 import { OpenCodeService } from "../services/OpenCodeService";
 import { PermissionService } from "../services/PermissionService";
 import { SkillConfig, SkillContent, SkillsService } from "../services/SkillsService";
+import { WorkspaceManager } from "../services/workspace-manager";
+import { WorkspaceRouter } from "../services/WorkspaceRouter";
 // import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
 import type { ClaudeMessage } from "../../shared/types";
 import { ClaudeMessageProcessor, type MessagePoster } from "./ClaudeMessageProcessor";
@@ -57,17 +59,20 @@ export class PanelProvider {
     /** team 模式切换期间标记，用于跳过 connected 事件触发的冗余 MCP 加载 */
     private _isTeamModeTransitioning = false;
 
-    // Skills service
-    private _skillsService: SkillsService | undefined;
-
-    // Marketplace service (lazy; created on first access)
-    private _marketplaceService: MarketplaceService | undefined;
-    private _marketplaceInvalidationDisposable: vscode.Disposable | undefined;
+    // Phase 4: Per-workspace Skills/Marketplace services（有状态，不能复用单例）
+    // key: workspaceUri string
+    private _skillsServices: Map<string, SkillsService> = new Map();
+    private _marketplaceServices: Map<string, MarketplaceService> = new Map();
+    private _marketplaceInvalidationDisposables: Map<string, vscode.Disposable> = new Map();
 
     // Extracted managers
     private readonly _stateManager: SessionStateManager;
     private readonly _settingsManager: SettingsManager;
     private readonly _messageProcessor: ClaudeMessageProcessor;
+
+    // Phase 1/2: Workspace 管理
+    private readonly _workspaceManager: WorkspaceManager;
+    private readonly _workspaceRouter: WorkspaceRouter;
 
     constructor(
         private readonly _extensionUri: vscode.Uri,
@@ -79,7 +84,8 @@ export class PanelProvider {
         // private readonly _usageService: UsageService,  // 禁用 API 速率限制功能
     ) {
         // Initialize OpenCode service
-        this._openCodeService = new OpenCodeService();
+        // R4.5 M2：传入 context.globalState 作为 BindingMemento（§Q3 L1 权威源）
+        this._openCodeService = new OpenCodeService(_context.globalState);
 
         // Initialize OpenCode config service (will be set up when workspace is available)
         const workspaceFolders = vscode.workspace.workspaceFolders;
@@ -165,6 +171,31 @@ export class PanelProvider {
             },
         });
 
+        // Phase 1: Initialize WorkspaceManager
+        this._workspaceManager = new WorkspaceManager(_context, _context.globalState);
+
+        // Phase 2: Initialize WorkspaceRouter
+        this._workspaceRouter = new WorkspaceRouter(this._workspaceManager);
+
+        // Phase 1: 注册当前 workspace folders
+        this._workspaceManager.initialize().catch((err) => {
+            console.error("[PanelProvider] WorkspaceManager 初始化失败:", err);
+        });
+
+        // Inject workspaceUri resolver into OpenCodeService
+        this._openCodeService.setWorkspaceUriResolver((directory: string) => {
+            const folders = vscode.workspace.workspaceFolders;
+            if (!folders) return null;
+            const folder = WorkspaceManager.matchWorkspace(directory, folders);
+            const result = folder?.uri.toString() ?? null;
+            return result;
+        });
+
+        // Phase 1: 绑定 SessionBindingStore 迁移
+        this._migrateBindingsForWorkspace().catch((err) => {
+            console.error("[PanelProvider] SessionBinding 迁移失败:", err);
+        });
+
         // Set up Claude service event handlers
         this._setupClaudeServiceHandlers();
 
@@ -181,35 +212,43 @@ export class PanelProvider {
     private _setupOpenCodeServiceHandlers(): void {
         // 监听 OpenCode 消息事件
         this._openCodeService.on("messageDelta", (data: any) => {
-            // 减少日志：流式更新不打印详细日志
-            // console.log("[PanelProvider] OpenCode messageDelta:", data);
+            // 后端防线：如果该 session 已被停止（abort 无效），不再转发到 webview
+            if (data.sessionId && this._openCodeService.isSessionStopped(data.sessionId)) {
+                return;
+            }
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             this._postMessage({
                 type: "opencode.messageDelta",
                 sessionId: data.sessionId,
+                workspaceUri,
                 data: data.data,
             });
         });
 
         this._openCodeService.on("messageComplete", (data: any) => {
-            console.log("[PanelProvider] OpenCode messageComplete:", data);
+            // 后端防线：已停止 session 的 messageComplete 也不转发
+            if (data.sessionId && this._openCodeService.isSessionStopped(data.sessionId)) {
+                return;
+            }
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             this._postMessage({
                 type: "opencode.messageComplete",
                 sessionId: data.sessionId,
+                workspaceUri,
                 data: data.data,
             });
         });
 
         this._openCodeService.on("sessionStatusChanged", (sessionInfo: any) => {
-            console.log("[PanelProvider] OpenCode sessionStatusChanged:", sessionInfo);
+            const workspaceUri = this._getWorkspaceUriForSession(sessionInfo?.sessionId);
             this._postMessage({
                 type: "opencode.sessionStatusChanged",
                 sessionInfo,
+                workspaceUri,
             });
 
-            // 更新 VSCode 标题栏按钮状态
-            // 当会话状态为 RUNNING 时禁用按钮，IDLE 时启用按钮
-            const isProcessing = sessionInfo?.status === "running";
-            this.updateProcessingContext(isProcessing);
+            // OpenCode 模式下会话可并行运行，不禁用标题栏按钮
+            // Claude Code 旧模式的 isProcessing 概念不适用
         });
 
         this._openCodeService.on("permissionRequested", (data: any) => {
@@ -224,6 +263,7 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.permissionRequested",
                 sessionId: data.sessionId,
+                workspaceUri: this._getWorkspaceUriForSession(data.sessionId),
                 permission: {
                     id: permission?.id,
                     sessionID: permission?.sessionID || data.sessionId,
@@ -246,10 +286,10 @@ export class PanelProvider {
         this._openCodeService.on("permissionReplied", (data: any) => {
             console.log("[PanelProvider] OpenCode permissionReplied:", data);
             // data 结构: { sessionId, data: { requestID, reply } }
-            // 发送消息到 webview，使用 requestID 字段（与 SDK 事件属性一致）
             this._postMessage({
                 type: "opencode.permissionReplied",
                 sessionId: data.sessionId,
+                workspaceUri: this._getWorkspaceUriForSession(data.sessionId),
                 requestID: data.data?.requestID,
                 reply: data.data?.reply,
             });
@@ -260,6 +300,7 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.questionAsked",
                 sessionId: data.sessionId,
+                workspaceUri: this._getWorkspaceUriForSession(data.sessionId),
                 data: data.data,
             });
         });
@@ -270,6 +311,7 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.questionReplied",
                 sessionId: data.sessionId,
+                workspaceUri: this._getWorkspaceUriForSession(data.sessionId),
                 requestID: data.data?.requestID,
             });
         });
@@ -280,6 +322,7 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.questionRejected",
                 sessionId: data.sessionId,
+                workspaceUri: this._getWorkspaceUriForSession(data.sessionId),
                 requestID: data.data?.requestID,
             });
         });
@@ -295,6 +338,7 @@ export class PanelProvider {
 
         // 监听会话创建事件（SSE session.created）
         this._openCodeService.on("sessionCreated", (sessionInfo: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(sessionInfo?.sessionId);
             console.log("[PanelProvider] OpenCode sessionCreated (SSE):", sessionInfo);
             this._postMessage({
                 type: "opencode.sessionCreatedFromSSE",
@@ -303,41 +347,49 @@ export class PanelProvider {
                     title: sessionInfo.title || "OpenCode Chat",
                     directory: sessionInfo.directory || "",
                     status: sessionInfo.status,
-                    isFork: sessionInfo.isFork || false, // 传递 isFork 标记
+                    isFork: sessionInfo.isFork || false,
+                    parentID: sessionInfo.parentID,
                     time: {
                         created: sessionInfo.createdAt,
                         updated: sessionInfo.updatedAt,
                     },
                 },
+                workspaceUri,
             });
         });
 
         // 监听会话删除事件
         this._openCodeService.on("sessionDeleted", (data: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             console.log("[PanelProvider] OpenCode sessionDeleted:", data);
             this._postMessage({
                 type: "opencode.sessionDeleted",
                 sessionId: data.sessionId,
+                workspaceUri,
                 data: data.data,
             });
         });
 
         // 监听消息移除事件
         this._openCodeService.on("messageRemoved", (data: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             console.log("[PanelProvider] OpenCode messageRemoved:", data);
             this._postMessage({
                 type: "opencode.messageRemoved",
                 sessionId: data.sessionId,
+                workspaceUri,
                 messageID: data.data?.messageID,
             });
         });
 
         // 监听消息部分移除事件
         this._openCodeService.on("messagePartRemoved", (data: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             console.log("[PanelProvider] OpenCode messagePartRemoved:", data);
             this._postMessage({
                 type: "opencode.messagePartRemoved",
                 sessionId: data.sessionId,
+                workspaceUri,
                 messageID: data.data?.messageID,
                 partID: data.data?.partID,
             });
@@ -345,26 +397,31 @@ export class PanelProvider {
 
         // 监听待办事项更新事件
         this._openCodeService.on("todoUpdated", (data: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             console.log("[PanelProvider] OpenCode todoUpdated:", data);
             this._postMessage({
                 type: "opencode.todoUpdated",
                 sessionId: data.sessionId,
+                workspaceUri,
                 data: data.data,
             });
         });
 
         this._openCodeService.on("sessionIdle", (data: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             console.log("[PanelProvider] OpenCode sessionIdle:", data);
             this._postMessage({
                 type: "opencode.sessionIdle",
                 sessionId: data.sessionId,
-                reason: data.reason, // 可能是 'error' 或 'retry'
-                message: data.message, // 错误消息
+                workspaceUri,
+                reason: data.reason,
+                message: data.message,
             });
         });
 
         // 监听 session diff 事件（参考 palot 项目）
         this._openCodeService.on("sessionDiff", (data: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             console.log(
                 "[PanelProvider] OpenCode sessionDiff:",
                 data.sessionId,
@@ -374,6 +431,7 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.sessionDiff",
                 sessionId: data.sessionId,
+                workspaceUri,
                 diffs: data.diffs,
             });
         });
@@ -390,10 +448,12 @@ export class PanelProvider {
 
         // 监听工具执行超时事件
         this._openCodeService.on("toolTimeout", (data: any) => {
+            const workspaceUri = this._getWorkspaceUriForSession(data.sessionId);
             console.log("[PanelProvider] OpenCode toolTimeout:", data);
             this._postMessage({
                 type: "opencode.toolTimeout",
                 sessionId: data.sessionId,
+                workspaceUri,
                 toolName: data.toolName,
                 callID: data.callID,
                 elapsed: data.elapsed,
@@ -538,6 +598,16 @@ export class PanelProvider {
                 url: data.url,
             });
 
+            // Phase 3: 连接成功后推送 workspace 列表到前端
+            this._postMessage({
+                type: "opencode.workspaceListUpdated",
+                workspaces: vscode.workspace.workspaceFolders?.map((f) => ({
+                    uri: f.uri.toString(),
+                    name: f.name,
+                    fsPath: f.uri.fsPath,
+                })) ?? [],
+            });
+
             // OpenCode 连接成功后，自动加载 MCP 配置并连接 MCP 服务器
             // 避免在 team 切换期间重复加载（teamModeReady 会触发一次）
             if (!this._isTeamModeTransitioning) {
@@ -549,6 +619,11 @@ export class PanelProvider {
     /**
      * 自动加载 MCP 配置并连接 MCP 服务器
      * 在 OpenCode 服务器连接成功后立即调用，提前完成 MCP 连接
+     *
+     * Phase 4 说明: MCP 配置通过 OpenCodeConfigService 管理，其 projectRoot
+     * 由 handler 层通过 setProjectRoot() 设置。此方法使用当前配置的 projectRoot
+     * 加载 MCP，单 workspace 场景下行为不变。多 workspace 下 MCP 配置的
+     * per-workspace 管理需要在 handler 层确保 projectRoot 正确设置。
      */
     private async _autoLoadAndConnectMcpServers(): Promise<void> {
         if (!this._openCodeConfigService || !this._openCodeService) {
@@ -1101,11 +1176,15 @@ export class PanelProvider {
         // Dispose Skills service (if created)
         // Note: SkillsService doesn't require explicit disposal
 
-        // Dispose Marketplace service (if created)
-        this._marketplaceInvalidationDisposable?.dispose();
-        this._marketplaceInvalidationDisposable = undefined;
-        this._marketplaceService?.dispose();
-        this._marketplaceService = undefined;
+        // Dispose Marketplace service (per-workspace instances)
+        for (const disposable of this._marketplaceInvalidationDisposables.values()) {
+            disposable.dispose();
+        }
+        this._marketplaceInvalidationDisposables.clear();
+        for (const service of this._marketplaceServices.values()) {
+            service.dispose();
+        }
+        this._marketplaceServices.clear();
 
         // Dispose global subscriptions (service handlers)
         while (this._globalDisposables.length) {
@@ -1371,14 +1450,27 @@ export class PanelProvider {
     }
 
     private _postMessage(message: Record<string, unknown>): void {
-        console.log("[PanelProvider] Posting message to webview:", message.type);
+        const STOP_RESPONSES = new Set(["opencode.generationStopped", "opencode.sessionStopped", "setProcessing", "activeModeChanged", "teamEnded", "teamExited", "skillInvoked", "opencode.error"]);
+        if (STOP_RESPONSES.has(message.type as string)) {
+        }
         if (this._panel && this._panel.webview) {
             this._panel.webview.postMessage(message);
         } else if (this._webview) {
             this._webview.postMessage(message);
         } else {
-            console.warn("[PanelProvider] No webview available to post message!");
         }
+    }
+
+    /**
+     * Phase 3: SSE 事件携带 workspaceUri 的辅助方法。
+     *
+     * 通过 sessionId 查找所属 workspace entry，返回 workspaceUri。
+     * 找不到时返回 null（SSE 事件可能是全局的），不 throw。
+     */
+    private _getWorkspaceUriForSession(sessionId: string | undefined | null): string | null {
+        if (!sessionId) return null;
+        const entry = this._workspaceManager.getEntryForSession(sessionId);
+        return entry?.workspaceFolder.uri.toString() ?? null;
     }
 
     // Public method to post messages from extension
@@ -1513,12 +1605,13 @@ export class PanelProvider {
     }
 
     private async _handleWebviewMessage(message: WebviewMessage): Promise<void> {
-        console.log("[DEBUG] === EXTENSION RECEIVE MESSAGE START ===");
-        console.log("[DEBUG] [PanelProvider] Received message from webview:", message.type);
-        console.log("[DEBUG] [PanelProvider] Full message:", JSON.stringify(message, null, 2));
-        console.log("[DEBUG] [PanelProvider] ClaudeService reference:", this._claudeService);
-        console.log("[DEBUG] [PanelProvider] Current session ID:", this._claudeService.sessionId);
-
+        // P0 调试：记录所有到达扩展的 webview 消息
+        const msgType = (message as Record<string, unknown>).type;
+        const msgSessionId = (message as Record<string, unknown>).sessionId;
+        if (msgType && (typeof msgType === "string") && msgType.startsWith("opencode.")) {
+            console.log("[PanelProvider] 收到 webview 消息:", msgType,
+                "sessionId:", typeof msgSessionId === "string" ? (msgSessionId as string).slice(0, 16) : "无");
+        }
         // Mark webview as ready when it requests state
         if (message.type === "requestState" && !this._webviewReady) {
             this._webviewReady = true;
@@ -1528,6 +1621,45 @@ export class PanelProvider {
             console.log("[PanelProvider] Webview marked as ready");
         }
 
+        // 终止类消息：记录入口
+        const STOP_TYPES = new Set(["stopGeneration", "endSession", "stopRequest", "stopActiveTask", "opencode.stopSession", "opencode.stopGeneration", "exitTeam"]);
+        if (STOP_TYPES.has(message.type)) {
+        }
+
+        // Phase 2 (H-01): 安全校验 — OpenCode session 操作消息必须携带 sessionId
+        const SESSION_REQUIRED_TYPES = new Set([
+            "opencode.sendMessage",
+            "opencode.stopSession",
+            "opencode.stopGeneration",
+            "opencode.respondPermission",
+            "opencode.respondQuestion",
+            "opencode.answerToolQuestion",
+            "opencode.getSessionMessages",
+            "opencode.deleteSession",
+            "opencode.clearSession",
+            "opencode.renameSession",
+            "opencode.getSession",
+            "opencode.getSessionDiff",
+            "opencode.compactSession",
+            "opencode.undoSession",
+            "opencode.redoSession",
+            "opencode.forkSession",
+            "opencode.deleteMessage",
+            "opencode.deleteMessagePart",
+            "switchSession",
+            "abortSwitchSession",
+        ]);
+        if (SESSION_REQUIRED_TYPES.has(message.type)) {
+            const msg = message as Record<string, unknown>;
+            if (!msg.sessionId || typeof msg.sessionId !== "string" || (msg.sessionId as string).trim().length === 0) {
+                this._postMessage({
+                    type: "opencode.error",
+                    error: `Message ${message.type} requires sessionId`,
+                });
+                return;
+            }
+        }
+
         // Create handler context
         const context = this._createHandlerContext();
 
@@ -1535,9 +1667,8 @@ export class PanelProvider {
         const handled = await handleWebviewMessage(message, context);
 
         if (!handled) {
-            console.log("[DEBUG] [PanelProvider] Message not handled:", message.type);
+        } else {
         }
-        console.log("[DEBUG] === EXTENSION RECEIVE MESSAGE END ===");
     }
 
     /**
@@ -1553,9 +1684,20 @@ export class PanelProvider {
             openCodeService: this._openCodeService,
             openCodeConfigService: this._openCodeConfigService,
             openCodeBuiltInSkillsService: this._openCodeBuiltInSkillsService,
-            skillsService: this._getSkillsService(),
-            marketplaceService: this._getMarketplaceService(),
-            // usageService: this._usageService,  // 禁用 API 速率限制功能
+
+            // Phase 2: 多工作区路由
+            workspaceManager: this._workspaceManager,
+            workspaceRouter: this._workspaceRouter,
+
+            // Phase 4: per-session SkillsService/MarketplaceService 路由
+            getSkillsServiceForSession: (sessionId: string) =>
+                this._getSkillsServiceForSession(sessionId),
+            getMarketplaceServiceForSession: (sessionId: string) =>
+                this._getMarketplaceServiceForSession(sessionId),
+
+            // Skills/Marketplace 默认实例（单 workspace 场景下 handler 直接使用）
+            skillsService: this._getDefaultSkillsService() ?? new SkillsService(process.cwd()),
+            marketplaceService: this._getDefaultMarketplaceService() ?? new MarketplaceService(this._extensionUri.fsPath, undefined),
 
             // Extension context
             extensionContext: this._context,
@@ -1830,50 +1972,146 @@ export class PanelProvider {
     // ==================== Skills Management Methods ====================
 
     /**
-     * Get or create the SkillsService for the current workspace
+     * Phase 4: 获取或创建指定 workspace 的 SkillsService 实例。
+     *
+     * SkillsService 是有状态服务（持有 workspaceRoot/skillsDir 等路径），
+     * 多 workspace 下不能复用单例，必须 per-workspace 实例。
+     *
+     * 单 workspace 场景：传入 `workspaceFolders[0]` 的 URI，向后兼容。
      */
-    private _getSkillsService(): SkillsService {
-        if (!this._skillsService) {
-            const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-            if (workspaceFolder) {
-                this._skillsService = new SkillsService(workspaceFolder.uri.fsPath);
-            } else {
-                this._skillsService = new SkillsService(process.cwd());
-            }
+    private _getSkillsServiceForWorkspace(workspaceUri: string): SkillsService | null {
+        const existing = this._skillsServices.get(workspaceUri);
+        if (existing) {
+            return existing;
         }
-        return this._skillsService;
+
+        const folder = vscode.workspace.workspaceFolders?.find(
+            (f) => f.uri.toString() === workspaceUri,
+        );
+        if (!folder) {
+            return null;
+        }
+
+        const service = new SkillsService(folder.uri.fsPath);
+        this._skillsServices.set(workspaceUri, service);
+        return service;
     }
 
-    private _getMarketplaceService(): MarketplaceService {
-        if (!this._marketplaceService) {
-            const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            this._marketplaceService = new MarketplaceService(
-                this._extensionUri.fsPath,
-                workspaceFolder,
-            );
-            this._marketplaceInvalidationDisposable = this._marketplaceService.onInvalidated(
-                () => {
-                    this._postMessage({ type: "marketplaceInvalidated" });
-                },
-            );
+    /**
+     * Phase 4: 获取或创建指定 workspace 的 MarketplaceService 实例。
+     *
+     * MarketplaceService 虽然有缓存但 workspaceRoot 影响 fallback 路径解析
+     *（`.cannbot-skills/` 和 workspace 内快照），因此也按 workspace 隔离。
+     */
+    private _getMarketplaceServiceForWorkspace(workspaceUri: string): MarketplaceService | null {
+        const existing = this._marketplaceServices.get(workspaceUri);
+        if (existing) {
+            return existing;
         }
-        return this._marketplaceService;
+
+        const folder = vscode.workspace.workspaceFolders?.find(
+            (f) => f.uri.toString() === workspaceUri,
+        );
+        const workspaceRoot = folder?.uri.fsPath;
+
+        const service = new MarketplaceService(this._extensionUri.fsPath, workspaceRoot);
+        this._marketplaceServices.set(workspaceUri, service);
+
+        // 注册失效监听
+        const disposable = service.onInvalidated(() => {
+            this._postMessage({ type: "marketplaceInvalidated" });
+        });
+        this._marketplaceInvalidationDisposables.set(workspaceUri, disposable);
+        return service;
+    }
+
+    /**
+     * 获取默认 workspace 的 SkillsService（单 workspace 场景下的向后兼容）。
+     * 多 workspace 场景下应使用 `_getSkillsServiceForWorkspace(uri)`。
+     */
+    private _getDefaultSkillsService(): SkillsService | null {
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        if (!workspaceFolder) {
+            return null;
+        }
+        return this._getSkillsServiceForWorkspace(workspaceFolder.uri.toString());
+    }
+
+    /**
+     * 获取默认 workspace 的 MarketplaceService（单 workspace 场景下的向后兼容）。
+     */
+    private _getDefaultMarketplaceService(): MarketplaceService | null {
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        const workspaceRoot = workspaceFolder?.uri.fsPath;
+        // MarketplaceService 允许 workspaceRoot 为 undefined（fallback 到 bundled）
+        const uri = workspaceFolder?.uri.toString() || "__no_workspace__";
+        return this._getMarketplaceServiceForWorkspace(uri);
+    }
+
+    /**
+     * Phase 4: 通过 sessionId 路由到正确的 SkillsService。
+     *
+     * 用于 MessageHandlerContext.getSkillsServiceForSession(sessionId)。
+     * 单 workspace 场景下回退到默认实例。
+     */
+    private _getSkillsServiceForSession(sessionId: string): SkillsService | null {
+        const entry = this._workspaceManager.getEntryForSession(sessionId);
+        if (entry) {
+            const uri = entry.workspaceFolder.uri.toString();
+            const service = this._getSkillsServiceForWorkspace(uri);
+            if (service) return service;
+        }
+        // 单 workspace 回退
+        return this._getDefaultSkillsService();
+    }
+
+    /**
+     * Phase 4: 通过 sessionId 路由到正确的 MarketplaceService。
+     *
+     * 用于 MessageHandlerContext.getMarketplaceServiceForSession(sessionId)。
+     * 单 workspace 场景下回退到默认实例。
+     */
+    private _getMarketplaceServiceForSession(sessionId: string): MarketplaceService | null {
+        const entry = this._workspaceManager.getEntryForSession(sessionId);
+        if (entry) {
+            const uri = entry.workspaceFolder.uri.toString();
+            const service = this._getMarketplaceServiceForWorkspace(uri);
+            if (service) return service;
+        }
+        // 单 workspace 回退
+        return this._getDefaultMarketplaceService();
     }
 
     /**
      * Sync built-in skills (called on webview initialization)
      */
     private async _syncBuiltInSkills(): Promise<void> {
-        const skillsService = this._getSkillsService();
-        try {
-            const skills = await skillsService.syncBuiltInSkills();
-            if (skills.length > 0) {
-                console.log(`[PanelProvider] Synced ${skills.length} built-in skill(s)`);
-                // Reload skills list to include newly synced skills
-                await this._loadSkills();
+        // Claude Code 模式：下载到 .claude/skills/
+        const skillsService = this._getDefaultSkillsService();
+        if (skillsService) {
+            try {
+                const skills = await skillsService.syncBuiltInSkills();
+                if (skills.length > 0) {
+                    console.log(`[PanelProvider] Synced ${skills.length} Claude Code built-in skill(s)`);
+                    await this._loadSkills();
+                }
+            } catch (error) {
+                console.error("[PanelProvider] Failed to sync Claude Code skills:", error);
             }
-        } catch (error) {
-            console.error("[PanelProvider] Failed to sync built-in skills:", error);
+        }
+        // OpenCode 模式：下载到 ~/.config/opencode/skills/
+        if (this._openCodeBuiltInSkillsService) {
+            try {
+                const result = await this._openCodeBuiltInSkillsService.syncBuiltInSkills();
+                if (result.skills.length > 0) {
+                    console.log(`[PanelProvider] Synced ${result.skills.length} OpenCode built-in skill(s)`);
+                }
+                if (result.error) {
+                    console.warn("[PanelProvider] OpenCode built-in skills sync warning:", result.error);
+                }
+            } catch (error) {
+                console.error("[PanelProvider] Failed to sync OpenCode skills:", error);
+            }
         }
     }
 
@@ -1881,7 +2119,11 @@ export class PanelProvider {
      * Load all skills and send to webview
      */
     private async _loadSkills(): Promise<void> {
-        const skillsService = this._getSkillsService();
+        const skillsService = this._getDefaultSkillsService();
+        if (!skillsService) {
+            this._postMessage({ type: "skillsData", skills: [] });
+            return;
+        }
         const skills = await skillsService.loadSkills();
         this._postMessage({
             type: "skillsData",
@@ -1893,7 +2135,8 @@ export class PanelProvider {
      * Upload a new skill from a .zip file
      */
     private async _uploadSkill(fileName: string, fileData: string): Promise<SkillConfig> {
-        const skillsService = this._getSkillsService();
+        const skillsService = this._getDefaultSkillsService();
+        if (!skillsService) throw new Error("No workspace available");
         const skill = await skillsService.uploadSkill(fileName, fileData);
         // Reload skills list after upload
         await this._loadSkills();
@@ -1904,7 +2147,8 @@ export class PanelProvider {
      * Toggle a skill's enabled state
      */
     private async _toggleSkill(id: string, enabled: boolean): Promise<SkillConfig> {
-        const skillsService = this._getSkillsService();
+        const skillsService = this._getDefaultSkillsService();
+        if (!skillsService) throw new Error("No workspace available");
         const skill = await skillsService.toggleSkill(id, enabled);
         // Send updated skills list
         await this._loadSkills();
@@ -1915,7 +2159,8 @@ export class PanelProvider {
      * Delete a skill
      */
     private async _deleteSkill(id: string): Promise<void> {
-        const skillsService = this._getSkillsService();
+        const skillsService = this._getDefaultSkillsService();
+        if (!skillsService) throw new Error("No workspace available");
         await skillsService.deleteSkill(id);
         // Reload skills list after deletion
         await this._loadSkills();
@@ -1925,7 +2170,8 @@ export class PanelProvider {
      * Get content of a skill
      */
     private async _getSkillContent(id: string): Promise<SkillContent> {
-        const skillsService = this._getSkillsService();
+        const skillsService = this._getDefaultSkillsService();
+        if (!skillsService) throw new Error("No workspace available");
         return await skillsService.getSkillContent(id);
     }
 
@@ -1938,7 +2184,8 @@ export class PanelProvider {
         description: string,
         content: string,
     ): Promise<SkillConfig> {
-        const skillsService = this._getSkillsService();
+        const skillsService = this._getDefaultSkillsService();
+        if (!skillsService) throw new Error("No workspace available");
         const skill = await skillsService.updateSkill(id, name, description, content);
         // Reload skills list after update
         await this._loadSkills();
@@ -1949,7 +2196,11 @@ export class PanelProvider {
      * Reset built-in skills to default state
      */
     private async _resetBuiltInSkills(): Promise<void> {
-        const skillsService = this._getSkillsService();
+        const skillsService = this._getDefaultSkillsService();
+        if (!skillsService) {
+            this._postMessage({ type: "skillError", error: "No workspace available" });
+            return;
+        }
         try {
             const skills = await skillsService.resetBuiltInSkills();
             console.log(`[PanelProvider] Reset ${skills.length} built-in skill(s)`);
@@ -2009,4 +2260,54 @@ export class PanelProvider {
                 }
             });
     }
+
+    /**
+     * Phase 1: 迁移旧 SessionBinding 以补全 workspaceUri。
+     *
+     * 对没有 workspaceUri 的 binding，通过 sessionDirectory 的最长前缀匹配
+     * 判断归属的 workspace folder，自动补全。
+     */
+    private async _migrateBindingsForWorkspace(): Promise<void> {
+        const store = this._openCodeService.sessionBindings;
+        if (!store.loaded) {
+            store.loadFromGlobalState();
+        }
+
+        const folders = vscode.workspace.workspaceFolders ?? [];
+        if (folders.length === 0) {
+            return;
+        }
+
+        const bindings = store.listBindings();
+        let migrated = 0;
+        for (const binding of bindings) {
+            if (!binding.workspaceUri) {
+                const matched = WorkspaceManager.matchWorkspace(binding.sessionDirectory, folders);
+                if (matched) {
+                    binding.workspaceUri = matched.uri.toString();
+                    try {
+                        await store.setBinding(binding.sessionId, binding);
+                        migrated++;
+                    } catch (err) {
+                        console.warn(
+                            `[PanelProvider] 迁移 binding ${binding.sessionId} 失败:`,
+                            err,
+                        );
+                    }
+                }
+            }
+        }
+        if (migrated > 0) {
+            console.log(`[PanelProvider] 迁移了 ${migrated} 个旧 binding，补全 workspaceUri`);
+        }
+    }
+
+    // ========================================================================
+    // Phase 1-4 调试日志
+    // ========================================================================
+
+    /**
+     * 打印当前 workspace 状态的调试信息。
+     * 初始化完成后调用，帮助用户确认多项目是否正确接入。
+     */
 }

@@ -12,8 +12,8 @@
  * Empty state is handled inline so callers don't need to branch.
  */
 
-import React, { useMemo, useState } from "react";
-import { ArrowLeft, RefreshCw, Search } from "lucide-react";
+import React, { useCallback, useMemo, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronRight, RefreshCw, Search } from "lucide-react";
 import { useMarketplace } from "../../hooks/useMarketplace";
 import type {
     CategoryDef,
@@ -29,6 +29,17 @@ export interface SkillMarketProps {
 }
 
 const UNCATEGORIZED = "__uncategorized__";
+const EXPAND_LIMIT = 3;
+
+/** Sort: featured first, then alphabetically by title */
+function sortSkills(items: SkillIndex[]): SkillIndex[] {
+    return [...items].sort((a, b) => {
+        const aFeatured = a.featured ? 0 : 1;
+        const bFeatured = b.featured ? 0 : 1;
+        if (aFeatured !== bFeatured) return aFeatured - bFeatured;
+        return (a.title || a.name).localeCompare(b.title || b.name);
+    });
+}
 
 function groupByCategory(
     skills: SkillIndex[],
@@ -52,15 +63,14 @@ function groupByCategory(
     for (const cat of categoryOrder.values()) {
         const items = buckets.get(cat.id);
         if (!items || items.length === 0) continue;
-        ordered.push({ id: cat.id, label: cat.name, icon: cat.icon, items });
+        ordered.push({ id: cat.id, label: cat.name, icon: cat.icon, items: sortSkills(items) });
         buckets.delete(cat.id);
     }
-    // Leftover buckets (categories not in the index, or the uncategorized one).
     for (const [id, items] of buckets.entries()) {
         ordered.push({
             id,
             label: id === UNCATEGORIZED ? "其他" : id,
-            items,
+            items: sortSkills(items),
         });
     }
     return ordered;
@@ -92,6 +102,22 @@ export const SkillMarket: React.FC<SkillMarketProps> = ({
     const [activeCategory, setActiveCategory] = useState<string | null>(
         initialCategory ?? null,
     );
+    // Track which categories are fully expanded
+    const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
+        new Set(),
+    );
+
+    const toggleExpand = useCallback((catId: string) => {
+        setExpandedCategories((prev) => {
+            const next = new Set(prev);
+            if (next.has(catId)) {
+                next.delete(catId);
+            } else {
+                next.add(catId);
+            }
+            return next;
+        });
+    }, []);
 
     const filteredSkills = useMemo(() => {
         let working = skills;
@@ -237,37 +263,65 @@ export const SkillMarket: React.FC<SkillMarketProps> = ({
 
             {!loading && !error && groups.length > 0 && (
                 <div className="skill-market__groups">
-                    {groups.map((group) => (
-                        <section
-                            key={group.id}
-                            className="skill-market__group"
-                            aria-labelledby={`skill-market-group-${group.id}`}
-                        >
-                            <div
-                                id={`skill-market-group-${group.id}`}
-                                className="skill-market__group-title"
+                    {groups.map((group) => {
+                        const isExpanded = expandedCategories.has(group.id);
+                        const totalInGroup = group.items.length;
+                        const showExpand = totalInGroup > EXPAND_LIMIT;
+                        const visibleItems = isExpanded
+                            ? group.items
+                            : group.items.slice(0, EXPAND_LIMIT);
+
+                        return (
+                            <section
+                                key={group.id}
+                                className="skill-market__group"
+                                aria-labelledby={`skill-market-group-${group.id}`}
                             >
-                                {group.icon && (
-                                    <span className="skill-market__group-icon" aria-hidden="true">
-                                        {group.icon}
+                                <div
+                                    id={`skill-market-group-${group.id}`}
+                                    className="skill-market__group-title"
+                                >
+                                    {group.icon && (
+                                        <span className="skill-market__group-icon" aria-hidden="true">
+                                            {group.icon}
+                                        </span>
+                                    )}
+                                    <span>{group.label}</span>
+                                    <span className="skill-market__group-count">
+                                        {totalInGroup}
                                     </span>
-                                )}
-                                <span>{group.label}</span>
-                                <span className="skill-market__group-count">
-                                    {group.items.length}
-                                </span>
-                            </div>
-                            <div className="skill-market__grid">
-                                {group.items.map((skill) => (
-                                    <SkillCard
-                                        key={skill.name}
-                                        skill={skill}
-                                        onSelect={onSelect}
-                                    />
-                                ))}
-                            </div>
-                        </section>
-                    ))}
+                                </div>
+                                <div className="skill-market__grid">
+                                    {visibleItems.map((skill) => (
+                                        <SkillCard
+                                            key={skill.name}
+                                            skill={skill}
+                                            onSelect={onSelect}
+                                        />
+                                    ))}
+                                    {showExpand && (
+                                        <button
+                                            type="button"
+                                            className="skill-market__expand-btn"
+                                            onClick={() => toggleExpand(group.id)}
+                                        >
+                                            {isExpanded ? (
+                                                <>
+                                                    <ChevronDown size={14} aria-hidden="true" />
+                                                    收起
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <ChevronRight size={14} aria-hidden="true" />
+                                                    更多 ({totalInGroup - EXPAND_LIMIT})
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
+                                </div>
+                            </section>
+                        );
+                    })}
                 </div>
             )}
         </div>

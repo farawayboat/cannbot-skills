@@ -23,9 +23,12 @@ import {
     ArrowLeft,
     BookOpen,
     ChevronRight,
+    ExternalLink,
     FileText,
     Loader2,
+    Pencil,
     PlayCircle,
+    RotateCcw,
     Users,
     Wrench,
 } from "lucide-react";
@@ -36,6 +39,7 @@ import type {
     TeamSkillRef,
 } from "../../../shared/types/marketplace";
 import { DirectoryPicker } from "../Common/DirectoryPicker";
+import { postMessageToExtension } from "../../hooks/useVSCode";
 import { WorkflowDiagram } from "./WorkflowDiagram";
 import "./team-detail.css";
 
@@ -264,6 +268,16 @@ export const TeamDetail: React.FC<TeamDetailProps> = ({
                     )}
                     {launching ? "启动中…" : "🚀 一键启动 Team"}
                 </button>
+                <button
+                    type="button"
+                    className="team-detail__open-folder"
+                    onClick={() => postMessageToExtension({
+                        type: "openTeamFolder",
+                        teamName: plugin.name,
+                    })}
+                >
+                    <ExternalLink size={14} /> 查看 Team 文件
+                </button>
                 {!directory && !launchError && (
                     <div className="team-detail__launch-hint">
                         请先选择算子目录，然后即可一键启动
@@ -349,8 +363,8 @@ export const TeamDetail: React.FC<TeamDetailProps> = ({
                                 </div>
                                 <div className="team-detail__chip-list">
                                     {agents.map((agent) => (
+                                        <div key={agent.name} className="team-detail__chip-row">
                                         <span
-                                            key={agent.name}
                                             className="team-detail__chip"
                                             title={agent.role || agent.name}
                                         >
@@ -367,6 +381,35 @@ export const TeamDetail: React.FC<TeamDetailProps> = ({
                                                 </span>
                                             )}
                                         </span>
+                                        <button
+                                            className="team-detail__chip-action"
+                                            title="编辑 Agent"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                postMessageToExtension({
+                                                    type: "editAgent",
+                                                    teamName: plugin.name,
+                                                    agentName: agent.name,
+                                                });
+                                            }}
+                                        >
+                                            <Pencil size={12} />
+                                        </button>
+                                        <button
+                                            className="team-detail__chip-action"
+                                            title="恢复原始"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                postMessageToExtension({
+                                                    type: "restoreAgent",
+                                                    teamName: plugin.name,
+                                                    agentName: agent.name,
+                                                });
+                                            }}
+                                        >
+                                            <RotateCcw size={12} />
+                                        </button>
+                                        </div>
                                     ))}
                                 </div>
                             </div>

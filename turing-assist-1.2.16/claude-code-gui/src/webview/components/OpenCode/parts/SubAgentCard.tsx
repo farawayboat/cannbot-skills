@@ -271,20 +271,6 @@ const SubAgentCardComponent: React.FC<SubAgentCardProps> = ({ part: propPart }) 
 		setCollapseState("expanded");
 	}, []);
 
-	// ========== 子 agent 内 reasoning 部件展开状态 ==========
-	const [expandedReasoningIds, setExpandedReasoningIds] = useState<Set<string>>(new Set());
-	const toggleReasoning = useCallback((partId: string) => {
-		setExpandedReasoningIds((prev) => {
-			const next = new Set(prev);
-			if (next.has(partId)) {
-				next.delete(partId);
-			} else {
-				next.add(partId);
-			}
-			return next;
-		});
-	}, []);
-
 	// ========== 耗时计算 ==========
 	const elapsedTime = useToolElapsedTime(part);
 	const duration = useMemo(() => {
@@ -494,8 +480,7 @@ const SubAgentCardComponent: React.FC<SubAgentCardProps> = ({ part: propPart }) 
 											<ReasoningPart
 												key={childPart.id}
 												part={reasoningPart}
-												expanded={expandedReasoningIds.has(childPart.id)}
-												onToggle={() => toggleReasoning(childPart.id)}
+											isStreaming={isRunning}
 											/>
 										);
 									}

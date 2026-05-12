@@ -13,6 +13,7 @@ import { SessionMode } from "../../../shared/types/session";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useChatStore } from "../../stores/chatStore";
 import { useActiveMode } from "../../stores/sessionManagerStore";
+import { useActiveExecutionStore } from "../../stores/activeExecutionStore";
 
 // ============================================================================
 // Constants
@@ -56,9 +57,20 @@ export const Header: React.FC<HeaderProps> = ({
     // const isRefreshing = useUsageStore((state) => state.isRefreshing);  // 禁用 API 速率限制功能
     const isProcessing = useChatStore((state) => state.isProcessing);
 
-    // 获取当前活动模式
     const activeMode = useActiveMode();
-    const isOpenCodeMode = activeMode === SessionMode.OPENCODE;
+    // activeExecutionStore 在 HomeShell 点 Team 时 Optimistic 设值，
+    // 不依赖组件的 mount 时机，永远可用
+    const activeTeam = useActiveExecutionStore((s) => s.team);
+    const execMode = useActiveExecutionStore((s) => s.mode);
+    const isOpenCodeMode =
+        activeMode === SessionMode.OPENCODE ||
+        !!activeTeam ||
+        execMode === "team" ||
+        execMode === "agent" ||
+        execMode === "ask";
+
+    // OpenCode 模式下允许并行会话，不应被 isProcessing 阻拦
+    const isDisabled = !isOpenCodeMode && isProcessing;
 
     // const usageRatio = ...;  // 禁用 API 速率限制功能
     // const usagePercentage = ...;  // 禁用 API 速率限制功能
@@ -70,7 +82,7 @@ export const Header: React.FC<HeaderProps> = ({
 
     const handleNewChatClick = useCallback(
         (event: React.MouseEvent<HTMLButtonElement>) => {
-            if (isProcessing) {
+            if (isDisabled) {
                 event.preventDefault();
                 event.stopPropagation();
                 onShowConversationInProgressModal?.("new_chat");
@@ -78,16 +90,16 @@ export const Header: React.FC<HeaderProps> = ({
                 onNewChat(event);
             }
         },
-        [isProcessing, onNewChat, onShowConversationInProgressModal],
+        [isDisabled, onNewChat, onShowConversationInProgressModal],
     );
 
     const handleHistoryClick = useCallback(
         (event: React.MouseEvent<HTMLButtonElement>) => {
-            if (!isProcessing) {
+            if (!isDisabled) {
                 onToggleHistory(event);
             }
         },
-        [isProcessing, onToggleHistory],
+        [isDisabled, onToggleHistory],
     );
 
     return (
@@ -126,13 +138,13 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="flex items-center gap-2 -mt-2">
                     <button
                         onClick={handleHistoryClick}
-                        className={`btn-icon ${isHistoryOpen ? "bg-white/10 text-white" : ""} ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
+                        className={`btn-icon ${isHistoryOpen ? "bg-white/10 text-white" : ""} ${isDisabled ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
                         title={
                             isHistoryOpen
                                 ? t("COMPONENTS.HEADER.TOOLTIPS.CLOSE_HISTORY")
                                 : t("COMPONENTS.HEADER.TOOLTIPS.OPEN_HISTORY")
                         }
-                        disabled={isProcessing}
+                        disabled={isDisabled}
                     >
                         {isHistoryOpen ? (
                             <X className={ICON_SIZE} />
@@ -146,9 +158,9 @@ export const Header: React.FC<HeaderProps> = ({
                     {/* 模式切换按钮 */}
                     <button
                         onClick={onSwitchMode}
-                        className={`btn-icon ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
+                        className={`btn-icon ${isDisabled ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
                         title={t("COMPONENTS.HEADER.TOOLTIPS.SWITCH_MODE")}
-                        disabled={isProcessing}
+                        disabled={isDisabled}
                     >
                         <ArrowRightLeft className={ICON_SIZE} />
                     </button>
@@ -158,9 +170,9 @@ export const Header: React.FC<HeaderProps> = ({
                     {/* Switch Back to CANNBot Button */}
                     <button
                         onClick={onSwitchToCannbot}
-                        className={`btn-icon ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
+                        className={`btn-icon ${isDisabled ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
                         title="Switch back to CANNBot"
-                        disabled={isProcessing}
+                        disabled={isDisabled}
                     >
                         <Cpu className={ICON_SIZE} />
                     </button>
@@ -169,9 +181,8 @@ export const Header: React.FC<HeaderProps> = ({
 
                     <button
                         onClick={handleNewChatClick}
-                        className={`btn-icon ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
+                        className="btn-icon"
                         title={t("COMPONENTS.HEADER.TOOLTIPS.NEW_CHAT")}
-                        disabled={isProcessing}
                     >
                         <MessageSquarePlus className={ICON_SIZE} />
                     </button>

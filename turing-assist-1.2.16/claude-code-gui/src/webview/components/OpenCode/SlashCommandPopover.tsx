@@ -22,6 +22,7 @@ import {
     Terminal,
     Trash2,
     Undo2,
+    Users,
     Wrench,
 } from "lucide-react";
 import React, {
@@ -83,6 +84,8 @@ interface SlashCommandPopoverProps {
     onSkillsOpen?: () => void;
     /** 打开connect对话框回调 */
     onConnectOpen?: () => void;
+    /** 打开team选择器回调 */
+    onTeamOpen?: () => void;
     /** 关闭回调 */
     onClose: () => void;
 }
@@ -106,6 +109,7 @@ const COMMAND_ICONS: Record<string, LucideIcon> = {
     feedback: MessageSquare,
     mcp: Wrench,
     connect: Cloud,
+    team: Users,
 };
 
 /**
@@ -247,6 +251,7 @@ export const SlashCommandPopover = memo(
                 onSelect,
                 onSkillsOpen,
                 onConnectOpen,
+                onTeamOpen,
                 onClose,
             },
             ref
@@ -351,12 +356,16 @@ export const SlashCommandPopover = memo(
                         // connect 命令打开 provider 连接对话框
                         onClose();
                         onConnectOpen?.();
+                    } else if (cmd.action === "team") {
+                        // team 命令打开 team 选择器
+                        onClose();
+                        onTeamOpen?.();
                     } else {
                         // 其他命令（包括 fork）将命令文本插入到输入框
                         onSelect(`/${cmd.name}`);
                     }
                 },
-                [onSelect, onClose, onSkillsOpen, onConnectOpen]
+                [onSelect, onClose, onSkillsOpen, onConnectOpen, onTeamOpen]
             );
 
             // 键盘事件处理

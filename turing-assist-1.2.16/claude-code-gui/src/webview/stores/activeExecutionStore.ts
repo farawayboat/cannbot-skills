@@ -16,6 +16,8 @@
 import { create } from "zustand";
 
 import { useUIStore } from "@webview/stores/uiStore";
+import { useSessionManagerStore } from "./sessionManagerStore";
+import { SessionMode } from "../../shared/types/session";
 
 export type ExecutionMode = "ask" | "agent" | "team";
 
@@ -89,6 +91,8 @@ export function ensureActiveExecutionListener(): void {
                         store.setMode(msg.mode);
                         store.setTeam(null);
                     }
+                    // 同步 sessionManager 的模式，确保 Header.isOpenCodeMode 正确
+                    useSessionManagerStore.getState().setModeSilently(SessionMode.OPENCODE);
                 }
                 break;
             }
@@ -146,8 +150,7 @@ export function ensureActiveExecutionListener(): void {
                 break;
             }
             case "teamEnded": {
-                // ok=false → 3s error toast (spec: TeamProgressBar unmount is
-                // itself the visual signal, so surface the reason briefly
+                // ok=false → 3s error toast to surface the reason briefly
                 // instead of the default 10s error timeout).
                 // ok=true  → no toast; the ProgressBar unmount is the success
                 // feedback.

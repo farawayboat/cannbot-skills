@@ -1,78 +1,112 @@
 /**
  * OpenCode Reasoning Part
  *
- * 推理内容部件组件
+ * 对齐 palot Reasoning 组件：
+ * - streaming 期间展示实际文本（非 shimmer）
+ * - 完成后 1s 延迟自动折叠
+ * - 自管理展开/折叠状态
  *
  * @module components/OpenCode/parts/ReasoningPart
  */
 
-import React from "react";
-import { ChevronDown, ChevronRight, Brain } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, Brain } from "lucide-react";
 import { OpenCodeReasoningPart as ReasoningPartType } from "../../../../shared/types/session";
 import { cn } from "../../../../shared/utils/cn";
 
-// ============================================================================
-// Types
-// ============================================================================
+const AUTO_CLOSE_DELAY_MS = 1000;
 
 export interface ReasoningPartProps {
-    /** 部件数据 */
     part: ReasoningPartType;
-    /** 是否展开 */
-    expanded?: boolean;
-    /** 展开/收起回调 */
-    onToggle?: () => void;
+    isStreaming: boolean;
 }
 
-// ============================================================================
-// Main Component
-// ============================================================================
-
-export const ReasoningPart: React.FC<ReasoningPartProps> = ({ part, expanded = true, onToggle }) => {
-    // 移除 [REDACTED] 标记（与 Palot 保持一致）
+export const ReasoningPart: React.FC<ReasoningPartProps> = ({ part, isStreaming }) => {
     const reasoningText = part.text?.replace("[REDACTED]", "").trim() || "";
 
-    // 如果没有内容，不显示
-    if (!reasoningText) {
-        return null;
-    }
+    const isComplete = !!part.time?.end;
+    const activelyStreaming = isStreaming && !isComplete;
 
-    // 计算思考时长（如果可用）
     const duration = part.time?.start && part.time?.end
         ? Math.ceil((part.time.end - part.time.start) / 1000)
         : undefined;
 
+    // 自管理展开/折叠
+    const [isOpen, setIsOpen] = useState(true);
+    const hasAutoClosedRef = useRef(false);
+    const hasEverStreamedRef = useRef(activelyStreaming);
+
+    // streaming 开始时自动展开
+    useEffect(() => {
+        if (activelyStreaming) {
+            hasEverStreamedRef.current = true;
+            if (!isOpen) setIsOpen(true);
+        }
+    }, [activelyStreaming]);
+
+    // streaming 完成后 1s 自动折叠（仅一次）
+    useEffect(() => {
+        if (hasEverStreamedRef.current && !activelyStreaming && isOpen && !hasAutoClosedRef.current) {
+            const timer = setTimeout(() => {
+                setIsOpen(false);
+                hasAutoClosedRef.current = true;
+            }, AUTO_CLOSE_DELAY_MS);
+            return () => clearTimeout(timer);
+        }
+    }, [activelyStreaming, isOpen]);
+
+    const toggle = useCallback(() => {
+        setIsOpen((v) => {
+            // 手动展开时重置 auto-close 标记
+            if (!v) hasAutoClosedRef.current = false;
+            return !v;
+        });
+    }, []);
+
+    // 无文本 → 不渲染
+    if (!reasoningText && activelyStreaming) return null;
+    if (!reasoningText && !activelyStreaming) return null;
+
     return (
-        <div className="overflow-hidden rounded-lg border-l-2 border-l-violet-500/60 glass-panel">
+        <div className="not-prose mb-4 overflow-hidden rounded-lg border-l-2 border-l-violet-500/60 glass-panel">
             <button
-                onClick={onToggle}
+                onClick={toggle}
                 className={cn(
-                    "flex w-full items-center gap-2.5",
+                    "flex w-full items-center gap-2 text-muted-foreground text-sm transition-colors",
                     "bg-white/[0.02] px-3 py-2",
-                    "text-left text-sm transition-colors",
-                    "hover:bg-white/5",
+                    "hover:text-foreground hover:bg-white/5",
                 )}
             >
-                {expanded ? (
-                    <ChevronDown className="size-3 shrink-0 text-muted-foreground/50 transition-transform" />
-                ) : (
-                    <ChevronRight className="size-3 shrink-0 text-muted-foreground/50 transition-transform" />
-                )}
-                <Brain className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 truncate font-medium text-foreground/80">
-                    {duration !== undefined && duration > 0
-                        ? `思考过程 (${duration}秒)`
-                        : "思考过程"}
+                <Brain className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 text-left">
+                    {activelyStreaming || duration === 0
+                        ? "思考中..."
+                        : duration !== undefined
+                            ? `思考了 ${duration} 秒`
+                            : "思考过程"}
                 </span>
+                <ChevronDown
+                    className={cn(
+                        "size-4 shrink-0 transition-transform duration-200",
+                        isOpen ? "rotate-180" : "rotate-0",
+                    )}
+                />
             </button>
 
-            {expanded && (
-                <div className="border-t border-border/50 px-3.5 py-2.5">
-                    <pre className="text-sm text-foreground leading-relaxed whitespace-pre-wrap font-sans">
-                        {reasoningText}
-                    </pre>
+            <div
+                className={cn(
+                    "grid transition-all duration-200 ease-out",
+                    isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                )}
+            >
+                <div className="overflow-hidden">
+                    <div className="border-t border-border/50 px-3.5 py-2.5">
+                        <pre className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap font-sans">
+                            {reasoningText}
+                        </pre>
+                    </div>
                 </div>
-            )}
+            </div>
         </div>
     );
 };

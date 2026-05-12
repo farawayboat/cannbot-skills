@@ -6,7 +6,6 @@ import { TodoDisplay } from "../Tools";
 import { JourneyTimeline } from "./JourneyTimeline";
 import { MessageInput } from "./MessageInput";
 import { ModeTag } from "./ModeTag";
-import { TeamProgressBar } from "./TeamProgressBar";
 
 interface ChatContainerProps {
     messages: Message[];
@@ -143,9 +142,6 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 
     return (
         <div className="flex flex-col flex-1 overflow-hidden">
-            <div className="px-4 md:px-6 pt-2">
-                <TeamProgressBar />
-            </div>
             <div className="flex-1 overflow-y-auto scroll-smooth">
                 <JourneyTimeline
                     messages={messages}

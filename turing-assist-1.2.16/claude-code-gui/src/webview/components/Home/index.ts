@@ -15,8 +15,6 @@ export { TeamCardGrid } from "./TeamCardGrid";
 export type { TeamCardGridProps } from "./TeamCardGrid";
 export { SkillQuickBar } from "./SkillQuickBar";
 export type { SkillQuickBarProps } from "./SkillQuickBar";
-export { ContinueLastCard } from "./ContinueLastCard";
-export type { ContinueLastCardProps, LastSession } from "./ContinueLastCard";
 export { TeamDetail } from "./TeamDetail";
 export type { TeamDetailProps, TeamDetailLaunchPayload } from "./TeamDetail";
 export { WorkflowDiagram } from "./WorkflowDiagram";

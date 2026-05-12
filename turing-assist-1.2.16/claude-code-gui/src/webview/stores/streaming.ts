@@ -80,21 +80,12 @@ function notifySession(sessionId: string): void {
 }
 
 /**
- * 调度会话通知（带节流）
+ * 调度会话通知
+ * 直接触发版本更新，不加 setTimeout 节流
+ * React 18 自动批处理会合并同一微任务内的多次更新
  */
 function scheduleNotifySession(sessionId: string): void {
-    const t = getThrottle(sessionId)
-    if (t.scheduled) return
-
-    const elapsed = performance.now() - t.lastFlush
-    if (elapsed >= FLUSH_THROTTLE_MS) {
-        notifySession(sessionId)
-    } else {
-        t.scheduled = setTimeout(
-            () => notifySession(sessionId),
-            FLUSH_THROTTLE_MS - elapsed
-        )
-    }
+    useOpenCodeStore.getState().incrementStreamingVersion(sessionId)
 }
 
 // ============================================================
@@ -187,11 +178,11 @@ export function applyStreamingDelta(
     const existing = record[field]
 
     // 创建浅拷贝并追加增量
+    const newValue = (typeof existing === "string" ? existing : "") + delta
     msgParts[partId] = {
         ...part,
-        [field]: (typeof existing === "string" ? existing : "") + delta,
+        [field]: newValue,
     }
-
     // 标记会话已变更并调度通知
     dirtySessionIds.add(sessionId)
     scheduleNotifySession(sessionId)

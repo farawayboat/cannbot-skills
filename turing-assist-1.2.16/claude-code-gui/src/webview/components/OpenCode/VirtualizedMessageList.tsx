@@ -10,7 +10,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import React, { useRef, useCallback, useEffect, forwardRef, useImperativeHandle } from "react";
 import { OpenCodeMessage } from "../../../shared/types/session";
-import { ChatTurn } from "./ChatTurn";
+import { ChatTurn, ChatTurnData } from "./ChatTurn";
 
 // ============================================================================
 // Types
@@ -188,6 +188,14 @@ export const VirtualizedMessageList = forwardRef<VirtualizedMessageListHandle, V
                 >
                     {virtualItems.map((virtualItem) => {
                         const message = messages[virtualItem.index];
+                        // 将单条消息转为 ChatTurnData 格式
+                        const turn: ChatTurnData = message.role === "user"
+                            ? { id: message.id, userMessage: message, assistantMessages: [] }
+                            : {
+                                id: message.id,
+                                userMessage: { id: message.id + "-placeholder", role: "user", parts: [], sessionId: message.sessionId, timestamp: message.timestamp },
+                                assistantMessages: [message],
+                            };
                         return (
                             <div
                                 key={message.id}
@@ -202,7 +210,7 @@ export const VirtualizedMessageList = forwardRef<VirtualizedMessageListHandle, V
                                 }}
                             >
                                 <ChatTurn
-                                    message={message}
+                                    turn={turn}
                                     isLast={virtualItem.index === messages.length - 1}
                                     onAnswerQuestion={onAnswerQuestion}
                                     onFork={onFork}

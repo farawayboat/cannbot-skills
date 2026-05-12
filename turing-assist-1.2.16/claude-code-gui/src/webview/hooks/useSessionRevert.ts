@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useOpenCodeStore } from "../stores/opencodeStore";
 import type { OpenCodeMessage, OpenCodeTextPart, OpenCodeRevertInfo } from "../../shared/types/session";
 
@@ -101,16 +102,22 @@ export interface UseSessionRevertResult {
 export function useSessionRevert(
     sessionId: string | null
 ): UseSessionRevertResult {
-    const sessions = useOpenCodeStore((state) => state.sessions);
-    const messagesMap = useOpenCodeStore((state) => state.messages);
+    // Per-session 订阅：仅本 session 数据变更时重渲染，不因其他 session 的消息/状态变化触发
+    const session = useOpenCodeStore(
+        useShallow((state) => {
+            if (!sessionId) return null;
+            return state.sessions.get(sessionId) ?? null;
+        }),
+    );
+    const messages = useOpenCodeStore(
+        useShallow((state) => {
+            if (!sessionId) return [] as OpenCodeMessage[];
+            return state.messages.get(sessionId) ?? ([] as OpenCodeMessage[]);
+        }),
+    );
     const updateSession = useOpenCodeStore((state) => state.updateSession);
 
-    // 获取当前会话信息
-    const session = sessionId ? sessions.get(sessionId) : null;
     const revertInfo = session?.revert;
-
-    // 获取当前消息列表
-    const messages = sessionId ? (messagesMap.get(sessionId) || []) : [];
 
     // 判断是否可以撤销
     const canUndo = useMemo(() => {

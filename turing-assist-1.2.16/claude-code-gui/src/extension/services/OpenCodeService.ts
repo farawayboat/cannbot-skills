@@ -11,6 +11,36 @@ import * as net from "net";
 import * as path from "path";
 import * as vscode from "vscode";
 import { promisify } from "util";
+import type { PerWorkspaceEntry } from "./workspace-manager";
+
+function isTransientNetworkError(err: unknown): boolean {
+    if (!(err instanceof TypeError)) return false;
+    const msg = err.message.toLowerCase();
+    return (
+        msg.includes("failed to fetch") ||
+        msg.includes("load failed") ||
+        msg.includes("network") ||
+        msg.includes("connection reset") ||
+        msg.includes("err_alpn")
+    );
+}
+
+function createRetryFetch(baseFetch: (request: Request) => Promise<Response> = (req) => fetch(req), maxRetries = 2, baseDelayMs = 150) {
+    return async (request: Request): Promise<Response> => {
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+                return await baseFetch(request);
+            } catch (err) {
+                if (attempt < maxRetries && isTransientNetworkError(err)) {
+                    await new Promise(r => setTimeout(r, baseDelayMs * 2 ** attempt));
+                    continue;
+                }
+                throw err;
+            }
+        }
+        throw new Error("unreachable");
+    };
+}
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -26,6 +56,7 @@ import {
 } from "../../shared/types/session";
 import { getUserEnv } from "../utils/userEnv";
 import * as fs from "fs";
+import * as os from "os";
 import { randomUUID } from "crypto";
 import {
     writeLock,
@@ -36,11 +67,17 @@ import {
     deleteLockFile,
 } from "../utils/opencodeLockfile";
 import {
-    computeAllowList,
-    matchAny,
-    readCannbotManifest,
-    readUserAllowlist,
-} from "./teamAllowlist";
+    type SessionChannel,
+} from "./shadowDirectory";
+import {
+    SessionBindingStore,
+    InMemoryBindingMemento,
+    type BindingMemento,
+} from "./SessionBindingStore";
+import {
+    generateSessionHmacKey,
+    verifySessionSwitch,
+} from "./sessionHmac";
 
 /**
  * OpenCode 启动流程类型化错误
@@ -115,11 +152,6 @@ function killProcessGroup(pid: number, signal: NodeJS.Signals | number = "SIGTER
 
 // Team 模式用的文件系统 promisified 函数
 const mkdirAsync = promisify(fs.mkdir);
-const readdirAsync = fs.promises.readdir;
-const lstatAsync = fs.promises.lstat;
-const renameAsync = fs.promises.rename;
-const symlinkAsync = fs.promises.symlink;
-const unlinkAsync = fs.promises.unlink;
 async function existsAsync(p: string): Promise<boolean> {
     try { await fs.promises.access(p); return true; } catch { return false; }
 }
@@ -181,15 +213,75 @@ async function findAvailablePort(startPort: number, maxAttempts: number = 10): P
  */
 export class OpenCodeService extends EventEmitter {
     private _client: OpencodeClient | null = null;
+    private _teamClient: OpencodeClient | null = null; // Team 模式专用 client（带 directory，参考 Palot getProjectClient）
     private _connectionStatus: OpenCodeConnectionStatus = OpenCodeConnectionStatus.DISCONNECTED;
     private _activeSessions: Map<string, OpenCodeSessionInfo> = new Map();
     private _abortControllers: Map<string, AbortController> = new Map();
     private _currentSessionId: string | null = null;
     private _eventSource: EventSource | null = null;
     private _eventController: AbortController | null = null;
-    private _cwd: string | null = null; // 当前工作目录
-    private _originalCwd: string | null = null; // 进入 team 前保存原始 cwd（已废弃，保留兼容）
-    private _activeTeamDir: string | null = null; // 当前活跃的 team 目录
+    // 当前工作目录。M0 起所有写入必须经 _touchDirectoryForSession，禁止直写。
+    // M2 会彻底替换为 SessionBindingStore.resolveDirectoryForSession(sid)。
+    // Phase 1: _defaultCwd 指向 workspaceFolders[0]（单 workspace fallback），
+    //          _cwd 保持向后兼容，多 workspace 场景下从 WorkspaceContext 派生。
+    private _cwd: string | null = null;
+    private _defaultCwd: string | null = null;  // Phase 1: 单 workspace 场景 fallback
+    private _activeTeamDir: string | null = null; // 当前活跃的 team 缓存目录
+    private _teamWorkspaceDir: string | null = null; // Team 在工作区的副本目录
+    private _savedCwdBeforeTeam: string | null = null; // 进入 Team 模式前保存的 cwd
+
+    // Workspace URI resolver：从 directory 反查 workspace URI（由 PanelProvider 注入）
+    private _resolveWorkspaceUri: ((directory: string) => string | null) | null = null;
+
+    // R4.5 M2：L1 权威源（session → directory/team 绑定）。架构 §Q3 / §3.3。
+    // - 构造时注入：PanelProvider 用 context.globalState；测试/CLI 用 InMemoryBindingMemento
+    // - 所有 _withDirectory(session mode) 的 directory 解析走此 store
+    private readonly _sessionBindings: SessionBindingStore;
+
+    // R4.5 M2 §3.7 / SEC-05：前端 switchSession HMAC 签名 key。
+    // 扩展启动一次性随机，进程生命周期内不变；前端 M3 接入时握手取一次，
+    // 之后每次 switchSession 携带 HMAC 避免被 XSS 伪造调用。
+    private readonly _sessionHmacKey: Buffer;
+
+    constructor(memento?: BindingMemento) {
+        super();
+        // M2 兼容策略：不传 memento 时回退到内存版本
+        // （legacy 调用方如单测、未完成迁移的 PanelProvider 过渡态）
+        this._sessionBindings = new SessionBindingStore(
+            memento ?? new InMemoryBindingMemento(),
+        );
+        this._sessionBindings.loadFromGlobalState();
+        this._sessionHmacKey = generateSessionHmacKey();
+    }
+
+    /**
+     * 首次前端握手时通过 postMessage 发送的 HMAC key（base64）。
+     * 注意：这是敏感材料，绝不写入日志；PanelProvider 持有的 getter 发给 webview
+     * 仅此一次（webview reload 重新握手）。
+     */
+    getSessionHmacKeyBase64(): string {
+        return this._sessionHmacKey.toString("base64");
+    }
+
+    /**
+     * 验证前端 switchSession 请求。失败 throw SessionHmacError。
+     * 调用方（messageHandlers.handleSwitchSession）不应 catch-and-ignore，应上报给前端 alert。
+     */
+    verifySessionSwitchSignature(
+        sessionId: string,
+        timestamp: number,
+        hmac: string,
+    ): true {
+        return verifySessionSwitch(this._sessionHmacKey, sessionId, timestamp, hmac);
+    }
+
+    /**
+     * R4.5 M2：暴露只读 store 给其他模块（如 PanelProvider.sessionBindings()）。
+     * 外部不应自行构造 SessionBindingStore，统一经 OpenCodeService。
+     */
+    get sessionBindings(): SessionBindingStore {
+        return this._sessionBindings;
+    }
 
     // Phase 5: lightweight team progress tracking.
     // Best-effort: we don't get precise step markers from the OpenCode Team SDK,
@@ -235,9 +327,19 @@ export class OpenCodeService extends EventEmitter {
     // 标志：是否正在发送消息（Phase 2: 按 session 隔离）
     private _messageSending: Map<string, boolean> = new Map();
 
+    // Phase 2: 防止同一 session 并发 prompt 请求
+    private readonly _promptInFlight = new Map<string, boolean>();
+
     // 工具执行超时检测
     private _runningTools: Map<string, { toolName: string; startTime: number; timeoutId: NodeJS.Timeout }> = new Map();
     private _toolTimeoutMs: number = 120000; // 2 分钟超时
+
+    // Phase 6: 事件批处理（参考 Palot createEventBatcher）
+    // 高频事件（part.updated / part.delta）合并到最新状态，减少 React 渲染压力
+    private _eventBatchQueue: any[] = [];
+    private _eventCoalescedMap: Map<string, any> = new Map();
+    private _eventFlushScheduled = false;
+    private _eventFlushFrameMs = 16; // 每 16ms 批次处理（等效 requestAnimationFrame）
 
     // 会话级别的"始终允许"权限缓存
     // Key: `${sessionId}:${permissionName}:${pattern}` -> true
@@ -270,11 +372,186 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
-     * 设置当前工作目录
+     * 设置 workspace URI resolver（由 PanelProvider 注入）。
+     * 用于 createSession 时从 directory 反查 workspace URI 写入 binding。
+     */
+    setWorkspaceUriResolver(resolver: (directory: string) => string | null): void {
+        this._resolveWorkspaceUri = resolver;
+    }
+
+    /**
+     * Phase 1: 获取默认工作目录（单 workspace fallback）。
+     * 多 workspace 场景下，此值指向 workspaceFolders[0] 的 realpath。
+     */
+    get defaultCwd(): string | null {
+        return this._defaultCwd;
+    }
+
+    /**
+     * 设置当前工作目录（公开入口，保留兼容）。
+     * M0 起内部路由到 _touchDirectoryForSession(null, directory)，
+     * 调用方无须感知改动。
+     * Phase 1: 同时更新 _defaultCwd（单 workspace fallback）。
      */
     setCwd(directory: string): void {
+        this._touchDirectoryForSession(null, directory);
+        this._defaultCwd = directory;
+    }
+
+    /**
+     * R4.5 M0：_cwd 写入的唯一入口。
+     *
+     * 当前仅更新扩展侧 _cwd 字段（M0 过渡态）；M2 完成 _withDirectory 重构后，
+     * sessionId 非空时会改写为 SessionBindingStore.setBinding() + 派生 directory，
+     * 届时 _cwd 字段会彻底降级或删除。
+     *
+     * sessionId:
+     *  - null  : 启动期 / 无 session 上下文（setCwd 公开入口 / createSession 早于 bind）
+     *  - 非空  : 预留位，M2 绑定 SessionBindingStore
+     */
+    private _touchDirectoryForSession(sessionId: string | null, directory: string): void {
         this._cwd = directory;
-        console.log("[OpenCodeService] 设置工作目录:", directory);
+        if (sessionId) {
+            console.log("[OpenCodeService] touchDirectory:", { sessionId, directory });
+        } else {
+            console.log("[OpenCodeService] touchDirectory (no session):", directory);
+        }
+    }
+
+    // ============================================================
+    // R4.5 M2 §3.7：_withDirectory 强制装饰器
+    //
+    // 所有需要 directory 参数的 SDK 调用必须经此装饰器。禁止 directory: undefined
+    // （绕过 team 权限）/ 禁止直读 `this._cwd`（M2 后期私有化）。
+    //
+    // 两种 mode：
+    //   - session: 业务上下文属于某个 session，directory = binding.sessionDirectory
+    //   - global:  业务上下文与 session 无关的 4 个白名单操作
+    //              （provider.auth / config.providers / getCommands / getFiles）
+    //
+    // SEC-09 硬前提：_withDirectory 内部把 directory 再做一次 fs.realpath 归一化，
+    // 避免上游 binding 层漏了归一（双层防御）。
+    // ============================================================
+
+    /**
+     * Global mode 的白名单用途字符串。硬编码避免拼写漂移。
+     * 未来新增 global 调用前必须先在此加 reason，绕过即 throw（架构 §3.7）。
+     */
+    private static readonly _GLOBAL_MODE_WHITELIST: ReadonlySet<string> = new Set([
+        "provider.auth",
+        "config.providers",
+        "getCommands",
+        "getFiles",
+        // auth 相关是 provider.auth 的变体：set key / OAuth flow start / OAuth callback
+        "auth.set",
+        "oauth.authorize",
+        "oauth.callback",
+        // R4.5 M3-7：跨 session 列举场景（无 sessionId，用 _cwd 即可）
+        "sessionList",
+    ]);
+
+    /**
+     * M2→M3 过渡期白名单：跨 session 列举 / 工具栏展示等场景还没有明确 sessionId
+     * 上下文（前端未接入 per-session 查询）。这些位置**M3 完成前**统一用 "legacy"
+     * reason 经 _withDirectory 走 `this._cwd`，M5 drift CI 不拦；M3 接入后所有条目必删。
+     *
+     * M3-7 完成后：
+     *   - session.status → 迁至 global "sessionList"（跨 session 列举）
+     *   - config.get → 迁至 session mode（接受 sessionId 参数）
+     *   - vcs.get → 迁至 session mode（接受 sessionId 参数）
+     *   - 剩余：permission.respond/ask/revoke/list, command.list, list.files
+     *     （这些由 M3-7 后续批次或 M5 处理）
+     */
+    private static readonly _LEGACY_MODE_WHITELIST: ReadonlySet<string> = new Set([
+        "permission.respond",
+        "permission.ask",
+        "permission.revoke",
+        "permission.list",
+        "config.get",
+        "vcs.get",
+    ]);
+
+    /**
+     * _withDirectory 装饰器入口。
+     *
+     * @param ctx
+     *   - `{mode:"session", sessionId}`：从 SessionBindingStore 派生 directory；
+     *     M2 过渡期若 binding 不存在，回退 `this._cwd`（legacy 兼容）+ 打 warning；
+     *     M3 前端接入后（开 feature flag `strict`）改为 throw。
+     *   - `{mode:"global", reason}`：仅允许 4 处白名单，reason 不在 → throw
+     * @param fn 接收 `{directory}`（已 realpath 归一），返回 Promise<T>
+     */
+    private async _withDirectory<T>(
+        ctx:
+            | { mode: "session"; sessionId: string }
+            | { mode: "global"; reason: string }
+            | { mode: "legacy"; reason: string },
+        fn: (scope: { directory: string }) => Promise<T>,
+    ): Promise<T> {
+        let directory: string;
+        if (ctx.mode === "session") {
+            if (!ctx.sessionId) {
+                throw new Error(
+                    "[OpenCodeService._withDirectory] session mode 缺 sessionId",
+                );
+            }
+            const resolved = this._sessionBindings.resolveDirectoryForSession(ctx.sessionId);
+            if (resolved) {
+                directory = resolved;
+            } else {
+                // M2 过渡态：binding 尚未创建（M3 接入前）。回退 _cwd + warning。
+                if (!this._cwd) {
+                    throw new Error(
+                        `[OpenCodeService._withDirectory] sessionId=${ctx.sessionId} 无 binding 且 _cwd 未设置`,
+                    );
+                }
+                console.warn(
+                    `[OpenCodeService._withDirectory] sessionId=${ctx.sessionId} 无 binding，回退 _cwd=${this._cwd}（M3 前过渡态）`,
+                );
+                directory = this._cwd;
+            }
+        } else if (ctx.mode === "global") {
+            if (!OpenCodeService._GLOBAL_MODE_WHITELIST.has(ctx.reason)) {
+                throw new Error(
+                    `[OpenCodeService._withDirectory] global mode reason="${ctx.reason}" 不在白名单 ` +
+                    `(${Array.from(OpenCodeService._GLOBAL_MODE_WHITELIST).join(", ")})`,
+                );
+            }
+            if (!this._cwd) {
+                throw new Error(
+                    `[OpenCodeService._withDirectory] global mode "${ctx.reason}" 需要 _cwd 但未设置`,
+                );
+            }
+            directory = this._cwd;
+        } else {
+            // M2→M3 过渡模式：前端未传 sessionId 的场景。M3 接入后要改 session mode。
+            if (!OpenCodeService._LEGACY_MODE_WHITELIST.has(ctx.reason)) {
+                throw new Error(
+                    `[OpenCodeService._withDirectory] legacy mode reason="${ctx.reason}" 不在过渡白名单`,
+                );
+            }
+            if (!this._cwd) {
+                throw new Error(
+                    `[OpenCodeService._withDirectory] legacy mode "${ctx.reason}" 需要 _cwd 但未设置`,
+                );
+            }
+            directory = this._cwd;
+        }
+
+
+        // SEC-09：所有出口再做一次 realpath 归一（防上游漏做）
+        try {
+            directory = await fs.promises.realpath(directory);
+        } catch (err) {
+            // 目录可能不存在（例如 teamConfigDir 首次访问前）；失败不致命，
+            // 用原始 directory 走下去。仅 log。
+            console.warn(
+                `[OpenCodeService._withDirectory] realpath(${directory}) 失败，使用原始路径:`,
+                err instanceof Error ? err.message : err,
+            );
+        }
+
+        return fn({ directory });
     }
 
     /**
@@ -307,12 +584,32 @@ export class OpenCodeService extends EventEmitter {
         map.set(sessionId, value);
     }
 
+    /** 沿 parentID 链向上检查，判断 session 或其任意祖先是否已停止 */
+    private _isSessionOrAncestorStopped(sessionId: string): boolean {
+        const visited = new Set<string>();
+        let current: string | undefined = sessionId;
+        while (current && !visited.has(current)) {
+            visited.add(current);
+            if (this._getSessionFlag(current, "generationStopped")) {
+                return true;
+            }
+            current = this._activeSessions.get(current)?.parentID;
+        }
+        return false;
+    }
+
+    /** 公开方法：判断 session 是否已停止（含祖先链检查），供 PanelProvider 过滤事件 */
+    isSessionStopped(sessionId: string): boolean {
+        return this._isSessionOrAncestorStopped(sessionId);
+    }
+
     /** 清除单个 session 的本地状态（关 tab / 删 session 时调用） */
     private _clearSessionState(sessionId: string): void {
         this._abortControllers.delete(sessionId);
         this._activeAssistantMessageIds.delete(sessionId);
         this._generationStopped.delete(sessionId);
         this._messageSending.delete(sessionId);
+        this._promptInFlight.delete(sessionId);
         // 清 messageRoles（sessionId:messageId 前缀）
         const prefix = `${sessionId}:`;
         for (const key of this._messageRoles.keys()) {
@@ -337,6 +634,15 @@ export class OpenCodeService extends EventEmitter {
      */
     get client(): OpencodeClient | null {
         return this._client;
+    }
+
+    /**
+     * 获取当前活跃的 SDK 客户端（参考 Palot getProjectClient 模式）。
+     * Team 模式返回 _teamClient（带 directory），否则返回 _client。
+     * 所有目录感知的操作（skills、agents、sessions 等）应使用此 getter。
+     */
+    private get _activeClient(): OpencodeClient | null {
+        return this._teamClient ?? this._client;
     }
 
     /**
@@ -549,6 +855,7 @@ export class OpenCodeService extends EventEmitter {
                 console.log(`[OpenCodeService] 启动命令: ${command} ${processedArgs.join(" ")}`);
 
                 const userEnv = getUserEnv();
+
                 const spawnOptions = {
                     stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
                     env: {
@@ -790,9 +1097,10 @@ export class OpenCodeService extends EventEmitter {
                 url = await this.startServer();
             }
 
-            // 创建 SDK 客户端
+            // 创建 SDK 客户端（带网络层重试）
             this._client = createOpencodeClient({
                 baseUrl: url,
+                fetch: createRetryFetch() as typeof fetch,
             });
 
             // 测试连接
@@ -820,6 +1128,153 @@ export class OpenCodeService extends EventEmitter {
             vscode.window.showErrorMessage(`无法连接到 OpenCode 服务器: ${errorMsg}`);
 
             throw error;
+        }
+    }
+
+    // ========================================================================
+    // Phase 1: Workspace-aware connection methods
+    // ========================================================================
+
+    /**
+     * @deprecated Use connect() + _withDirectory instead. Per-entry client approach
+     * is not needed — single server + per-call directory routing achieves the same result.
+     *
+     * 使用 WorkspaceManager entry 连接到 OpenCode 服务器。
+     *
+     * 与 connect() 的区别：
+     *   - 使用 entry.client（绑定 directory 的独立 SDK client）作为主客户端
+     *   - 使用 entry.sessionBindingStore 作为 binding 权威源
+     *   - 单 workspace 场景下行为等同于 connect()
+     *
+     * @param entry WorkspaceManager 返回的 per-workspace entry
+     * @param serverUrl opencode serve 的 URL（如果已启动）
+     */
+    async connectWithWorkspace(entry: PerWorkspaceEntry, serverUrl?: string): Promise<void> {
+        if (this._connectionStatus === OpenCodeConnectionStatus.CONNECTED) {
+            return;
+        }
+
+        this._connectionStatus = OpenCodeConnectionStatus.CONNECTING;
+        this.emit("connectionStatusChanged", OpenCodeConnectionStatus.CONNECTING);
+
+        try {
+            let url = serverUrl;
+
+            // 如果没有提供 URL，自动启动服务器
+            if (!url) {
+                url = await this.startServer();
+            }
+
+            // 使用 entry 的独立 client（已绑定 directory）
+            // 如果 entry.client 的 baseUrl 尚未设置，需要重新创建
+            this._client = entry.client;
+
+            // 设置默认工作目录（单 workspace 场景 fallback）
+            this._defaultCwd = entry.directory;
+            this._cwd = entry.directory;
+
+            // 测试连接
+            try {
+                await this._client.session.list({ limit: 1 });
+            } catch (error) {
+                const errorMsg = error instanceof Error ? error.message : String(error);
+                if (!errorMsg.includes("401")) {
+                    throw error;
+                }
+            }
+
+            this._connectionStatus = OpenCodeConnectionStatus.CONNECTED;
+            this.emit("connectionStatusChanged", OpenCodeConnectionStatus.CONNECTED);
+            this.emit("connected", { url, directory: entry.directory });
+
+            console.log(
+                `[OpenCodeService] 已连接到服务器: ${url} (workspace: ${entry.workspaceFolder.name})`,
+            );
+        } catch (error) {
+            this._connectionStatus = OpenCodeConnectionStatus.ERROR;
+            this.emit("connectionStatusChanged", OpenCodeConnectionStatus.ERROR);
+            this.emit("error", error);
+
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            vscode.window.showErrorMessage(`无法连接到 OpenCode 服务器: ${errorMsg}`);
+
+            throw error;
+        }
+    }
+
+    /**
+     * @deprecated Use createSession(directory) instead. Per-entry client approach
+     * is not needed — single server + per-call directory routing achieves the same result.
+     *
+     * 创建绑定到特定 workspace 的会话。
+     *
+     * Phase 1 方法：使用 entry 的 client 和 directory 创建 session，
+     * 并在 sessionBindingStore 中写入 binding。
+     *
+     * @param entry WorkspaceManager 返回的 per-workspace entry
+     * @param title 会话标题
+     * @param permissionRuleset 可选的权限规则集
+     * @returns 新创建的 sessionId
+     */
+    async createSessionForWorkspace(
+        entry: PerWorkspaceEntry,
+        title: string,
+        permissionRuleset?: Array<{
+            permission: string;
+            pattern: string;
+            action: "allow" | "deny" | "ask";
+        }>,
+    ): Promise<string> {
+        if (this._connectionStatus !== OpenCodeConnectionStatus.CONNECTED) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        const client = entry.client;
+        if (!client) {
+            throw new Error("workspace entry 无可用 client");
+        }
+
+        const directory = entry.directory;
+        console.log(`[OpenCodeService] 为 workspace ${entry.workspaceFolder.name} 创建会话，目录: ${directory}`);
+
+        try {
+            const result = await client.session.create({
+                directory: directory,
+                title: title,
+                permission: permissionRuleset,
+            });
+
+            const error = (result as any).error;
+            if (error) {
+                const errorMsg = error instanceof Error
+                    ? error.message
+                    : (typeof error === "object" ? JSON.stringify(error) : String(error));
+                throw new Error(`创建会话失败: ${errorMsg}`);
+            }
+
+            const session = result.data as any;
+            if (!session?.id) {
+                throw new Error("创建会话失败：未返回会话 ID");
+            }
+
+            const sessionId = session.id;
+
+            // 写入 SessionBinding（使用 workspaceUri）
+            await entry.sessionBindingStore.setBinding(sessionId, {
+                teamName: "default",
+                teamDir: directory,
+                sessionDirectory: directory,
+                workspaceUri: entry.workspaceFolder.uri.toString(),
+            });
+
+            // 注册到 entry 的 session 集合
+            entry.sessionIds.add(sessionId);
+
+            console.log(`[OpenCodeService] workspace 会话创建成功: ${sessionId}`);
+            return sessionId;
+        } catch (error) {
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            throw new Error(`createSessionForWorkspace 失败: ${errorMsg}`);
         }
     }
 
@@ -902,8 +1357,8 @@ export class OpenCodeService extends EventEmitter {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 保存工作目录
-        this._cwd = directory;
+        // 保存工作目录（M0：经 _touchDirectoryForSession 唯一入口）
+        this._touchDirectoryForSession(null, directory);
         console.log("[OpenCodeService] 正在创建会话，目录:", directory);
 
         // 暂存权限规则集，等会话创建成功后再存储到 Map
@@ -914,7 +1369,7 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             // 使用 SDK 创建会话，传递 directory 和 permission 参数
-            const result = await this._client.session.create({
+            const result = await this._activeClient!.session.create({
                 directory: directory,
                 title: this._extractProjectName(directory),
                 permission: permissionRuleset,
@@ -944,7 +1399,34 @@ export class OpenCodeService extends EventEmitter {
                 throw new Error("创建会话失败：未返回会话 ID");
             }
 
-            // 保存会话信息
+            // R4.5 M2：立即写 SessionBinding（L1 权威）
+            //   createSession 是 bootstrap 场景（sessionId 新建后才有），此处是
+            //   binding 唯一合法的"无 sessionId 前置"入口。下游所有 SDK 调用均经
+            //   `_withDirectory(session)` → resolveDirectoryForSession(sessionId)。
+            const teamName = this._activeTeamDir ? path.basename(this._activeTeamDir) : "";
+            const teamDir = this._activeTeamDir || directory;
+            const workspaceUri = this._resolveWorkspaceUri
+                ? this._resolveWorkspaceUri(directory)
+                : undefined;
+
+
+            try {
+                await this._sessionBindings.setBinding(sessionId, {
+                    teamName: teamName,
+                    teamDir: teamDir,
+                    sessionDirectory: directory,
+                    createdAt: Date.now(),
+                    versionChannel: "stable",
+                    workspaceUri: workspaceUri ?? undefined,
+                });
+            } catch (err) {
+                console.warn(
+                    "[OpenCodeService] createSession 写 binding 失败（non-fatal）:",
+                    err instanceof Error ? err.message : err,
+                );
+            }
+
+            // 保存会话信息（含 R4.5 §3.2 新增的 teamName/versionChannel/sessionDirectory）
             const sessionInfo: OpenCodeSessionInfo = {
                 sessionId,
                 status: this._mapSessionStatus(session.status),
@@ -952,6 +1434,8 @@ export class OpenCodeService extends EventEmitter {
                 projectName: this._extractProjectName(directory),
                 createdAt: Date.now(),
                 updatedAt: Date.now(),
+                teamName: this._activeTeamDir ? path.basename(this._activeTeamDir) : undefined,
+                sessionDirectory: directory,
             };
 
             this._activeSessions.set(sessionId, sessionInfo);
@@ -1005,13 +1489,24 @@ export class OpenCodeService extends EventEmitter {
         // 设置消息发送中标志（Phase 2: per-session）
         this._setSessionFlag(sessionId, "messageSending", true);
 
+        // Phase 2: 防止同一 session 并发 prompt 请求
+        if (this._promptInFlight.get(sessionId)) {
+            this._setSessionFlag(sessionId, "messageSending", false);
+            throw new Error(`Session ${sessionId.slice(0, 12)} 已有消息正在处理中，请等待`);
+        }
+        this._promptInFlight.set(sessionId, true);
+
         // 获取会话信息，如果不存在则尝试从服务器获取
         let sessionInfo = this._activeSessions.get(sessionId);
         if (!sessionInfo) {
             console.log("[OpenCodeService] 会话不在本地缓存，尝试从服务器获取:", sessionId);
             try {
                 // 尝试从服务器获取会话信息
-                const result = await this._client.session.get({ sessionID: sessionId });
+                // R4.5 M2：session-scoped（binding 可能已从 createSession 写入；否则走 legacy fallback）
+                const result = await this._withDirectory(
+                    { mode: "session", sessionId },
+                    ({ directory }) => this._client!.session.get({ sessionID: sessionId, directory }),
+                );
                 if (result.data) {
                     const session = result.data as any;
                     sessionInfo = {
@@ -1103,11 +1598,15 @@ export class OpenCodeService extends EventEmitter {
                 console.log("[OpenCodeService] 添加附件:", files.length, "个文件");
             }
 
-            // 构建 promptAsync 参数
+            // R4.5 M2：session-scoped directory 经 _withDirectory 派生
+            const sessionDirectory = await this._withDirectory(
+                { mode: "session", sessionId },
+                async ({ directory }) => directory,
+            );
             const promptParams: any = {
                 sessionID: sessionId,
                 parts,
-                directory: this._cwd || sessionInfo?.directory || "",
+                directory: sessionDirectory,
             };
 
             // 如果指定了模型，添加到请求中
@@ -1168,6 +1667,8 @@ export class OpenCodeService extends EventEmitter {
             // 使用 SDK 发送消息（带超时控制）
             // 注意：流式请求通过 SSE 事件返回，promptAsync 只负责发起请求
             // 超时主要防止网络问题导致的长时间等待
+            const promptStart = Date.now();
+
             const timeoutPromise = new Promise<never>((_, reject) => {
                 setTimeout(() => {
                     reject(new Error(`请求超时（${this._promptTimeoutMs / 1000}秒）- 请检查网络连接或后端服务状态`));
@@ -1175,9 +1676,11 @@ export class OpenCodeService extends EventEmitter {
             });
 
             await Promise.race([
-                this._client.session.promptAsync(promptParams),
+                this._activeClient!.session.promptAsync(promptParams),
                 timeoutPromise
             ]);
+
+            const promptElapsed = Date.now() - promptStart;
 
             // 消息发送成功，重置首次发送标志（Phase 2: per-session）
             this._setSessionFlag(sessionId, "messageSending", false);
@@ -1240,63 +1743,73 @@ export class OpenCodeService extends EventEmitter {
 
             this.emit("error", error);
             throw error;
+        } finally {
+            // Phase 2: 清除 in-flight 标志（无论成功/失败）
+            this._promptInFlight.set(sessionId, false);
         }
     }
 
     /**
-     * 停止会话
+     * 停止会话（级联停止所有子会话）
      * 停止当前 AI 回复和工具调用
      */
     async stopSession(sessionId: string): Promise<void> {
-        console.log("[OpenCodeService] stopSession 被调用，sessionId:", sessionId);
 
         if (!this._client) {
-            console.warn("[OpenCodeService] stopSession: 客户端未连接，无法停止会话");
             return;
         }
 
-        // 设置停止标志（Phase 2: per-session），阻止该 session 后续事件处理
-        this._setSessionFlag(sessionId, "generationStopped", true);
+        // 递归收集所有子 session（parentID 链），一次性全部停止
+        const allSessionIds = this._collectChildSessions(sessionId);
 
-        const sessionInfo = this._activeSessions.get(sessionId);
-        console.log("[OpenCodeService] stopSession: sessionInfo 存在:", !!sessionInfo);
-
-        console.log("[OpenCodeService] 正在停止会话:", sessionId);
-
-        // Phase 2: 不再停止 SSE 监听 —— 全局 SSE 流为所有 session 共享
-        // this._stopSSEListener();  ← 已删除
-
-        // 如果有正在进行的请求，使用 AbortController 取消（Phase 2: per-session）
-        const controller = this._abortControllers.get(sessionId);
-        if (controller) {
-            console.log("[OpenCodeService] 正在中止请求...");
-            controller.abort();
-            this._abortControllers.delete(sessionId);
-        }
-
-        // 获取 directory - 不再依赖 sessionInfo 必须存在
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
-        try {
-            console.log("[OpenCodeService] 调用 session.abort，参数:", { sessionID: sessionId, directory });
-            await this._client.session.abort({ sessionID: sessionId, directory });
-
-            // 更新会话状态（如果存在）
-            if (sessionInfo) {
-                sessionInfo.status = OpenCodeSessionStatus.IDLE;
-                sessionInfo.updatedAt = Date.now();
-                this.emit("sessionStatusChanged", sessionInfo);
+        // 设置停止标志 + 中止 AbortController（对所有 session）
+        for (const sid of allSessionIds) {
+            this._setSessionFlag(sid, "generationStopped", true);
+            const controller = this._abortControllers.get(sid);
+            if (controller) {
+                controller.abort();
+                this._abortControllers.delete(sid);
             }
-
-            console.log("[OpenCodeService] 会话已停止:", sessionId);
-        } catch (error) {
-            console.error("[OpenCodeService] 停止会话失败:", error);
-            // 不再抛出错误，避免影响前端状态
         }
+
+        // 并行 abort 所有 session
+        const results = await Promise.allSettled(
+            allSessionIds.map(sid =>
+                this._withDirectory({ mode: "session", sessionId: sid }, async ({ directory }) => {
+                    await this._client!.session.abort({ sessionID: sid, directory });
+                })
+            )
+        );
+
+        // 更新所有成功 abort 的 session 状态为 IDLE
+        for (let i = 0; i < allSessionIds.length; i++) {
+            const sid = allSessionIds[i];
+            if (results[i].status === "fulfilled") {
+                const info = this._activeSessions.get(sid);
+                if (info) {
+                    info.status = OpenCodeSessionStatus.IDLE;
+                    info.updatedAt = Date.now();
+                    this.emit("sessionStatusChanged", info);
+                }
+            } else {
+            }
+        }
+
 
         // Phase 5: if a team is active, close its lifecycle so the UI can
         // clear the progress bar and mode tag.
         this._endActiveTeam("user-stopped");
+    }
+
+    /** 递归收集所有子 session（通过 parentID 链） */
+    private _collectChildSessions(sessionId: string): string[] {
+        const result = [sessionId];
+        for (const [sid, info] of this._activeSessions) {
+            if (info.parentID === sessionId) {
+                result.push(...this._collectChildSessions(sid));
+            }
+        }
+        return result;
     }
 
     /**
@@ -1311,12 +1824,10 @@ export class OpenCodeService extends EventEmitter {
         // 清理该 session 的本地状态
         this._clearSessionState(sessionId);
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
-            await this._client.session.delete({ sessionID: sessionId, directory });
+            await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                await this._client!.session.delete({ sessionID: sessionId, directory });
+            });
 
             this._activeSessions.delete(sessionId);
             if (this._currentSessionId === sessionId) {
@@ -1345,11 +1856,10 @@ export class OpenCodeService extends EventEmitter {
         // 清理该 session 的本地状态
         this._clearSessionState(sessionId);
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
-        await this._client.session.delete({ sessionID: sessionId, directory });
+        // R4.5 M2：session-scoped 调用经 _withDirectory
+        await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+            await this._client!.session.delete({ sessionID: sessionId, directory });
+        });
 
         // 清理内部状态，但不触发事件
         this._activeSessions.delete(sessionId);
@@ -1370,9 +1880,11 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const result = await this._client.session.status({
-                directory: this._cwd || undefined,
-            });
+            // R4.5 M3-7：跨 session 列举 → global "sessionList"（已加白名单）
+            const result = await this._withDirectory(
+                { mode: "global", reason: "sessionList" },
+                ({ directory }) => this._client!.session.status({ directory }),
+            );
 
             // 检查是否有错误
             const error = (result as any).error;
@@ -1415,24 +1927,30 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const params: any = {
-                sessionID: sessionId,
-                directory: this._cwd || undefined,
-            };
-            if (limit) {
-                params.limit = limit;
-            }
-
-            const result = await this._client.session.messages(params);
-
-            if (result.error) {
-                throw new Error(`获取会话消息失败: ${result.error}`);
-            }
-
-            return result.data ?? [];
+            // R4.5 M2：session-scoped，经 _withDirectory
+            return await this._withDirectory(
+                { mode: "session", sessionId },
+                async ({ directory }) => {
+                    const params: any = { sessionID: sessionId, directory };
+                    if (limit) params.limit = limit;
+                    const result: any = await this._client!.session.messages(params);
+                    if (result.error) {
+                        const errMsg = typeof result.error === "object"
+                            ? JSON.stringify(result.error)
+                            : String(result.error);
+                        throw new Error(`获取会话消息失败: ${errMsg}`);
+                    }
+                    return result.data ?? [];
+                },
+            );
         } catch (error) {
-            console.error("[OpenCodeService] 获取会话消息失败:", error);
-            this.emit("error", error);
+            const errMsg = error instanceof Error ? error.message : String(error);
+            if (errMsg.includes("NotFoundError") || errMsg.includes("Session not found")) {
+                console.warn("[OpenCodeService] 会话已被 GC，跳过消息加载:", sessionId);
+            } else {
+                console.error("[OpenCodeService] 获取会话消息失败:", error);
+                this.emit("error", error);
+            }
             throw error;
         }
     }
@@ -1449,10 +1967,12 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             console.log("[OpenCodeService] 获取会话详情:", sessionId);
-            const result = await this._client.session.get({
-                sessionID: sessionId,
-                directory: this._cwd || undefined,
-            });
+            // R4.5 M2：session-scoped
+            const result = await this._withDirectory(
+                { mode: "session", sessionId },
+                ({ directory }) =>
+                    this._client!.session.get({ sessionID: sessionId, directory }),
+            );
 
             if (result.error) {
                 console.warn("[OpenCodeService] 获取会话详情失败:", result.error);
@@ -1476,17 +1996,20 @@ export class OpenCodeService extends EventEmitter {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
         const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
 
         try {
             console.log("[OpenCodeService] 重命名会话:", sessionId, "新标题:", title);
-            await this._client.session.update({
-                sessionID: sessionId,
-                title,
-                directory,
-            });
+            // R4.5 M2：session-scoped
+            await this._withDirectory(
+                { mode: "session", sessionId },
+                ({ directory }) =>
+                    this._client!.session.update({
+                        sessionID: sessionId,
+                        title,
+                        directory,
+                    }),
+            );
 
             // 更新本地缓存
             if (sessionInfo) {
@@ -1514,16 +2037,14 @@ export class OpenCodeService extends EventEmitter {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
             console.log("[OpenCodeService] 删除消息:", { sessionId, messageId });
-            await this._client.session.deleteMessage({
-                sessionID: sessionId,
-                messageID: messageId,
-                directory,
+            await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                await this._client!.session.deleteMessage({
+                    sessionID: sessionId,
+                    messageID: messageId,
+                    directory,
+                });
             });
 
             console.log("[OpenCodeService] 消息已删除:", messageId);
@@ -1546,17 +2067,15 @@ export class OpenCodeService extends EventEmitter {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
             console.log("[OpenCodeService] 删除消息部分:", { sessionId, messageId, partId });
-            await this._client.part.delete({
-                sessionID: sessionId,
-                messageID: messageId,
-                partID: partId,
-                directory,
+            await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                await this._client!.part.delete({
+                    sessionID: sessionId,
+                    messageID: messageId,
+                    partID: partId,
+                    directory,
+                });
             });
 
             console.log("[OpenCodeService] 消息部分已删除:", partId);
@@ -1578,16 +2097,15 @@ export class OpenCodeService extends EventEmitter {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
             console.log("[OpenCodeService] 获取会话文件差异:", sessionId);
-            const result = await this._client.session.diff({
-                sessionID: sessionId,
-                directory,
-            });
+            const result = await this._withDirectory(
+                { mode: "session", sessionId },
+                ({ directory }) => this._client!.session.diff({
+                    sessionID: sessionId,
+                    directory,
+                }),
+            );
 
             if (result.error) {
                 throw new Error(`获取文件差异失败: ${result.error}`);
@@ -1638,21 +2156,23 @@ export class OpenCodeService extends EventEmitter {
             console.log("[OpenCodeService] 已缓存始终允许权限:", cacheKey);
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
-            // 使用 SDK 的 permission.reply 方法
-            const result = await this._client.permission.reply({
-                requestID: permissionId,
-                directory: directory,
-                reply: decision,
-                message: message,
-            });
+            // R4.5 M2：session-scoped
+            const result = await this._withDirectory(
+                { mode: "session", sessionId },
+                ({ directory }) =>
+                    this._client!.permission.reply({
+                        requestID: permissionId,
+                        directory,
+                        reply: decision,
+                        message,
+                    }),
+            );
 
-            if (result.error) {
-                throw new Error(`响应权限失败: ${result.error}`);
+            if ((result as any).error) {
+                const err = (result as any).error;
+                const errDetail = typeof err === "string" ? err : JSON.stringify(err);
+                throw new Error(`响应权限失败: ${errDetail}`);
             }
 
             console.log("[OpenCodeService] 权限响应成功:", result.data);
@@ -1785,20 +2305,19 @@ export class OpenCodeService extends EventEmitter {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
-        console.log("[OpenCodeService] respondToQuestion directory:", directory);
-
         try {
-            // 使用 SDK 的 question.reply 方法
-            // 必须传递 directory 参数，否则 OpenCode 服务器无法正确路由请求
-            const result = await this._client.question.reply({
-                requestID: questionId,
-                directory: directory,
-                answers: answers,
-            });
+            // R4.5 M2：session-scoped 经 _withDirectory
+            const result = await this._withDirectory(
+                { mode: "session", sessionId },
+                ({ directory }) => {
+                    console.log("[OpenCodeService] respondToQuestion directory:", directory);
+                    return this._client!.question.reply({
+                        requestID: questionId,
+                        directory,
+                        answers,
+                    });
+                },
+            );
 
             if (result.error) {
                 throw new Error(`响应问题失败: ${result.error}`);
@@ -1830,24 +2349,22 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const result = await this._client.config.providers({ directory: this._cwd || undefined });
+            // R4.5 M2：global mode 白名单（架构 §3.7）
+            const result = await this._withDirectory(
+                { mode: "global", reason: "config.providers" },
+                ({ directory }) => this._client!.config.providers({ directory }),
+            );
             const data = result.data as any;
             if (!data) {
                 console.warn("[OpenCodeService] getProviders: result.data is undefined");
                 return { providers: [], defaults: {} };
             }
             const providers = data.providers ?? [];
-            // 工作目录的 opencode.json 可能没有 providers 配置（只有 permission/compaction 等）
-            // 此时退回全局配置（directory: undefined），否则模型选择器为空，无法发消息
-            if (providers.length === 0 && this._cwd) {
-                console.log("[OpenCodeService] getProviders: 工作目录无 providers，退回全局配置");
-                const globalResult = await this._client.config.providers({ directory: undefined });
-                const globalData = globalResult.data as any;
-                return {
-                    providers: globalData?.providers ?? [],
-                    defaults: globalData?.default ?? {},
-                };
-            }
+            // R4.5 M2：工作目录无 providers 时的全局退路被架构 §3.7 禁止。
+            // 改为直接返回空 providers；前端模型选择器空 = 用户需要在全局 config 配 provider
+            // 的提示，与架构"废除 directory:undefined fallback"一致。
+            // (原行为：若 cwd 下的 opencode.json 无 providers，退回 global config；这里保留返回空，
+            //  前端已有"provider 为空"的 toast 提示兜底)
             return {
                 providers,
                 defaults: data.default ?? {},
@@ -1869,7 +2386,11 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const result = await this._client.provider.auth({ directory: this._cwd || undefined });
+            // R4.5 M2：global mode 白名单（架构 §3.7）
+            const result = await this._withDirectory(
+                { mode: "global", reason: "provider.auth" },
+                ({ directory }) => this._client!.provider.auth({ directory }),
+            );
             return result.data as Record<string, Array<{ type: "oauth" | "api"; label: string }>>;
         } catch (error) {
             this.emit("error", error);
@@ -1901,11 +2422,15 @@ export class OpenCodeService extends EventEmitter {
 
             // 1. 设置认证信息（如果有）
             if (config.auth) {
-                await this._client.auth.set({
-                    path: { id: providerId },
-                    body: { type: config.auth.type, key: config.auth.key },
-                    query: { directory: this._cwd || undefined },
-                } as any);
+                await this._withDirectory(
+                    { mode: "global", reason: "auth.set" },
+                    ({ directory }) =>
+                        this._client!.auth.set({
+                            path: { id: providerId },
+                            body: { type: config.auth!.type, key: config.auth!.key },
+                            query: { directory },
+                        } as any),
+                );
                 console.log("[OpenCodeService] 已设置 provider 认证:", providerId);
             }
 
@@ -1942,12 +2467,19 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const result = await this._client.auth.set({
-                path: { id: providerId },
-                body: { type: "api", key: apiKey },
-                query: { directory: this._cwd || undefined },
-            } as any);
-            return result.data as boolean;
+            await this._withDirectory(
+                { mode: "global", reason: "auth.set" },
+                ({ directory }) =>
+                    this._client!.auth.set({
+                        path: { id: providerId },
+                        body: { type: "api", key: apiKey },
+                        query: { directory },
+                    } as any),
+            );
+            // 强制服务器重新加载配置，使新 key 生效
+            await this._client.global.dispose();
+            // 不抛异常即视为成功
+            return true;
         } catch (error) {
             this.emit("error", error);
             throw error;
@@ -1967,11 +2499,15 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const result = await this._client.provider.oauth.authorize({
-                path: { id: providerId },
-                body: { method: methodIndex },
-                query: { directory: this._cwd || undefined },
-            } as any);
+            const result = await this._withDirectory(
+                { mode: "global", reason: "oauth.authorize" },
+                ({ directory }) =>
+                    this._client!.provider.oauth.authorize({
+                        path: { id: providerId },
+                        body: { method: methodIndex },
+                        query: { directory },
+                    } as any),
+            );
             const data = result.data as { url: string; method: string; instructions: string };
             return {
                 authorizationUrl: data.url || "",
@@ -1992,13 +2528,19 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            // 使用 callback 方法完成 OAuth 流程
-            const result = await this._client.provider.oauth.callback({
-                path: { id: providerId },
-                body: { method: methodIndex, code },
-                query: { directory: this._cwd || undefined },
-            } as any);
-            return result.data as boolean;
+            await this._withDirectory(
+                { mode: "global", reason: "oauth.callback" },
+                ({ directory }) =>
+                    this._client!.provider.oauth.callback({
+                        path: { id: providerId },
+                        body: { method: methodIndex, code },
+                        query: { directory },
+                    } as any),
+            );
+            // 强制服务器重新加载配置，使 OAuth 凭证生效
+            await this._client.global.dispose();
+            // callback 是写入操作，不抛异常即视为成功
+            return true;
         } catch (error) {
             this.emit("error", error);
             throw error;
@@ -2007,8 +2549,9 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 获取配置数据
+     * R4.5 M3-7：接受 sessionId 参数，走 session mode
      */
-    async getConfig(): Promise<{
+    async getConfig(sessionId?: string): Promise<{
         model?: string;
         smallModel?: string;
         defaultAgent?: string;
@@ -2019,7 +2562,14 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const result = await this._client.config.get({ directory: this._cwd || undefined });
+            // R4.5 M3-7：有 sessionId 走 session mode；否则降级 legacy
+            const mode = sessionId
+                ? { mode: "session" as const, sessionId }
+                : { mode: "legacy" as const, reason: "config.get" };
+            const result = await this._withDirectory(
+                mode,
+                ({ directory }) => this._client!.config.get({ directory }),
+            );
 
             // 检查是否有错误
             const error = (result as any).error;
@@ -2055,14 +2605,22 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 获取 VCS 信息（Git 分支等）
+     * R4.5 M3-7：接受 sessionId 参数，走 session mode
      */
-    async getVcsInfo(): Promise<{ branch: string }> {
+    async getVcsInfo(sessionId?: string): Promise<{ branch: string }> {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
         try {
-            const result = await this._client.vcs.get({ directory: this._cwd || undefined });
+            // R4.5 M3-7：有 sessionId 走 session mode；否则降级 legacy
+            const mode = sessionId
+                ? { mode: "session" as const, sessionId }
+                : { mode: "legacy" as const, reason: "vcs.get" };
+            const result = await this._withDirectory(
+                mode,
+                ({ directory }) => this._client!.vcs.get({ directory }),
+            );
 
             // 检查是否有错误
             const error = (result as any).error;
@@ -2110,22 +2668,13 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            const result = await this._client.app.agents();
+            const result = await this._activeClient!.app.agents();
             const data = (result.data ?? []) as any[];
-            console.log("[OpenCodeService] getAgents 原始数据:", JSON.stringify(data, null, 2));
+            console.log("[OpenCodeService] getAgents 原始数据: 共", data.length, "个 agent");
 
-            // Team 模式白名单过滤（manifest-driven）
-            // - 非 team 模式（manifest=null）：taskPatterns=["*"]，退化为现状
-            // - team 模式：非 builtIn agent 必须在 manifest.installed_agents ∪ userAllow.agents 内
-            // - builtIn === true：豁免白名单（否则 general-purpose 等内置 agent 在 team 下失效）
-            const manifest = await readCannbotManifest(this._cwd || process.cwd());
-            const userAllow = await readUserAllowlist();
-            const { taskPatterns } = computeAllowList(manifest, userAllow);
-
-            // 过滤：非隐藏 + (primary/all 模式 或 内置 agent) + (builtIn 豁免 或 命中白名单)
+            // Team content isolated via SDK directory parameter (per-team client pattern)
             return data
-                .filter((a) => !a.hidden && ((a.mode === "primary" || a.mode === "all") || a.builtIn))
-                .filter((a) => a.builtIn === true || matchAny(a.name, taskPatterns))
+                .filter((a) => !a.hidden && (a.mode === "primary" || a.mode === "all" || !a.mode))
                 .map((a) => ({
                     name: a.name,
                     title: a.title,
@@ -2211,7 +2760,7 @@ export class OpenCodeService extends EventEmitter {
             };
 
             console.log("[OpenCodeService] 正在获取会话列表:", params);
-            const result = await this._client.session.list(params);
+            const result = await this._activeClient!.session.list(params);
             const data = (result.data ?? []) as any[];
             console.log("[OpenCodeService] 会话列表结果:", data.length, "个会话", data.map((s: any) => ({ id: s.id, title: s.title })));
             return data.map((s: any) => ({
@@ -2247,9 +2796,10 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             console.log("[OpenCodeService] 正在获取命令列表，工作目录:", this._cwd);
-            const result = await this._client.command.list({
-                directory: this._cwd || undefined,
-            });
+            const result = await this._withDirectory(
+                { mode: "global", reason: "getCommands" },
+                ({ directory }) => this._client!.command.list({ directory }),
+            );
             const data = (result.data ?? []) as any[];
             console.log("[OpenCodeService] 命令列表结果:", data);
             return data.map((cmd: any) => ({
@@ -2275,10 +2825,10 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             console.log("[OpenCodeService] 搜索文件:", query, "工作目录:", this._cwd);
-            const result = await this._client.find.files({
-                query,
-                directory: this._cwd || undefined,
-            });
+            const result = await this._withDirectory(
+                { mode: "global", reason: "getFiles" },
+                ({ directory }) => this._client!.find.files({ query, directory }),
+            );
             const data = (result.data ?? []) as string[];
             console.log("[OpenCodeService] 文件搜索结果:", data.length, "个文件");
             return data;
@@ -2326,10 +2876,6 @@ export class OpenCodeService extends EventEmitter {
         // 设置消息发送中标志（Phase 2: per-session）
         this._setSessionFlag(sessionId, "messageSending", true);
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         // 确保 SSE 监听器正在运行（与 sendMessage 保持一致）
         if (!this._eventController) {
             console.log("[OpenCodeService] 执行命令前重新启动 SSE 监听器");
@@ -2356,38 +2902,41 @@ export class OpenCodeService extends EventEmitter {
                 // 构建消息内容：/command args
                 const messageContent = args ? `/${command} ${args}` : `/${command}`;
 
-                console.log(`[OpenCodeService] 执行 skill 命令: /${command}`, args, "directory:", directory);
-                console.log("[OpenCodeService] 系统提示词模式:", effectivePromptMode, "skill 内容长度:", skillContent.length);
+                console.log(`[OpenCodeService] 执行 skill 命令: /${command}`, args);
 
-                const promptParams: any = {
-                    sessionID: sessionId,
-                    directory,
-                    parts: [{ type: "text", text: messageContent }],
-                    system: fullSystemPrompt,
-                };
+                await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                    const promptParams: any = {
+                        sessionID: sessionId,
+                        directory,
+                        parts: [{ type: "text", text: messageContent }],
+                        system: fullSystemPrompt,
+                    };
 
-                // 使用 SDK 发送消息（带超时控制）
-                const timeoutPromise = new Promise<never>((_, reject) => {
-                    setTimeout(() => {
-                        reject(new Error(`请求超时（${this._promptTimeoutMs / 1000}秒）- 请检查网络连接或后端服务状态`));
-                    }, this._promptTimeoutMs);
+                    // 使用 SDK 发送消息（带超时控制）
+                    const timeoutPromise = new Promise<never>((_, reject) => {
+                        setTimeout(() => {
+                            reject(new Error(`请求超时（${this._promptTimeoutMs / 1000}秒）- 请检查网络连接或后端服务状态`));
+                        }, this._promptTimeoutMs);
+                    });
+
+                    await Promise.race([
+                        this._client!.session.promptAsync(promptParams),
+                        timeoutPromise
+                    ]);
                 });
-
-                await Promise.race([
-                    this._client.session.promptAsync(promptParams),
-                    timeoutPromise
-                ]);
 
                 // 命令发送成功，重置首次发送标志（Phase 2: per-session）
                 this._setSessionFlag(sessionId, "messageSending", false);
             } else {
                 // 非 skill 命令：使用 command API
-                console.log(`[OpenCodeService] 执行命令: /${command}`, args, "directory:", directory);
-                await this._client.session.command({
-                    sessionID: sessionId,
-                    command,
-                    arguments: args,
-                    directory,
+                console.log(`[OpenCodeService] 执行命令: /${command}`, args);
+                await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                    await this._client!.session.command({
+                        sessionID: sessionId,
+                        command,
+                        arguments: args,
+                        directory,
+                    });
                 });
 
                 // 命令发送成功（command API），重置首次发送标志（Phase 2: per-session）
@@ -2491,7 +3040,7 @@ ${skillContent}`;
         // 注意：过滤掉 .claude/skills 目录中的 skills，这些是 claude code 模式的 skills
         if (this._client) {
             try {
-                const result = await this._client.app.skills();
+                const result = await this._activeClient!.app.skills();
                 const data = (result.data ?? []) as any[];
                 for (const skill of data) {
                     // 过滤掉 .claude/skills 目录中的 skills
@@ -2537,6 +3086,11 @@ ${skillContent}`;
                 label: "项目 .opencode/skills/",
                 priority: 3,
             },
+            ...(this._teamWorkspaceDir ? [{
+                path: path.join(this._teamWorkspaceDir, ".opencode", "skills"),
+                label: "Team .opencode/skills/",
+                priority: 4,
+            }] : []),
         ];
 
         // 2. 按优先级扫描本地目录（后扫描的覆盖先扫描的）
@@ -2590,28 +3144,8 @@ ${skillContent}`;
 
         console.log(`[OpenCodeService] 总共发现 ${allSkills.size} 个 skills`);
 
-        // Team 模式白名单过滤（manifest-driven）
-        // - 非 team 模式（manifest=null）：skillPatterns=["*"]，退化为现状
-        // - team 模式：skill 必须在 manifest.installed_skills ∪ userAllow.skills 内
-        // 注意：本过滤仅管 UI 展示；OpenCode server 端的 skill tool 触发由
-        // enterTeamMode 写入的 .opencode/opencode.json.permission.skill 兜底（改动 2）。
-        // 两层共存，不可二选一（见 R4-前置bug诊断.md L3）。
-        const manifest = await readCannbotManifest(cwd);
-        const userAllow = await readUserAllowlist();
-        const { skillPatterns } = computeAllowList(manifest, userAllow);
-
-        if (!manifest) {
-            return Array.from(allSkills.values()); // 非 team：退化为现状
-        }
-
-        const filtered = Array.from(allSkills.values()).filter((s) =>
-            matchAny(s.name, skillPatterns),
-        );
-        console.log(
-            `[OpenCodeService] team 白名单过滤后 ${filtered.length} 个 skills` +
-                `（patterns: ${JSON.stringify(skillPatterns)}）`,
-        );
-        return filtered;
+        // Team content isolated via SDK directory parameter (per-team client pattern)
+        return Array.from(allSkills.values());
     }
 
     /**
@@ -2945,7 +3479,7 @@ ${skillContent}`;
                 try {
                     // 尝试调用服务器 API 删除 skill
                     // 注意：SDK 可能没有直接的 deleteSkill 方法，这里尝试使用通用方法
-                    const result = await this._client.app.skills();
+                    const result = await this._activeClient!.app.skills();
                     const serverSkills = (result.data ?? []) as any[];
                     const serverSkill = serverSkills.find((s: any) => s.name === skillName);
 
@@ -2956,12 +3490,12 @@ ${skillContent}`;
                         console.log("[OpenCodeService] 服务器上存在 skill:", skillName, "尝试删除");
 
                         // 尝试使用可能的删除方法
-                        if (typeof (this._client.app as any).deleteSkill === "function") {
-                            await (this._client.app as any).deleteSkill({ name: skillName });
+                        if (typeof (this._activeClient!.app as any).deleteSkill === "function") {
+                            await (this._activeClient!.app as any).deleteSkill({ name: skillName });
                             serverDeleted = true;
                             console.log("[OpenCodeService] 已从服务器删除 skill:", skillName);
-                        } else if (typeof (this._client.app as any).removeSkill === "function") {
-                            await (this._client.app as any).removeSkill({ name: skillName });
+                        } else if (typeof (this._activeClient!.app as any).removeSkill === "function") {
+                            await (this._activeClient!.app as any).removeSkill({ name: skillName });
                             serverDeleted = true;
                             console.log("[OpenCodeService] 已从服务器删除 skill:", skillName);
                         } else {
@@ -3102,7 +3636,7 @@ ${skillContent}`;
         }
 
         try {
-            const result = await this._client.mcp.status();
+            const result = await this._activeClient!.mcp.status();
             return (result.data ?? {}) as Record<string, any>;
         } catch (error) {
             console.error("[OpenCodeService] 获取 MCP 状态失败:", error);
@@ -3121,7 +3655,7 @@ ${skillContent}`;
         }
 
         try {
-            const result = await this._client.tool.ids();
+            const result = await this._activeClient!.tool.ids();
             return (result.data ?? []) as string[];
         } catch (error) {
             console.error("[OpenCodeService] 获取工具 ID 失败:", error);
@@ -3182,7 +3716,7 @@ ${skillContent}`;
                           headers: config.headers,
                           enabled: config.enabled,
                       };
-            await this._client.mcp.add({ name, config: mcpConfig });
+            await this._activeClient!.mcp.add({ name, config: mcpConfig });
         } catch (error) {
             console.error("[OpenCodeService] 添加 MCP 服务器失败:", error);
             this.emit("error", error);
@@ -3200,7 +3734,7 @@ ${skillContent}`;
 
         try {
             console.log(`[OpenCodeService] 连接 MCP 服务器: ${name}`);
-            await this._client.mcp.connect({ name });
+            await this._activeClient!.mcp.connect({ name });
         } catch (error) {
             console.error("[OpenCodeService] 连接 MCP 服务器失败:", error);
             this.emit("error", error);
@@ -3218,7 +3752,7 @@ ${skillContent}`;
 
         try {
             console.log(`[OpenCodeService] 断开 MCP 服务器: ${name}`);
-            await this._client.mcp.disconnect({ name });
+            await this._activeClient!.mcp.disconnect({ name });
         } catch (error) {
             console.error("[OpenCodeService] 断开 MCP 服务器失败:", error);
             this.emit("error", error);
@@ -3238,17 +3772,15 @@ ${skillContent}`;
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
-            console.log(`[OpenCodeService] 压缩会话: ${sessionId}, directory: ${directory}, model:`, model);
-            await this._client.session.summarize({
-                sessionID: sessionId,
-                directory,
-                providerID: model?.providerID,
-                modelID: model?.modelID,
+            console.log(`[OpenCodeService] 压缩会话: ${sessionId}, model:`, model);
+            await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                await this._client!.session.summarize({
+                    sessionID: sessionId,
+                    directory,
+                    providerID: model?.providerID,
+                    modelID: model?.modelID,
+                });
             });
         } catch (error) {
             console.error("[OpenCodeService] 压缩会话失败:", error);
@@ -3265,13 +3797,11 @@ ${skillContent}`;
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
-            console.log(`[OpenCodeService] 撤销会话: ${sessionId} 到消息 ${messageId}, directory: ${directory}`);
-            await this._client.session.revert({ sessionID: sessionId, messageID: messageId, directory });
+            console.log(`[OpenCodeService] 撤销会话: ${sessionId} 到消息 ${messageId}`);
+            await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                await this._client!.session.revert({ sessionID: sessionId, messageID: messageId, directory });
+            });
         } catch (error) {
             console.error("[OpenCodeService] 撤销会话失败:", error);
             this.emit("error", error);
@@ -3287,13 +3817,11 @@ ${skillContent}`;
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 获取会话信息以获取 directory
-        const sessionInfo = this._activeSessions.get(sessionId);
-        const directory = sessionInfo?.directory || this._cwd || undefined;
-
         try {
-            console.log(`[OpenCodeService] 重做会话: ${sessionId}, directory: ${directory}`);
-            await this._client.session.unrevert({ sessionID: sessionId, directory });
+            console.log(`[OpenCodeService] 重做会话: ${sessionId}`);
+            await this._withDirectory({ mode: "session", sessionId }, async ({ directory }) => {
+                await this._client!.session.unrevert({ sessionID: sessionId, directory });
+            });
         } catch (error) {
             console.error("[OpenCodeService] 重做会话失败:", error);
             this.emit("error", error);
@@ -3317,21 +3845,23 @@ ${skillContent}`;
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 使用传入的 directory 或当前工作目录
-        const workDirectory = directory || this._cwd;
-
         try {
             console.log(
                 `[OpenCodeService] Fork 会话: ${sessionId}`,
                 messageId ? `从消息 ${messageId}` : "",
-                workDirectory ? `工作目录: ${workDirectory}` : "",
             );
 
-            const result = await this._client.session.fork({
-                sessionID: sessionId,
-                messageID: messageId,
-                directory: workDirectory || undefined,
-            });
+            // R4.5 M2：session-scoped；若调用方传了 `directory` 入参表示显式覆盖，
+            // 但 M2 起 binding 才是权威——忽略入参，走 session mode 的 binding dir。
+            const result = await this._withDirectory(
+                { mode: "session", sessionId },
+                ({ directory: sessionDir }) =>
+                    this._client!.session.fork({
+                        sessionID: sessionId,
+                        messageID: messageId,
+                        directory: sessionDir,
+                    }),
+            );
 
             // 打印完整的返回结果以便调试
             console.log(`[OpenCodeService] Fork 返回结果:`, JSON.stringify(result, null, 2));
@@ -3342,7 +3872,7 @@ ${skillContent}`;
             }
 
             const newSessionId = session.id;
-            const sessionDirectory = session.directory || workDirectory || "";
+            const sessionDirectory = session.directory || this._cwd || "";
 
             console.log(`[OpenCodeService] Fork 成功，新会话 ID: ${newSessionId}`);
 
@@ -3443,8 +3973,11 @@ ${skillContent}`;
                             break;
                         }
 
-                        this._handleSSEEvent(event);
+                        // Phase 6: 使用事件批处理替代 setImmediate
+                        this._enqueueSSEEvent(event);
                     }
+                    // SSE 流结束，刷新剩余事件
+                    this._flushEventBatch();
                 } catch (error) {
                     if ((error as any).name === "AbortError") {
                         console.log("[OpenCodeService] SSE 监听已停止");
@@ -3467,6 +4000,9 @@ ${skillContent}`;
      * 停止 SSE 监听
      */
     private _stopSSEListener(): void {
+        // 刷新剩余事件
+        this._flushEventBatch();
+
         // 清理 ready resolver，防止内存泄漏
         this._sseReadyResolver = null;
 
@@ -3523,9 +4059,9 @@ ${skillContent}`;
         }
 
         // session.idle 事件始终需要处理（表示会话完成）
-        // 其他事件在停止生成后忽略（Phase 2: per-session）
-        if (sessionId && this._getSessionFlag(sessionId, "generationStopped") && eventType !== "session.idle") {
-            console.log("[OpenCodeService] session 已停止，忽略事件:", eventType || "unknown");
+        // 其他事件在停止生成后忽略（Phase 2: per-session + 祖先链检查）
+        if (sessionId && this._isSessionOrAncestorStopped(sessionId) && eventType !== "session.idle") {
+            console.log("[OpenCodeService] session 或其祖先已停止，忽略事件:", eventType || "unknown", "sessionId:", sessionId);
             return;
         }
 
@@ -3544,10 +4080,8 @@ ${skillContent}`;
                 sessionId ? this._activeAssistantMessageIds.get(sessionId) : null,
             );
 
-            // 重置停止标志（Phase 2: per-session）
-            if (sessionId) {
-                this._setSessionFlag(sessionId, "generationStopped", false);
-            }
+            // generationStopped flag 不在此重置。只在新一轮 sendMessage / executeCommand
+            // 时重置，防止 team 模式下子会话 idle 连锁清除祖先 flag 导致 "复燃"。
 
             // Phase 2: 只清理该 session 的运行中工具超时计时器
             if (sessionId) {
@@ -3871,6 +4405,7 @@ ${skillContent}`;
                             title: info.title || "OpenCode Chat",
                             createdAt: info.time?.created || Date.now(),
                             updatedAt: info.time?.updated || Date.now(),
+                            parentID: info.parentID,
                         };
 
                         // 保存到活动会话
@@ -4096,7 +4631,24 @@ ${skillContent}`;
                         errorMessage?.toLowerCase().includes("aborted") ||
                         errorMessage?.toLowerCase().includes("timeout");
 
-                    if (isAbortError) {
+                    // NotFoundError 表示 session 已被 OpenCode server 清理
+                    // 通常是 stop/exit 的正常结果，不应显示错误弹窗
+                    const isNotFoundError =
+                        errorMessage?.includes("NotFoundError") ||
+                        (errorValue as any)?.data?.message?.includes("NotFoundError");
+
+                    if (isNotFoundError) {
+                        // Session 已不存在于 server（正常清理或 GC），按用户停止逻辑处理
+                        const isUserInitiated = sessionId ? this._getSessionFlag(sessionId, "generationStopped") : false;
+                        console.log("[OpenCodeService] NotFoundError（session 已被清理），用户主动:", isUserInitiated);
+                        this.emit("sessionIdle", {
+                            sessionId,
+                            reason: isUserInitiated ? "aborted" : "completed",
+                            message: "会话已关闭",
+                        });
+                        // 如果 stopSession 还没处理 _endActiveTeam，这里补一刀
+                        this._endActiveTeam(isUserInitiated ? "user-stopped" : "completed");
+                    } else if (isAbortError) {
                         // 检查是否是用户主动中止（Phase 2: per-session）
                         const isUserInitiated = sessionId ? this._getSessionFlag(sessionId, "generationStopped") : false;
                         console.log("[OpenCodeService] 中止错误，用户主动:", isUserInitiated, "标志状态:", sessionId ? this._getSessionFlag(sessionId, "generationStopped") : "N/A");
@@ -4187,6 +4739,67 @@ ${skillContent}`;
 
             default:
                 console.log(`[OpenCodeService] 未处理的事件类型: ${eventType}`);
+        }
+    }
+
+    /**
+     * Phase 6: 事件批处理 — 生成合并键（参考 Palot coalescingKey）
+     */
+    private _eventCoalescingKey(event: any): string | undefined {
+        const eventType = event.payload?.type;
+        const props = event.payload?.properties;
+        switch (eventType) {
+            case "message.part.updated":
+                return `part:${props?.messageID}:${props?.part?.id}`;
+            case "message.part.delta":
+                // delta 不合并：每次增量都是唯一内容，合并会丢失中间状态
+                return undefined;
+            case "session.status":
+            case "session.status_changed":
+                return `status:${props?.sessionID}`;
+            default:
+                return undefined;
+        }
+    }
+
+    /**
+     * Phase 6: 事件入队 + 合并 + 延迟刷新
+     */
+    private _enqueueSSEEvent(event: any): void {
+        // 对齐 palot：message.part.delta 立即处理，不走合批
+        // delta 每次增量都是唯一内容，合批会导致中间状态丢失
+        if (event.payload?.type === "message.part.delta") {
+            this._handleSSEEvent(event);
+            return;
+        }
+
+        const key = this._eventCoalescingKey(event);
+        if (key) {
+            // 可合并事件：覆盖旧值
+            this._eventCoalescedMap.set(key, event);
+        } else {
+            // 不可合并事件：直接入队
+            this._eventBatchQueue.push(event);
+        }
+
+        // 调度刷新（如果还没调度）
+        if (!this._eventFlushScheduled) {
+            this._eventFlushScheduled = true;
+            setTimeout(() => this._flushEventBatch(), this._eventFlushFrameMs);
+        }
+    }
+
+    /**
+     * Phase 6: 批量刷新事件队列
+     */
+    private _flushEventBatch(): void {
+        this._eventFlushScheduled = false;
+        const events = [...this._eventBatchQueue, ...this._eventCoalescedMap.values()];
+        this._eventBatchQueue = [];
+        this._eventCoalescedMap.clear();
+
+        for (const event of events) {
+            this._handleSSEEvent(event);
         }
     }
 
@@ -4298,6 +4911,27 @@ ${skillContent}`;
                 sessionInfo.status = newStatus;
                 sessionInfo.updatedAt = Date.now();
                 this.emit("sessionStatusChanged", sessionInfo);
+
+                // 处理 idle 状态：会话完成，清理资源并通知前端
+                if (statusType === "idle") {
+                    console.log("[OpenCodeService] 收到 session.status idle，会话完成");
+                    // generationStopped flag 不在此重置，与 session.idle 处理保持一致。
+
+                    // 清理该 session 运行中的工具超时计时器
+                    const prefix = `${sessionId}:`;
+                    for (const [key, toolInfo] of this._runningTools.entries()) {
+                        if (key.startsWith(prefix)) {
+                            clearTimeout(toolInfo.timeoutId);
+                            this._runningTools.delete(key);
+                        }
+                    }
+
+                    this.emit("sessionIdle", {
+                        sessionId,
+                        reason: "completed",
+                        message: undefined,
+                    });
+                }
 
                 // 处理错误/重试状态
                 if (statusType === "retry" || statusType === "error") {
@@ -4518,452 +5152,270 @@ ${skillContent}`;
 
     /**
      * 检查是否处于 Team 模式
-     * 通过检查当前 cwd 下是否存在 .opencode/cannbot-manifest.json 文件来判断
+     * 基于 _activeTeamDir 内存状态判断（enterTeam 时设值，exitTeam 时清 null）
      */
-    async isTeamMode(): Promise<boolean> {
-        if (!this._cwd) {
-            return false;
+    isTeamMode(): boolean {
+        return this._activeTeamDir !== null;
+    }
+
+    /**
+     * V2: Switch cwd for team mode. SDK directory parameter provides isolation,
+     * no symlink management or server disposal needed.
+     */
+    async switchDirectory(dir: string): Promise<void> {
+        this._cwd = dir;
+        console.log("[OpenCodeService] switchDirectory: cwd updated to", dir);
+    }
+
+    /**
+     * V2: 进入 Team 模式
+     * 1. 从 OBS 下载/缓存获取 team
+     * 2. 检查更新（不阻塞，后台提示）
+     * 3. 后台 clone asc-devkit（从 manifest 读取地址）
+     * 4. 将 team 从缓存复制到工作区目录
+     * 5. 更新内部状态，发射就绪事件
+     *
+     * @param teamName Team 名称（目录名）
+     * @param workDir 工作目录
+     */
+    /**
+     * Provision team 文件到工作区。
+     * 仅在首次使用或插件版本变更时执行（下载、复制、devkit clone）。
+     * 写入 .plugin-version 标记以跳过后续重复 provision。
+     */
+    private async provisionTeam(
+        teamName: string,
+        workDir: string,
+    ): Promise<{ cacheDir: string; workspaceTeamDir: string; ascDevkitReady: boolean }> {
+        const _t0 = Date.now();
+        console.log("[OpenCodeService] provisionTeam:", { teamName, workDir });
+
+        // 1. 从 OBS 下载/缓存获取 team
+        const cacheDir = await vscode.commands.executeCommand<string>("cannbot.package.ensure", teamName);
+        if (!cacheDir) throw new Error(`Team "${teamName}" 下载失败`);
+
+        // 2. 检查更新（不阻塞，后台提示）
+        this.checkAndNotifyUpdate(teamName);
+
+        // 3. clone asc-devkit（从 manifest 读取地址，同步等待完成）
+        const devkitManifest = await this.getTeamManifest(teamName);
+        let ascDevkitReady = false;
+        if (devkitManifest?.ascDevkitRepo) {
+            try {
+                await vscode.commands.executeCommand("cannbot.package.ensureAscDevkit", devkitManifest.ascDevkitRepo);
+                ascDevkitReady = true;
+            } catch (e: any) {
+                console.warn("[OpenCodeService] asc-devkit clone 失败（non-fatal）:", e?.message);
+            }
         }
 
-        const manifestPath = path.join(this._cwd, ".opencode", "cannbot-manifest.json");
+        // 4. 复制 team 从缓存到工作区目录
+        let srcDir = cacheDir;
+        const innerDir = path.join(cacheDir, teamName);
         try {
-            const fs = await import("fs/promises");
-            await fs.access(manifestPath);
-            return true;
+            const st = await fs.promises.stat(innerDir);
+            if (st.isDirectory()) srcDir = innerDir;
+        } catch { /* 内层不存在，用外层 */ }
+        const workspaceTeamDir = path.join(workDir, ".cannbot", "teams", teamName);
+        await fs.promises.rm(workspaceTeamDir, { recursive: true, force: true }).catch(() => {});
+        await fs.promises.cp(srcDir, workspaceTeamDir, { recursive: true });
+        console.log("[OpenCodeService] Team 已复制到工作区:", workspaceTeamDir);
+
+        // 4b. 创建 asc-devkit 符号链接
+        if (ascDevkitReady) {
+            const ascDevkitDir = path.join(os.homedir(), ".cannbot", "asc-devkit");
+            const symlinkPath = path.join(workspaceTeamDir, "asc-devkit");
+            try {
+                await fs.promises.symlink(ascDevkitDir, symlinkPath);
+                console.log("[OpenCodeService] asc-devkit 符号链接已创建:", symlinkPath, "→", ascDevkitDir);
+            } catch (e: any) {
+                console.warn("[OpenCodeService] asc-devkit 符号链接创建失败（non-fatal）:", e?.message);
+            }
+        }
+
+        // 4c. 写入 .plugin-version 标记（后续同插件版本跳过 provision）
+        const currentVersion = vscode.extensions.getExtension("CANN-PUB.cannbot-toolkit")?.packageJSON?.version || "0";
+        const versionMarker = path.join(workspaceTeamDir, ".plugin-version");
+        await fs.promises.mkdir(path.dirname(versionMarker), { recursive: true }).catch(() => {});
+        await fs.promises.writeFile(versionMarker, currentVersion, "utf-8");
+
+        console.log("[OpenCodeService] provisionTeam 完成:", { cacheDir, workspaceTeamDir, version: currentVersion, elapsed: Date.now() - _t0 });
+        return { cacheDir, workspaceTeamDir, ascDevkitReady };
+    }
+
+    /**
+     * 激活 team 会话上下文。
+     * 每次 startTeam 都执行（state 变量、team client、symlink、数据拉取 + 事件发射）。
+     * 仅 ~1 秒，不含下载/复制。
+     */
+    private async activateTeam(
+        teamName: string,
+        cacheDir: string,
+        workspaceTeamDir: string,
+    ): Promise<void> {
+        const _t0 = Date.now();
+        console.log("[OpenCodeService] activateTeam:", { teamName, workspaceTeamDir });
+
+        // 1. 保存状态并切换 cwd
+        this._activeTeamDir = cacheDir;
+        this._teamWorkspaceDir = workspaceTeamDir;
+        this._savedCwdBeforeTeam = this._cwd;
+        this._cwd = workspaceTeamDir;
+
+        // 2. 创建 team-scoped client
+        if (this._serverUrl) {
+            if (this._teamClient) {
+                try {
+                    await this._teamClient.instance.dispose();
+                } catch (e) {
+                    console.warn("[OpenCodeService] 旧 team client dispose 失败:", e);
+                }
+            }
+            this._teamClient = createOpencodeClient({
+                baseUrl: this._serverUrl,
+                directory: workspaceTeamDir,
+                fetch: createRetryFetch() as typeof fetch,
+            });
+            console.log("[OpenCodeService] Team client 已创建, directory:", workspaceTeamDir);
+        }
+
+        // 3. 发射 teamModeServerRestarted（前端用此设置 transition 守卫）
+        this.emit("teamModeServerRestarted", {});
+
+        // 4. 拉数据
+        let agentsData: any[] = [];
+        let providersData: { providers: any[]; defaults: Record<string, string> } | null = null;
+        let configData: any = null;
+        let vcsData: any = null;
+        let skillsData: any[] = [];
+        try {
+            [configData, agentsData, providersData, vcsData, skillsData] = await Promise.all([
+                this.getConfig(),
+                this.getAgents(),
+                this.getProviders(),
+                this.getVcsInfo().catch(() => null),
+                this.getSkills().catch(() => []),
+            ]);
+        } catch (err) {
+            console.warn("[OpenCodeService] 拉取数据失败（non-fatal）:", err instanceof Error ? err.message : err);
+        }
+        if (!providersData || providersData.providers.length === 0) {
+            providersData = await this.getProviders().catch(() => ({ providers: [], defaults: {} }));
+        }
+
+        // 5. 发射 teamModeReady（前端 toolbar 靠这个更新 agents/skills）
+        this.emit("teamModeReady", {
+            agents: agentsData,
+            config: configData,
+            vcs: vcsData,
+            skills: skillsData,
+            providers: providersData,
+        });
+
+        // 6. 发射 teamModeChanged
+        this.emit("teamModeChanged", { isTeamMode: true, teamName, teamDir: cacheDir });
+
+        console.log("[OpenCodeService] activateTeam 完成:", { teamName, elapsed: Date.now() - _t0 });
+    }
+
+    /**
+     * 判断 workspace team 目录是否已 provision 且版本匹配。
+     */
+    private async _isTeamProvisioned(workspaceTeamDir: string): Promise<boolean> {
+        try {
+            const currentVersion = vscode.extensions.getExtension("CANN-PUB.cannbot-toolkit")?.packageJSON?.version || "0";
+            const versionMarker = path.join(workspaceTeamDir, ".plugin-version");
+            const markerVersion = (await fs.promises.readFile(versionMarker, "utf-8")).trim();
+            return markerVersion === currentVersion;
         } catch {
             return false;
         }
     }
 
     /**
-     * 进入 Team 模式
-     * 1. 保存原始 cwd
-     * 2. 通过 VS Code 命令调用 SkillsManager 的 cloneSkillsRepo 确保 .cannbot-skills/ 存在
-     * 3. 执行 team 的 init.sh
-     * 4. 设置 cwd 为 team 目录
-     * 5. 重启 OpenCode 服务
-     * 6. 触发 teamModeChanged 事件
-     *
-     * @param teamName Team 名称（目录名）
-     * @param workDir 工作目录
+     * V2: 进入 Team 模式（完整：provision + activate）。
+     *     确保全部状态正确初始化。同插件版本下重复调用会跳过下载/复制（provision），
+     *     但始终执行 activate（state、team client、事件等）。
      */
-    async enterTeamMode(teamName: string, workDir: string): Promise<void> {
-        console.log("[OpenCodeService] 进入 Team 模式:", { teamName, workDir });
+    async enterTeamMode(
+        teamName: string,
+        workDir: string,
+        _options: { channel?: SessionChannel } = {},
+    ): Promise<void> {
+        const _t0 = Date.now();
+        console.log("[OpenCodeService] V2 进入 Team 模式:", { teamName, workDir });
 
         try {
-            // 1+2. 优先使用 SkillsManager 缓存（getAvailableTeams 时已预执行 clone + init.sh）
-            let skillsDir: string | undefined;
-            let teamDir: string | undefined;
-            let initShPreDone = false;
+            const workspaceTeamDir = path.join(workDir, ".cannbot", "teams", teamName);
+            const needsProvision = !(await this._isTeamProvisioned(workspaceTeamDir));
+            console.log("[OpenCodeService] enterTeamMode: needsProvision=", needsProvision, "workspaceTeamDir=", workspaceTeamDir);
 
-            try {
-                const cachedSkillsDir = await vscode.commands.executeCommand<string | undefined>("cannbot.getSkillsDirCached", workDir);
-                const cachedTeamDir = await vscode.commands.executeCommand<string | undefined>("cannbot.getTeamDirCached", workDir, teamName);
-                const preDone = await vscode.commands.executeCommand<boolean>("cannbot.isInitShDone", workDir, teamName);
-                if (cachedSkillsDir && cachedTeamDir) {
-                    skillsDir = cachedSkillsDir;
-                    teamDir = cachedTeamDir;
-                    initShPreDone = preDone;
-                    console.log("[OpenCodeService] 使用缓存: skillsDir =", skillsDir, "teamDir =", teamDir, "initShPreDone =", initShPreDone);
-                }
-            } catch { /* 缓存命令不存在，走原路径 */ }
-
-            // 缓存未命中，走原有 cloneSkillsRepo + getTeamDir 路径
-            if (!skillsDir || !teamDir) {
-                console.log("[OpenCodeService] 缓存未命中，执行 cloneSkillsRepo + getTeamDir");
-                const skillsRepoResult = await vscode.commands.executeCommand<{
-                    success: boolean;
-                    skillsDir?: string;
-                    error?: string;
-                }>("cannbot.cloneSkillsRepo", workDir);
-
-                if (!skillsRepoResult?.success) {
-                    throw new Error(skillsRepoResult?.error || "克隆 skills 仓库失败");
-                }
-                skillsDir = skillsRepoResult.skillsDir;
-
-                const teamDirResult = await vscode.commands.executeCommand<{
-                    success: boolean;
-                    teamDir?: string;
-                    error?: string;
-                }>("cannbot.getTeamDir", workDir, teamName);
-
-                if (!teamDirResult?.success || !teamDirResult.teamDir) {
-                    throw new Error(teamDirResult?.error || "获取 Team 目录失败");
-                }
-                teamDir = teamDirResult.teamDir;
-            }
-
-            // 3. 如果 init.sh 未预执行，则执行；否则验证 .opencode/ 存在
-            const teamOpenCodeDir = path.join(teamDir, ".opencode");
-            if (!initShPreDone || !await existsAsync(teamOpenCodeDir)) {
-                console.log("[OpenCodeService] init.sh 未预执行，执行中...");
-                try {
-                    const initShPath = path.join(teamDir, "init.sh");
-                    const { stdout, stderr } = await execFileAsync(
-                        "bash",
-                        [initShPath, "project", "opencode"],
-                        {
-                            cwd: teamDir,
-                            timeout: 60000,
-                        }
-                    );
-                    if (stdout) console.log("[OpenCodeService] init.sh stdout:", stdout);
-                    if (stderr) console.log("[OpenCodeService] init.sh stderr:", stderr);
-                } catch (initError: any) {
-                    const errorMsg = initError?.message || String(initError);
-                    console.error("[OpenCodeService] init.sh 执行失败:", errorMsg);
-                    throw new Error(`执行 init.sh 失败: ${errorMsg}`);
-                }
+            if (needsProvision) {
+                const { cacheDir, workspaceTeamDir: wsDir } = await this.provisionTeam(teamName, workDir);
+                await this.activateTeam(teamName, cacheDir, wsDir);
             } else {
-                console.log("[OpenCodeService] init.sh 已预执行，跳过");
+                console.log("[OpenCodeService] Team 已 provisioned，跳过下载/复制");
+                // 重新从 cache 读 cacheDir（_activeTeamDir 可能已清）
+                const cacheDir = this._activeTeamDir ?? await vscode.commands.executeCommand<string>("cannbot.package.ensure", teamName);
+                await this.activateTeam(teamName, cacheDir, workspaceTeamDir);
             }
 
-            // 4. 将 workspace .opencode/ 指向 team 的内容
-            // 优先读 .claude-plugin/plugin.json 的 agents[]/skills[] 做逐个软链（解耦 init.sh 约定）
-            // 若 plugin.json 不存在则退化到 teamDir/.opencode/ 布局（init.sh 旧约定）
-            console.log("[OpenCodeService] 步骤4: 配置 workspace .opencode/ 指向 team 内容");
-            const workspaceOpenCodeDir = path.join(workDir, ".opencode");
-            await mkdirAsync(workspaceOpenCodeDir, { recursive: true });
-
-            // --- 解析 plugin.json ---
-            // 优先级：1) cloned teamDir/.claude-plugin/plugin.json
-            //         2) bundled plan/skills/{teamRelPath}/.claude-plugin/plugin.json（插件自持元数据）
-            //         3) 退化到 init.sh 旧布局
-            const clonedSkillsRoot = skillsDir!;
-            const teamRelPath = path.relative(clonedSkillsRoot, teamDir);
-            // __dirname = extensions/vscode/out/  →  plan/skills/ 在上一级
-            const bundledPlanSkillsDir = path.join(__dirname, "..", "plan", "skills");
-
-            let resolvedPluginJsonPath: string | null = null;
-            let pluginPathBase: string = "";
-
-            const clonedPluginJsonPath = path.join(teamDir, ".claude-plugin", "plugin.json");
-            if (await existsAsync(clonedPluginJsonPath)) {
-                resolvedPluginJsonPath = clonedPluginJsonPath;
-                pluginPathBase = teamDir; // 相对于 teamDir 解析（plugin.json 里 ./agents/ 等路径相对于 team 目录）
-                console.log("[OpenCodeService] 使用 cloned plugin.json:", clonedPluginJsonPath);
-            } else {
-                const bundledPluginJsonPath = path.join(bundledPlanSkillsDir, teamRelPath, ".claude-plugin", "plugin.json");
-                if (await existsAsync(bundledPluginJsonPath)) {
-                    resolvedPluginJsonPath = bundledPluginJsonPath;
-                    pluginPathBase = clonedSkillsRoot; // 相对于 cloned root 解析
-                    console.log("[OpenCodeService] 使用 bundled plugin.json:", bundledPluginJsonPath);
-                }
-            }
-
-            let agentSrcPaths: string[] = [];
-            let skillSrcPaths: string[] = [];
-            if (resolvedPluginJsonPath) {
-                try {
-                    const manifest = JSON.parse(await fs.promises.readFile(resolvedPluginJsonPath, "utf-8"));
-                    // 字段名容错: agents / agent_files / agentList
-                    const agentsRaw: string[] = manifest.agents ?? manifest.agent_files ?? manifest.agentList ?? [];
-                    // 字段名容错: skills / skill_paths / skillList
-                    const skillsRaw: string[] = manifest.skills ?? manifest.skill_paths ?? manifest.skillList ?? [];
-                    agentSrcPaths = agentsRaw.map((p: string) => path.resolve(pluginPathBase, p));
-                    skillSrcPaths = skillsRaw.map((p: string) => path.resolve(pluginPathBase, p));
-                    console.log(`[OpenCodeService] plugin.json: ${agentSrcPaths.length} agents, ${skillSrcPaths.length} skills`);
-                } catch (e) {
-                    console.warn("[OpenCodeService] plugin.json 解析失败，退化到 init.sh 布局:", e);
-                }
-            }
-
-            // 4a. skills
-            // 不走 _prepareSymlinkTarget 的 "backup if not symlink" 语义：
-            // <workDir>/.opencode/skills/ 在 plugin.json 驱动下是我们新建的实体目录（内部
-            // 仅含 symlink 子项），在 init.sh 布局下是整目录 symlink。两种都由我们独占管理，
-            // 不属于用户数据，没有备份必要。旧实现会把"plugin.json 实体目录"误当用户数据
-            // 备份成 skills.pre-team-backup；下次 exitTeamMode 做 rename(backup → skills)
-            // 时 skills 非空即踩 ENOTEMPTY（pre-R4 historical bug）。
-            // 直接 rm -rf 目标和残留 backup，简单且幂等。
-            const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
-            const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
-            await fs.promises.rm(workspaceSkillsPath, { recursive: true, force: true });
-            await fs.promises.rm(skillsBackupPath, { recursive: true, force: true });
-            if (skillSrcPaths.length > 0) {
-                // plugin.json 驱动：逐个 skill 目录软链，互相独立
-                await mkdirAsync(workspaceSkillsPath, { recursive: true });
-                for (const skillSrc of skillSrcPaths) {
-                    const dst = path.join(workspaceSkillsPath, path.basename(skillSrc));
-                    await symlinkAsync(skillSrc, dst).catch((e: any) => { if (e.code !== "EEXIST") throw e; });
-                }
-                console.log(`[OpenCodeService] skills: linked ${skillSrcPaths.length} via plugin.json`);
-            } else {
-                // fallback: init.sh 布局 — 整个 skills 目录软链
-                const teamSkillsPath = path.join(teamOpenCodeDir, "skills");
-                if (await existsAsync(teamSkillsPath)) {
-                    await symlinkAsync(teamSkillsPath, workspaceSkillsPath);
-                    console.log("[OpenCodeService] skills symlink (init.sh layout):", workspaceSkillsPath, "→", teamSkillsPath);
-                }
-            }
-
-            // 4b. agents：先清空所有旧软链，再链接本 team 的 agents
-            // TODO(R4-followup): non-symlink entries in agents/ are silently preserved,
-            // not a crasher but leaks（与 skills 的 ENOTEMPTY 同类语义问题，但 agents 这里
-            // 不做 rename、没有 crasher；若用户手动在 .opencode/agents/ 放非 symlink 文件
-            // 会残留。单独跟进，不在本 fix scope 内）。
-            const workspaceAgentsPath = path.join(workspaceOpenCodeDir, "agents");
-            try {
-                const s = await lstatAsync(workspaceAgentsPath);
-                if (s.isSymbolicLink()) await unlinkAsync(workspaceAgentsPath);
-            } catch { /* 不存在，正常 */ }
-            await mkdirAsync(workspaceAgentsPath, { recursive: true });
-            try {
-                for (const entry of await readdirAsync(workspaceAgentsPath)) {
-                    const p = path.join(workspaceAgentsPath, entry);
-                    if ((await lstatAsync(p)).isSymbolicLink()) await unlinkAsync(p);
-                }
-            } catch { /* 忽略 */ }
-            if (agentSrcPaths.length > 0) {
-                // plugin.json 驱动：逐个 agent 文件软链
-                for (const agentSrc of agentSrcPaths) {
-                    const dst = path.join(workspaceAgentsPath, path.basename(agentSrc));
-                    await symlinkAsync(agentSrc, dst).catch((e: any) => { if (e.code !== "EEXIST") throw e; });
-                }
-                console.log(`[OpenCodeService] agents: linked ${agentSrcPaths.length} via plugin.json`);
-            } else {
-                // fallback: init.sh 布局 — 从 teamDir/.opencode/agents/ 读文件列表
-                const teamAgentsPath = path.join(teamOpenCodeDir, "agents");
-                if (await existsAsync(teamAgentsPath)) {
-                    for (const agentFile of await readdirAsync(teamAgentsPath)) {
-                        const src = path.join(teamAgentsPath, agentFile);
-                        const dst = path.join(workspaceAgentsPath, agentFile);
-                        await symlinkAsync(src, dst).catch((e: any) => { if (e.code !== "EEXIST") throw e; });
-                    }
-                    console.log("[OpenCodeService] agents: linked via init.sh layout");
-                }
-            }
-
-            // 4c. AGENTS.md：symlink 到 <workDir>/AGENTS.md（OpenCode 原生扫描路径）
-            // OpenCode server 启动时仅扫描 <workDir>/AGENTS.md 和 ~/.config/opencode/AGENTS.md，
-            // 之前放在 <workDir>/.opencode/AGENTS.md 的 symlink 不会被扫到，导致靠 system prompt
-            // 硬指令让 LLM 主动 Read 的 workaround（见 opencode-prompts.ts 旧实现）。
-            const workspaceAgentsMdPath = path.join(workDir, "AGENTS.md");
-            const agentsMdBackupPath = workspaceAgentsMdPath + ".pre-team-backup";
-            await this._prepareSymlinkTarget(workspaceAgentsMdPath, agentsMdBackupPath);
-            const agentsMdCandidates = [
-                path.join(teamOpenCodeDir, "AGENTS.md"),         // init.sh 约定（当前主路径）
-                path.join(teamDir, "AGENTS.md"),                 // 直接在 team 目录
-                path.join(teamDir, ".claude-plugin", "AGENTS.md"), // 未来可能的约定
-            ];
-            for (const candidate of agentsMdCandidates) {
-                if (await existsAsync(candidate)) {
-                    await symlinkAsync(candidate, workspaceAgentsMdPath);
-                    console.log("[OpenCodeService] AGENTS.md symlink:", workspaceAgentsMdPath, "→", candidate);
-                    break;
-                }
-            }
-
-            // 4d. 将 .cannbot-skills/ 加入 ignore，防止 AI 看到其他 team
-            await this._addToIgnoreFile(path.join(workDir, ".gitignore"), ".cannbot-skills/");
-            await this._addToIgnoreFile(path.join(workspaceOpenCodeDir, "ignore"), ".cannbot-skills/");
-            // AGENTS.md 现位于 <workDir>/ 根目录（由 OpenCode 原生扫描注入 system prompt），
-            // 加入 OpenCode 内部 ignore 可避免 AI 在会话里把它当普通文件 Read/Edit 污染 symlink。
-            // 故意不加到 .gitignore：是否把 AGENTS.md 纳入版本控制由用户项目约定决定。
-            await this._addToIgnoreFile(path.join(workspaceOpenCodeDir, "ignore"), "AGENTS.md");
-
-            // 4f. 写 permission.skill/task 白名单 + 把 manifest 复制到 workspace
-            // 作用：即使 4a/4b 的 symlink 漏掉什么，OpenCode 对未授权 skill/subagent 的调用也会 deny。
-            // 顺手把 <teamDir>/.opencode/cannbot-manifest.json 复制到 <workDir>/.opencode/，
-            // 让 isTeamMode() 能读到 manifest 真正生效（原实现 init.sh 只写到 teamDir，
-            // 而 isTeamMode() 读 workDir，两路径不对齐导致判断恒为 false）。
-            await this._writeTeamPermissions(workDir, teamDir).catch((e: any) =>
-                console.warn("[OpenCodeService] 写入 team permission 白名单失败（non-fatal）:", e?.message ?? e)
-            );
-
-            // 4e. 异步执行 session-start hook（克隆参考仓库等，不阻塞 team 进入）
-            // TODO(R4): hook 脚本内部第 2 段输出的 `additional_context` JSON 仅被 Claude Code
-            // 的 hook 系统消费；OpenCode 模式下这段 stdout 无处被读，只有第 1 段（ensure
-            // asc-devkit 克隆+清洗）作为纯副作用仍然有用。待 R4 channel 切换评估时决定：
-            // 拆分为 "opencode-session-start" / "claude-session-start" 两个脚本，或改为 hook 内
-            // 自行判断协议后写入 AGENTS.md 扩展段。
-            const runHookScript = path.join(teamDir, ".claude-plugin", "hooks", "run-hook.cmd");
-            if (await existsAsync(runHookScript)) {
-                this._runSessionStartHook(runHookScript, teamDir).catch((e: any) =>
-                    console.warn("[OpenCodeService] session-start hook failed (non-fatal):", e?.message ?? e)
-                );
-            }
-
-            // 5. 保存 team 信息用于退出时清理
-            this._activeTeamDir = teamDir;
-
-            // 5. 先发射 teamModeServerRestarted 事件（通知前端清空 stale 数据、重置请求标志）
-            // 必须在 restartServer() 之前发射，因为 restartServer() 会触发 connectionStatusChanged('connected')
-            // 如果先重启再清空，前端会在重启后立即发请求（拿到旧数据），然后才清空标志
-            console.log("[OpenCodeService] 步骤5: 发射 teamModeServerRestarted 事件");
-            this.emit("teamModeServerRestarted", {});
-
-            // 6. 重启 OpenCode 服务（cwd 不变，仍为用户工作区）
-            console.log("[OpenCodeService] 步骤6: 重启 OpenCode 服务，cwd =", this._cwd);
-            await this.restartServer();
-            console.log("[OpenCodeService] 步骤6: 服务器重启完成");
-
-            // 6b+7. 验证服务器 API 就绪 + 一次性获取所有数据（并行）
-            // 合并原步骤 6b 和 7，避免重复请求 getConfig/getAgents
-            console.log("[OpenCodeService] 步骤6b+7: 验证 API 就绪并获取所有数据...");
-            let agentsData: any[] = [];
-            let providersData: { providers: any[]; defaults: Record<string, string> } | null = null;
-            let configData: any = null;
-            let vcsData: any = null;
-            let skillsData: any[] = [];
-            for (let apiAttempt = 0; apiAttempt < 10; apiAttempt++) {
-                try {
-                    // 并行获取所有数据
-                    [configData, agentsData, providersData, vcsData, skillsData] = await Promise.all([
-                        this.getConfig(),
-                        this.getAgents(),
-                        this.getProviders(),
-                        this.getVcsInfo().catch(() => null),
-                        this.getSkills().catch(() => []),
-                    ]);
-                    if (providersData.providers.length > 0) {
-                        console.log(`[OpenCodeService] API 就绪确认成功 (尝试 ${apiAttempt + 1}/10), agents: ${agentsData.length}, providers: ${providersData.providers.length}`);
-                        break;
-                    }
-                    console.log(`[OpenCodeService] providers 为空，继续等待... (${apiAttempt + 1}/10)`);
-                } catch {
-                    console.log(`[OpenCodeService] API 未就绪，等待... (${apiAttempt + 1}/10)`);
-                }
-                await new Promise(r => setTimeout(r, 500));
-            }
-
-            // 如果 providers 验证轮后仍为空，最后再试一次退回全局配置
-            if (!providersData || providersData.providers.length === 0) {
-                console.log("[OpenCodeService] providers 仍为空，尝试退回全局配置...");
-                providersData = await this.getProviders().catch(() => ({ providers: [], defaults: {} }));
-            }
-
-            // 7. 发射 teamModeReady 事件（带已确认的就绪数据，含 providers）
-            console.log(`[OpenCodeService] 步骤7: 发射 teamModeReady 事件 (providers: ${providersData?.providers?.length ?? 0})`);
-            this.emit("teamModeReady", {
-                agents: agentsData,
-                config: configData,
-                vcs: vcsData,
-                skills: skillsData,
-                providers: providersData,
-            });
-
-            // 8. 触发 teamModeChanged 事件
-            console.log("[OpenCodeService] 步骤8: 触发 teamModeChanged");
-            this.emit("teamModeChanged", {
-                isTeamMode: true,
-                teamName,
-                teamDir,
-            });
-
-            console.log("[OpenCodeService] Team 模式进入成功:", teamName);
+            console.log("[OpenCodeService] Team 模式进入成功:", teamName, "total:", Date.now() - _t0, "ms");
         } catch (error) {
             console.error("[OpenCodeService] 进入 Team 模式失败:", error);
-            // 尝试重启服务器以恢复一致性
-            try {
-                await this.restartServer();
-            } catch (restartError) {
-                console.error("[OpenCodeService] 恢复服务器状态失败:", restartError);
-            }
             throw error;
         }
     }
 
     /**
-     * 退出 Team 模式
-     * 1. 恢复原始 cwd
-     * 2. 清除原始 cwd 保存
-     * 3. 重启 OpenCode 服务
-     * 4. 触发 teamModeChanged 事件
-     * 5. 不删除 .cannbot-skills/
+     * V2: 退出 Team 模式
+     * 恢复 cwd，清除活跃状态，释放 team client，发射事件。
      */
     async exitTeamMode(): Promise<void> {
-        console.log("[OpenCodeService] 退出 Team 模式");
 
         if (!this._activeTeamDir) {
-            const errorMsg = "没有活跃的 Team 模式，可能已经退出";
-            console.warn("[OpenCodeService]", errorMsg);
-            throw new Error(errorMsg);
+            return;
         }
 
         try {
-            const workDir = this._cwd;
-            if (!workDir) {
-                throw new Error("工作目录未设置");
+            // 恢复 cwd 到进入 team 前的值
+            if (this._savedCwdBeforeTeam) {
+                this._cwd = this._savedCwdBeforeTeam;
             }
-
-            const workspaceOpenCodeDir = path.join(workDir, ".opencode");
-
-            // 1. 移除 skills 目录（无论是 symlink 还是实体目录），恢复备份
-            // plugin.json 驱动下 <workDir>/.opencode/skills/ 是我们新建的实体目录（内部
-            // 是逐个 skill 的 symlink），不是用户数据；init.sh 布局下它是整目录 symlink。
-            // 两种形态都需要清掉才能让后面的 rename(backup → skills) 不踩 ENOTEMPTY。
-            // 旧实现 `if (isSymbolicLink) unlink` 仅处理了第二种形态，plugin.json 形态下
-            // 实体目录被留在原地，rename backup 到非空目录即崩（pre-R4 historical bug）。
-            const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
-            await fs.promises.rm(workspaceSkillsPath, { recursive: true, force: true });
-            const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
-            if (await existsAsync(skillsBackupPath)) {
-                await renameAsync(skillsBackupPath, workspaceSkillsPath);
-            }
-
-            // 2. 清除 agents 目录里所有 symlink（enterTeamMode 放进去的都是 symlink）
-            const workspaceAgentsPath = path.join(workspaceOpenCodeDir, "agents");
-            try {
-                for (const entry of await readdirAsync(workspaceAgentsPath)) {
-                    const p = path.join(workspaceAgentsPath, entry);
-                    const s = await lstatAsync(p);
-                    if (s.isSymbolicLink()) await unlinkAsync(p);
-                }
-            } catch { /* 不存在，忽略 */ }
-
-            // 3. 移除 AGENTS.md 符号链接，恢复备份
-            // 位置：<workDir>/AGENTS.md（OpenCode 原生扫描路径，与 enterTeamMode 4c 对称）
-            const workspaceAgentsMdPath = path.join(workDir, "AGENTS.md");
-            try {
-                const stat = await lstatAsync(workspaceAgentsMdPath);
-                if (stat.isSymbolicLink()) await unlinkAsync(workspaceAgentsMdPath);
-            } catch { /* 不存在，忽略 */ }
-            const agentsMdBackupPath = workspaceAgentsMdPath + ".pre-team-backup";
-            if (await existsAsync(agentsMdBackupPath)) {
-                await renameAsync(agentsMdBackupPath, workspaceAgentsMdPath);
-            }
-
-            // 3b. 清除 permission 白名单 + 删除 workspace 的 manifest 副本
-            //    与 enterTeamMode 步骤 4f 对称：保守清理——只清 permission.skill/task 两字段，
-            //    其他 permission.* 与顶层字段保持原样，避免误伤用户自定义的 permission.edit/bash。
-            await this._clearTeamPermissions(workDir).catch((e: any) =>
-                console.warn("[OpenCodeService] 清理 team permission 白名单失败（non-fatal）:", e?.message ?? e)
-            );
-
-            // 4. 清除 team 状态
             this._activeTeamDir = null;
+            this._teamWorkspaceDir = null;
+            this._savedCwdBeforeTeam = null;
 
-            // 4. 先发射 teamModeServerRestarted 事件（通知前端清空 stale 数据）
-            // 必须在 restartServer() 之前，防止前端在重启后立即发请求
-            console.log("[OpenCodeService] 步骤4: 发射 teamModeServerRestarted 事件");
+            // 释放 team client（参考 Palot disposeInstance）
+            if (this._teamClient) {
+                try {
+                    await this._teamClient.instance.dispose();
+                } catch (e) {
+                }
+                this._teamClient = null;
+            }
+
+            // 发射 teamModeServerRestarted 事件（兼容前端契约）
             this.emit("teamModeServerRestarted", {});
 
-            // 5. 重启 OpenCode 服务
-            console.log("[OpenCodeService] 重启 OpenCode 服务...");
-            await this.restartServer();
-
-            // 6. 验证服务器 API 就绪，获取最新数据
-            console.log("[OpenCodeService] 步骤6: 验证服务器 API 就绪...");
+            // 拉数据（非 team 态的 config/agents/providers）
             let agentsData: any[] = [];
-            for (let apiAttempt = 0; apiAttempt < 10; apiAttempt++) {
-                try {
-                    await this.getConfig();
-                    agentsData = await this.getAgents();
-                    console.log(`[OpenCodeService] 退出 Team 模式 API 就绪确认成功 (尝试 ${apiAttempt + 1}/10), agents: ${agentsData.length}`);
-                    break;
-                } catch {
-                    console.log(`[OpenCodeService] API 未就绪，等待... (${apiAttempt + 1}/10)`);
-                    await new Promise(r => setTimeout(r, 500));
-                }
+            let configData: any = null;
+            let vcsData: any = null;
+            let skillsData: any[] = [];
+            try {
+                [configData, agentsData, vcsData, skillsData] = await Promise.all([
+                    this.getConfig(),
+                    this.getAgents(),
+                    this.getVcsInfo().catch(() => null),
+                    this.getSkills().catch(() => []),
+                ]);
+            } catch (err) {
+                console.warn(
+                    err instanceof Error ? err.message : err,
+                );
             }
 
-            // 7. 发射 teamModeReady 事件（带已确认的就绪数据）
-            const configData = await this.getConfig().catch(() => null);
-            const vcsData = await this.getVcsInfo().catch(() => null);
-            const skillsData = await this.getSkills().catch(() => []);
-            console.log("[OpenCodeService] 步骤7: 发射 teamModeReady 事件");
             this.emit("teamModeReady", {
                 agents: agentsData,
                 config: configData,
@@ -4971,17 +5423,12 @@ ${skillContent}`;
                 skills: skillsData,
             });
 
-            // 8. 触发 teamModeChanged 事件
-            this.emit("teamModeChanged", {
-                isTeamMode: false,
-            });
+            this.emit("teamModeChanged", { isTeamMode: false });
 
-            // 9. Phase 5: 结束 team 生命周期（清上下文 + 推 teamEnded）
+            // 结束 team 生命周期（清上下文 + 推 teamEnded）
             this._endActiveTeam("exited");
 
-            console.log("[OpenCodeService] Team 模式退出成功");
         } catch (error) {
-            console.error("[OpenCodeService] 退出 Team 模式失败:", error);
             throw error;
         }
     }
@@ -5025,6 +5472,7 @@ ${skillContent}`;
         directory: string;
         description?: string;
     }): Promise<{ sessionId: string; teamDir: string | null }> {
+        const _startTeamStart = Date.now();
         const { teamName, directory, description } = params;
         if (!teamName || typeof teamName !== "string") {
             throw new Error("teamName 不能为空");
@@ -5035,53 +5483,51 @@ ${skillContent}`;
 
         console.log("[OpenCodeService] startTeam:", { teamName, directory });
 
-        // 0. 语义明确："startTeam = 新对话"。清空扩展侧缓存的 session id，
-        // 确保步骤 3 一定走 createSession 分支。不这么做的话：同 team 重入 /
-        // team A → B 切换都会复用上一次的 session（前端 setCurrentSessionId(null)
-        // 只动 webview store，扩展侧的 this._currentSessionId 没动，步骤 3
-        // 的 `if (!sessionId)` 判断恒为 false，createSession 永远跑不到）。
-        // 用户想继续上次对话的路径由 ContinueLastCard 兜底，不走 startTeam。
-        this._currentSessionId = null;
-
-        // 1. 切换 cwd 到用户选择的目录
+        // 1. 切换 cwd 到用户选择的目录（经 _touchDirectoryForSession 唯一入口）
+        const step1Start = Date.now();
         if (this._cwd !== directory) {
-            this.setCwd(directory);
+            this._touchDirectoryForSession(null, directory);
         }
 
-        // 2. 进入 Team 模式（幂等：enterTeamMode 内部会清理残留符号链接）
-        // 只有当前不是同一 team 时才重新进入，避免无谓重启
-        const alreadyInTeam = await this.isTeamMode();
-        const currentTeamName = this._activeTeamDir ? path.basename(this._activeTeamDir) : null;
-        if (!alreadyInTeam || currentTeamName !== teamName) {
-            await this.enterTeamMode(teamName, directory);
-        } else {
-            console.log("[OpenCodeService] 已处于目标 Team 模式，跳过 enterTeamMode:", teamName);
-        }
+        // 2. 进入 Team 模式
+        //    总是调用 enterTeamMode 确保 _teamWorkspaceDir、_activeTeamDir、
+        //    team client、agents/skills 符号链接等全部正确初始化。
+        //    跳过会导致 binding teamDir 为空、agent cwd 回退到父工作区，AGENTS.md 不生效。
+        const step2Start = Date.now();
+        await this.enterTeamMode(teamName, directory);
 
-        // 3. 确保有可用 session（步骤 0 已清空 _currentSessionId，此处必然创建新 session）
-        // 显式类型：否则 TS 基于步骤 0 的 `= null` 把字段收窄为 literal null，
-        // 下游 sessionId 赋 string 和 return 都会类型不兼容。
-        let sessionId: string | null = this._currentSessionId;
-        if (!sessionId) {
-            console.log("[OpenCodeService] 无活跃 session，创建新 session");
-            sessionId = await this.createSession(directory);
-            this.setSessionId(sessionId);
+        // 3. startTeam 总是新建 session（语义："启动 Team = 新对话"）。
+        //    session 的 directory 用 team 工作区目录（不是用户选的 workspace 根），
+        //    让 OpenCode agent 的 cwd 指向 team 目录，才能读到 AGENTS.md 和 .opencode/。
+        const step3Start = Date.now();
+        const sessionDir = this._teamWorkspaceDir || directory;
+        console.log("[OpenCodeService] startTeam 创建新 session, sessionDir:", sessionDir);
+        const sessionId: string = await this.createSession(sessionDir);
+        this.setSessionId(sessionId);
+        console.log("[OpenCodeService] startTeam session 已创建:", { sessionId: sessionId.slice(0, 20), sessionDir });
+
+        // 3.5 用 description 作为会话标题（AI 摘要的前置替代）
+        if (description && description.trim()) {
+            const desc = description.trim();
+            const title = desc.length > 15 ? desc.slice(0, 15) + "…" : desc;
+            this.renameSession(sessionId, title).catch((err) => {
+                console.warn("[OpenCodeService] startTeam 自动标题失败（non-fatal）:", err);
+            });
         }
 
         // 4. 组装启动 prompt
         // enterTeamMode 已将该 team 的 agents/skills 软链接到 .opencode/ 下，
         // 无需发 /team-start 指令（OpenCode 不识别），直接发用户需求即可
-        const lines: string[] = [];
-        if (description && description.trim()) {
-            lines.push(description.trim());
-        } else {
-            lines.push(`请开始 ${teamName} 的工作流程`);
-        }
-        const prompt = lines.join("\n");
+        // 组装启动 prompt：有 description 用描述，无则发简短引导让 agent 自我介绍
+        const prompt = (description && description.trim())
+            ? description.trim()
+            : `你好！请简单介绍一下你自己，以及你能帮我做些什么？`;
 
         // 5. 发送到 agent（复用 sendMessage）
+        console.log("[OpenCodeService] startTeam 发送 prompt:", { sessionId: sessionId.slice(0, 20), prompt: prompt.slice(0, 80) });
         try {
             await this.sendMessage(sessionId, prompt);
+            console.log("[OpenCodeService] startTeam sendMessage 成功");
         } catch (err) {
             console.error("[OpenCodeService] startTeam sendMessage 失败:", err);
             throw err;
@@ -5095,6 +5541,7 @@ ${skillContent}`;
             sessionId,
             startedAt: Date.now(),
         });
+
 
         // 7. 初始化 team 进度上下文（调用方可随后通过 reportTeamProgress 更新 totalSteps / label）
         this._activeTeamContext = {
@@ -5255,31 +5702,11 @@ ${skillContent}`;
 
     /**
      * 清理资源（扩展卸载时调用）
+     *
+     * R4.5 M1：原 `_prepareSymlinkTarget` 已删除——
+     *   per-team sibling 目录布局下不再需要"备份用户数据"的语义；
+     *   `<workDir>/.opencode` 与 `<workDir>/AGENTS.md` 的 symlink 由 atomicRelink 管理。
      */
-    /**
-     * 准备符号链接目标：删除已有的符号链接，或备份已有的目录/文件
-     * 同时清理上次残留的备份文件
-     */
-    private async _prepareSymlinkTarget(targetPath: string, backupPath: string): Promise<void> {
-        // 先清理上次残留的备份
-        try {
-            await fs.promises.rm(backupPath, { recursive: true, force: true });
-        } catch {
-            // 忽略
-        }
-
-        try {
-            const stat = await lstatAsync(targetPath);
-            if (stat.isSymbolicLink()) {
-                await unlinkAsync(targetPath);
-            } else {
-                await renameAsync(targetPath, backupPath);
-                console.log("[OpenCodeService] 已备份:", targetPath, "→", backupPath);
-            }
-        } catch {
-            // 目标不存在，直接创建符号链接
-        }
-    }
 
     /**
      * 将条目添加到 ignore 文件（如 .gitignore 或 .opencode/ignore）
@@ -5299,171 +5726,7 @@ ${skillContent}`;
         console.log("[OpenCodeService] session-start hook 完成");
     }
 
-    /**
-     * 生成 team 专属的 permission 白名单写入 <workDir>/.opencode/opencode.json。
-     *
-     * 背景：OpenCode 原生只靠文件系统扫描决定哪些 skill/subagent 可用；我们的 init.sh
-     * symlink 方案若漏了什么（如全局 ~/.agents/skills/、.claude/skills/ 项目级路径），
-     * 未授权的 skill/subagent 就会泄漏到当前 team。permission.skill / permission.task
-     * 在 OpenCode 启动时生效、"最后匹配胜出"，用作软白名单兜底。
-     *
-     * 同时：把 <teamDir>/.opencode/cannbot-manifest.json 复制一份到 <workDir>/.opencode/。
-     * init.sh 只在 teamDir 写 manifest，而 isTeamMode() 读 workDir 的 manifest，两路径
-     * 不对齐会让 team 模式判断恒为 false。复制是为让后续 isTeamMode / 其他消费者能读到。
-     *
-     * 合并策略（保守）：
-     * - 读取已有的 opencode.json，仅覆盖 permission.skill 和 permission.task 两个字段；
-     *   permission.edit / permission.bash / permission.read / 顶层其他字段保持原样。
-     * - 若 opencode.json 不存在，新建一个只含 $schema + permission 的最小文件。
-     *
-     * 白名单来源（统一事实源，与 getSkills / getAgents 的 UI 过滤同源）：
-     * - teamAllowlist.computeAllowList(manifest, userAllow) 返回 skillPatterns / taskPatterns
-     * - manifest.installed_skills / installed_agents + ~/.config/cannbot/user-allowlist.json 并集
-     * - 未命中白名单的全部 deny
-     *
-     * agent id 规则：taskPatterns 来自 manifest.installed_agents，可能含 .md 后缀（文件名形式）
-     *   或已去后缀（id 形式）；本函数写 permission.task 前统一剥离 .md。user-allowlist 里
-     *   由用户自行填写，用户应直接写 agent id（不带 .md），保持与 OpenCode permission.task 一致。
-     */
-    private async _writeTeamPermissions(workDir: string, teamDir: string): Promise<void> {
-        const teamManifestPath = path.join(teamDir, ".opencode", "cannbot-manifest.json");
-        if (!await existsAsync(teamManifestPath)) {
-            console.warn("[OpenCodeService] team manifest 不存在，跳过 permission 白名单:", teamManifestPath);
-            return;
-        }
-
-        // 1. 读 manifest（解析失败 → 跳过，与原逻辑一致）
-        let manifest: import("./teamAllowlist").CannbotManifest;
-        try {
-            manifest = JSON.parse(await fs.promises.readFile(teamManifestPath, "utf-8"));
-            if (typeof manifest !== "object" || manifest === null) {
-                console.warn("[OpenCodeService] team manifest 不是对象，跳过 permission 白名单:", teamManifestPath);
-                return;
-            }
-        } catch (e: any) {
-            console.warn("[OpenCodeService] 解析 team manifest 失败，跳过 permission 白名单:", e?.message ?? e);
-            return;
-        }
-
-        // 2. 复制 manifest 到 workspace（isTeamMode() 读取位置）
-        const workspaceOpenCodeDir = path.join(workDir, ".opencode");
-        await mkdirAsync(workspaceOpenCodeDir, { recursive: true });
-        const workspaceManifestPath = path.join(workspaceOpenCodeDir, "cannbot-manifest.json");
-        try {
-            await fs.promises.copyFile(teamManifestPath, workspaceManifestPath);
-            console.log("[OpenCodeService] manifest 已复制到 workspace:", workspaceManifestPath);
-        } catch (e: any) {
-            console.warn("[OpenCodeService] 复制 manifest 到 workspace 失败（non-fatal）:", e?.message ?? e);
-        }
-
-        // 3. 调用统一事实源：合并 manifest + user-allowlist
-        //    与 getSkills / getAgents 消费的是同一个函数，杜绝 UI / server 行为 drift。
-        const userAllow = await readUserAllowlist();
-        const { skillPatterns, taskPatterns } = computeAllowList(manifest, userAllow);
-
-        // 4. 组装 permission.skill 白名单
-        //    skill pattern 原样映射（OpenCode 支持 `*` glob + 精确匹配）
-        const skillPermission: Record<string, "allow" | "deny"> = { "*": "deny" };
-        for (const p of skillPatterns) {
-            if (typeof p !== "string" || p.length === 0) continue;
-            if (p === "*") continue; // 不覆盖兜底的 "*": "deny"
-            skillPermission[p] = "allow";
-        }
-
-        // 5. 组装 permission.task 白名单
-        //    taskPatterns 来自 computeAllowList，其 installed_agents 已经在 readCannbotManifest
-        //    入口剥过 .md 后缀（ERR-20260422-001 治根），此处直接映射即可，无需再剥。
-        const taskPermission: Record<string, "allow" | "deny"> = { "*": "deny" };
-        for (const p of taskPatterns) {
-            if (typeof p !== "string" || p.length === 0) continue;
-            if (p === "*") continue;
-            taskPermission[p] = "allow";
-        }
-
-        // 6. 读/合并 opencode.json，仅覆盖 permission.skill / permission.task 两字段
-        const workspaceConfigPath = path.join(workspaceOpenCodeDir, "opencode.json");
-        let config: Record<string, any> = {};
-        if (await existsAsync(workspaceConfigPath)) {
-            try {
-                config = JSON.parse(await fs.promises.readFile(workspaceConfigPath, "utf-8"));
-            } catch (e: any) {
-                console.warn("[OpenCodeService] 解析现有 opencode.json 失败，覆盖为新配置:", e?.message ?? e);
-                config = {};
-            }
-        } else {
-            // 新建时带上 $schema 便于用户编辑时有 IDE 提示
-            config.$schema = "https://opencode.ai/config.json";
-        }
-        if (!config.permission || typeof config.permission !== "object") {
-            config.permission = {};
-        }
-        config.permission.skill = skillPermission;
-        config.permission.task = taskPermission;
-
-        await fs.promises.writeFile(
-            workspaceConfigPath,
-            JSON.stringify(config, null, 2) + "\n",
-            "utf-8",
-        );
-        console.log(
-            "[OpenCodeService] permission 白名单已写入:",
-            workspaceConfigPath,
-            `(skills=${skillPatterns.length}, tasks=${taskPatterns.length}, userAllow=${userAllow ? "yes" : "no"})`,
-        );
-    }
-
-    /**
-     * 反向清理 team 专属的 permission 白名单（与 _writeTeamPermissions 对称）。
-     *
-     * 只清 permission.skill 和 permission.task 两个字段，其他 permission.* 与顶层
-     * 字段一律保留——用户可能在同一个 opencode.json 里放了自己的 permission.edit/bash。
-     * 清完后若 permission 为空对象则删 permission，若整个 config 变空则删文件。
-     * 顺带删除 workspace 的 manifest 副本（enterTeamMode 4f 复制过去的）。
-     */
-    private async _clearTeamPermissions(workDir: string): Promise<void> {
-        const workspaceOpenCodeDir = path.join(workDir, ".opencode");
-
-        // 1. 清 opencode.json 的 permission.skill / permission.task
-        const workspaceConfigPath = path.join(workspaceOpenCodeDir, "opencode.json");
-        if (await existsAsync(workspaceConfigPath)) {
-            try {
-                const config = JSON.parse(await fs.promises.readFile(workspaceConfigPath, "utf-8")) as Record<string, any>;
-                if (config.permission && typeof config.permission === "object") {
-                    delete config.permission.skill;
-                    delete config.permission.task;
-                    if (Object.keys(config.permission).length === 0) {
-                        delete config.permission;
-                    }
-                }
-                // 若除 $schema 外无其他字段，整文件删
-                const remainingKeys = Object.keys(config).filter((k) => k !== "$schema");
-                if (remainingKeys.length === 0) {
-                    await fs.promises.unlink(workspaceConfigPath);
-                    console.log("[OpenCodeService] opencode.json 已清理并删除（仅剩 $schema）:", workspaceConfigPath);
-                } else {
-                    await fs.promises.writeFile(
-                        workspaceConfigPath,
-                        JSON.stringify(config, null, 2) + "\n",
-                        "utf-8",
-                    );
-                    console.log("[OpenCodeService] 已清除 permission.skill/task:", workspaceConfigPath);
-                }
-            } catch (e: any) {
-                console.warn("[OpenCodeService] 清理 opencode.json 失败（non-fatal）:", e?.message ?? e);
-            }
-        }
-
-        // 2. 删 workspace manifest 副本
-        const workspaceManifestPath = path.join(workspaceOpenCodeDir, "cannbot-manifest.json");
-        try {
-            await fs.promises.unlink(workspaceManifestPath);
-            console.log("[OpenCodeService] 已删除 workspace manifest 副本:", workspaceManifestPath);
-        } catch (e: any) {
-            if (e?.code !== "ENOENT") {
-                console.warn("[OpenCodeService] 删除 workspace manifest 副本失败（non-fatal）:", e?.message ?? e);
-            }
-        }
-    }
+    // V2: SDK directory parameter provides isolation, no permission whitelist needed.
 
     private async _addToIgnoreFile(ignoreFilePath: string, entry: string): Promise<void> {
         try {
@@ -5489,6 +5752,67 @@ ${skillContent}`;
         }
     }
 
+
+    /** V2: 获取当前 Team 的工作区目录 */
+    getTeamWorkspaceDir(): string | null {
+        return this._teamWorkspaceDir;
+    }
+
+    /** V2: 从 cache 恢复单个 Agent 原始版本 */
+    async restoreAgent(agentName: string): Promise<void> {
+        const teamDir = this._activeTeamDir;
+        const wsDir = this._teamWorkspaceDir;
+        if (!teamDir || !wsDir) throw new Error("不在 Team 模式");
+
+        const src = path.join(teamDir, ".opencode", "agents", `${agentName}.md`);
+        const dst = path.join(wsDir, ".opencode", "agents", `${agentName}.md`);
+
+        if (!await existsAsync(src)) throw new Error(`Agent "${agentName}" 在缓存中不存在`);
+        await fs.promises.copyFile(src, dst);
+        console.log(`[OpenCodeService] Agent "${agentName}" 已从缓存恢复`);
+    }
+
+    /**
+     * 检查更新并提示用户
+     */
+    private async checkAndNotifyUpdate(teamName: string): Promise<void> {
+        try {
+            const result = await vscode.commands.executeCommand<{
+                hasUpdate: boolean; currentVersion: string; latestVersion: string;
+            }>("cannbot.package.checkUpdate", teamName);
+            if (result?.hasUpdate) {
+                const update = await vscode.window.showInformationMessage(
+                    `Team "${teamName}" 有新版本 (${result.latestVersion})，当前版本 ${result.currentVersion}`,
+                    "更新", "恢复稳定版", "跳过"
+                );
+                if (update === "更新") {
+                    await vscode.commands.executeCommand("cannbot.package.resetToLatest", teamName);
+                } else if (update === "恢复稳定版") {
+                    await vscode.commands.executeCommand("cannbot.package.resetToStable", teamName);
+                }
+            }
+        } catch (err: any) {
+            console.warn(`[OpenCodeService] checkAndNotifyUpdate failed: ${err?.message}`);
+        }
+    }
+
+    /**
+     * 获取 team manifest 条目
+     */
+    private async getTeamManifest(teamName: string): Promise<{ ascDevkitRepo?: string } | null> {
+        const indexPath = path.join(os.homedir(), ".cannbot", "index.json");
+        try {
+            const raw = await fs.promises.readFile(indexPath, "utf-8");
+            const data = JSON.parse(raw);
+            return data.packages?.[teamName] ?? null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * Clean up server and event listeners.
+     */
     async dispose(): Promise<void> {
         await this.shutdown();
         this.removeAllListeners();

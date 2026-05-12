@@ -657,7 +657,6 @@ const FallbackForm: React.FC<FallbackProps> = ({
         if (submitting) return;
         setSubmitError(null);
         setSubmitting(true);
-        // 标记正在创建新会话，防止自动选择最近的已有会话
         useOpenCodeStore.getState().setIsCreatingNewChat(true);
         useOpenCodeStore.getState().setCurrentSessionId(null);
         postMessageToExtension({
@@ -667,6 +666,9 @@ const FallbackForm: React.FC<FallbackProps> = ({
         });
     }, [skill.name, submitting, text, setSubmitError, setSubmitting]);
 
+    const usageHint = skill.usage;
+    const placeholder = skill.description || "例如：检查当前 NPU 设备状态...";
+
     return (
         <form
             className="skill-form__body"
@@ -675,21 +677,23 @@ const FallbackForm: React.FC<FallbackProps> = ({
                 handleSubmit();
             }}
         >
-            <div className="skill-form__tips">
-                <Lightbulb
-                    size={14}
-                    className="skill-form__tips-icon"
-                    aria-hidden="true"
-                />
-                <span>该 Skill 未提供表单配置，直接描述你的需求即可。</span>
-            </div>
+            {usageHint && (
+                <div className="skill-form__tips">
+                    <Lightbulb
+                        size={14}
+                        className="skill-form__tips-icon"
+                        aria-hidden="true"
+                    />
+                    <span>{usageHint}</span>
+                </div>
+            )}
 
             <FormField name="description" label="描述" required={false}>
                 <CodeField
                     id="skill-field-description"
                     value={text}
                     onChange={setText}
-                    placeholder={skill.description || "例如：检查当前 NPU 设备状态..."}
+                    placeholder={placeholder}
                     rows={5}
                     disabled={submitting}
                 />

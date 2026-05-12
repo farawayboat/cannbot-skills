@@ -611,12 +611,14 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                         title: string;
                         directory: string;
                         status?: string;
-                        isFork?: boolean; // fork 会话标记
+                        isFork?: boolean;
+                        parentID?: string;
                         time?: {
                             created: number;
                             updated: number;
                         };
                     };
+                    workspaceUri?: string;
                 };
 
                 if (!data.session) {
@@ -641,6 +643,8 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     directory: string;
                     createdAt: number;
                     updatedAt: number;
+                    workspaceUri?: string;
+                    parentID?: string;
                 } = {
                     sessionId: s.id,
                     status: (() => {
@@ -660,6 +664,8 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     directory: s.directory || "",
                     createdAt: s.time?.created || Date.now(),
                     updatedAt: s.time?.updated || Date.now(),
+                    workspaceUri: data.workspaceUri,
+                    parentID: s.parentID,
                 };
 
                 // 使用 addSession 方法将会话添加到列表
@@ -667,10 +673,19 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 store.addSession(sessionInfo);
                 console.log("[useMessageHandlers] SSE 会话已添加到 store:", sessionInfo.sessionId);
 
-                // 将会话设为当前会话，确保后续 messageDelta 能正确渲染
+                // 判断是否应该设为当前会话：
+                // - fork 会话不设为当前
+                // - 有 parentID 的子会话（agent 内部 task/explore）不设为当前，注册为子会话
+                // - 其他情况设为当前
                 if (!s.isFork) {
-                    store.setCurrentSessionId(s.id);
-                    console.log("[useMessageHandlers] SSE 会话已设为当前:", s.id);
+                    if (s.parentID) {
+                        // 有 parentID → agent 内部创建的子会话，注册为子会话
+                        console.log("[useMessageHandlers] 检测到子会话（parentID）:", { subSessionId: s.id, parentID: s.parentID });
+                        store.registerSubSession(s.id, s.parentID);
+                    } else {
+                        store.setCurrentSessionId(s.id);
+                        console.log("[useMessageHandlers] SSE 会话已设为当前:", s.id);
+                    }
                 }
 
                 // 检查是否是 fork 会话（通过 isFork 标记识别）

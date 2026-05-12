@@ -10,6 +10,8 @@
 import { create } from "zustand";
 // import { persist } from "zustand/middleware";
 import { SessionMode } from "../../shared/types/session";
+import { useOpenCodeStore } from "./opencodeStore";
+import { useChatStore } from "./chatStore";
 
 // ============================================================================
 // Types
@@ -57,6 +59,8 @@ export interface SessionManagerActions {
     setShowModeSelector: (show: boolean) => void;
     /** 设置默认模式 */
     setDefaultMode: (mode: SessionMode) => void;
+    /** 由外部事件（activeModeChanged）同步模式，不触发切换副作用 */
+    setModeSilently: (mode: SessionMode) => void;
     /** 重置会话管理器状态 */
     reset: () => void;
 }
@@ -130,7 +134,7 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
                 }
             } else if (activeMode === SessionMode.OPENCODE) {
                 // 清除 OpenCode 的临时会话状态（空白会话不保存）
-                const { useOpenCodeStore } = await import("./opencodeStore");
+                const store = useOpenCodeStore.getState();
                 const pendingSession = useOpenCodeStore.getState().pendingSession;
                 // 只有当 pendingSession 存在且没有发送过消息时才清除
                 // 如果已经发送过消息，会话已经在历史列表中，不需要清除
@@ -155,7 +159,6 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
             // 如果切换到 ClaudeCode 模式，立即清除前端消息状态
             // 这样可以避免短暂显示旧会话内容
             if (mode === SessionMode.CLAUDE_CODE) {
-                const { useChatStore } = await import("./chatStore");
                 useChatStore.getState().clearMessages();
                 useChatStore.getState().setSessionId(null);
                 console.log("[SessionManager] 切换到 ClaudeCode 模式，已清除前端消息");
@@ -163,7 +166,7 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
 
             // 如果切换到 OpenCode 模式，重置会话状态
             if (mode === SessionMode.OPENCODE) {
-                const { useOpenCodeStore } = await import("./opencodeStore");
+                const store = useOpenCodeStore.getState();
                 const timestamp = Date.now();
 
                 console.log("[SessionManager:switchMode] 🔵 切换到 OpenCode 模式:", {
@@ -232,13 +235,15 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
 
         // 对于 OpenCode 模式，创建空白新会话
         if (mode === SessionMode.OPENCODE) {
-            // 设置正在创建新会话标志，阻止 ChatView 自动加载历史会话
-            const { useOpenCodeStore } = await import("./opencodeStore");
-            useOpenCodeStore.getState().setCurrentSessionId(null);
-            useOpenCodeStore.getState().setPendingSession(null);
-            // 设置 isCreatingNewChat = true，表示正在创建新会话
-            useOpenCodeStore.getState().setIsCreatingNewChat(true);
-            console.log("[SessionManager] OpenCode 模式：创建空白新会话");
+            // R4.5 修复：不再调用 clearAllTabs()，保留已有并行会话 tab
+            // 仅清空当前活跃会话标志，让用户回到能力中心首页
+            const store = useOpenCodeStore.getState();
+            store.setPendingSession(null);
+            store.setIsCreatingNewChat(true);
+            store.setHasRequestedSession(true);
+            store.setCurrentSessionId(null);
+            store.setActiveTabId(null);
+            console.log("[SessionManager] OpenCode 模式：创建空白新会话，回到首页（保留已有 tab）");
 
             // 不立即创建会话，由 handleSendMessage 在发送第一条消息时创建
         } else {
@@ -283,6 +288,11 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
 
     setDefaultMode: (mode) => {
         set({ defaultMode: mode });
+    },
+
+    /** 外部事件（activeModeChanged）静默同步，不触发 switchMode 的副作用 */
+    setModeSilently: (mode) => {
+        set({ activeMode: mode });
     },
 
     // ====================================================================
@@ -393,7 +403,6 @@ export async function initializeTargetMode(): Promise<void> {
             console.log(
                 "[SessionManager:initializeTargetMode] 🔵 检测到目标模式 OpenCode，设置 isCreatingNewChat=true",
             );
-            const { useOpenCodeStore } = await import("./opencodeStore");
             useOpenCodeStore.getState().setIsCreatingNewChat(true);
             // 清除标志，防止后续重复初始化
             delete (window as any).__TARGET_MODE__;
@@ -401,7 +410,10 @@ export async function initializeTargetMode(): Promise<void> {
     }
 }
 
-// 自动执行初始化
-initializeTargetMode().catch((err) => {
-    console.error("[SessionManager:initializeTargetMode] 初始化失败:", err);
+// 延迟到所有模块初始化完成后再执行，避免 opencodeStore TDZ 错误
+// （在 Vite 打包产物中，opencodeStore 是 const 变量，定义在 sessionManagerStore 之后）
+queueMicrotask(() => {
+    initializeTargetMode().catch((err) => {
+        console.error("[SessionManager:initializeTargetMode] 初始化失败:", err);
+    });
 });

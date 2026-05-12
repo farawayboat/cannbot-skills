@@ -46,7 +46,7 @@ import {
   addHighlightedCodeToContext,
 } from "./util/addCode";
 import { Battery } from "./util/battery";
-import { getSkillsManager } from "./util/skillsManager";
+import { getPackageManager } from "./util/PackageManager";
 import { getMetaKeyLabel } from "./util/util";
 import { openEditorAndRevealRange } from "./util/vscode";
 import { VsCodeIde } from "./VsCodeIde";
@@ -1231,29 +1231,13 @@ export function registerAllCommands(
   // ============================================================================
 
   /**
-   * 克隆或更新 skills 仓库到工作区
-   * 返回: { success: boolean; skillsDir?: string; error?: string; }
-   */
-  vscode.commands.registerCommand("cannbot.cloneSkillsRepo", async (workspaceDir: string) => {
-    try {
-      const skillsManager = getSkillsManager(context);
-      const skillsDir = await skillsManager.cloneSkillsRepo(workspaceDir);
-      return { success: true, skillsDir };
-    } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : String(error);
-      console.error("[cannbot.cloneSkillsRepo] Failed:", errorMsg);
-      return { success: false, error: errorMsg };
-    }
-  });
-
-  /**
    * 获取可用的 teams 列表
    * 返回: { success: boolean; teams?: TeamInfo[]; error?: string; }
    */
   vscode.commands.registerCommand("cannbot.getAvailableTeams", async (workspaceDir: string) => {
     try {
-      const skillsManager = getSkillsManager(context);
-      const teams = await skillsManager.getAvailableTeams(workspaceDir);
+      const pm = getPackageManager(context);
+      const teams = await pm.getAvailablePackages("team");
       return { success: true, teams };
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
@@ -1262,46 +1246,57 @@ export function registerAllCommands(
     }
   });
 
-  /**
-   * 获取指定 team 的目录路径
-   * 返回: { success: boolean; teamDir?: string; error?: string; }
-   */
-  vscode.commands.registerCommand("cannbot.getTeamDir", async (workspaceDir: string, teamName: string) => {
-    try {
-      const skillsManager = getSkillsManager(context);
-      const teamDir = await skillsManager.getTeamDir(workspaceDir, teamName);
-      return { success: true, teamDir };
-    } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : String(error);
-      console.error("[cannbot.getTeamDir] Failed:", errorMsg);
-      return { success: false, error: errorMsg };
-    }
+  // ============================================================================
+  // PackageManager 相关命令 (OBS 下载、版本管理)
+  // ============================================================================
+
+  vscode.commands.registerCommand("cannbot.package.ensure", async (name: string) => {
+    const pm = getPackageManager(context);
+    return await pm.ensurePackage(name);
   });
 
-  /**
-   * 从缓存获取 skillsDir（不触发 clone/pull）
-   * 返回: string | undefined
-   */
-  vscode.commands.registerCommand("cannbot.getSkillsDirCached", async (workspaceDir: string) => {
-    const skillsManager = getSkillsManager(context);
-    return skillsManager.getSkillsDirCached(workspaceDir);
+  vscode.commands.registerCommand("cannbot.package.isCached", async (name: string) => {
+    const pm = getPackageManager(context);
+    return await pm.isCached(name);
   });
 
-  /**
-   * 从缓存获取 teamDir（不触发 marketplace.json 解析）
-   * 返回: string | undefined
-   */
-  vscode.commands.registerCommand("cannbot.getTeamDirCached", async (workspaceDir: string, teamName: string) => {
-    const skillsManager = getSkillsManager(context);
-    return skillsManager.getTeamDirCached(workspaceDir, teamName);
+  vscode.commands.registerCommand("cannbot.package.checkUpdate", async (name: string) => {
+    const pm = getPackageManager(context);
+    return await pm.checkUpdate(name);
   });
 
-  /**
-   * 检查某 team 的 init.sh 是否已预执行
-   * 返回: boolean
-   */
-  vscode.commands.registerCommand("cannbot.isInitShDone", async (workspaceDir: string, teamName: string) => {
-    const skillsManager = getSkillsManager(context);
-    return skillsManager.isInitShDone(workspaceDir, teamName);
+  vscode.commands.registerCommand("cannbot.package.resetToLatest", async (name: string) => {
+    const pm = getPackageManager(context);
+    return await pm.resetToLatest(name);
+  });
+
+  vscode.commands.registerCommand("cannbot.package.resetToStable", async (name: string) => {
+    const pm = getPackageManager(context);
+    return await pm.resetToStable(name);
+  });
+
+  vscode.commands.registerCommand("cannbot.package.ensureAscDevkit", async (repoUrl: string) => {
+    const pm = getPackageManager(context);
+    return await pm.ensureAscDevkit(repoUrl);
+  });
+
+  vscode.commands.registerCommand("cannbot.package.getAvailablePackages", async (type?: string) => {
+    const pm = getPackageManager(context);
+    return await pm.getAvailablePackages(type as any);
+  });
+
+  vscode.commands.registerCommand("cannbot.package.getCategories", async () => {
+    const pm = getPackageManager(context);
+    return await pm.getCategories();
+  });
+
+  vscode.commands.registerCommand("cannbot.package.getTeamDetail", async (name: string) => {
+    const pm = getPackageManager(context);
+    return await pm.getTeamDetail(name);
+  });
+
+  vscode.commands.registerCommand("cannbot.package.getSkillForm", async (name: string) => {
+    const pm = getPackageManager(context);
+    return await pm.getSkillForm(name);
   });
 }

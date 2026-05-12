@@ -24,6 +24,24 @@ import {
 } from "../../shared/types/session";
 
 // ============================================================================
+// Workspace Types (Phase 5: Multi-Workspace)
+// ============================================================================
+
+/**
+ * 工作区信息（来自 VS Code workspaceFolders）
+ */
+export interface WorkspaceInfo {
+    /** workspace folder URI (vscode.Uri.toString()) */
+    uri: string;
+    /** workspace folder 显示名称 */
+    name: string;
+    /** workspace folder 绝对路径（realpath 归一） */
+    fsPath: string;
+    /** workspace 颜色标记（VS Code 分配的颜色索引 0-7） */
+    colorIndex?: number;
+}
+
+// ============================================================================
 // Performance Monitoring (Development Only)
 // ============================================================================
 
@@ -101,18 +119,14 @@ export interface OpenCodeState {
     connectionStatus: OpenCodeConnectionStatus;
     /** 服务器 URL */
     serverUrl: string | null;
-    /** 是否正在处理请求 */
-    isProcessing: boolean;
-    /** 当前正在处理的工具调用 */
-    pendingTools: string[];
-    /** 可用的 providers 列表 */
-    providers: OpenCodeProvidersData | null;
-    /** 当前选择的模型 */
-    selectedModel: OpenCodeModelRef | null;
-    /** question 工具的 callID -> requestID 映射 */
-    questionRequestMap: Map<string, string>;
-    /** 待处理的问题请求列表 */
-    pendingQuestions: Array<{
+
+    // ========== R4.5 M3-1：per-session 隔离字段（内部 Map） ==========
+    /** 每 session 的 isProcessing 状态 */
+    _isProcessingBySession: Map<string, boolean>;
+    /** 每 session 的 pendingTools 列表 */
+    _pendingToolsBySession: Map<string, string[]>;
+    /** 每 session 的 pendingQuestions 列表 */
+    _pendingQuestionsBySession: Map<string, Array<{
         id: string;
         questions: Array<{
             question: string;
@@ -121,39 +135,60 @@ export interface OpenCodeState {
             custom?: boolean;
         }>;
         toolCallId?: string;
-    }>;
-    /** 待处理的权限请求列表 */
-    pendingPermissions: Array<{
+    }>>;
+    /** 每 session 的 pendingPermissions 列表 */
+    _pendingPermissionsBySession: Map<string, Array<{
         id: string;
         sessionId: string;
         requestID: string;
-        /** 权限类型名称（如 "bash", "edit", "read"） */
         permissionName?: string;
-        /** 工具调用引用（用于响应时定位） */
         toolCallRef?: { messageID: string; callID: string };
-        /** 工具名称（从 metadata 提取） */
         tool?: string;
         path?: string;
         command?: string;
         message?: string;
         suggestions?: Array<{ type: string; description: string }>;
-    }>;
-
-    // ========== 新增：工具栏相关状态 ==========
-    /** 当前选择的 Agent */
-    selectedAgent: string | null;
-    /** 当前选择的变体 */
-    selectedVariant: string | undefined;
-    /** 显示模式 */
-    displayMode: OpenCodeDisplayMode;
-    /** VCS 数据（Git 分支等） */
-    vcsData: OpenCodeVcsData | null;
-    /** 配置数据 */
-    configData: OpenCodeConfigData | null;
-    /** 可用的 Agent 列表 */
-    agents: OpenCodeAgentConfig[];
+    }>>;
+    /** 每 session 的 questionRequestMap（callId -> requestId） */
+    _questionRequestMapBySession: Map<string, Map<string, string>>;
+    /** 每 session 的 selectedAgent */
+    _selectedAgentBySession: Map<string, string | null>;
+    /** 每 session 的 selectedVariant */
+    _selectedVariantBySession: Map<string, string | undefined>;
+    /** 每 session 的 displayMode */
+    _displayModeBySession: Map<string, OpenCodeDisplayMode>;
+    /** 每 session 的 agents 列表 */
+    _agentsBySession: Map<string, OpenCodeAgentConfig[]>;
+    /** 每 session 的 providers 数据 */
+    _providersBySession: Map<string, OpenCodeProvidersData | null>;
+    /** 每 session 的 selectedModel */
+    _selectedModelBySession: Map<string, OpenCodeModelRef | null>;
+    /** 每 session 的 vcsData */
+    _vcsDataBySession: Map<string, OpenCodeVcsData | null>;
+    /** 每 session 的 configData */
+    _configDataBySession: Map<string, OpenCodeConfigData | null>;
+    /** 每 session 的 isLoadingProviders */
+    _isLoadingProvidersBySession: Map<string, boolean>;
+    /** 每 session 的 isCompacting */
+    _isCompactingBySession: Map<string, boolean>;
+    /** 每 session 的 isAutoCompaction */
+    _isAutoCompactionBySession: Map<string, boolean>;
     /** 最近使用的模型列表 */
     recentModels: OpenCodeModelRef[];
+    /** 全局 agents 列表（无 session 时的回退值） */
+    _globalAgents: OpenCodeAgentConfig[];
+    /** 全局 providers（无 session 时的回退值） */
+    _globalProviders: OpenCodeProvidersData | null;
+    /** 全局 config（无 session 时的回退值） */
+    _globalConfig: OpenCodeConfigData | null;
+    /** 全局 vcs（无 session 时的回退值） */
+    _globalVcs: OpenCodeVcsData | null;
+    /** 全局 selectedAgent（无 session 时的回退值） */
+    _globalSelectedAgent: string | null;
+    /** 全局 selectedModel（无 session 时的回退值） */
+    _globalSelectedModel: OpenCodeModelRef | null;
+    /** 全局 selectedVariant（无 session 时的回退值） */
+    _globalSelectedVariant: string | undefined;
 
     /** 临时会话（未添加到历史列表的会话） */
     pendingSession: OpenCodeSessionInfo | null;
@@ -215,16 +250,32 @@ export interface OpenCodeState {
      */
     streamingVersions: Map<string, number>;
 
-    // ========== 排队消息 & 生成状态（per-session） ==========
-    /** 每个 session 的生成状态（独立于 session.status，前端立即标记） */
-    generatingSessions: Map<string, boolean>;
-    /** 每个 session 的排队消息队列 */
-    queuedMessagesMap: Map<string, Array<{
-        id: string;
-        originalContent: string;
-        processedContent: string;
-        files?: any[];
-    }>>;
+    // ========== R4.5 M3-3：非 active tab 的并行状态徽章 ==========
+    /**
+     * 每个非 active tab 的未读消息计数。
+     * 当 activeTabId !== sessionId 时 addMessage 会 +1；切回该 tab 时清零。
+     * 仅在内存维护，不持久化。
+     */
+    unreadCountBySession: Map<string, number>;
+    /**
+     * 最近完成的 session → 完成时间戳（epoch ms）。
+     * 当 sessionIdle 到达且当前非 active tab 时记录；5 秒后由消费方/定时器清除。
+     * 仅在内存维护，不持久化。
+     */
+    recentlyFinishedAt: Map<string, number>;
+
+    // ========== R4.5 M3-2：pending tab 模式 ==========
+    /**
+     * pendingTabId → 操作模式（"team" | "skill" | "ask"）。
+     * 用于在用户选择 team 前在 ChatView 中渲染嵌入式 TeamCardGrid。
+     */
+    pendingTabMode: Map<string, "team" | "skill" | "ask">;
+
+    // ========== Phase 5：多工作区支持 ==========
+    /** 当前 VS Code workspaceFolders 列表 */
+    workspaceList: WorkspaceInfo[];
+    /** 当前活跃工作区 URI（单工作区时为 workspaceList[0].uri） */
+    activeWorkspaceUri: string | null;
 }
 
 /**
@@ -237,12 +288,26 @@ export interface OpenCodeActions {
     addOpenTab: (sessionId: string) => void;
     /** 移除已打开的 tab，若当前活跃则切到最后一个 */
     removeOpenTab: (sessionId: string) => void;
+    /** Phase 2: 原子关闭最后一个 tab（一次 set() 完成） */
+    closeLastTab: () => void;
+    /** 清除所有 tab 并回到首页（+ 号按钮用） */
+    clearAllTabs: () => void;
     /** 设置当前激活的 tab */
     setActiveTabId: (sessionId: string | null) => void;
     /** 添加会话 */
     addSession: (session: OpenCodeSessionInfo) => void;
     /** 更新会话 */
     updateSession: (sessionId: string, updates: Partial<OpenCodeSessionInfo>) => void;
+    /** 批量恢复 tabs（一次 set() 处理所有 binding，避免逐个更新导致 N 次 re-render） */
+    batchRestoreTabs: (bindings: Array<{
+        sessionId: string;
+        teamName?: string;
+        teamDir?: string;
+        sessionDirectory?: string;
+        versionChannel?: "stable" | "latest" | "user";
+        createdAt?: number;
+        workspaceUri?: string;
+    }>, activeSessionId?: string | null) => void;
     /** 删除会话 */
     removeSession: (sessionId: string) => void;
     /** 获取当前会话信息 */
@@ -271,26 +336,28 @@ export interface OpenCodeActions {
     restoreMessagePart: (sessionId: string, messageId: string, part: any, originalIndex?: number) => void;
     /** 清空会话消息 */
     clearSessionMessages: (sessionId: string) => void;
+    /** 批量更新消息（合并到一次 setState，用于事件批处理） */
+    batchUpdateMessages: (updates: Array<{ sessionId: string; messageId: string; parts?: any[] }>) => void;
     /** 设置连接状态 */
     setConnectionStatus: (status: OpenCodeConnectionStatus) => void;
     /** 设置服务器 URL */
     setServerUrl: (url: string | null) => void;
     /** 设置处理状态 */
-    setProcessing: (isProcessing: boolean) => void;
+    setProcessing: (isProcessing: boolean, sessionId?: string) => void;
     /** 添加待处理工具 */
-    addPendingTool: (toolId: string) => void;
+    addPendingTool: (toolId: string, sessionId?: string) => void;
     /** 移除待处理工具 */
-    removePendingTool: (toolId: string) => void;
+    removePendingTool: (toolId: string, sessionId?: string) => void;
     /** 设置 providers 列表 */
-    setProviders: (providers: OpenCodeProvidersData | null) => void;
+    setProviders: (providers: OpenCodeProvidersData | null, sessionId?: string) => void;
     /** 设置选中的模型 */
-    setSelectedModel: (model: OpenCodeModelRef | null) => void;
+    setSelectedModel: (model: OpenCodeModelRef | null, sessionId?: string) => void;
     /** 设置 question 工具的 callID -> requestID 映射 */
-    setQuestionRequest: (callId: string, requestId: string) => void;
+    setQuestionRequest: (callId: string, requestId: string, sessionId?: string) => void;
     /** 获取 question 工具的 requestID */
     getQuestionRequestId: (callId: string) => string | undefined;
     /** 移除 question 工具的映射 */
-    removeQuestionRequest: (callId: string) => void;
+    removeQuestionRequest: (callId: string, sessionId?: string) => void;
     /** 添加待处理的问题请求 */
     addPendingQuestion: (question: {
         id: string;
@@ -301,9 +368,9 @@ export interface OpenCodeActions {
             custom?: boolean;
         }>;
         toolCallId?: string;
-    }) => void;
+    }, sessionId?: string) => void;
     /** 移除待处理的问题请求 */
-    removePendingQuestion: (questionId: string) => void;
+    removePendingQuestion: (questionId: string, sessionId?: string) => void;
     /** 获取第一个待处理的问题 */
     getFirstPendingQuestion: () => { id: string; questions: Array<{ question: string; options?: Array<{ label: string; description?: string }>; multiple?: boolean; custom?: boolean }>; toolCallId?: string } | undefined;
     /** 添加待处理的权限请求 */
@@ -321,9 +388,9 @@ export interface OpenCodeActions {
         command?: string;
         message?: string;
         suggestions?: Array<{ type: string; description: string }>;
-    }) => void;
+    }, sessionId?: string) => void;
     /** 移除待处理的权限请求 */
-    removePendingPermission: (permissionId: string) => void;
+    removePendingPermission: (permissionId: string, sessionId?: string) => void;
     /** 获取第一个待处理的权限请求 */
     getFirstPendingPermission: () => {
         id: string;
@@ -345,17 +412,17 @@ export interface OpenCodeActions {
 
     // ========== 新增：工具栏相关 actions ==========
     /** 设置选中的 Agent */
-    setSelectedAgent: (agent: string | null) => void;
+    setSelectedAgent: (agent: string | null, sessionId?: string) => void;
     /** 设置选中的变体 */
-    setSelectedVariant: (variant: string | undefined) => void;
+    setSelectedVariant: (variant: string | undefined, sessionId?: string) => void;
     /** 设置显示模式 */
-    setDisplayMode: (mode: OpenCodeDisplayMode) => void;
+    setDisplayMode: (mode: OpenCodeDisplayMode, sessionId?: string) => void;
     /** 设置 VCS 数据 */
-    setVcsData: (data: OpenCodeVcsData | null) => void;
+    setVcsData: (data: OpenCodeVcsData | null, sessionId?: string) => void;
     /** 设置配置数据 */
-    setConfigData: (data: OpenCodeConfigData | null) => void;
+    setConfigData: (data: OpenCodeConfigData | null, sessionId?: string) => void;
     /** 设置 Agent 列表 */
-    setAgents: (agents: OpenCodeAgentConfig[]) => void;
+    setAgents: (agents: OpenCodeAgentConfig[], sessionId?: string) => void;
     /** 添加最近使用的模型 */
     addRecentModel: (model: OpenCodeModelRef) => void;
 
@@ -371,11 +438,11 @@ export interface OpenCodeActions {
     setIsCreatingNewChat: (value: boolean) => void;
 
     /** 设置是否正在加载 providers 列表 */
-    setIsLoadingProviders: (loading: boolean) => void;
+    setIsLoadingProviders: (loading: boolean, sessionId?: string) => void;
 
     // ========== 压缩状态 actions ==========
     /** 设置压缩状态 */
-    setIsCompacting: (compacting: boolean, isAuto?: boolean) => void;
+    setIsCompacting: (compacting: boolean, isAuto?: boolean, sessionId?: string) => void;
 
     // ========== 会话列表分页 actions ==========
     /** 设置会话列表分页状态 */
@@ -427,21 +494,29 @@ export interface OpenCodeActions {
     /** 获取输入历史记录 */
     getInputHistory: () => string[];
 
-    // ========== 会话生成状态 actions ==========
-    /** 设置指定会话是否正在生成（按 session 隔离） */
-    setSessionGenerating: (sessionId: string, generating: boolean) => void;
-    /** 获取指定会话是否正在生成 */
-    isSessionGenerating: (sessionId: string) => boolean;
+    // ========== R4.5 M3-3：非 active tab 未读 & 最近完成 ==========
+    /** 非 active tab 收到新消息时 +1；已是 active 则 no-op */
+    incrementUnreadCount: (sessionId: string) => void;
+    /** 切到某 tab 时清该 tab 未读 */
+    clearUnreadCount: (sessionId: string) => void;
+    /** 标记 session 最近完成（timestamp 为 now） */
+    markRecentlyFinished: (sessionId: string) => void;
+    /** 消费方清除超过 ttlMs 的 recentlyFinishedAt 条目（由定时器调用） */
+    pruneRecentlyFinished: (ttlMs: number) => void;
 
-    // ========== 会话排队消息 actions ==========
-    /** 向指定会话的队列添加消息 */
-    enqueueMessage: (sessionId: string, message: { id: string; originalContent: string; processedContent: string; files?: any[] }) => void;
-    /** 从指定会话的队列取出并返回第一条消息 */
-    dequeueMessage: (sessionId: string) => { id: string; originalContent: string; processedContent: string; files?: any[] } | undefined;
-    /** 移除指定会话的指定排队消息 */
-    removeQueuedMessage: (sessionId: string, messageId: string) => void;
-    /** 清空指定会话的排队消息 */
-    clearQueuedMessages: (sessionId: string) => void;
+    // R4.5 M3-2：pending tab 模式
+    /** 设置 pending tab 的操作模式 */
+    setPendingTabMode: (tabId: string, mode: "team" | "skill" | "ask" | null) => void;
+    /** 获取 pending tab 的模式 */
+    getPendingTabMode: (tabId: string) => "team" | "skill" | "ask" | undefined;
+
+    // ========== Phase 5：多工作区 actions ==========
+    /** 设置 workspaceFolders 列表（来自扩展侧） */
+    setWorkspaceList: (workspaces: WorkspaceInfo[]) => void;
+    /** 切换当前活跃工作区 */
+    setActiveWorkspace: (uri: string | null) => void;
+    /** 批量更新 session 的 workspaceUri（用于 openTabsRestored 握手后补全） */
+    patchSessionWorkspace: (sessionId: string, workspaceUri: string | undefined) => void;
 }
 
 /**
@@ -452,6 +527,11 @@ export type OpenCodeStore = OpenCodeState & OpenCodeActions;
 // ============================================================================
 // Helpers
 // ============================================================================
+
+/** 获取当前活跃 session ID（从 activeTabId 或 currentSessionId 推导） */
+function getActiveSessionId(state: OpenCodeState): string | null {
+    return state.activeTabId ?? state.currentSessionId;
+}
 
 /**
  * 序列化 Map 为对象（用于持久化）
@@ -480,24 +560,32 @@ const initialState: OpenCodeState = {
     messages: new Map(),
     connectionStatus: OpenCodeConnectionStatus.DISCONNECTED,
     serverUrl: null,
-    isProcessing: false,
-    pendingTools: [],
-    providers: null,
-    selectedModel: null,
-    questionRequestMap: new Map(),
-    /** 待处理的问题请求列表 */
-    pendingQuestions: [],
-    /** 待处理的权限请求列表 */
-    pendingPermissions: [],
 
-    // 新增：工具栏相关状态
-    selectedAgent: null,
-    selectedVariant: undefined,
-    displayMode: "default",
-    vcsData: null,
-    configData: null,
-    agents: [],
+    // R4.5 M3-1：per-session Map 初始化
+    _isProcessingBySession: new Map(),
+    _pendingToolsBySession: new Map(),
+    _pendingQuestionsBySession: new Map(),
+    _pendingPermissionsBySession: new Map(),
+    _questionRequestMapBySession: new Map(),
+    _selectedAgentBySession: new Map(),
+    _selectedVariantBySession: new Map(),
+    _displayModeBySession: new Map(),
+    _agentsBySession: new Map(),
+    _providersBySession: new Map(),
+    _selectedModelBySession: new Map(),
+    _vcsDataBySession: new Map(),
+    _configDataBySession: new Map(),
+    _isLoadingProvidersBySession: new Map(),
+    _isCompactingBySession: new Map(),
+    _isAutoCompactionBySession: new Map(),
     recentModels: [],
+    _globalAgents: [],
+    _globalProviders: null,
+    _globalConfig: null,
+    _globalVcs: null,
+    _globalSelectedAgent: null,
+    _globalSelectedModel: null,
+    _globalSelectedVariant: undefined,
 
     // 临时会话（未添加到历史）
     pendingSession: null,
@@ -543,16 +631,16 @@ const initialState: OpenCodeState = {
     // 全局输入历史记录（最多 50 条，仅内存存储）
     inputHistory: [],
 
-    // 按 session 隔离的生成状态
-    generatingSessions: new Map<string, boolean>(),
+    // R4.5 M3-3：非 active tab 未读 & 最近完成
+    unreadCountBySession: new Map<string, number>(),
+    recentlyFinishedAt: new Map<string, number>(),
 
-    // 按 session 隔离的排队消息队列
-    queuedMessagesMap: new Map<string, Array<{
-        id: string;
-        originalContent: string;
-        processedContent: string;
-        files?: any[];
-    }>>(),
+    // R4.5 M3-2：pending tab 模式
+    pendingTabMode: new Map<string, "team" | "skill" | "ask">(),
+
+    // Phase 5：多工作区支持
+    workspaceList: [],
+    activeWorkspaceUri: null,
 };
 
 // ============================================================================
@@ -587,6 +675,10 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
     removeOpenTab: (sessionId) => {
         set((state) => {
             const newTabs = state.openTabs.filter((id) => id !== sessionId);
+            // When all tabs are closed, clear activeTabId.
+            // Keep currentSessionId as-is to avoid triggering the auto-select
+            // useEffect in ChatView (initialization useEffect that picks the
+            // most recent session when currentSessionId is null).
             const newActiveTabId =
                 state.activeTabId === sessionId
                     ? (newTabs.length > 0 ? newTabs[newTabs.length - 1] : null)
@@ -596,7 +688,62 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
     },
 
     setActiveTabId: (sessionId) => {
-        set({ activeTabId: sessionId, currentSessionId: sessionId });
+        set((state) => {
+            // R4.5 M3-3：切到某 tab 时清除其未读数 + recentlyFinished 标记
+            if (sessionId) {
+                const hasUnread = state.unreadCountBySession.has(sessionId);
+                const hasFinished = state.recentlyFinishedAt.has(sessionId);
+                if (hasUnread || hasFinished) {
+                    const newUnread = new Map(state.unreadCountBySession);
+                    const newFinished = new Map(state.recentlyFinishedAt);
+                    newUnread.delete(sessionId);
+                    newFinished.delete(sessionId);
+                    return {
+                        activeTabId: sessionId,
+                        currentSessionId: sessionId,
+                        unreadCountBySession: newUnread,
+                        recentlyFinishedAt: newFinished,
+                    };
+                }
+            }
+            return { activeTabId: sessionId, currentSessionId: sessionId };
+        });
+    },
+
+    /**
+     * Phase 2: 关闭最后一个 tab 的原子操作。
+     * 在一次 set() 中完成，防止 React 中间渲染 hook 数量变化。
+     */
+    closeLastTab: () => {
+        set((state) => {
+            if (state.openTabs.length !== 1) {
+                console.warn("[opencodeStore] closeLastTab: expected exactly 1 open tab, got", state.openTabs.length);
+                return {};
+            }
+            return {
+                openTabs: [],
+                activeTabId: null,
+                currentSessionId: null,
+            };
+        });
+    },
+
+    /**
+     * 清除所有 tab 并回到首页（+ 号按钮用）。
+     * 关闭所有打开的 tab，清除活跃状态，回到能力中心首页。
+     */
+    clearAllTabs: () => {
+        set((state) => {
+            if (state.openTabs.length === 0 && !state.activeTabId && !state.currentSessionId) {
+                return {};
+            }
+            return {
+                openTabs: [],
+                activeTabId: null,
+                currentSessionId: null,
+            };
+        });
+        console.log("[opencodeStore] clearAllTabs: 已清除所有 tab，回到首页");
     },
 
     addSession: (session) => {
@@ -617,6 +764,60 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
                 newSessions.set(sessionId, { ...existing, ...updates });
             }
             return { sessions: newSessions };
+        });
+    },
+
+    batchRestoreTabs: (bindings, activeSessionId) => {
+        set((state) => {
+            const newSessions = new Map(state.sessions);
+            // openTabs 以 localStorage 持久化的值为准，不再无脑加所有 bindings
+            let newOpenTabs = state.openTabs;
+            let newActiveTabId = state.activeTabId;
+
+            for (const b of bindings) {
+                if (!b?.sessionId) continue;
+                const existing = newSessions.get(b.sessionId);
+                if (existing) {
+                    newSessions.set(b.sessionId, {
+                        ...existing,
+                        teamName: b.teamName,
+                        versionChannel: b.versionChannel,
+                        sessionDirectory: b.sessionDirectory,
+                        workspaceUri: b.workspaceUri,
+                    });
+                } else {
+                    newSessions.set(b.sessionId, {
+                        sessionId: b.sessionId,
+                        status: "idle" as any,
+                        directory: b.sessionDirectory ?? "",
+                        title: undefined,
+                        projectName: undefined,
+                        createdAt: b.createdAt ?? Date.now(),
+                        updatedAt: Date.now(),
+                        teamName: b.teamName,
+                        versionChannel: b.versionChannel,
+                        sessionDirectory: b.sessionDirectory,
+                        workspaceUri: b.workspaceUri,
+                    });
+                }
+                // 只有 localStorage 里已有的 tab 才保留，不新增
+                // session info（sessions Map）照常恢复，但不加入 openTabs
+            }
+
+            // activeSessionId 是当前正在使用的 session，必须加入 openTabs
+            if (activeSessionId && !newOpenTabs.includes(activeSessionId)) {
+                newOpenTabs = [...newOpenTabs, activeSessionId];
+            }
+            if (activeSessionId) {
+                newActiveTabId = activeSessionId;
+            }
+
+            return {
+                sessions: newSessions,
+                openTabs: newOpenTabs,
+                activeTabId: newActiveTabId,
+                currentSessionId: activeSessionId ?? state.currentSessionId,
+            };
         });
     },
 
@@ -918,66 +1119,92 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
         return get().inputHistory;
     },
 
-    setSessionGenerating: (sessionId, generating) => {
+    // ========== R4.5 M3-3：非 active tab 未读 & 最近完成 actions ==========
+
+    incrementUnreadCount: (sessionId) => {
         set((state) => {
-            const newMap = new Map(state.generatingSessions);
-            if (generating) {
-                newMap.set(sessionId, true);
-            } else {
-                newMap.delete(sessionId);
-            }
-            return { generatingSessions: newMap };
+            const activeId = state.activeTabId ?? state.currentSessionId;
+            if (activeId === sessionId) return state;
+            const newMap = new Map(state.unreadCountBySession);
+            newMap.set(sessionId, (newMap.get(sessionId) ?? 0) + 1);
+            return { unreadCountBySession: newMap };
         });
     },
 
-    isSessionGenerating: (sessionId) => {
-        return get().generatingSessions.get(sessionId) === true;
-    },
-
-    enqueueMessage: (sessionId, message) => {
+    clearUnreadCount: (sessionId) => {
         set((state) => {
-            const newMap = new Map(state.queuedMessagesMap);
-            const queue = newMap.get(sessionId) || [];
-            newMap.set(sessionId, [...queue, message]);
-            return { queuedMessagesMap: newMap };
-        });
-    },
-
-    dequeueMessage: (sessionId) => {
-        const state = get();
-        const queue = state.queuedMessagesMap.get(sessionId);
-        if (!queue || queue.length === 0) return undefined;
-        const [first, ...rest] = queue;
-        const newMap = new Map(state.queuedMessagesMap);
-        if (rest.length === 0) {
+            if (!state.unreadCountBySession.has(sessionId)) return state;
+            const newMap = new Map(state.unreadCountBySession);
             newMap.delete(sessionId);
-        } else {
-            newMap.set(sessionId, rest);
-        }
-        set({ queuedMessagesMap: newMap });
-        return first;
-    },
-
-    removeQueuedMessage: (sessionId, messageId) => {
-        set((state) => {
-            const queue = state.queuedMessagesMap.get(sessionId);
-            if (!queue) return state;
-            const newQueue = queue.filter((m: { id: string }) => m.id !== messageId);
-            const newMap = new Map(state.queuedMessagesMap);
-            if (newQueue.length === 0) {
-                newMap.delete(sessionId);
-            } else {
-                newMap.set(sessionId, newQueue);
-            }
-            return { queuedMessagesMap: newMap };
+            return { unreadCountBySession: newMap };
         });
     },
 
-    clearQueuedMessages: (sessionId) => {
+    markRecentlyFinished: (sessionId) => {
         set((state) => {
-            const newMap = new Map(state.queuedMessagesMap);
-            newMap.delete(sessionId);
-            return { queuedMessagesMap: newMap };
+            const newMap = new Map(state.recentlyFinishedAt);
+            newMap.set(sessionId, Date.now());
+            return { recentlyFinishedAt: newMap };
+        });
+    },
+
+    pruneRecentlyFinished: (ttlMs) => {
+        set((state) => {
+            if (state.recentlyFinishedAt.size === 0) return state;
+            const now = Date.now();
+            const newMap = new Map<string, number>();
+            let changed = false;
+            state.recentlyFinishedAt.forEach((ts, sid) => {
+                if (now - ts < ttlMs) newMap.set(sid, ts);
+                else changed = true;
+            });
+            return changed ? { recentlyFinishedAt: newMap } : state;
+        });
+    },
+
+    // R4.5 M3-2：pendingTabMode actions
+    setPendingTabMode: (tabId, mode) => {
+        set((state) => {
+            const newMap = new Map(state.pendingTabMode);
+            if (mode === null) newMap.delete(tabId);
+            else newMap.set(tabId, mode);
+            return { pendingTabMode: newMap };
+        });
+    },
+    getPendingTabMode: (tabId) => {
+        return get().pendingTabMode.get(tabId);
+    },
+
+    // ========== Phase 5：多工作区 actions ==========
+
+    setWorkspaceList: (workspaces) => {
+        console.log("[opencodeStore] setWorkspaceList:", workspaces.length, "workspaces");
+        set((state) => {
+            // 单工作区场景：activeWorkspaceUri 自动指向唯一的 workspace
+            // 多工作区场景：如果当前 activeWorkspaceUri 不在新列表中，重置为第一个
+            let newActive = state.activeWorkspaceUri;
+            if (workspaces.length === 1) {
+                newActive = workspaces[0].uri;
+            } else if (workspaces.length > 1 && !workspaces.some((w) => w.uri === newActive)) {
+                newActive = workspaces[0].uri;
+            }
+            return { workspaceList: workspaces, activeWorkspaceUri: newActive };
+        });
+    },
+
+    setActiveWorkspace: (uri) => {
+        console.log("[opencodeStore] setActiveWorkspace:", uri);
+        set({ activeWorkspaceUri: uri });
+    },
+
+    patchSessionWorkspace: (sessionId, workspaceUri) => {
+        set((state) => {
+            const existing = state.sessions.get(sessionId);
+            if (!existing) return state;
+            if (existing.workspaceUri === workspaceUri) return state;
+            const newSessions = new Map(state.sessions);
+            newSessions.set(sessionId, { ...existing, workspaceUri });
+            return { sessions: newSessions };
         });
     },
 
@@ -999,6 +1226,15 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
             const updatedMessages = [...sessionMessages, message];
             newMessages.set(sessionId, updatedMessages);
             console.log("[opencodeStore] 添加后消息总数:", updatedMessages.length);
+
+            // R4.5 M3-3：非 active tab 收到新消息时累积未读。
+            // 注意：只对 assistant 消息累积（用户自己发的 user 消息不算未读）。
+            const activeId = state.activeTabId ?? state.currentSessionId;
+            if (activeId !== sessionId && message.role === "assistant") {
+                const newUnread = new Map(state.unreadCountBySession);
+                newUnread.set(sessionId, (newUnread.get(sessionId) ?? 0) + 1);
+                return { messages: newMessages, unreadCountBySession: newUnread };
+            }
             return { messages: newMessages };
         });
         console.log("[opencodeStore] ===== addMessage 完成 =====");
@@ -1135,6 +1371,28 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
         });
     },
 
+    batchUpdateMessages: (updates) => {
+        if (updates.length === 0) return;
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            let changed = false;
+            for (const { sessionId, messageId, parts } of updates) {
+                const sessionMessages = newMessages.get(sessionId);
+                if (!sessionMessages) continue;
+                const idx = sessionMessages.findIndex((m) => m.id === messageId);
+                if (idx === -1) continue;
+                const msg = sessionMessages[idx];
+                if (parts) {
+                    const updatedMessages = sessionMessages.slice();
+                    updatedMessages[idx] = { ...msg, parts };
+                    newMessages.set(sessionId, updatedMessages);
+                    changed = true;
+                }
+            }
+            return changed ? { messages: newMessages } : state;
+        });
+    },
+
     // ====================================================================
     // 连接状态
     // ====================================================================
@@ -1148,139 +1406,260 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
     },
 
     // ====================================================================
-    // 处理状态
+    // 处理状态（R4.5 M3-1：per-session）
     // ====================================================================
 
-    setProcessing: (isProcessing) => {
-        set({ isProcessing });
+    setProcessing: (isProcessing, sessionId?) => {
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._isProcessingBySession);
+            if (isProcessing) newMap.set(sid, true);
+            else newMap.delete(sid);
+            return { _isProcessingBySession: newMap };
+        });
     },
 
-    addPendingTool: (toolId) => {
-        set((state) => ({
-            pendingTools: [...state.pendingTools, toolId],
-        }));
+    addPendingTool: (toolId, sessionId?) => {
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._pendingToolsBySession);
+            const list = newMap.get(sid) ?? [];
+            if (list.includes(toolId)) return state;
+            newMap.set(sid, [...list, toolId]);
+            return { _pendingToolsBySession: newMap };
+        });
     },
 
-    removePendingTool: (toolId) => {
-        set((state) => ({
-            pendingTools: state.pendingTools.filter((id) => id !== toolId),
-        }));
+    removePendingTool: (toolId, sessionId?) => {
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._pendingToolsBySession);
+            const list = newMap.get(sid) ?? [];
+            const filtered = list.filter((id) => id !== toolId);
+            if (filtered.length === list.length) return state;
+            if (filtered.length === 0) newMap.delete(sid);
+            else newMap.set(sid, filtered);
+            return { _pendingToolsBySession: newMap };
+        });
     },
 
     // ====================================================================
     // 模型管理
     // ====================================================================
 
-    setProviders: (providers) => {
+    setProviders: (providers, sessionId?) => {
         console.log("[opencodeStore] setProviders:", providers);
-        set({ providers });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            const base = { _globalProviders: providers };
+            if (!sid) return base;
+            const newMap = new Map(state._providersBySession);
+            newMap.set(sid, providers);
+            return { ...base, _providersBySession: newMap };
+        });
     },
 
-    setSelectedModel: (model) => {
+    setSelectedModel: (model, sessionId?) => {
         console.log("[opencodeStore] setSelectedModel:", model);
-        set({ selectedModel: model });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            const base = { _globalSelectedModel: model };
+            if (!sid) return base;
+            const newMap = new Map(state._selectedModelBySession);
+            if (model === null) newMap.delete(sid);
+            else newMap.set(sid, model);
+            return { ...base, _selectedModelBySession: newMap };
+        });
     },
 
     // ====================================================================
-    // Question Request 映射
+    // Question Request 映射（R4.5 M3-1：per-session）
     // ====================================================================
 
-    setQuestionRequest: (callId, requestId) => {
+    setQuestionRequest: (callId, requestId, sessionId?) => {
         console.log("[opencodeStore] setQuestionRequest:", { callId, requestId });
         set((state) => {
-            const newMap = new Map(state.questionRequestMap);
-            newMap.set(callId, requestId);
-            return { questionRequestMap: newMap };
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._questionRequestMapBySession);
+            const innerMap = new Map(newMap.get(sid) ?? new Map());
+            innerMap.set(callId, requestId);
+            newMap.set(sid, innerMap);
+            return { _questionRequestMapBySession: newMap };
         });
     },
 
     getQuestionRequestId: (callId) => {
-        return get().questionRequestMap.get(callId);
+        const state = get();
+        const sid = getActiveSessionId(state);
+        if (!sid) return undefined;
+        return state._questionRequestMapBySession.get(sid)?.get(callId);
     },
 
-    removeQuestionRequest: (callId) => {
+    removeQuestionRequest: (callId, sessionId?) => {
         set((state) => {
-            const newMap = new Map(state.questionRequestMap);
-            newMap.delete(callId);
-            return { questionRequestMap: newMap };
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._questionRequestMapBySession);
+            const innerMap = new Map(newMap.get(sid) ?? new Map());
+            innerMap.delete(callId);
+            if (innerMap.size === 0) newMap.delete(sid);
+            else newMap.set(sid, innerMap);
+            return { _questionRequestMapBySession: newMap };
         });
     },
 
-    addPendingQuestion: (question) => {
+    addPendingQuestion: (question, sessionId?) => {
         console.log("[opencodeStore] addPendingQuestion:", question);
         set((state) => {
-            // 避免重复添加
-            if (state.pendingQuestions.some((q) => q.id === question.id)) {
-                return state;
-            }
-            return { pendingQuestions: [...state.pendingQuestions, question] };
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._pendingQuestionsBySession);
+            const list = newMap.get(sid) ?? [];
+            if (list.some((q) => q.id === question.id)) return state;
+            newMap.set(sid, [...list, question]);
+            return { _pendingQuestionsBySession: newMap };
         });
     },
 
-    removePendingQuestion: (questionId) => {
+    removePendingQuestion: (questionId, sessionId?) => {
         console.log("[opencodeStore] removePendingQuestion:", questionId);
-        set((state) => ({
-            pendingQuestions: state.pendingQuestions.filter((q) => q.id !== questionId),
-        }));
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._pendingQuestionsBySession);
+            const list = newMap.get(sid) ?? [];
+            const filtered = list.filter((q) => q.id !== questionId);
+            if (filtered.length === 0) newMap.delete(sid);
+            else newMap.set(sid, filtered);
+            return { _pendingQuestionsBySession: newMap };
+        });
     },
 
     getFirstPendingQuestion: () => {
-        return get().pendingQuestions[0];
+        const state = get();
+        const sid = getActiveSessionId(state);
+        if (!sid) return undefined;
+        return (state._pendingQuestionsBySession.get(sid) ?? [])[0];
     },
 
-    addPendingPermission: (permission) => {
+    addPendingPermission: (permission, sessionId?) => {
         console.log("[opencodeStore] addPendingPermission:", permission);
         set((state) => {
-            // 避免重复添加
-            if (state.pendingPermissions.some((p) => p.id === permission.id)) {
-                return state;
-            }
-            return { pendingPermissions: [...state.pendingPermissions, permission] };
+            const sid = sessionId ?? permission.sessionId;
+            const newMap = new Map(state._pendingPermissionsBySession);
+            const list = newMap.get(sid) ?? [];
+            if (list.some((p) => p.id === permission.id)) return state;
+            newMap.set(sid, [...list, permission]);
+            return { _pendingPermissionsBySession: newMap };
         });
     },
 
-    removePendingPermission: (permissionId) => {
+    removePendingPermission: (permissionId, sessionId?) => {
         console.log("[opencodeStore] removePendingPermission:", permissionId);
-        set((state) => ({
-            pendingPermissions: state.pendingPermissions.filter((p) => p.id !== permissionId),
-        }));
+        set((state) => {
+            let targetSid: string | null = sessionId ?? null;
+            if (!targetSid) {
+                state._pendingPermissionsBySession.forEach((list, sid) => {
+                    if (list.some((p) => p.id === permissionId)) targetSid = sid;
+                });
+            }
+            if (!targetSid) return state;
+            const newMap = new Map(state._pendingPermissionsBySession);
+            const list = newMap.get(targetSid) ?? [];
+            const filtered = list.filter((p) => p.id !== permissionId);
+            if (filtered.length === 0) newMap.delete(targetSid);
+            else newMap.set(targetSid, filtered);
+            return { _pendingPermissionsBySession: newMap };
+        });
     },
 
     getFirstPendingPermission: () => {
-        return get().pendingPermissions[0];
+        const state = get();
+        const sid = getActiveSessionId(state);
+        if (!sid) return undefined;
+        return (state._pendingPermissionsBySession.get(sid) ?? [])[0];
     },
 
     // ====================================================================
     // 工具栏相关 Actions
     // ====================================================================
 
-    setSelectedAgent: (agent) => {
+    setSelectedAgent: (agent, sessionId?) => {
         console.log("[opencodeStore] setSelectedAgent:", agent);
-        set({ selectedAgent: agent });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            const base = { _globalSelectedAgent: agent };
+            if (!sid) return base;
+            const newMap = new Map(state._selectedAgentBySession);
+            if (agent === null) newMap.delete(sid);
+            else newMap.set(sid, agent);
+            return { ...base, _selectedAgentBySession: newMap };
+        });
     },
 
-    setSelectedVariant: (variant) => {
+    setSelectedVariant: (variant, sessionId?) => {
         console.log("[opencodeStore] setSelectedVariant:", variant);
-        set({ selectedVariant: variant });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            const base = { _globalSelectedVariant: variant };
+            if (!sid) return base;
+            const newMap = new Map(state._selectedVariantBySession);
+            if (variant === undefined) newMap.delete(sid);
+            else newMap.set(sid, variant);
+            return { ...base, _selectedVariantBySession: newMap };
+        });
     },
 
-    setDisplayMode: (mode) => {
+    setDisplayMode: (mode, sessionId?) => {
         console.log("[opencodeStore] setDisplayMode:", mode);
-        set({ displayMode: mode });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._displayModeBySession);
+            newMap.set(sid, mode);
+            return { _displayModeBySession: newMap };
+        });
     },
 
-    setVcsData: (data) => {
+    setVcsData: (data, sessionId?) => {
         console.log("[opencodeStore] setVcsData:", data);
-        set({ vcsData: data });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            const base = { _globalVcs: data };
+            if (!sid) return base;
+            const newMap = new Map(state._vcsDataBySession);
+            if (data === null) newMap.delete(sid);
+            else newMap.set(sid, data);
+            return { ...base, _vcsDataBySession: newMap };
+        });
     },
 
-    setConfigData: (data) => {
-        set({ configData: data });
+    setConfigData: (data, sessionId?) => {
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            const base = { _globalConfig: data };
+            if (!sid) return base;
+            const newMap = new Map(state._configDataBySession);
+            if (data === null) newMap.delete(sid);
+            else newMap.set(sid, data);
+            return { ...base, _configDataBySession: newMap };
+        });
     },
 
-    setAgents: (agents) => {
+    setAgents: (agents, sessionId?) => {
         console.log("[opencodeStore] setAgents:", agents);
-        set({ agents });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            const base = { _globalAgents: agents };
+            if (!sid) return base;
+            const newMap = new Map(state._agentsBySession);
+            newMap.set(sid, agents);
+            return { ...base, _agentsBySession: newMap };
+        });
     },
 
     addRecentModel: (model) => {
@@ -1323,17 +1702,31 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
         set({ isCreatingNewChat: value });
     },
 
-    setIsLoadingProviders: (loading) => {
+    setIsLoadingProviders: (loading, sessionId?) => {
         console.log("[opencodeStore] setIsLoadingProviders:", loading);
-        set({ isLoadingProviders: loading });
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newMap = new Map(state._isLoadingProvidersBySession);
+            if (loading) newMap.set(sid, true);
+            else newMap.delete(sid);
+            return { _isLoadingProvidersBySession: newMap };
+        });
     },
 
-    // ========== 压缩状态 actions ==========
-    setIsCompacting: (isCompacting: boolean, isAuto?: boolean) => {
+    // ========== 压缩状态 actions（R4.5 M3-1：per-session） ==========
+    setIsCompacting: (isCompacting: boolean, isAuto?: boolean, sessionId?: string) => {
         console.log("[opencodeStore] setIsCompacting:", isCompacting, "auto:", isAuto);
-        set({
-            isCompacting,
-            isAutoCompaction: isAuto ?? false,
+        set((state) => {
+            const sid = sessionId ?? getActiveSessionId(state);
+            if (!sid) return state;
+            const newCompacting = new Map(state._isCompactingBySession);
+            const newAuto = new Map(state._isAutoCompactionBySession);
+            if (isCompacting) newCompacting.set(sid, true);
+            else newCompacting.delete(sid);
+            if (isAuto ?? false) newAuto.set(sid, true);
+            else newAuto.delete(sid);
+            return { _isCompactingBySession: newCompacting, _isAutoCompactionBySession: newAuto };
         });
     },
 
@@ -1357,52 +1750,98 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
                 // messages 不持久化，每次从服务器重新获取
                 // connectionStatus 不持久化，每次从后端获取
                 serverUrl: state.serverUrl,
-                // isProcessing 不持久化，是临时状态
-                // pendingTools 不持久化，是临时状态
-                providers: state.providers,
-                selectedModel: state.selectedModel,
-                // 新增：工具栏相关状态
-                selectedAgent: state.selectedAgent,
-                selectedVariant: state.selectedVariant,
-                displayMode: state.displayMode,
+                // recentModels 保留全局（用户历史偏好跨 session 共享）
                 recentModels: state.recentModels,
+                // R4.5 §Q7：Tab 布局持久化，重启 VS Code 后由 openTabsRestored 事件
+                // 与 SessionBindingStore 做 intersect（server 已 GC 的 session 会被 purge）
+                openTabs: state.openTabs,
+                activeTabId: state.activeTabId,
+                // R4.5 M4-S5：用户偏好持久化（agent 选择、模型选择按 session 隔离）
+                // 使用 serializeMap 转为普通对象存储
+                _selectedAgentBySession: serializeMap(state._selectedAgentBySession),
+                _selectedModelBySession: serializeMap(state._selectedModelBySession),
             }),
             // 自定义反序列化：不恢复 sessions 和 messages，每次从服务器重新获取
             // 关键：保留 currentState 中的 sessions 和 messages，不从 persistedState 恢复
             // 这样可以避免在组件生命周期中意外清除已加载的会话
-            merge: (persistedState: any, currentState) => ({
-                ...currentState,
-                ...persistedState,
-                // 保留 currentState 中的 sessions 和 messages（不从 persistedState 恢复）
-                // 这样可以保留运行时加载的会话数据，同时不在 localStorage 中持久化
-                sessions: currentState.sessions || new Map(),
-                messages: currentState.messages || new Map(),
-                // currentSessionId 也不从 persistedState 恢复，但保留当前值
-                currentSessionId: currentState.currentSessionId || null,
-                providers: persistedState.providers || null,
-                selectedModel: persistedState.selectedModel || null,
-                // 新增：工具栏相关状态
-                selectedAgent: persistedState.selectedAgent || null,
-                selectedVariant: persistedState.selectedVariant || undefined,
-                displayMode: persistedState.displayMode || "default",
-                recentModels: persistedState.recentModels || [],
-                // 明确重置临时状态（不依赖 spread 的顺序）
-                connectionStatus: OpenCodeConnectionStatus.DISCONNECTED,
-                isProcessing: false,
-                pendingTools: [],
-                pendingSession: null,
-                hasRequestedSession: false,
-                hasRequestedConnectAndCreateSession: false,
-                isCreatingNewChat: false,  // 重置新会话创建状态
-                // 重置分页状态
-                sessionsLimit: 5,
-                hasMoreSessions: true,
-                isLoadingMoreSessions: false,
-                messagesPagination: new Map(),
-                // Phase 2: tab 状态不持久化，Reload 后从空开始
-                openTabs: [],
-                activeTabId: null,
-            }),
+            merge: (persistedState: any, currentState) => {
+                // R4.5 M4-S5：从持久化恢复 _selectedAgentBySession / _selectedModelBySession
+                // 使用 deserializeMap 恢复，并做 orphan 清理（剔除不在 openTabs 中的 sessionId）
+                const restoredOpenTabs = Array.isArray(persistedState?.openTabs)
+                    ? persistedState.openTabs
+                    : [];
+                const openTabSet = new Set(restoredOpenTabs);
+
+                const restorePerSessionMap = <T>(
+                    key: string,
+                    fn: (raw: any) => T,
+                ): Map<string, T> => {
+                    const raw = (persistedState as any)?.[key];
+                    const map = deserializeMap<T>(raw);
+                    // orphan 清理：剔除不在 openTabs 中的 sessionId
+                    for (const sid of map.keys()) {
+                        if (!openTabSet.has(sid)) {
+                            map.delete(sid);
+                        }
+                    }
+                    return map as Map<string, T>;
+                };
+
+                return {
+                    ...currentState,
+                    ...persistedState,
+                    // 保留 currentState 中的 sessions 和 messages（不从 persistedState 恢复）
+                    // 这样可以保留运行时加载的会话数据，同时不在 localStorage 中持久化
+                    sessions: currentState.sessions || new Map(),
+                    messages: currentState.messages || new Map(),
+                    // currentSessionId 也不从 persistedState 恢复，但保留当前值
+                    currentSessionId: currentState.currentSessionId || null,
+                    // R4.5 M3-1：所有 per-session Map 从 currentState 恢复（不持久化，除以下两项）
+                    _providersBySession: new Map(),
+                    _selectedModelBySession: restorePerSessionMap("_selectedModelBySession", (v) => v),
+                    _selectedAgentBySession: restorePerSessionMap("_selectedAgentBySession", (v) => v),
+                    _selectedVariantBySession: new Map(),
+                    _displayModeBySession: new Map(),
+                    _vcsDataBySession: new Map(),
+                    _configDataBySession: new Map(),
+                    _agentsBySession: new Map(),
+                    _isProcessingBySession: new Map(),
+                    _pendingToolsBySession: new Map(),
+                    _pendingQuestionsBySession: new Map(),
+                    _pendingPermissionsBySession: new Map(),
+                    _questionRequestMapBySession: new Map(),
+                    _isLoadingProvidersBySession: new Map(),
+                    _isCompactingBySession: new Map(),
+                    _isAutoCompactionBySession: new Map(),
+                    // 保留全局状态
+                    recentModels: persistedState.recentModels || [],
+                    // 明确重置临时状态（不依赖 spread 的顺序）
+                    connectionStatus: OpenCodeConnectionStatus.DISCONNECTED,
+                    pendingSession: null,
+                    hasRequestedSession: false,
+                    hasRequestedConnectAndCreateSession: false,
+                    // 保留运行时的 isCreatingNewChat（initializeTargetMode 可已设为 true），
+                    // 避免与 persist hydration 竞争导致 React error #185。
+                    isCreatingNewChat: currentState.isCreatingNewChat ?? false,
+                    // 重置分页状态
+                    sessionsLimit: 5,
+                    hasMoreSessions: true,
+                    isLoadingMoreSessions: false,
+                    messagesPagination: new Map(),
+                    // R4.5 §Q7：Tab 状态从 persistedState 恢复；openTabsRestored 事件会再与
+                    // server session.list intersect，剔除已 GC 的 session。
+                    openTabs: restoredOpenTabs,
+                    activeTabId:
+                        typeof persistedState?.activeTabId === "string"
+                            ? persistedState.activeTabId
+                            : null,
+                    // Phase 5：workspaceList 和 activeWorkspaceUri 不持久化，
+                    // 由扩展侧 postMessage 的 workspaceListUpdated 事件填充。
+                    // 旧 persist 数据没有这些字段，从 currentState 恢复（即 initialState）。
+                    workspaceList: currentState.workspaceList || [],
+                    activeWorkspaceUri: currentState.activeWorkspaceUri || null,
+                };
+            },
         }
     )
 );
@@ -1447,6 +1886,20 @@ export const useOpenTabs = () => {
     return useOpenCodeStore((state) => state.openTabs);
 };
 
+// R4.5 M3-3：非 active tab 徽章选择器
+/** 获取某 session 的未读消息数（0 表示无未读） */
+export const useSessionUnreadCount = (sessionId: string): number => {
+    return useOpenCodeStore((state) => state.unreadCountBySession.get(sessionId) ?? 0);
+};
+
+/**
+ * 获取某 session 是否最近完成（并在给定 TTL 内仍应显示 ✓N 徽章）。
+ * 返回 undefined 表示不应显示。
+ */
+export const useSessionRecentlyFinishedAt = (sessionId: string): number | undefined => {
+    return useOpenCodeStore((state) => state.recentlyFinishedAt.get(sessionId));
+};
+
 /** 获取当前激活的 tab ID */
 export const useActiveTabId = () => {
     return useOpenCodeStore((state) => state.activeTabId);
@@ -1459,61 +1912,93 @@ export const useOpenCodeConnectionStatus = () => {
 };
 
 /**
- * 选择 providers 列表的订阅钩子
+ * 选择 providers 列表的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeProviders = () => {
-    return useOpenCodeStore((state) => state.providers);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return state._globalProviders ?? null;
+        return state._providersBySession.get(sid) ?? state._globalProviders ?? null;
+    });
 };
 
 /**
- * 选择当前模型的订阅钩子
+ * 选择当前模型的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeSelectedModel = () => {
-    return useOpenCodeStore((state) => state.selectedModel);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return state._globalSelectedModel ?? null;
+        return state._selectedModelBySession.get(sid) ?? state._globalSelectedModel ?? null;
+    });
 };
 
-// ========== 新增：工具栏相关 selectors ==========
+// ========== 工具栏相关 selectors（R4.5 M3-1：per-session） ==========
 
 /**
- * 选择选中 Agent 的订阅钩子
+ * 选择选中 Agent 的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeSelectedAgent = () => {
-    return useOpenCodeStore((state) => state.selectedAgent);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return state._globalSelectedAgent ?? null;
+        return state._selectedAgentBySession.get(sid) ?? state._globalSelectedAgent ?? null;
+    });
 };
 
 /**
- * 选择选中变体的订阅钩子
+ * 选择选中变体的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeSelectedVariant = () => {
-    return useOpenCodeStore((state) => state.selectedVariant);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return state._globalSelectedVariant ?? undefined;
+        return state._selectedVariantBySession.get(sid) ?? state._globalSelectedVariant ?? undefined;
+    });
 };
 
 /**
- * 选择显示模式的订阅钩子
+ * 选择显示模式的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeDisplayMode = () => {
-    return useOpenCodeStore((state) => state.displayMode);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return "default" as OpenCodeDisplayMode;
+        return state._displayModeBySession.get(sid) ?? "default";
+    });
 };
 
 /**
- * 选择 VCS 数据的订阅钩子
+ * 选择 VCS 数据的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeVcsData = () => {
-    return useOpenCodeStore((state) => state.vcsData);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return state._globalVcs ?? null;
+        return state._vcsDataBySession.get(sid) ?? state._globalVcs ?? null;
+    });
 };
 
 /**
- * 选择配置数据的订阅钩子
+ * 选择配置数据的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeConfigData = () => {
-    return useOpenCodeStore((state) => state.configData);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return state._globalConfig ?? null;
+        return state._configDataBySession.get(sid) ?? state._globalConfig ?? null;
+    });
 };
 
 /**
- * 选择 Agent 列表的订阅钩子
+ * 选择 Agent 列表的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeAgents = () => {
-    return useOpenCodeStore((state) => state.agents);
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return state._globalAgents ?? [];
+        return state._agentsBySession.get(sid) ?? state._globalAgents ?? [];
+    });
 };
 
 /**
@@ -1524,13 +2009,17 @@ export const useOpenCodeRecentModels = () => {
 };
 
 /**
- * 选择压缩状态的订阅钩子
+ * 选择压缩状态的订阅钩子（R4.5 M3-1：per-session）
  */
 export const useOpenCodeIsCompacting = () => {
-    return useOpenCodeStore((state) => ({
-        isCompacting: state.isCompacting,
-        isAutoCompaction: state.isAutoCompaction,
-    }));
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return { isCompacting: false, isAutoCompaction: false };
+        return {
+            isCompacting: state._isCompactingBySession.get(sid) ?? false,
+            isAutoCompaction: state._isAutoCompactionBySession.get(sid) ?? false,
+        };
+    });
 };
 
 // ============================================================================
@@ -1544,21 +2033,22 @@ export const useOpenCodeIsCompacting = () => {
 export const useCurrentSessionState = () => {
     return useOpenCodeStore(
         useShallow((state) => {
-            const session = state.currentSessionId
+            const sid = state.currentSessionId;
+            const session = sid
                 ? (state.sessions instanceof Map
-                    ? state.sessions.get(state.currentSessionId)
-                    : (state.sessions as Record<string, OpenCodeSessionInfo>)[state.currentSessionId]) || null
+                    ? state.sessions.get(sid)
+                    : (state.sessions as Record<string, OpenCodeSessionInfo>)[sid]) || null
                 : null;
-            const messages = state.currentSessionId
+            const messages = sid
                 ? (state.messages instanceof Map
-                    ? state.messages.get(state.currentSessionId)
-                    : (state.messages as Record<string, OpenCodeMessage[]>)[state.currentSessionId]) || []
+                    ? state.messages.get(sid)
+                    : (state.messages as Record<string, OpenCodeMessage[]>)[sid]) || []
                 : [];
 
             return {
                 session,
                 messages,
-                isProcessing: state.isProcessing,
+                isProcessing: sid ? (state._isProcessingBySession.get(sid) ?? false) : false,
                 connectionStatus: state.connectionStatus,
             };
         })
@@ -1568,30 +2058,38 @@ export const useCurrentSessionState = () => {
 /**
  * 获取工具栏完整状态（agent + variant + displayMode + vcsData）
  * 使用 useShallow 优化，避免单个状态变化触发多次重渲染
+ * R4.5 M3-1：从 per-session Map 读取
  */
 export const useToolbarState = () => {
     return useOpenCodeStore(
-        useShallow((state) => ({
-            selectedAgent: state.selectedAgent,
-            selectedVariant: state.selectedVariant,
-            displayMode: state.displayMode,
-            vcsData: state.vcsData,
-            agents: state.agents,
-        }))
+        useShallow((state) => {
+            const sid = getActiveSessionId(state);
+            return {
+                selectedAgent: sid ? (state._selectedAgentBySession.get(sid) ?? state._globalSelectedAgent ?? null) : (state._globalSelectedAgent ?? null),
+                selectedVariant: sid ? (state._selectedVariantBySession.get(sid) ?? state._globalSelectedVariant ?? undefined) : (state._globalSelectedVariant ?? undefined),
+                displayMode: sid ? (state._displayModeBySession.get(sid) ?? "default") : "default",
+                vcsData: sid ? (state._vcsDataBySession.get(sid) ?? state._globalVcs ?? null) : (state._globalVcs ?? null),
+                agents: sid ? (state._agentsBySession.get(sid) ?? state._globalAgents ?? []) : (state._globalAgents ?? []),
+            };
+        })
     );
 };
 
 /**
  * 获取模型选择器状态（providers + selectedModel + recentModels）
+ * R4.5 M3-1：从 per-session Map 读取
  */
 export const useModelState = () => {
     return useOpenCodeStore(
-        useShallow((state) => ({
-            providers: state.providers,
-            selectedModel: state.selectedModel,
-            recentModels: state.recentModels,
-            isLoadingProviders: state.isLoadingProviders,
-        }))
+        useShallow((state) => {
+            const sid = getActiveSessionId(state);
+            return {
+                providers: sid ? (state._providersBySession.get(sid) ?? state._globalProviders ?? null) : (state._globalProviders ?? null),
+                selectedModel: sid ? (state._selectedModelBySession.get(sid) ?? state._globalSelectedModel ?? null) : (state._globalSelectedModel ?? null),
+                recentModels: state.recentModels,
+                isLoadingProviders: sid ? (state._isLoadingProvidersBySession.get(sid) ?? false) : false,
+            };
+        })
     );
 };
 
@@ -1611,15 +2109,18 @@ export const useSessionListState = () => {
 };
 
 /**
- * 获取权限请求状态
+ * 获取权限请求状态（R4.5 M3-1：per-session）
  */
 export const usePermissionState = () => {
     return useOpenCodeStore(
-        useShallow((state) => ({
-            pendingPermissions: state.pendingPermissions,
-            pendingQuestions: state.pendingQuestions,
-            pendingTools: state.pendingTools,
-        }))
+        useShallow((state) => {
+            const sid = getActiveSessionId(state);
+            return {
+                pendingPermissions: sid ? (state._pendingPermissionsBySession.get(sid) ?? []) : [],
+                pendingQuestions: sid ? (state._pendingQuestionsBySession.get(sid) ?? []) : [],
+                pendingTools: sid ? (state._pendingToolsBySession.get(sid) ?? []) : [],
+            };
+        })
     );
 };
 
@@ -1706,4 +2207,171 @@ export const useChildrenMap = () => {
         })
     );
 };
+
+// ============================================================================
+// R4.5 M3-1：per-session 兼容性 selectors
+// ============================================================================
+
+/** 获取当前 session 的 isProcessing 状态 */
+export const useOpenCodeIsProcessing = (): boolean => {
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return false;
+        return state._isProcessingBySession.get(sid) ?? false;
+    });
+};
+
+/** 获取当前 session 的 pendingTools 列表 */
+export const useOpenCodePendingTools = (): string[] => {
+    return useOpenCodeStore((state) => {
+        const sid = getActiveSessionId(state);
+        if (!sid) return [];
+        return state._pendingToolsBySession.get(sid) ?? [];
+    });
+};
+
+/** 获取 pending tab 的模式 */
+export const usePendingTabMode = (tabId: string | null): "team" | "skill" | "ask" | undefined => {
+    return useOpenCodeStore((state) => {
+        if (!tabId) return undefined;
+        return state.pendingTabMode.get(tabId);
+    });
+};
+
+/** 获取当前 session 的 binding（teamName + versionChannel） */
+export const useCurrentSessionBinding = () => {
+    return useOpenCodeStore((state) => {
+        const sid = state.activeTabId ?? state.currentSessionId;
+        if (!sid) return null;
+        const session = state.sessions instanceof Map ? state.sessions.get(sid) : undefined;
+        if (!session?.teamName) return null;
+        return {
+            teamName: session.teamName,
+            versionChannel: session.versionChannel ?? "stable",
+            sessionDirectory: session.sessionDirectory,
+        };
+    });
+};
+
+// ============================================================================
+// Phase 5：多工作区 selectors
+// ============================================================================
+
+/** 获取 workspace 列表 */
+export const useWorkspaceList = (): WorkspaceInfo[] => {
+    return useOpenCodeStore((state) => state.workspaceList);
+};
+
+/** 获取当前活跃工作区 URI */
+export const useActiveWorkspaceUri = (): string | null => {
+    return useOpenCodeStore((state) => state.activeWorkspaceUri);
+};
+
+/**
+ * 按 workspace 分组的 tab 数据。
+ * 单 workspace 场景返回 null（UI 保持单行布局）。
+ * 多 workspace 场景返回按 workspaceUri 分组的 Map。
+ */
+export interface TabGroup {
+    workspaceUri: string;
+    workspaceName: string;
+    colorIndex?: number;
+    sessionIds: string[];
+}
+
+export const useTabGroups = (): TabGroup[] | null => {
+    return useOpenCodeStore(
+        useShallow((state) => {
+            const { workspaceList, openTabs, sessions, activeWorkspaceUri } = state;
+
+            // 单 workspace 或无 workspace：不分组
+            if (workspaceList.length <= 1) return null;
+
+            // 收集所有 openTabs 中 session 出现的 workspaceUri
+            const workspaceSessionMap = new Map<string, string[]>();
+            for (const ws of workspaceList) {
+                workspaceSessionMap.set(ws.uri, []);
+            }
+
+            for (const tabId of openTabs) {
+                const session = sessions.get(tabId);
+                const wsUri = session?.workspaceUri ?? activeWorkspaceUri ?? workspaceList[0]?.uri;
+                if (wsUri) {
+                    const group = workspaceSessionMap.get(wsUri);
+                    if (group) group.push(tabId);
+                    else workspaceSessionMap.set(wsUri, [tabId]);
+                }
+            }
+
+            // 构建分组列表（按 workspaceList 顺序）
+            const groups: TabGroup[] = [];
+            for (const ws of workspaceList) {
+                const sessionIds = workspaceSessionMap.get(ws.uri) ?? [];
+                // 只显示有 session 的 workspace
+                if (sessionIds.length > 0) {
+                    groups.push({
+                        workspaceUri: ws.uri,
+                        workspaceName: ws.name,
+                        colorIndex: ws.colorIndex,
+                        sessionIds,
+                    });
+                }
+            }
+
+            return groups.length > 0 ? groups : null;
+        })
+    );
+};
+
+/**
+ * 获取某 workspaceUri 对应的 WorkspaceInfo。
+ */
+export const useWorkspaceInfo = (workspaceUri: string | null): WorkspaceInfo | undefined => {
+    return useOpenCodeStore((state) => {
+        if (!workspaceUri) return undefined;
+        return state.workspaceList.find((w) => w.uri === workspaceUri);
+    });
+};
+
+/**
+ * 判断是否处于多 workspace 模式（workspaceList.length > 1）。
+ */
+export const useIsMultiWorkspace = (): boolean => {
+    return useOpenCodeStore((state) => state.workspaceList.length > 1);
+};
+
+// ============================================================================
+// Module-Level Listener: workspaceListUpdated
+// ============================================================================
+
+/**
+ * 在 React 组件树挂载之前安装 module-level message listener，
+ * 确保扩展在启动早期发送的 `opencode.workspaceListUpdated` 消息
+ * 不会因为 App.tsx useEffect 尚未注册而丢失。
+ *
+ * 对齐 ensureMarketplaceListener / ensureSessionListener 的设计模式。
+ */
+let workspaceListListenerInstalled = false;
+
+export function ensureWorkspaceListListener(): void {
+    if (workspaceListListenerInstalled || typeof window === "undefined") {
+        return;
+    }
+    workspaceListListenerInstalled = true;
+
+    window.addEventListener("message", (event: MessageEvent) => {
+        const msg = event.data;
+        if (!msg || typeof msg !== "object" || typeof msg.type !== "string") {
+            return;
+        }
+        if (
+            msg.type === "opencode.workspaceListUpdated" ||
+            msg.type === "workspaceListUpdated"
+        ) {
+            if (Array.isArray(msg.workspaces)) {
+                useOpenCodeStore.getState().setWorkspaceList(msg.workspaces);
+            }
+        }
+    });
+}
 

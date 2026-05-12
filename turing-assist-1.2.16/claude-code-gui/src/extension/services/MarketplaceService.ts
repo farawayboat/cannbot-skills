@@ -19,8 +19,7 @@ import type {
     TeamDetail,
 } from "../../shared/types/marketplace";
 
-const MARKETPLACE_RELATIVE = path.join("plan", "skills", ".claude-plugin", "marketplace.json");
-const MARKETPLACE_LIVE = path.join(".cannbot-skills", ".claude-plugin", "marketplace.json");
+const INDEX_LOCAL = path.join(require("os").homedir(), ".cannbot", "index.json");
 
 export type MarketplaceInvalidationListener = () => void;
 
@@ -77,20 +76,59 @@ export class MarketplaceService implements vscode.Disposable {
             return this._indexCache;
         }
 
-        const indexPath = await this._resolveIndexPath();
+        const indexPath = INDEX_LOCAL;
         const raw = await fs.readFile(indexPath, "utf-8");
-        const parsed = JSON.parse(raw) as MarketplaceIndex;
+        const data = JSON.parse(raw);
 
-        // Defensive normalisation: live skills repo may omit categories/skills/plugins.
-        if (!Array.isArray(parsed.categories)) parsed.categories = [];
-        if (!Array.isArray(parsed.plugins)) parsed.plugins = [];
-        if (!Array.isArray(parsed.skills)) parsed.skills = [];
+        // Map unified packages → MarketplaceIndex
+        const teams: any[] = [];
+        const skills: any[] = [];
 
-        this._indexCache = parsed;
+        if (data.packages && typeof data.packages === "object") {
+            for (const [name, pkg] of Object.entries(data.packages as Record<string, any>)) {
+                if (pkg.type === "team") {
+                    teams.push({
+                        name,
+                        displayName: pkg.displayName ?? name,
+                        description: pkg.description ?? "",
+                        icon: pkg.icon,
+                        version: pkg.version,
+                        category: pkg.category,
+                        featured: pkg.featured ?? false,
+                        status: "stable",
+                        source: "",
+                        path: "",
+                    });
+                } else if (pkg.type === "skill") {
+                    skills.push({
+                        name,
+                        displayName: pkg.displayName ?? name,
+                        title: pkg.displayName ?? name,
+                        description: pkg.description ?? "",
+                        icon: pkg.icon,
+                        category: pkg.category,
+                        featured: pkg.featured ?? false,
+                        path: "",
+                        form: pkg.form,
+                        triggers: Array.isArray(pkg.triggers) ? pkg.triggers : undefined,
+                        usage: typeof pkg.usage === "string" ? pkg.usage : undefined,
+                    });
+                }
+            }
+        }
+
+        const index: MarketplaceIndex = {
+            name: "cannbot",
+            categories: Array.isArray(data.categories) ? data.categories : [],
+            plugins: teams,
+            skills,
+        };
+
+        this._indexCache = index;
         this._indexPath = indexPath;
         this._ensureWatcher(indexPath);
 
-        return parsed;
+        return index;
     }
 
     /**
@@ -361,61 +399,10 @@ export class MarketplaceService implements vscode.Disposable {
     // Internals
     // ------------------------------------------------------------------------
 
-    private async _resolveIndexPath(): Promise<string> {
-        const os = await import("os");
-        const metaDir = path.join(os.homedir(), ".cannbot", "metadata");
-
-        // 最高优先：OBS 拉取的最新元数据（独立更新，不需发版）
-        const remote = path.join(metaDir, "marketplace.json");
-        if (await this._exists(remote)) {
-            return remote;
-        }
-
-        // 次优先：插件打包内置版本（离线 fallback）
-        const bundled = path.join(this._extensionRoot, MARKETPLACE_RELATIVE);
-        if (await this._exists(bundled)) {
-            return bundled;
-        }
-
-        // 兜底 1：.cannbot-skills/（由 SkillsManager git clone/pull 的 live 数据）
-        if (this._workspaceRoot) {
-            const live = path.join(this._workspaceRoot, MARKETPLACE_LIVE);
-            if (await this._exists(live)) {
-                return live;
-            }
-        }
-
-        // 兜底 2：workspace 内的静态快照（无网 / 首次 clone 未完成时）
-        if (this._workspaceRoot) {
-            const snapshot = path.join(this._workspaceRoot, MARKETPLACE_RELATIVE);
-            if (await this._exists(snapshot)) {
-                return snapshot;
-            }
-        }
-
-        throw new Error(
-            `marketplace.json not found. Looked in ~/.cannbot/metadata/, plan/skills/, .cannbot-skills/, and ${bundled}`,
-        );
-    }
-
+    /** Resolve a relative path against the metadata directory */
     private _resolveRelativeToIndex(relative: string): string {
-        if (!this._indexPath) {
-            throw new Error("index path not resolved yet");
-        }
-        const os = require("os");
-        const metaDir = path.join(os.homedir(), ".cannbot", "metadata");
-        // OBS path: marketplace.json sits directly in ~/.cannbot/metadata/
-        if (this._indexPath.startsWith(metaDir + path.sep) || this._indexPath === path.join(metaDir, "marketplace.json")) {
-            const resolved = path.resolve(metaDir, relative);
-            console.log(`[MarketplaceService] _resolveRelativeToIndex("${relative}") → OBS mode → ${resolved}`);
-            return resolved;
-        }
-        // Bundled/cloned path: marketplace.json is at <root>/.claude-plugin/marketplace.json
-        const claudePluginDir = path.dirname(this._indexPath);
-        const marketplaceRoot = path.dirname(claudePluginDir);
-        const resolved = path.resolve(marketplaceRoot, relative);
-        console.log(`[MarketplaceService] _resolveRelativeToIndex("${relative}") → bundled mode → ${resolved}`);
-        return resolved;
+        const metaDir = path.join(require("os").homedir(), ".cannbot", "metadata");
+        return path.resolve(metaDir, relative);
     }
 
     private async _exists(p: string): Promise<boolean> {
@@ -431,17 +418,8 @@ export class MarketplaceService implements vscode.Disposable {
         if (this._watcher) {
             return;
         }
-
-        // Determine marketplace root based on path structure
-        const os = require("os");
-        const metaDir = path.join(os.homedir(), ".cannbot", "metadata");
-        let marketplaceRoot: string;
-        if (indexPath.startsWith(metaDir + path.sep) || indexPath === path.join(metaDir, "marketplace.json")) {
-            marketplaceRoot = metaDir;
-        } else {
-            marketplaceRoot = path.dirname(path.dirname(indexPath));
-        }
-        const pattern = new vscode.RelativePattern(marketplaceRoot, "**/*.{json,md}");
+        const cannbotDir = path.dirname(indexPath);
+        const pattern = new vscode.RelativePattern(cannbotDir, "*.json");
         this._watcher = vscode.workspace.createFileSystemWatcher(pattern);
 
         const invalidate = () => this._invalidate();

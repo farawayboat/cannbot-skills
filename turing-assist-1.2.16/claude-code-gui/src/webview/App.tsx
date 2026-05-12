@@ -37,6 +37,7 @@ import { useAppCallbacks } from "./hooks/useAppCallbacks";
 import { useMessageHandlers } from "./hooks/useMessageHandlers";
 import { ensureMarketplaceListener } from "./stores/marketplaceStore";
 import { ensureSessionListener } from "./stores/sessionStore";
+import { ensureWorkspaceListListener } from "./stores/opencodeStore";
 
 import type { TokenUsage } from "./types";
 import type { ConversationListItem } from "./types/history";
@@ -47,6 +48,7 @@ import { SessionMode, OpenCodeConnectionStatus } from "../shared/types/session";
 // are not silently dropped even if the consuming components haven't rendered yet.
 ensureMarketplaceListener();
 ensureSessionListener();
+ensureWorkspaceListListener();
 
 function mapMessageToProps(m: ReturnType<typeof useChatStore.getState>["messages"][0]) {
     return {
@@ -281,7 +283,19 @@ export const App: React.FC = () => {
         enabled: true,
         handlers,
         onUnhandledMessage: (msg) => {
-            const silentTypes = ["opencode.teamModeReady", "opencode.teamExited"];
+            const silentTypes = [
+                "opencode.teamModeReady", "opencode.teamExited",
+                "pinCountLoaded", "sessionHmacKey",
+                "opencode.messageComplete", "opencode.sessionIdle",
+                "sessionBindingChanged",       // R4.5 M3-6: handled by ChatView useEffect
+                "openTabsRestored",            // R4.5 M3-6: handled by App useEffect
+                "opencode.workspaceListUpdated", // Phase 5: handled by App useEffect
+                "teamSwitchProgress",          // R4.5 M3-2: handled by ChatView
+                "teamEnded",                   // R4.5: team session ended
+                "teamStarted",                 // R4.5: team session started
+                "opencode.globalDisposed",     // server-side global disposal
+                "opencode.projectUpdated",     // project config updated
+            ];
             if (msg?.type && silentTypes.includes(msg.type)) return;
             console.warn("Unhandled message:", msg);
         },
@@ -357,6 +371,11 @@ export const App: React.FC = () => {
             lastRequestStateRef.current = Date.now();
             postMessage({ type: "requestState" });
             postMessage({ type: "getSettings" });
+            // R4.5 M3-6：启动握手
+            //   1. 拉 HMAC key 用于后续 switchSession 签名
+            //   2. 拉 openTabs 的 SessionBinding，恢复 Tab 的 team 信息
+            postMessage({ type: "getSessionHmacKey" });
+            postMessage({ type: "getOpenTabsBindings" });
         }
     }, [isVSCode, postMessage]);
 
@@ -491,6 +510,60 @@ export const App: React.FC = () => {
                 lastNewChatTime = now;
                 console.log("[App] 收到 newChat 命令");
                 handleNewChatWithMode();
+            }
+
+            // R4.5 M3-6：启动握手响应
+            //   sessionHmacKey —— 缓存 key 到 sessionHmacClient
+            //   openTabsRestored —— 把每个 binding 的 teamName/versionChannel/sessionDirectory
+            //                       写入 opencodeStore.sessions Map，teamModeState 自动派生
+            if (message && message.type === "sessionHmacKey" && typeof message.keyBase64 === "string") {
+                (async () => {
+                    try {
+                        const { cacheSessionHmacKey } = await import("./utils/sessionHmacClient");
+                        await cacheSessionHmacKey(message.keyBase64 as string);
+                        console.log("[App] R4.5 M3-6: sessionHmacKey 已缓存");
+                    } catch (err) {
+                        console.warn("[App] R4.5 M3-6: 缓存 sessionHmacKey 失败", err);
+                    }
+                })();
+            }
+
+            if (message && message.type === "openTabsRestored" && Array.isArray(message.bindings)) {
+                (async () => {
+                    try {
+                        const { useOpenCodeStore } = await import("./stores/opencodeStore");
+                        const bindings = message.bindings as Array<{
+                            sessionId: string;
+                            teamName?: string;
+                            teamDir?: string;
+                            sessionDirectory?: string;
+                            versionChannel?: "stable" | "latest" | "user";
+                            createdAt?: number;
+                            workspaceUri?: string;
+                        }>;
+                        const activeSessionId =
+                            typeof message.activeSessionId === "string"
+                                ? (message.activeSessionId as string)
+                                : null;
+                        useOpenCodeStore.getState().batchRestoreTabs(bindings, activeSessionId);
+                        console.log("[App] R4.5 M3-6: openTabsRestored ok, bindings:", bindings.length);
+                    } catch (err) {
+                        console.warn("[App] R4.5 M3-6: 恢复 openTabs 失败", err);
+                    }
+                })();
+            }
+
+            // Phase 5：扩展侧推送 workspaceFolders 列表
+            if (message && (message.type === "workspaceListUpdated" || message.type === "opencode.workspaceListUpdated") && Array.isArray(message.workspaces)) {
+                (async () => {
+                    try {
+                        const { useOpenCodeStore } = await import("./stores/opencodeStore");
+                        const store = useOpenCodeStore.getState();
+                        store.setWorkspaceList(message.workspaces);
+                    } catch (err) {
+                        console.warn("[App] Phase 5: 处理 workspaceListUpdated 失败", err);
+                    }
+                })();
             }
         };
 
@@ -667,6 +740,9 @@ export const App: React.FC = () => {
     const totalTokens =
         chat.tokens.cumulative.totalInputTokens + chat.tokens.cumulative.totalOutputTokens;
 
+    // 稳定化 onConnectionChange 回调，配合 ChatView 的 React.memo 避免无效重渲染
+    const handleOpenCodeConnectionChange = useCallback((_status: string) => {}, []);
+
     return (
         <div
             className={`flex flex-col h-screen bg-background text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
@@ -732,9 +808,7 @@ export const App: React.FC = () => {
                 {activeMode === SessionMode.OPENCODE ? (
                     <OpenCodeChatView
                         directory={undefined}
-                        onConnectionChange={(status) => {
-                            // 连接状态变化回调
-                        }}
+                        onConnectionChange={handleOpenCodeConnectionChange}
                     />
                 ) : (
                     <ChatContainer

@@ -213,7 +213,5 @@ export function postMessageToExtension(message: WebviewToExtensionMessage): void
     const api = getVSCodeApi();
     if (api) {
         api.postMessage(message);
-    } else {
-        console.warn("postMessageToExtension called outside VSCode context:", message);
     }
 }

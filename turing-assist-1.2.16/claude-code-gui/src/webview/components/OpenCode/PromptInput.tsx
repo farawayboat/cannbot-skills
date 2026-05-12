@@ -28,6 +28,8 @@ import { SlashCommandPopover, type ServerCommand, type SlashCommandPopoverHandle
 export interface PromptInputHandle {
     /** 聚焦到输入框 */
     focus: () => void;
+    /** 从外部设置输入文本（用于 skill 选择等，非受控模式下使用） */
+    setValue: (text: string) => void;
 }
 
 export interface PromptInputProps {
@@ -45,6 +47,8 @@ export interface PromptInputProps {
     placeholder?: string;
     /** 输入框值（受控模式） */
     value?: string;
+    /** 非受控模式下的初始值，仅在首次挂载时生效（配合 key 重新挂载使用） */
+    initialValue?: string;
     /** 输入框值变化回调 */
     onValueChange?: (value: string) => void;
     /** 工具栏插槽（模型选择器等） */
@@ -63,6 +67,8 @@ export interface PromptInputProps {
     onSkillsOpen?: () => void;
     /** 打开connect对话框回调 */
     onConnectOpen?: () => void;
+    /** 打开team选择器回调 */
+    onTeamOpen?: () => void;
     /** 服务器命令列表 */
     serverCommands?: ServerCommand[];
     /** 当前会话 ID（用于输入历史记录） */
@@ -271,6 +277,7 @@ export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
     onStop,
     placeholder = "输入消息...",
     value: controlledValue,
+    initialValue,
     onValueChange,
     tools,
     className,
@@ -280,6 +287,7 @@ export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
     supportsCode = true,
     onSkillsOpen,
     onConnectOpen,
+    onTeamOpen,
     serverCommands = [],
     sessionId,
     onAddInputHistory,
@@ -289,7 +297,7 @@ export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
     const containerRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const slashPopoverRef = useRef<SlashCommandPopoverHandle>(null);
-    const [internalValue, setInternalValue] = useState("");
+    const [internalValue, setInternalValue] = useState(initialValue ?? "");
     const [isComposing, setIsComposing] = useState(false);
     const [isSending, setIsSending] = useState(false);
     const [isReadingFiles, setIsReadingFiles] = useState(false);
@@ -303,12 +311,16 @@ export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
     const [historyIndex, setHistoryIndex] = useState<number>(-1); // -1 表示不在导航历史
     const [savedInputBeforeNav, setSavedInputBeforeNav] = useState<string>(""); // 保存导航前的输入
 
-    // 暴露 focus 方法给父组件
+    // 暴露方法给父组件
     useImperativeHandle(ref, () => ({
         focus: () => {
             textareaRef.current?.focus();
         },
-    }), []);
+        setValue: (text: string) => {
+            setInternalValue(text);
+            onValueChange?.(text);
+        },
+    }), [onValueChange]);
 
     // 受控/非受控模式
     const value = controlledValue !== undefined ? controlledValue : internalValue;
@@ -800,6 +812,7 @@ export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
                 onSelect={handleSlashSelect}
                 onSkillsOpen={onSkillsOpen}
                 onConnectOpen={onConnectOpen}
+                onTeamOpen={onTeamOpen}
                 onClose={() => setSlashOpen(false)}
             />
 

@@ -18,6 +18,8 @@ import { OpenCodeService } from "../../services/OpenCodeService";
 import { PermissionService } from "../../services/PermissionService";
 import { SkillConfig, SkillContent, SkillsService } from "../../services/SkillsService";
 // import { UsageService } from "../../services/UsageService";  // 禁用 API 速率限制功能
+import type { WorkspaceRouter } from "../../services/WorkspaceRouter";
+import type { WorkspaceManager } from "../../services/workspace-manager";
 
 // ============================================================================
 // Message Types
@@ -46,6 +48,15 @@ export interface MessageHandlerContext {
     skillsService: SkillsService;
     marketplaceService: MarketplaceService;
     // usageService?: UsageService;  // 禁用 API 速率限制功能
+
+    // Phase 2: 多工作区路由
+    workspaceManager: WorkspaceManager;
+    workspaceRouter: WorkspaceRouter;
+
+    // Phase 4: per-session 服务路由（SkillsService/MarketplaceService 为有状态服务，
+    // 多 workspace 下不能复用单例，需通过 sessionId 路由到正确的 workspace 实例）
+    getSkillsServiceForSession: (sessionId: string) => SkillsService | null;
+    getMarketplaceServiceForSession: (sessionId: string) => MarketplaceService | null;
 
     // Extension context
     extensionContext: vscode.ExtensionContext;

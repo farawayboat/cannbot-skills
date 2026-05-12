@@ -16,6 +16,7 @@ import {
     ExternalLink,
     CheckCircle,
     XCircle,
+    Sparkles,
 } from "lucide-react";
 import React, {
     memo,
@@ -26,6 +27,7 @@ import React, {
     useState,
 } from "react";
 import { cn } from "../../../shared/utils/cn";
+import { useOpenCodeStore } from "../../stores/opencodeStore";
 import {
     Dialog,
     DialogContent,
@@ -747,6 +749,129 @@ const OAuthProgressDialog = memo(function OAuthProgressDialog({
 });
 
 // ============================================================================
+// ModelPickerDialog Component
+// ============================================================================
+
+interface ModelPickerDialogProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    providerId: string;
+    providerName: string;
+    models: Record<string, { name: string; capabilities?: { reasoning?: boolean } }>;
+    onSelectModel: (providerId: string, modelId: string) => void;
+}
+
+const ModelPickerDialog = memo(function ModelPickerDialog({
+    open,
+    onOpenChange,
+    providerId,
+    providerName,
+    models,
+    onSelectModel,
+}: ModelPickerDialogProps) {
+    const [search, setSearch] = useState("");
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const modelEntries = useMemo(() => Object.entries(models), [models]);
+
+    const filtered = useMemo(() => {
+        if (!search) return modelEntries;
+        const q = search.toLowerCase();
+        return modelEntries.filter(
+            ([id, model]) =>
+                id.toLowerCase().includes(q) || model.name.toLowerCase().includes(q),
+        );
+    }, [modelEntries, search]);
+
+    useEffect(() => {
+        if (open) {
+            setSearch("");
+            requestAnimationFrame(() => inputRef.current?.focus());
+        }
+    }, [open]);
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-sm gap-0 p-0" showCloseButton={false}>
+                <DialogHeader className="p-4 pb-0">
+                    <DialogTitle className="flex items-center gap-2 text-base">
+                        <Sparkles className="size-4 text-yellow-400" />
+                        选择 {providerName} 的模型
+                    </DialogTitle>
+                    <DialogDescription>
+                        选择一个模型设为默认
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="p-4 space-y-3">
+                    {/* 搜索框 */}
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-white/40" />
+                        <input
+                            ref={inputRef}
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="搜索模型..."
+                            className={cn(
+                                "w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-8 pr-3 text-sm",
+                                "text-white placeholder-white/30",
+                                "focus:border-orange-500/50 focus:outline-none focus:ring-1 focus:ring-orange-500/20",
+                            )}
+                        />
+                    </div>
+
+                    {/* 模型列表 */}
+                    <div className="max-h-56 overflow-y-auto space-y-1">
+                        {filtered.length === 0 ? (
+                            <p className="py-4 text-center text-xs text-white/40">
+                                {search ? "未找到匹配的模型" : "暂无可用模型"}
+                            </p>
+                        ) : (
+                            filtered.map(([modelId, model]) => (
+                                <button
+                                    key={modelId}
+                                    type="button"
+                                    onClick={() => onSelectModel(providerId, modelId)}
+                                    className={cn(
+                                        "w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors",
+                                        "text-left hover:bg-white/10",
+                                    )}
+                                >
+                                    <span className="min-w-0 flex-1 truncate text-white/80">
+                                        {model.name}
+                                    </span>
+                                    <span className="shrink-0 text-xs text-white/40">
+                                        {modelId}
+                                    </span>
+                                    {model.capabilities?.reasoning && (
+                                        <span className="shrink-0 rounded bg-white/10 px-1 py-0.5 text-[10px] text-white/50">
+                                            reasoning
+                                        </span>
+                                    )}
+                                </button>
+                            ))
+                        )}
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-1">
+                        <button
+                            type="button"
+                            onClick={() => onOpenChange(false)}
+                            className={cn(
+                                "rounded-md px-3 py-1.5 text-sm transition-colors",
+                                "text-white/70 hover:bg-white/5 hover:text-white",
+                            )}
+                        >
+                            跳过
+                        </button>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+});
+
+// ============================================================================
 // ConnectProviderDialog Component
 // ============================================================================
 
@@ -795,6 +920,14 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
     } | null>(null);
     const [configError, setConfigError] = useState<string | null>(null);
     const [isConfigLoading, setIsConfigLoading] = useState(false);
+
+    // 模型选择器状态
+    const [showModelPicker, setShowModelPicker] = useState(false);
+    const [modelPickerProvider, setModelPickerProvider] = useState<{
+        id: string;
+        name: string;
+        models: Record<string, { name: string; capabilities?: { reasoning?: boolean } }>;
+    } | null>(null);
 
     const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -859,11 +992,18 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
                 if (msg.success) {
                     setApiKeyError(null);
                     setShowApiKeyDialog(false);
+                    setSelectedProviderForAuth(null);
                     setAuthStatus((prev) => ({
                         ...prev,
                         [msg.providerId]: "success",
                     }));
                     onRefresh?.();
+                    // 认证成功 → 弹出模型选择器
+                    const provider = connectableProviders.find((p) => p.id === msg.providerId);
+                    if (provider && Object.keys(provider.models).length > 0) {
+                        setModelPickerProvider(provider);
+                        setShowModelPicker(true);
+                    }
                 } else {
                     setApiKeyError(msg.error ?? "设置 API Key 失败");
                     setAuthStatus((prev) => ({
@@ -896,11 +1036,19 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
                 setIsOAuthLoading(false);
                 if (msg.success) {
                     setOauthError(null);
+                    setShowOAuthDialog(false);
+                    setSelectedProviderForOAuth(null);
                     setAuthStatus((prev) => ({
                         ...prev,
                         [msg.providerId]: "success",
                     }));
                     onRefresh?.();
+                    // OAuth 成功 → 弹出模型选择器
+                    const oauthProvider = connectableProviders.find((p) => p.id === msg.providerId);
+                    if (oauthProvider && Object.keys(oauthProvider.models).length > 0) {
+                        setModelPickerProvider(oauthProvider);
+                        setShowModelPicker(true);
+                    }
                 } else {
                     setOauthError(msg.error ?? "OAuth 授权失败");
                     setAuthStatus((prev) => ({
@@ -917,11 +1065,18 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
                 if (msg.success) {
                     setConfigError(null);
                     setShowConfigDialog(false);
+                    setSelectedProviderForConfig(null);
                     setAuthStatus((prev) => ({
                         ...prev,
                         [msg.providerId]: "success",
                     }));
                     onRefresh?.();
+                    // 配置成功 → 弹出模型选择器
+                    const configProvider = connectableProviders.find((p) => p.id === msg.providerId);
+                    if (configProvider && Object.keys(configProvider.models).length > 0) {
+                        setModelPickerProvider(configProvider);
+                        setShowModelPicker(true);
+                    }
                 } else {
                     setConfigError(msg.error ?? "配置更新失败");
                     setAuthStatus((prev) => ({
@@ -935,7 +1090,7 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
 
         window.addEventListener("message", handler);
         return () => window.removeEventListener("message", handler);
-    }, [onRefresh]);
+    }, [onRefresh, connectableProviders]);
 
     // 过滤 providers
     const filteredProviders = useMemo(() => {
@@ -945,7 +1100,7 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
                 p.name.toLowerCase().includes(search.toLowerCase()) ||
                 p.id.toLowerCase().includes(search.toLowerCase())
         );
-    }, [providers, search]);
+    }, [connectableProviders, search]);
 
     // 切换 provider 展开状态
     const handleToggleProvider = useCallback((providerId: string) => {
@@ -1081,8 +1236,37 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
     // OAuth 完成
     const handleOAuthComplete = useCallback(() => {
         setShowOAuthDialog(false);
+        // OAuth 成功后也弹出模型选择器
+        if (selectedProviderForOAuth) {
+            const oauthProvider = connectableProviders.find((p) => p.id === selectedProviderForOAuth.id);
+            if (oauthProvider && Object.keys(oauthProvider.models).length > 0) {
+                setModelPickerProvider(oauthProvider);
+                setShowModelPicker(true);
+            }
+        }
         setSelectedProviderForOAuth(null);
-    }, []);
+    }, [selectedProviderForOAuth, connectableProviders]);
+
+    // 模型选择回调
+    const handleModelSelect = useCallback(
+        (providerId: string, modelId: string) => {
+            const model = { providerID: providerId, modelID: modelId };
+            // 立即更新前端 store（和工具栏 ModelSelector 行为一致）
+            const store = useOpenCodeStore.getState();
+            store.setSelectedModel(model);
+            store.addRecentModel(model);
+            // 持久化到后端 globalState
+            (window as any).vscode?.postMessage({
+                type: "opencode.setSelectedModel",
+                model,
+            });
+            // 关闭模型选择器和连接对话框
+            setShowModelPicker(false);
+            setModelPickerProvider(null);
+            onOpenChange(false);
+        },
+        [onOpenChange],
+    );
 
     return (
         <>
@@ -1206,6 +1390,18 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
                     onSubmit={handleConfigSubmit}
                     isLoading={isConfigLoading}
                     error={configError}
+                />
+            )}
+
+            {/* 模型选择器对话框（认证成功后弹出） */}
+            {modelPickerProvider && (
+                <ModelPickerDialog
+                    open={showModelPicker}
+                    onOpenChange={setShowModelPicker}
+                    providerId={modelPickerProvider.id}
+                    providerName={modelPickerProvider.name}
+                    models={modelPickerProvider.models}
+                    onSelectModel={handleModelSelect}
                 />
             )}
         </>

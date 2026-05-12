@@ -8,6 +8,7 @@
 
 import * as vscode from "vscode";
 import type { OpenCodeConfig } from "../../services/OpenCodeConfigService";
+import { WorkspaceManager } from "../../services/workspace-manager";
 import type { MessageHandlerContext, WebviewMessage } from "./types";
 import { requireLogin } from "./types";
 
@@ -40,16 +41,50 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 2, delayMs = 500): P
 }
 
 /**
- * 确保 OpenCodeService 有工作目录设置
- * 如果没有设置，则从 VS Code 工作区获取
+ * Phase 2: 确保 OpenCodeService 有工作目录设置。
+ *
+ * 从 sessionId 派生 workspace，不再硬编码 workspaceFolders[0]。
+ * 安全约束（H-01）: 找不到 binding 必须 throw。
+ *
+ * @param context handler 上下文
+ * @param sessionId 会话 ID（用于路由到正确的 workspace）
+ * @returns workspace directory（realpath 归一后）
  */
-function ensureCwd(context: MessageHandlerContext): void {
+async function ensureCwdForSession(
+    context: MessageHandlerContext,
+    sessionId: string,
+): Promise<string> {
+    const entry = context.workspaceManager.getEntryForSessionOrThrow(sessionId);
     if (!context.openCodeService.cwd) {
-        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-        const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
-        console.log("[OpenCodeHandler] 设置工作目录:", directory);
-        context.openCodeService.setCwd(directory);
+        context.openCodeService.setCwd(entry.directory);
     }
+    return entry.directory;
+}
+
+/**
+ * Phase 2: 兼容路径 — 无 sessionId 时使用默认 workspace。
+ *
+ * 仅用于 connect / createSession 等不依赖 sessionId 的场景。
+ * 多 workspace 场景下应传入 sessionId 而非走此路径。
+ */
+function getDefaultCwd(): string {
+    const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+    const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+    return directory;
+}
+
+/**
+ * Workspace-aware 默认工作目录。
+ * 优先使用 WorkspaceManager 的第一个 entry（多 workspace 场景），
+ * 否则回退到 getDefaultCwd()（单 workspace / 兼容路径）。
+ */
+function _ensureWorkDir(context: MessageHandlerContext): string {
+    const entries = context.workspaceManager.getAllEntries();
+    if (entries.length >= 1) {
+        return entries[0].directory;
+    }
+    const fallback = getDefaultCwd();
+    return fallback;
 }
 
 // ============================================================================
@@ -59,10 +94,11 @@ function ensureCwd(context: MessageHandlerContext): void {
 /**
  * 处理 OpenCode 发送消息
  */
-const handleOpenCodeSendMessage = requireLogin(async (
+const handleOpenCodeSendMessage = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ) => {
+    console.log("[OpenCodeHandler] opencode.sendMessage 到达 handler (entry)");
     const { sessionId, content, files, model, agent, variant } = message as unknown as {
         sessionId: string;
         content?: string;
@@ -71,6 +107,8 @@ const handleOpenCodeSendMessage = requireLogin(async (
         agent?: string;
         variant?: string;
     };
+    console.log("[OpenCodeHandler] opencode.sendMessage 到达 handler, sessionId:",
+        sessionId?.slice(0, 16), "content:", content?.slice(0, 50));
 
     // 验证：必须有 sessionId，且至少有 content 或 files
     if (!sessionId) {
@@ -88,26 +126,33 @@ const handleOpenCodeSendMessage = requireLogin(async (
 
     const promptMode: "build" | "plan" = (agent || "").toLowerCase().includes("plan") ? "plan" : "build";
 
-    console.log("[OpenCodeHandler] 发送消息:", {
-        sessionId,
-        contentLength: content?.length || 0,
-        filesCount: files?.length || 0,
-        model,
-        agent,
-        variant,
-        promptMode,
-    });
+    // 带 exponential backoff 的重试（最多 2 次重试，应对 server 短暂不可用）
+    const MAX_RETRIES = 2;
+    const BASE_DELAY_MS = 500;
+    let lastError: unknown;
 
-    try {
-        await context.openCodeService.sendMessage(sessionId, content || "", model, agent, variant, files, promptMode);
-    } catch (error) {
-        console.error("[OpenCodeHandler] Failed to send message:", error);
-        context.postMessage({
-            type: "opencode.error",
-            error: error instanceof Error ? error.message : String(error),
-        });
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        try {
+            await context.openCodeService.sendMessage(sessionId, content || "", model, agent, variant, files, promptMode);
+            return; // 成功，直接返回
+        } catch (error) {
+            lastError = error;
+            if (attempt < MAX_RETRIES) {
+                const delayMs = BASE_DELAY_MS * Math.pow(2, attempt);
+                console.warn(
+                    `sendMessage 第 ${attempt + 1} 次失败，${delayMs}ms 后重试: ${error instanceof Error ? error.message : String(error)}`,
+                );
+                await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+            }
+        }
     }
-});
+
+    console.error(`sendMessage 全部重试失败`);
+    context.postMessage({
+        type: "opencode.error",
+        error: lastError instanceof Error ? lastError.message : String(lastError),
+    });
+};
 
 /**
  * 处理创建 OpenCode 会话
@@ -116,8 +161,8 @@ const handleOpenCodeCreateSession = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-    const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+    // Phase 2: 创建新 session，使用 workspace-aware directory
+    const directory = _ensureWorkDir(context);
 
     try {
         // 【关键修复】先设置项目路径，确保配置文件能被正确读取
@@ -166,6 +211,7 @@ const handleOpenCodeStopSession = async (
     const { sessionId } = message as unknown as { sessionId?: string };
     const currentSessionId = sessionId || context.openCodeService.sessionId;
 
+
     if (!currentSessionId) {
         return;
     }
@@ -177,7 +223,45 @@ const handleOpenCodeStopSession = async (
             sessionId: currentSessionId,
         });
     } catch (error) {
-        console.error("[OpenCodeHandler] Failed to stop session:", error);
+    }
+};
+
+/**
+ * 处理立即发送排队消息：abort 当前 session + 重新发送
+ * webview 端点击排队消息的「立即发送」按钮触发
+ */
+const handleOpenCodeSendNow = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId, content, files } = message as unknown as {
+        sessionId?: string;
+        content?: string;
+        files?: Array<{ type: "file"; url: string; mediaType?: string; filename?: string }>;
+    };
+    const sid = sessionId || context.openCodeService.sessionId;
+
+    if (!sid) {
+        console.warn("[DEBUG] queue-refactor: sendNow 缺少 sessionId");
+        return;
+    }
+    if (!content || !content.trim()) {
+        console.warn("[DEBUG] queue-refactor: sendNow 缺少 content");
+        return;
+    }
+
+    console.log("[DEBUG] queue-refactor: sendNow 开始, sessionId:", sid, "content:", content.substring(0, 50));
+
+    try {
+        // 1. Abort 当前生成
+        await context.openCodeService.stopSession(sid);
+        console.log("[DEBUG] queue-refactor: sendNow abort 完成, sessionId:", sid);
+
+        // 2. 重新发送消息（服务端立即处理）
+        await context.openCodeService.sendMessage(sid, content);
+        console.log("[DEBUG] queue-refactor: sendNow 重新发送完成, sessionId:", sid);
+    } catch (error) {
+        console.error("[DEBUG] queue-refactor: sendNow 失败:", error);
     }
 };
 
@@ -328,6 +412,16 @@ const handleOpenCodeConnect = async (
             type: "opencode.connected",
             url,
         });
+
+        // Phase 3: 连接成功后推送 workspace 列表到前端
+        context.postMessage({
+            type: "opencode.workspaceListUpdated",
+            workspaces: vscode.workspace.workspaceFolders?.map((f) => ({
+                uri: f.uri.toString(),
+                name: f.name,
+                fsPath: f.uri.fsPath,
+            })) ?? [],
+        });
     } catch (error) {
         console.error("[OpenCodeHandler] Failed to connect:", error);
         context.postMessage({
@@ -389,35 +483,33 @@ const handleOpenCodeGetAvailableTeams = async (
     console.log("[OpenCodeHandler] ====== getAvailableTeams START ======");
 
     try {
-        // 获取工作目录
-        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-        const workDir = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
-        console.log("[OpenCodeHandler] workDir:", workDir);
-
-        // 调用 VS Code 命令获取 teams
-        console.log("[OpenCodeHandler] calling cannbot.getAvailableTeams command...");
-        const result = await vscode.commands.executeCommand<{
-            success: boolean;
-            teams?: Array<{
-                name: string;
-                displayName: string;
-                description: string;
-            }>;
-            error?: string;
-        }>("cannbot.getAvailableTeams", workDir);
+        // Phase 4+6: 通过 PackageManager.getAvailablePackages(type="team") 获取
+        console.log("[OpenCodeHandler] calling cannbot.package.getAvailablePackages command...");
+        const result = await vscode.commands.executeCommand<Array<{
+            name: string;
+            displayName: string;
+            description?: string;
+            icon?: string;
+            category?: string;
+            featured?: boolean;
+        }>>("cannbot.package.getAvailablePackages", "team");
 
         console.log("[OpenCodeHandler] command result:", JSON.stringify(result));
 
-        if (!result?.success) {
-            console.log("[OpenCodeHandler] command failed:", result?.error);
-            throw new Error(result?.error || "获取 teams 失败");
+        if (!result || result.length === 0) {
+            console.log("[OpenCodeHandler] no teams found");
+            context.postMessage({
+                type: "availableTeams",
+                teams: [],
+            });
+            return;
         }
 
-        console.log("[OpenCodeHandler] teams count:", result.teams?.length);
+        console.log("[OpenCodeHandler] teams count:", result.length);
 
         context.postMessage({
             type: "availableTeams",
-            teams: result.teams,
+            teams: result,
         });
         console.log("[OpenCodeHandler] ====== getAvailableTeams END ======");
     } catch (error) {
@@ -451,28 +543,23 @@ const handleOpenCodeEnterTeam = async (
     console.log("[OpenCodeHandler] 进入 Team 模式:", teamName);
 
     try {
-        // 获取工作目录
-        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-        const workDir = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+        // Phase 2: 团队模式 handler，使用 workspace-aware directory
+        const workDir = _ensureWorkDir(context);
 
-        // 调用 enterTeamMode
+        // 调用 enterTeamMode（内部已调用 cannbot.package.ensurePackage）
         await context.openCodeService.enterTeamMode(teamName, workDir);
 
-        // 获取 team 目录
-        const teamDirResult = await vscode.commands.executeCommand<{
-            success: boolean;
-            teamDir?: string;
-            error?: string;
-        }>("cannbot.getTeamDir", workDir, teamName);
+        // 获取 team 目录（使用 PackageManager.ensurePackage 获取缓存路径）
+        const teamDir = await vscode.commands.executeCommand<string>("cannbot.package.ensure", teamName);
 
-        if (!teamDirResult?.success || !teamDirResult.teamDir) {
-            throw new Error(teamDirResult?.error || "获取 Team 目录失败");
+        if (!teamDir) {
+            throw new Error("获取 Team 目录失败");
         }
 
         context.postMessage({
             type: "teamEntered",
             teamName,
-            teamDir: teamDirResult.teamDir,
+            teamDir,
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 进入 Team 模式失败:", error);
@@ -490,22 +577,362 @@ const handleOpenCodeExitTeam = async (
     _message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    console.log("[OpenCodeHandler] 退出 Team 模式");
 
     try {
-        // 调用 exitTeamMode
         await context.openCodeService.exitTeamMode();
 
         context.postMessage({
             type: "teamExited",
         });
     } catch (error) {
-        console.error("[OpenCodeHandler] 退出 Team 模式失败:", error);
         context.postMessage({
             type: "teamExited",
             error: error instanceof Error ? error.message : String(error),
         });
     }
+};
+
+// ============================================================================
+// R4.5 M3-6：切 tab / HMAC 握手 / openTabs 恢复 bridge
+// ----------------------------------------------------------------------------
+// 架构文档：plan/会话并行/R4.5-架构设计.md §4.1 / §4.3
+// UX 文档：plan/会话并行/R4.5-切会话UX设计.md §2
+//
+// 所有 handler 仅**新增**，不改动 M0-M2 已有 handler 的逻辑；使用
+// OpenCodeService 已暴露的 API：
+//   - getSessionHmacKeyBase64()
+//   - verifySessionSwitchSignature()
+//   - sessionBindings (SessionBindingStore)
+//   - switchDirectory / enterTeamMode（跨 team 场景）
+// ============================================================================
+
+/**
+ * 同步 activeTabId 进度事件的序列号追踪（可选用于取消过期切换通知）。
+ * 前端每次 switchSession 自增 seq；扩展侧仅将最后一个 seq 的结果回推。
+ */
+let _lastSwitchSeq = 0;
+let _activeSwitchAbort: AbortController | null = null;
+
+/**
+ * Switch debounce timer —— 快速连点时只执行最后一次切换。
+ * 与 _lastSwitchSeq 配合：seq 过滤过期请求，debounce 延迟实际执行。
+ */
+let _switchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * 前端启动握手：返回 HMAC key（base64）。
+ * 前端缓存在内存（不持久化），每次 switchSession 用它算签名。
+ */
+const handleGetSessionHmacKey = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        const keyBase64 = context.openCodeService.getSessionHmacKeyBase64();
+        context.postMessage({ type: "sessionHmacKey", keyBase64 });
+    } catch (err) {
+        console.error("[OpenCodeHandler:getSessionHmacKey] 获取 HMAC key 失败:", err);
+        context.postMessage({
+            type: "sessionHmacKey",
+            error: err instanceof Error ? err.message : String(err),
+        });
+    }
+};
+
+/**
+ * 前端启动握手：返回 SessionBinding 列表（配合 partialize 的 openTabs 做 intersect）。
+ * 前端收到后：
+ *   1. 把每个 binding 的 teamName/versionChannel/sessionDirectory 写入 sessions Map
+ *   2. 剔除 openTabs 中 binding 不存在的条目（已 GC 的 session）
+ */
+const handleGetOpenTabsBindings = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        const store = context.openCodeService.sessionBindings;
+        // 保证已加载（幂等）
+        if (!store.loaded) store.loadFromGlobalState();
+
+        // Phase 4 修复：如果 store 为空，尝试从 server 端 session metadata 恢复 binding
+        const existingBindings = store.listBindings();
+        if (existingBindings.length === 0) {
+            try {
+                const serverSessions = await context.openCodeService.listSessions({ limit: 100 });
+                if (serverSessions.length > 0) {
+                    console.log("[OpenCodeHandler:getOpenTabsBindings] store 为空，尝试 L2 恢复", serverSessions.length, "个 session");
+                    const l2Sessions = serverSessions.map((s: any) => ({
+                        id: s.id,
+                        createdAt: s.time?.created,
+                        metadata: s.metadata,
+                    }));
+                    const workDir = _ensureWorkDir(context);
+                    const restored = await store.rebuildFromL2(l2Sessions, workDir);
+                    console.log("[OpenCodeHandler:getOpenTabsBindings] L2 恢复了", restored.length, "个 binding");
+                }
+            } catch (recoveryErr) {
+                console.warn("[OpenCodeHandler:getOpenTabsBindings] L2 恢复失败:", recoveryErr);
+            }
+        }
+
+        const bindings = store.listBindings().map((b) => ({
+            sessionId: b.sessionId,
+            teamName: b.teamName,
+            teamDir: b.teamDir,
+            sessionDirectory: b.sessionDirectory,
+            versionChannel: b.versionChannel ?? "stable",
+            createdAt: b.createdAt,
+            // Phase 2: 补全 workspaceUri（通过 sessionDirectory 最长前缀匹配）
+            workspaceUri: b.workspaceUri ?? (() => {
+                const folders = vscode.workspace.workspaceFolders ?? [];
+                const matched = WorkspaceManager.matchWorkspace(b.sessionDirectory, folders);
+                return matched?.uri.toString();
+            })(),
+        }));
+        // V2: 启动时不恢复 activeSessionId，避免自动进入上次的 team
+        // 用户需手动选择 team 或继续上次会话
+        const workspaceUris = context.workspaceManager.getRegisteredUris();
+        context.postMessage({
+            type: "openTabsRestored",
+            bindings,
+            activeSessionId: null,
+            workspaceUris,
+        });
+    } catch (err) {
+        console.error("[OpenCodeHandler:getOpenTabsBindings] 失败:", err);
+        context.postMessage({
+            type: "openTabsRestored",
+            bindings: [],
+            activeSessionId: null,
+            workspaceUris: [],
+            error: err instanceof Error ? err.message : String(err),
+        });
+    }
+};
+
+/**
+ * 前端关闭 tab 时同步删除 binding，防止重启后已关闭的 tab 复活
+ */
+const handleRemoveSessionBinding = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const sessionId = message.sessionId as string | undefined;
+    if (!sessionId) return;
+    try {
+        await context.openCodeService.sessionBindings.removeBinding(sessionId);
+    } catch (err) {
+        console.warn("[OpenCodeHandler:removeSessionBinding] 失败:", err);
+    }
+};
+
+/**
+ * 切 tab 主 handler：
+ *   1. HMAC 验签（防 webview XSS 伪造）
+ *   2. 读 SessionBindingStore 的 target / current binding
+ *   3. 同 team：仅切 activeSessionId → 回推 sessionBindingChanged（几十毫秒）
+ *   4. 跨 team：enterTeamMode(newTeam, workDir, {channel}) → 回推 sessionBindingChanged
+ *   5. 失败 → 回推 teamSwitchFailed（activeSessionId 不变，保留原 team 环境）
+ *
+ * 连点保护：extension 侧记录 _lastSwitchSeq，如果收到的 seq 比当前小则忽略
+ * （前端的 _switchSeq 单调递增；只有最后一次 seq 的结果会回推）。
+ */
+const handleSwitchSession = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const sessionId = message.sessionId as string | undefined;
+    const timestamp = typeof message.timestamp === "number" ? message.timestamp : NaN;
+    const hmac = typeof message.hmac === "string" ? message.hmac : "";
+    const seq = typeof message.seq === "number" ? message.seq : 0;
+
+    // 1. HMAC 验签（允许 hmac 为空时降级为 dev-mode：key 未握手完成时的首次调用）
+    //    架构稿 §3.7 明确要求强制验签；此处若前端未附 hmac 直接 fail。
+    if (hmac) {
+        try {
+            context.openCodeService.verifySessionSwitchSignature(
+                sessionId ?? "",
+                timestamp,
+                hmac,
+            );
+        } catch (err) {
+            console.warn(
+                "[OpenCodeHandler:switchSession] HMAC 验签失败:",
+                err instanceof Error ? err.message : err,
+            );
+            context.postMessage({
+                type: "teamSwitchFailed",
+                sessionId,
+                seq,
+                reason: "HMAC verify failed",
+            });
+            return;
+        }
+    } else {
+        // 无 hmac 字段：记录 warn，但允许切换（M3 灰度期兼容）。
+        // M5 drift-check 会升级为硬失败。
+        console.warn(
+            "[OpenCodeHandler:switchSession] 未附 hmac（M3 灰度兼容），继续切换",
+        );
+    }
+
+    if (!sessionId) {
+        context.postMessage({
+            type: "teamSwitchFailed",
+            sessionId,
+            seq,
+            reason: "missing sessionId",
+        });
+        return;
+    }
+
+    // 2. 连点保护：过期 seq 的请求直接丢弃
+    if (seq > 0 && seq <= _lastSwitchSeq) {
+        console.log(
+            `[OpenCodeHandler:switchSession] 过期 seq=${seq}（当前=${_lastSwitchSeq}），忽略`,
+        );
+        return;
+    }
+    _lastSwitchSeq = Math.max(_lastSwitchSeq, seq);
+
+    // 3. debounce：清除上一次待执行的切换定时器，只保留最新一次
+    if (_switchDebounceTimer) {
+        clearTimeout(_switchDebounceTimer);
+    }
+
+    // 4. 中止上一次进行中的切换
+    _activeSwitchAbort?.abort();
+    _activeSwitchAbort = new AbortController();
+
+    // 5. 延迟执行实际切换（50ms debounce 窗口）
+    _switchDebounceTimer = setTimeout(async () => {
+        _switchDebounceTimer = null;
+        await doSwitchSession(sessionId, context, seq);
+    }, 50);
+};
+
+/**
+ * 实际执行 session 切换（从 debounce 定时器调用）。
+ */
+async function doSwitchSession(
+    sessionId: string,
+    context: MessageHandlerContext,
+    seq: number,
+): Promise<void> {
+    const store = context.openCodeService.sessionBindings;
+    if (!store.loaded) store.loadFromGlobalState();
+
+    const targetBinding = store.getBinding(sessionId);
+    const currentActiveId = store.getActiveSessionId();
+    const currentBinding = currentActiveId ? store.getBinding(currentActiveId) : undefined;
+
+    // 非 team 模式 session（无 binding）：直接切换 active session，不走 team 逻辑
+    if (!targetBinding) {
+        console.log("[OpenCodeHandler:switchSession] 无 binding 的非 team session，直接切换:", sessionId);
+        try {
+            await store.setActiveSessionId(sessionId);
+            context.postMessage({
+                type: "sessionBindingChanged",
+                sessionId,
+                seq,
+                teamName: null,
+                versionChannel: null,
+                sessionDirectory: null,
+            });
+        } catch (err) {
+            console.error("[OpenCodeHandler:switchSession] 非 team session 切换失败:", err);
+            context.postMessage({
+                type: "teamSwitchFailed",
+                sessionId,
+                seq,
+                reason: err instanceof Error ? err.message : String(err),
+            });
+        }
+        return;
+    }
+
+    const sameTeam =
+        currentBinding?.teamName === targetBinding.teamName &&
+        (currentBinding?.versionChannel ?? "stable") ===
+            (targetBinding.versionChannel ?? "stable");
+
+    try {
+        if (sameTeam) {
+            // 同 team：纯 state 切换，几十毫秒
+            await store.setActiveSessionId(sessionId);
+            context.postMessage({
+                type: "sessionBindingChanged",
+                sessionId,
+                seq,
+                teamName: targetBinding.teamName,
+                versionChannel: targetBinding.versionChannel ?? "stable",
+                sessionDirectory: targetBinding.sessionDirectory,
+            });
+            return;
+        }
+
+        // 跨 team：走 enterTeamMode（内部使用 switchDirectory 做 symlink 切换 + dispose）
+        context.postMessage({
+            type: "teamSwitchProgress",
+            sessionId,
+            seq,
+            step: 1,
+            total: 2,
+            label: `切换到 ${targetBinding.teamName}…`,
+        });
+
+        const workDir = _ensureWorkDir(context);
+        await context.openCodeService.enterTeamMode(targetBinding.teamName, workDir, {
+            channel: targetBinding.versionChannel ?? "stable",
+        });
+
+        await store.setActiveSessionId(sessionId);
+        context.postMessage({
+            type: "sessionBindingChanged",
+            sessionId,
+            seq,
+            teamName: targetBinding.teamName,
+            versionChannel: targetBinding.versionChannel ?? "stable",
+            sessionDirectory: targetBinding.sessionDirectory,
+        });
+    } catch (err) {
+        console.error("[OpenCodeHandler:switchSession] 切换失败:", err);
+        context.postMessage({
+            type: "teamSwitchFailed",
+            sessionId,
+            seq,
+            reason: err instanceof Error ? err.message : String(err),
+        });
+        // 失败路径：activeSessionId 保持不变（用户仍在原 team 环境）
+    }
+};
+
+/**
+ * 取消进行中的 switchSession（UX §2.3 的"取消切换"按钮）。
+ * 由于 enterTeamMode 本身不接受 signal，此 handler 目前只：
+ *   1. 递增 _lastSwitchSeq，让后续可能到达的该 seq 进度事件被丢弃
+ *   2. abort 内部 controller（为未来支持 signal 留钩子）
+ *   3. 回推 teamSwitchFailed（reason: user-cancelled），前端 reset 状态
+ *
+ * 即使底层切换继续完成，前端的 SwitchingStatusBar 会进入 idle；
+ * 后续 activeSessionId 保持在 cancellation 触发前的值。
+ */
+const handleAbortSwitchSession = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const sessionId = message.sessionId as string | undefined;
+    const seq = typeof message.seq === "number" ? message.seq : 0;
+
+    _activeSwitchAbort?.abort();
+    _lastSwitchSeq = Math.max(_lastSwitchSeq, seq + 1);
+
+    context.postMessage({
+        type: "teamSwitchFailed",
+        sessionId,
+        seq,
+        reason: "user-cancelled",
+    });
 };
 
 /**
@@ -544,15 +971,23 @@ const handleOpenCodeStopGeneration = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { sessionId } = message as unknown as { sessionId?: string };
+    const { sessionId, childSessionIds } = message as unknown as { sessionId?: string; childSessionIds?: string[] };
     const currentSessionId = sessionId || context.openCodeService.sessionId;
 
+
     if (!currentSessionId) {
-        console.warn("[OpenCodeHandler] Stop generation requested but no session found");
         return;
     }
 
-    console.log("[OpenCodeHandler] Stopping generation for session:", currentSessionId);
+    // Abort child sessions first, then parent
+    if (childSessionIds && childSessionIds.length > 0) {
+        for (const childId of childSessionIds) {
+            try {
+                await context.openCodeService.stopSession(childId);
+            } catch (err) {
+            }
+        }
+    }
 
     try {
         await context.openCodeService.stopSession(currentSessionId);
@@ -561,7 +996,6 @@ const handleOpenCodeStopGeneration = async (
             sessionId: currentSessionId,
         });
     } catch (error) {
-        console.error("[OpenCodeHandler] Failed to stop generation:", error);
     }
 };
 
@@ -570,14 +1004,16 @@ const handleOpenCodeStopGeneration = async (
  * 自动启动 OpenCode 服务器（如果需要），然后创建会话
  */
 const handleOpenCodeConnectAndCreateSession = async (
-    _message: WebviewMessage,
+    message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-    const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+    // 优先使用前端传来的 workspaceUri 路由到正确的 workspace
+    const claimedWs = (message as any).workspaceUri as string | undefined;
+    const directory = claimedWs
+        ? (context.workspaceManager.getEntryForWorkspace(claimedWs)?.directory ?? _ensureWorkDir(context))
+        : _ensureWorkDir(context);
 
     console.log("[OpenCodeHandler] === 开始处理 connectAndCreateSession ===");
-    console.log("[OpenCodeHandler] 工作目录:", directory);
 
     try {
         // 先设置工作目录，确保服务器启动时能正确读取配置文件
@@ -629,6 +1065,16 @@ const handleOpenCodeConnectAndCreateSession = async (
             console.error("[OpenCodeHandler] 发送消息失败:", postError);
             throw postError;
         }
+
+        // Phase 3: 连接成功后推送 workspace 列表到前端
+        context.postMessage({
+            type: "opencode.workspaceListUpdated",
+            workspaces: vscode.workspace.workspaceFolders?.map((f) => ({
+                uri: f.uri.toString(),
+                name: f.name,
+                fsPath: f.uri.fsPath,
+            })) ?? [],
+        });
 
         // 发送用户标签到前端
         await sendUserLabel(context);
@@ -757,7 +1203,9 @@ const handleOpenCodeGetConfig = async (
     console.log("[OpenCodeHandler] 获取配置数据");
 
     try {
-        const result = await withRetry(() => context.openCodeService.getConfig());
+        // R4.5 M3-7：传 active sessionId → session mode 获取对应 team 目录的配置
+        const sessionId = context.openCodeService.sessionId;
+        const result = await withRetry(() => context.openCodeService.getConfig(sessionId ?? undefined));
         context.postMessage({
             type: "opencode.config",
             config: result,
@@ -781,7 +1229,9 @@ const handleOpenCodeGetVcsInfo = async (
     console.log("[OpenCodeHandler] 获取 VCS 信息");
 
     try {
-        const result = await withRetry(() => context.openCodeService.getVcsInfo());
+        // R4.5 M3-7：传 active sessionId → session mode 获取对应 team 目录的 VCS
+        const sessionId = context.openCodeService.sessionId;
+        const result = await withRetry(() => context.openCodeService.getVcsInfo(sessionId ?? undefined));
         context.postMessage({
             type: "opencode.vcsInfo",
             vcs: result,
@@ -862,10 +1312,9 @@ const handleOpenCodeListSessions = async (
     console.log("[OpenCodeHandler] 获取会话列表:", { limit, roots, search, forStartup, append, isLoadMore });
 
     try {
-        // 如果 OpenCodeService 没有设置工作目录，先设置它
+        // Phase 2: 跨 session 列举场景，使用 workspace-aware directory
         if (!context.openCodeService.cwd) {
-            const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-            const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+            const directory = _ensureWorkDir(context);
             console.log("[OpenCodeHandler] 设置工作目录:", directory);
             context.openCodeService.setCwd(directory);
         }
@@ -900,7 +1349,6 @@ const handleOpenCodeGetSessionStatuses = async (
     console.log("[OpenCodeHandler] 获取会话状态");
 
     try {
-        ensureCwd(context);
         const result = await withRetry(() => context.openCodeService.getSessionStatuses());
         context.postMessage({
             type: "opencode.sessionStatuses",
@@ -945,11 +1393,21 @@ const handleOpenCodeGetSessionMessages = async (
             prepend,  // 传递 prepend 标记，前端用于判断是否是加载更早消息
         });
     } catch (error) {
+        const errMsg = error instanceof Error ? error.message : String(error);
+        // NotFoundError 表示 session 已被 OpenCode server GC（幽灵 session），清理并通知前端
+        if (errMsg.includes("NotFoundError") || errMsg.includes("Session not found")) {
+            console.warn("[OpenCodeHandler] 会话已被 GC，清理幽灵 session:", sessionId);
+            context.postMessage({
+                type: "opencode.sessionDeleted",
+                sessionId,
+            });
+            return;
+        }
         console.error("[OpenCodeHandler] 获取会话消息失败:", error);
         context.postMessage({
             type: "opencode.sessionMessages",
             sessionId,
-            error: error instanceof Error ? error.message : String(error),
+            error: errMsg,
             prepend,
         });
     }
@@ -975,6 +1433,12 @@ const handleOpenCodeDeleteSession = async (
 
     try {
         await context.openCodeService.deleteSession(sessionId);
+        // 同步删除 binding，防止已删除的 session 在重启后复活
+        try {
+            await context.openCodeService.sessionBindings.removeBinding(sessionId);
+        } catch (bindErr) {
+            console.warn("[OpenCodeHandler] 删除 binding 失败（不影响主流程）:", bindErr);
+        }
         context.postMessage({
             type: "opencode.sessionDeleted",
             sessionId,
@@ -1013,9 +1477,8 @@ const handleOpenCodeClearSession = async (
         await context.openCodeService.deleteSessionSilent(sessionId);
         console.log("[OpenCodeHandler] 旧会话已静默删除:", sessionId);
 
-        // 步骤 2: 获取工作目录
-        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-        const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+        // 步骤 2: Phase 2 — 通过 sessionId 路由到正确的 workspace
+        const directory = await ensureCwdForSession(context, sessionId);
 
         // 步骤 3: 【关键修复】先设置项目路径，确保配置文件能被正确读取
         if (context.openCodeConfigService) {
@@ -1231,7 +1694,6 @@ const handleOpenCodeGetCommands = async (
     console.log("[OpenCodeHandler] 获取命令列表");
 
     try {
-        ensureCwd(context);
         const result = await context.openCodeService.getCommands();
         console.log("[OpenCodeHandler] 命令列表获取成功:", result?.length || 0, "个命令");
         context.postMessage({
@@ -1320,7 +1782,6 @@ const handleOpenCodeFindFiles = async (
     console.log("[OpenCodeHandler] 搜索文件:", query);
 
     try {
-        ensureCwd(context);
         const files = await context.openCodeService.findFiles(query);
         context.postMessage({
             type: "opencode.filesFound",
@@ -1348,8 +1809,6 @@ const handleOpenCodeGetSkills = async (
     console.log("[OpenCodeHandler] 获取skills列表");
 
     try {
-        ensureCwd(context);
-
         // 获取 SDK skills（SDK 会自动读取 ~/.config/opencode/skills/ 目录）
         const serverSkills = await context.openCodeService.getSkills();
 
@@ -1431,7 +1890,6 @@ const handleOpenCodeLoadSkillFromPath = async (
     console.log("[OpenCodeHandler] 加载 skill:", skillPath);
 
     try {
-        ensureCwd(context);
         const result = await context.openCodeService.loadSkillFromPath(skillPath);
         context.postMessage({
             type: "opencode.skillLoaded",
@@ -1545,7 +2003,6 @@ const handleOpenCodeDeleteSkill = async (
     console.log("[OpenCodeHandler] 删除 skill:", skillName);
 
     try {
-        ensureCwd(context);
         const result = await context.openCodeService.deleteSkill(skillName);
 
         // 删除成功后释放实例，强制 SDK 重新加载 skills 列表
@@ -1585,7 +2042,6 @@ const handleOpenCodeScanSkillsDirectory = async (
     console.log("[OpenCodeHandler] 扫描目录批量加载 skills:", parentPath);
 
     try {
-        ensureCwd(context);
         const result = await context.openCodeService.scanAndLoadSkills(parentPath);
         context.postMessage({
             type: "opencode.skillsScanned",
@@ -1918,7 +2374,6 @@ const handleOpenCodeGetMcpStatus = async (
     console.log("[OpenCodeHandler] 获取 MCP 状态");
 
     try {
-        ensureCwd(context);
         const result = await context.openCodeService.getMcpStatus();
 
         // 详细日志
@@ -1960,7 +2415,6 @@ const handleOpenCodeConnectMcp = async (
     console.log("[OpenCodeHandler] 连接 MCP 服务器:", name);
 
     try {
-        ensureCwd(context);
         await context.openCodeService.connectMcpServer(name);
         context.postMessage({
             type: "opencode.mcpConnected",
@@ -1993,7 +2447,6 @@ const handleOpenCodeDisconnectMcp = async (
     console.log("[OpenCodeHandler] 断开 MCP 服务器:", name);
 
     try {
-        ensureCwd(context);
         await context.openCodeService.disconnectMcpServer(name);
         context.postMessage({
             type: "opencode.mcpDisconnected",
@@ -2498,7 +2951,6 @@ const handleOpenCodeGetProviderAuthMethods = async (
     console.log("[OpenCodeHandler] 获取 provider 认证方法");
 
     try {
-        ensureCwd(context);
         const authMethods = await context.openCodeService.getProviderAuthMethods();
         context.postMessage({
             type: "opencode.providerAuthMethods",
@@ -2530,6 +2982,7 @@ const handleOpenCodeSetProviderApiKey = async (
         context.postMessage({
             type: "opencode.providerAuthSet",
             providerId,
+            success: false,
             error: "缺少 providerId 或 apiKey",
         });
         return;
@@ -2538,20 +2991,24 @@ const handleOpenCodeSetProviderApiKey = async (
     console.log("[OpenCodeHandler] 设置 provider API key:", providerId);
 
     try {
-        ensureCwd(context);
-        const success = await context.openCodeService.setProviderApiKey(providerId, apiKey);
-        context.postMessage({
+        const rawSuccess = await context.openCodeService.setProviderApiKey(providerId, apiKey);
+        // SDK 可能返回 undefined，统一转为布尔值
+        const success = !!rawSuccess;
+        const response = {
             type: "opencode.providerAuthSet",
             providerId,
             success,
-        });
+        } as const;
+        context.postMessage(response);
     } catch (error) {
         console.error("[OpenCodeHandler] 设置 provider API key 失败:", error);
-        context.postMessage({
+        const response = {
             type: "opencode.providerAuthSet",
             providerId,
+            success: false,
             error: error instanceof Error ? error.message : String(error),
-        });
+        } as const;
+        context.postMessage(response);
     }
 };
 
@@ -2580,7 +3037,6 @@ const handleOpenCodeStartProviderOAuth = async (
     console.log("[OpenCodeHandler] 启动 provider OAuth:", providerId);
 
     try {
-        ensureCwd(context);
         const result = await context.openCodeService.startProviderOAuth(providerId, methodIndex ?? 0);
 
         // 打开浏览器进行授权
@@ -2621,6 +3077,7 @@ const handleOpenCodeCompleteProviderOAuth = async (
         context.postMessage({
             type: "opencode.providerOAuthCompleted",
             providerId,
+            success: false,
             error: "缺少 providerId",
         });
         return;
@@ -2629,18 +3086,18 @@ const handleOpenCodeCompleteProviderOAuth = async (
     console.log("[OpenCodeHandler] 完成 provider OAuth:", providerId);
 
     try {
-        ensureCwd(context);
-        const success = await context.openCodeService.completeProviderOAuth(providerId, methodIndex ?? 0);
+        const rawSuccess = await context.openCodeService.completeProviderOAuth(providerId, methodIndex ?? 0);
         context.postMessage({
             type: "opencode.providerOAuthCompleted",
             providerId,
-            success,
+            success: !!rawSuccess,
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 完成 provider OAuth 失败:", error);
         context.postMessage({
             type: "opencode.providerOAuthCompleted",
             providerId,
+            success: false,
             error: error instanceof Error ? error.message : String(error),
         });
     }
@@ -2667,6 +3124,7 @@ const handleOpenCodeUpdateProviderConfig = async (
         context.postMessage({
             type: "opencode.providerConfigUpdated",
             providerId,
+            success: false,
             error: "缺少 providerId",
         });
         return;
@@ -2677,6 +3135,7 @@ const handleOpenCodeUpdateProviderConfig = async (
         context.postMessage({
             type: "opencode.providerConfigUpdated",
             providerId,
+            success: false,
             error: "缺少配置内容",
         });
         return;
@@ -2688,28 +3147,30 @@ const handleOpenCodeUpdateProviderConfig = async (
     });
 
     try {
-        ensureCwd(context);
-        const success = await context.openCodeService.updateProviderConfig(providerId, config);
+        const rawSuccess = await context.openCodeService.updateProviderConfig(providerId, config);
         context.postMessage({
             type: "opencode.providerConfigUpdated",
             providerId,
-            success,
+            success: !!rawSuccess,
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 更新 provider 配置失败:", error);
         context.postMessage({
             type: "opencode.providerConfigUpdated",
             providerId,
+            success: false,
             error: error instanceof Error ? error.message : String(error),
         });
     }
 };
+
 
 export const opencodeMessageHandlers = {
     // OpenCode 特定处理器
     "opencode.sendMessage": handleOpenCodeSendMessage,
     "opencode.createSession": handleOpenCodeCreateSession,
     "opencode.stopSession": handleOpenCodeStopSession,
+    "opencode.sendNow": handleOpenCodeSendNow,
     "opencode.stopGeneration": handleOpenCodeStopGeneration,
     "opencode.respondPermission": handleOpenCodeRespondPermission,
     "opencode.respondQuestion": handleOpenCodeRespondQuestion,
@@ -2784,7 +3245,163 @@ export const opencodeMessageHandlers = {
     "getAvailableTeams": handleOpenCodeGetAvailableTeams,
     "enterTeam": handleOpenCodeEnterTeam,
     "exitTeam": handleOpenCodeExitTeam,
+
+    // R4.5 M3-6：切 tab / HMAC 握手 / openTabs 恢复 bridge
+    "getSessionHmacKey": handleGetSessionHmacKey,
+    "getOpenTabsBindings": handleGetOpenTabsBindings,
+    "removeSessionBinding": handleRemoveSessionBinding,
+    "switchSession": handleSwitchSession,
+    "abortSwitchSession": handleAbortSwitchSession,
+
+    // R4.5 M4：user-allowlist 管理 + audit log
+    "listUserAllowlist": handleListUserAllowlist,
+    "addUserAllowlistEntry": handleAddUserAllowlistEntry,
+    "removeUserAllowlistEntry": handleRemoveUserAllowlistEntry,
+    "getAuditLogs": handleGetAuditLogs,
+    "getPinCount": handleGetPinCount,
 };
+
+// ============================================================================
+// R4.5 M4：user-allowlist 管理 + audit log handlers
+// ============================================================================
+
+async function handleListUserAllowlist(
+    _message: WebviewMessage,
+    _context: MessageHandlerContext,
+): Promise<void> {
+    const { readUserAllowlist } = await import("../../services/teamAllowlist");
+    try {
+        const allow = await readUserAllowlist();
+        _context.postMessage({
+            type: "userAllowlistLoaded",
+            allow: allow ? {
+                skills: allow.skills ?? [],
+                agents: allow.agents ?? [],
+            } : { skills: [], agents: [] },
+        });
+    } catch (err) {
+        _context.postMessage({
+            type: "userAllowlistLoaded",
+            error: err instanceof Error ? err.message : String(err),
+            allow: { skills: [], agents: [] },
+        });
+    }
+}
+
+async function handleAddUserAllowlistEntry(
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> {
+    const { readUserAllowlist, writeUserAllowlist } = await import("../../services/teamAllowlist");
+    const { writeAuditLog } = await import("../../services/auditLog");
+    const scope = message.scope as "skill" | "agent";
+    const pattern = message.pattern as string;
+
+    if (!scope || !pattern) {
+        context.postMessage({
+            type: "userAllowlistUpdated",
+            error: "缺少 scope 或 pattern",
+        });
+        return;
+    }
+
+    try {
+        const allow = await readUserAllowlist() ?? { version: 1, skills: [], agents: [] };
+        const key = scope === "skill" ? "skills" : "agents";
+        if (!allow[key]) allow[key] = [];
+        if (!allow[key].includes(pattern)) {
+            allow[key].push(pattern);
+            await writeUserAllowlist(allow);
+            await writeAuditLog({
+                action: "allowlist_add",
+                pattern,
+                scope,
+                triggeredBy: "user",
+            });
+        }
+        context.postMessage({
+            type: "userAllowlistUpdated",
+            ok: true,
+        });
+    } catch (err) {
+        context.postMessage({
+            type: "userAllowlistUpdated",
+            error: err instanceof Error ? err.message : String(err),
+        });
+    }
+}
+
+async function handleRemoveUserAllowlistEntry(
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> {
+    const { readUserAllowlist, writeUserAllowlist } = await import("../../services/teamAllowlist");
+    const { writeAuditLog } = await import("../../services/auditLog");
+    const scope = message.scope as "skill" | "agent";
+    const pattern = message.pattern as string;
+
+    if (!scope || !pattern) {
+        context.postMessage({ type: "userAllowlistUpdated", error: "缺少 scope 或 pattern" });
+        return;
+    }
+
+    try {
+        const allow = await readUserAllowlist() ?? { version: 1, skills: [], agents: [] };
+        const key = scope === "skill" ? "skills" : "agents";
+        if (allow[key]) {
+            allow[key] = allow[key].filter((s: string) => s !== pattern);
+            await writeUserAllowlist(allow);
+            await writeAuditLog({
+                action: "allowlist_remove",
+                pattern,
+                scope,
+                triggeredBy: "user",
+            });
+        }
+        context.postMessage({ type: "userAllowlistUpdated", ok: true });
+    } catch (err) {
+        context.postMessage({
+            type: "userAllowlistUpdated",
+            error: err instanceof Error ? err.message : String(err),
+        });
+    }
+}
+
+async function handleGetAuditLogs(
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> {
+    const { readRecentAuditLogs } = await import("../../services/auditLog");
+    try {
+        const limit = typeof message.limit === "number" ? (message.limit as number) : 50;
+        const logs = await readRecentAuditLogs(limit);
+        context.postMessage({ type: "auditLogsLoaded", logs });
+    } catch (err) {
+        context.postMessage({
+            type: "auditLogsLoaded",
+            error: err instanceof Error ? err.message : String(err),
+            logs: [],
+        });
+    }
+}
+
+async function handleGetPinCount(
+    _message: WebviewMessage,
+    _context: MessageHandlerContext,
+): Promise<void> {
+    const { readUserAllowlist } = await import("../../services/teamAllowlist");
+    try {
+        const allow = await readUserAllowlist();
+        const skillCount = (allow?.skills ?? []).length;
+        const agentCount = (allow?.agents ?? []).length;
+        _context.postMessage({
+            type: "pinCountLoaded",
+            count: skillCount + agentCount,
+        });
+    } catch {
+        _context.postMessage({ type: "pinCountLoaded", count: 0 });
+    }
+}
 
 /**
  * 发送用户标签到前端

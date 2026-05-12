@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 import { AlertCircle, FileArchive, Loader2, Save, Upload, X } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
@@ -128,6 +127,7 @@ export const SkillUploadForm: React.FC<SkillUploadFormProps> = ({
 
         try {
             const arrayBuffer = await file.arrayBuffer();
+            const { default: JSZip } = await import("jszip");
             const zip = await JSZip.loadAsync(arrayBuffer);
 
             const filesMap = new Map<string, Uint8Array>();
@@ -254,6 +254,7 @@ export const SkillUploadForm: React.FC<SkillUploadFormProps> = ({
 
         try {
             const newSkillMdContent = buildSkillContent(name.trim(), description.trim(), content.trim());
+            const { default: JSZip } = await import("jszip");
             const zip = new JSZip();
 
             for (const [path, content] of zipFiles.entries()) {

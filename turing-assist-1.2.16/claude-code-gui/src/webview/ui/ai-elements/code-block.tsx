@@ -178,7 +178,7 @@ const getHighlighter = (
 
 	const highlighterPromise = createHighlighter({
 		langs: [language],
-		themes: ["ayu-light", "ayu-dark"],
+		themes: ["github-light", "github-dark"],
 	})
 
 	highlighterCache.set(language, highlighterPromise)
@@ -234,8 +234,8 @@ export const highlightCode = (
 			const result = highlighter.codeToTokens(code, {
 				lang: langToUse,
 				themes: {
-					dark: "ayu-dark",
-					light: "ayu-light",
+					dark: "github-dark",
+					light: "github-light",
 				},
 			})
 

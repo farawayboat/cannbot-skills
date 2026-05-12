@@ -84,7 +84,8 @@ export type ExtensionToWebviewMessageType =
     | "skillFormLoaded"
     | "skillMeta"
     | "directoryPicked"
-    | "marketplaceInvalidated";
+    | "marketplaceInvalidated"
+    | "agentRestored";
 
 /**
  * Union type of all extension to webview messages
@@ -139,7 +140,8 @@ export type ExtensionToWebviewMessage =
     | SkillFormLoadedMessage
     | SkillMetaMessage
     | DirectoryPickedMessage
-    | MarketplaceInvalidatedMessage;
+    | MarketplaceInvalidatedMessage
+    | AgentRestoredResponse;
 
 /**
  * Base interface for extension to webview messages
@@ -776,7 +778,22 @@ export type WebviewToExtensionMessageType =
     | "getLastSession"
     | "clearLastSession"
     | "stopActiveTask"
-    | "retryMarketplace";
+    | "retryMarketplace"
+    // V2: Agent edit/restore/open folder
+    | "openTeamFolder"
+    | "editAgent"
+    | "restoreAgent"
+    // R4.5 M3-6：切 tab / HMAC 握手
+    | "getSessionHmacKey"
+    | "getOpenTabsBindings"
+    | "switchSession"
+    | "abortSwitchSession"
+    // R4.5 M4：user-allowlist 管理 + audit log
+    | "listUserAllowlist"
+    | "addUserAllowlistEntry"
+    | "removeUserAllowlistEntry"
+    | "getAuditLogs"
+    | "getPinCount";
 
 /**
  * Union type of all webview to extension messages
@@ -846,11 +863,26 @@ export type WebviewToExtensionMessage =
     | ValidatePathRequest
     | StartTeamRequestMessage
     | InvokeSkillRequestMessage
+    // V2: Agent edit/restore/open folder
+    | OpenTeamFolderRequestMessage
+    | EditAgentRequestMessage
+    | RestoreAgentRequestMessage
     | GetActiveModeRequest
     | GetLastSessionRequest
     | ClearLastSessionRequest
     | StopActiveTaskRequest
-    | RetryMarketplaceRequest;
+    | RetryMarketplaceRequest
+    // R4.5 M3-6：切 tab / HMAC 握手
+    | GetSessionHmacKeyRequest
+    | GetOpenTabsBindingsRequest
+    | SwitchSessionRequest
+    | AbortSwitchSessionRequest
+    // R4.5 M4
+    | ListUserAllowlistRequest
+    | AddUserAllowlistEntryRequest
+    | RemoveUserAllowlistEntryRequest
+    | GetAuditLogsRequest
+    | GetPinCountRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -1601,12 +1633,38 @@ export interface StartTeamRequestMessage extends BaseWebviewMessage {
     /** Absolute path; extension falls back to workspace root if empty. */
     directory?: string;
     description?: string;
+    /** Workspace URI for multi-root routing. */
+    workspaceUri?: string;
 }
 
 export interface InvokeSkillRequestMessage extends BaseWebviewMessage {
     type: "invokeSkill";
     skillName: string;
     args: Record<string, unknown>;
+}
+
+// V2: Agent edit/restore/open folder
+export interface OpenTeamFolderRequestMessage extends BaseWebviewMessage {
+    type: "openTeamFolder";
+    teamName: string;
+}
+
+export interface EditAgentRequestMessage extends BaseWebviewMessage {
+    type: "editAgent";
+    teamName: string;
+    agentName: string;
+}
+
+export interface RestoreAgentRequestMessage extends BaseWebviewMessage {
+    type: "restoreAgent";
+    teamName: string;
+    agentName: string;
+}
+
+export interface AgentRestoredResponse extends BaseExtensionMessage {
+    type: "agentRestored";
+    agentName: string;
+    error?: string;
 }
 
 export interface GetActiveModeRequest extends BaseWebviewMessage {
@@ -1628,6 +1686,55 @@ export interface StopActiveTaskRequest extends BaseWebviewMessage {
 
 export interface RetryMarketplaceRequest extends BaseWebviewMessage {
     type: "retryMarketplace";
+}
+
+// R4.5 M3-6：切 tab / HMAC 握手
+export interface GetSessionHmacKeyRequest extends BaseWebviewMessage {
+    type: "getSessionHmacKey";
+}
+
+export interface GetOpenTabsBindingsRequest extends BaseWebviewMessage {
+    type: "getOpenTabsBindings";
+}
+
+export interface SwitchSessionRequest extends BaseWebviewMessage {
+    type: "switchSession";
+    sessionId: string;
+    timestamp: number;
+    hmac: string;
+    seq?: number;
+}
+
+export interface AbortSwitchSessionRequest extends BaseWebviewMessage {
+    type: "abortSwitchSession";
+    sessionId: string;
+    seq?: number;
+}
+
+// R4.5 M4：user-allowlist 管理 + audit log
+export interface ListUserAllowlistRequest extends BaseWebviewMessage {
+    type: "listUserAllowlist";
+}
+
+export interface AddUserAllowlistEntryRequest extends BaseWebviewMessage {
+    type: "addUserAllowlistEntry";
+    scope: "skill" | "agent";
+    pattern: string;
+}
+
+export interface RemoveUserAllowlistEntryRequest extends BaseWebviewMessage {
+    type: "removeUserAllowlistEntry";
+    scope: "skill" | "agent";
+    pattern: string;
+}
+
+export interface GetAuditLogsRequest extends BaseWebviewMessage {
+    type: "getAuditLogs";
+    limit?: number;
+}
+
+export interface GetPinCountRequest extends BaseWebviewMessage {
+    type: "getPinCount";
 }
 
 export interface ValidatePathRequest extends BaseWebviewMessage {

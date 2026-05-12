@@ -134,6 +134,27 @@ export interface OpenCodeSessionInfo {
      * 参考 palot 的 Agent.questions 字段
      */
     questions?: SdkQuestionRequest[];
+    /**
+     * R4.5 §3.2：绑定的 team 名（归一化小写）。
+     * 值来自 SessionBindingStore.getBinding(sessionId).teamName；
+     * session 未进入 team 模式时 undefined。
+     */
+    teamName?: string;
+    /**
+     * R4.5 §Q5：session 绑定的版本通道（M0 默认 "stable"，R4 实施后随 binding）。
+     */
+    versionChannel?: "stable" | "latest" | "user";
+    /**
+     * R4.5 §3.3：session 绑定的 workspace 根绝对路径（realpath 归一后）。
+     * SDK 所有请求的 `directory` 参数以此为准。
+     */
+    sessionDirectory?: string;
+    /**
+     * Phase 5：session 所属的 workspace folder URI（vscode.Uri.fsPath）。
+     * 多工作区场景下用于前端按 workspace 分组展示 Tab；
+     * 单工作区场景为 undefined，UI 保持原有单行布局。
+     */
+    workspaceUri?: string;
 }
 
 /**
@@ -306,7 +327,7 @@ export interface OpenCodeMessage {
     /** 所属会话 ID */
     sessionId: string;
     /** 消息状态 */
-    status?: 'pending' | 'streaming' | 'completed' | 'failed' | 'stopped';
+    status?: 'pending' | 'streaming' | 'completed' | 'failed' | 'stopped' | 'queued';
     /** Provider ID（用于上下文计算） */
     providerID?: string;
     /** Model ID（用于上下文计算） */

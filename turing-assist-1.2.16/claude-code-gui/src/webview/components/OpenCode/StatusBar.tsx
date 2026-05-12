@@ -14,6 +14,8 @@ import { cn } from "../../../shared/utils/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { useOpenCodeDisplayMode, useOpenCodeStore } from "../../stores/opencodeStore";
 import { TeamSelector } from "./TeamSelector";
+import { ParallelRunningIndicator } from "./ParallelRunningIndicator";
+import { WorkspaceSelector } from "./WorkspaceSelector";
 import type {
     OpenCodeDisplayMode,
     OpenCodeVcsData,
@@ -60,6 +62,10 @@ interface StatusBarProps {
     reviewPanelOpen?: boolean;
     /** 打开 Review Panel 的回调 */
     onOpenReviewPanel?: () => void;
+    /** 切 tab 回调（用于 ParallelRunningIndicator 的 popover 点击） */
+    onSwitchTo?: (sessionId: string) => void;
+    /** 打开 User Allowlist Manager */
+    onOpenAllowlistManager?: () => void;
     /** VS Code API for postMessage communication */
     vscode?: any;
     /** 是否处于 Team 模式 */
@@ -400,6 +406,47 @@ function ContextUsageIndicator({ messages, providers, compaction, selectedModel 
 }
 
 // ============================================================================
+// Allowlist Pin Count Button (R4.5 M4)
+// ============================================================================
+
+interface AllowlistPinButtonProps {
+    onClick: () => void;
+}
+
+const AllowlistPinButton: React.FC<AllowlistPinButtonProps> = ({ onClick }) => {
+    const [pinCount, setPinCount] = useState(0);
+
+    useEffect(() => {
+        const handleMessage = (event: MessageEvent) => {
+            const msg = event.data;
+            if (msg?.type === "pinCountLoaded" && typeof msg.count === "number") {
+                setPinCount(msg.count);
+            }
+        };
+        window.addEventListener("message", handleMessage);
+        // Request pin count
+        if ((window as any).vscode) {
+            (window as any).vscode.postMessage({ type: "getPinCount" });
+        }
+        return () => window.removeEventListener("message", handleMessage);
+    }, []);
+
+    if (pinCount === 0) return null;
+
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors hover:bg-white/10"
+            title="管理用户永久白名单"
+        >
+            <span className="text-emerald-400/80" aria-hidden="true">&#128274;</span>
+            <span className="text-emerald-400/80">{pinCount} 条授权</span>
+        </button>
+    );
+};
+
+// ============================================================================
 // Status Bar Component
 // ============================================================================
 
@@ -419,6 +466,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     onOpenMcpPanel,
     reviewPanelOpen,
     onOpenReviewPanel,
+    onSwitchTo,
+    onOpenAllowlistManager,
     vscode,
     isTeamMode = false,
     currentTeamName,
@@ -530,6 +579,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                     />
                 )}
 
+                {/* Phase 5：Workspace Selector（多 workspace 时显示） */}
+                {vscode && <WorkspaceSelector vscode={vscode} />}
+
+                {/* R4.5 M3-4：多并行指示（≥ 2 session 在跑时显示） */}
+                {onSwitchTo && <ParallelRunningIndicator onSwitchTo={onSwitchTo} />}
+
                 {/* Review Panel 按钮 - 暂时隐藏 */}
                 {/* {onOpenReviewPanel && (
                     <Tooltip>
@@ -565,6 +620,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                         selectedModel={selectedModel}
                     />
                 )}
+
+                {/* R4.5 M4：用户永久白名单 Pin 计数 */}
+                {onOpenAllowlistManager && vscode && <AllowlistPinButton onClick={onOpenAllowlistManager} />}
 
                 {/* Git 分支 */}
                 {vcsData?.branch && (

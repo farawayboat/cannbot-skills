@@ -420,6 +420,52 @@
     line-height: 1;
 }
 
+.team-detail__chip-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.team-detail__chip-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted-foreground);
+    cursor: pointer;
+    padding: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.team-detail__chip-row:hover .team-detail__chip-action {
+    opacity: 1;
+}
+.team-detail__chip-action:hover {
+    background: var(--surface-3);
+    color: var(--foreground);
+}
+
+.team-detail__open-folder {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--foreground);
+    cursor: pointer;
+    font-size: 13px;
+    margin-top: 8px;
+}
+.team-detail__open-folder:hover {
+    background: var(--surface-3);
+}
+
 .team-detail__chip-role {
     color: var(--muted-foreground);
     font-size: 11px;

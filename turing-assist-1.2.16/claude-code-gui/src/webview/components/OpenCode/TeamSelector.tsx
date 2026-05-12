@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Users, X, Check } from "lucide-react";
 import type { TeamInfo } from "../../../shared/types/session";
+import { useOpenCodeStore } from "../../stores/opencodeStore";
 
 // ============================================================================
 // Types
@@ -137,13 +138,23 @@ export const TeamSelector: React.FC<TeamSelectorProps> = ({
         setIsOpen(false);
 
         try {
-            await sendMessageAndWait<{
-                teamName: string;
-                teamDir: string;
+            const result = await sendMessageAndWait<{
+                ok: boolean;
+                sessionId?: string;
+                teamName?: string;
+                error?: string;
             }>(
-                { type: "enterTeam", teamName },
-                "teamEntered"
+                {
+                    type: "startTeam",
+                    teamName,
+                    workspaceUri: useOpenCodeStore.getState().activeWorkspaceUri ?? undefined,
+                },
+                "teamStarted"
             );
+
+            if (!result.ok) {
+                throw new Error(result.error || "启动 Team 失败");
+            }
 
             onTeamModeChange?.(true, teamName);
         } catch (error) {
@@ -159,7 +170,9 @@ export const TeamSelector: React.FC<TeamSelectorProps> = ({
 
     // 退出 team 模式
     const exitTeam = useCallback(async () => {
-        if (isOperatingRef.current) return;
+        if (isOperatingRef.current) {
+            return;
+        }
         isOperatingRef.current = true;
 
         try {
@@ -221,9 +234,6 @@ export const TeamSelector: React.FC<TeamSelectorProps> = ({
                 <Users className="size-4 text-primary" />
                 <span className="font-medium text-primary">
                     {currentTeam?.displayName || currentTeamName || "Team"}
-                </span>
-                <span className="text-muted-foreground text-xs">
-                    {currentTeam?.description || ""}
                 </span>
                 <button
                     onClick={exitTeam}

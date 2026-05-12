@@ -80,7 +80,7 @@ export interface NotificationAction {
 
 /**
  * Home shell view route.
- * - `home`         — default feed (TeamCardGrid + SkillQuickBar + ContinueLastCard)
+ * - `home`         — default feed (TeamCardGrid + SkillQuickBar)
  * - `team-detail`  — focused Team page (viewTeamName specifies which plugin)
  * - `skill-market` — browsable Skill catalog
  */

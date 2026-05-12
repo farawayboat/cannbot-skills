@@ -4,7 +4,7 @@
  * View router between HomePage / TeamDetail / SkillMarket driven by
  * `uiStore.view`. Skill modal state stays local (it's a transient overlay
  * on top of whatever view is active), but the primary route lives in the
- * store so outside components (e.g., TeamProgressBar "查看详情") can
+ * store so outside components can
  * navigate without going through a callback tree.
  *
  * The launch handler is wired in two steps:
@@ -24,7 +24,6 @@ import { useUIStore } from "../../stores/uiStore";
 import { useOpenCodeStore } from "../../stores/opencodeStore";
 import { postMessageToExtension } from "../../hooks/useVSCode";
 import type {
-    LastSessionRecord,
     PluginIndex,
     SkillIndex,
 } from "../../../shared/types/marketplace";
@@ -46,13 +45,11 @@ export interface HomeShellProps {
      */
     onRequestLaunch?: (payload: TeamDetailLaunchPayload, plugin: PluginIndex) => boolean | void;
     /** Invoked after the extension acknowledges `teamStarted { ok: true }`. */
-    onTeamStarted?: (teamName: string) => void;
+    onTeamStarted?: (teamName: string, sessionId?: string) => void;
     /** Invoked when the user picks a Skill from the home feed. Phase 4 will wire this. */
     onSelectSkill?: (skillName: string) => void;
     /** Invoked after the extension acks `skillInvoked { ok: true }`. */
     onSkillInvoked?: (skillName: string) => void;
-    /** Invoked when the user clicks "继续" on the continue card. */
-    onContinueLast?: (session: LastSessionRecord) => void;
 }
 
 export const HomeShell: React.FC<HomeShellProps> = ({
@@ -60,7 +57,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
     onTeamStarted,
     onSelectSkill,
     onSkillInvoked,
-    onContinueLast,
 }) => {
     const plugins = useMarketplaceStore((s) => s.index?.plugins ?? EMPTY_PLUGINS);
     const skills = useMarketplaceStore((s) => s.index?.skills ?? EMPTY_SKILLS);
@@ -105,7 +101,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                 if (typeof msg.teamName !== "string" || msg.teamName !== selectedTeamName) return;
                 setLaunching(false);
                 setLaunchError(null);
-                onTeamStarted?.(msg.teamName);
+                onTeamStarted?.(msg.teamName, msg.sessionId);
                 // Hop back to the home feed so the chat thread is visible.
                 setView("home");
             } else {
@@ -146,21 +142,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
         (payload: TeamDetailLaunchPayload) => {
             if (!selectedPlugin) return;
 
-            // Guard: a Team is already running. Double-posting startTeam would
-            // make OpenCodeService re-send `/team-start …` to the agent even
-            // though `enterTeamMode` is idempotent — producing duplicate
-            // workflow instructions. Surface a notification instead.
-            const activeTeam = useActiveExecutionStore.getState().team;
-            if (activeTeam) {
-                useUIStore
-                    .getState()
-                    .showInfo(
-                        `Team "${activeTeam.displayName || activeTeam.teamName}" 正在运行`,
-                        "请先停止当前任务再启动新 Team",
-                    );
-                return;
-            }
-
             const consent = onRequestLaunch?.(payload, selectedPlugin);
             if (consent === false) return;
 
@@ -189,10 +170,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
 
             setLaunching(true);
             setLaunchError(null);
-
-            // 标记正在创建新会话，防止 ChatView 自动选择最近的已有会话
-            useOpenCodeStore.getState().setIsCreatingNewChat(true);
-            useOpenCodeStore.getState().setCurrentSessionId(null);
 
             postMessageToExtension({
                 type: "startTeam",
@@ -235,25 +212,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
     const handleSkillInvoked = useCallback((_skillName: string) => {
         onSkillInvoked?.(_skillName);
     }, [onSkillInvoked]);
-
-    const handleContinueLast = useCallback(
-        (session: LastSessionRecord) => {
-            if (onContinueLast) {
-                onContinueLast(session);
-                return;
-            }
-            // 标记正在创建新会话，防止自动选择最近的已有会话
-            useOpenCodeStore.getState().setIsCreatingNewChat(true);
-            useOpenCodeStore.getState().setCurrentSessionId(null);
-            postMessageToExtension({
-                type: "startTeam",
-                teamName: session.teamName,
-                directory: session.directory ?? "",
-                description: session.description,
-            });
-        },
-        [onContinueLast],
-    );
 
     // Make sure the session store starts hydrating as soon as the shell mounts.
     useEffect(() => {
@@ -307,7 +265,6 @@ export const HomeShell: React.FC<HomeShellProps> = ({
             <HomePage
                 onSelectTeam={handleSelectTeam}
                 onSelectSkill={handleSelectSkill}
-                onContinueLast={handleContinueLast}
                 onOpenMarket={handleOpenMarket}
             />
             {activeSkill && (

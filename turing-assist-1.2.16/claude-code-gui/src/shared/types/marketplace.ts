@@ -48,6 +48,8 @@ export interface SkillIndex {
     category: string;
     featured?: boolean;
     form?: string;
+    triggers?: string[];
+    usage?: string;
 }
 
 export interface MarketplaceIndex {

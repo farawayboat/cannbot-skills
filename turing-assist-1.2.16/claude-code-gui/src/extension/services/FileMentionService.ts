@@ -42,8 +42,11 @@ export class FileMentionService {
         return FileMentionService.instance;
     }
 
-    public async getFiles(query?: string): Promise<FileItem[]> {
-        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+    public async getFiles(query?: string, directory?: string): Promise<FileItem[]> {
+        const workspaceFolder = directory
+            ? vscode.workspace.workspaceFolders?.find(f => f.uri.fsPath === directory)
+                ?? vscode.workspace.workspaceFolders?.[0]
+            : vscode.workspace.workspaceFolders?.[0];
         if (!workspaceFolder) {
             return [];
         }
@@ -118,8 +121,11 @@ export class FileMentionService {
      * @param filePath 相对于工作区的文件路径
      * @returns 文件内容结果
      */
-    public async readFileContent(filePath: string): Promise<FileContentResult> {
-        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+    public async readFileContent(filePath: string, directory?: string): Promise<FileContentResult> {
+        const workspaceFolder = directory
+            ? vscode.workspace.workspaceFolders?.find(f => f.uri.fsPath === directory)
+                ?? vscode.workspace.workspaceFolders?.[0]
+            : vscode.workspace.workspaceFolders?.[0];
         if (!workspaceFolder) {
             return {
                 path: filePath,

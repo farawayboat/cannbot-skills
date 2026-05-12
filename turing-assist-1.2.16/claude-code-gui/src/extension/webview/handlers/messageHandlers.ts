@@ -28,8 +28,9 @@ const handleSendMessage = requireLogin(async (
         console.log("[MessageHandler] Empty message, returning");
         return;
     }
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-    const cwd = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+    // Phase 2: 优先通过 WorkspaceManager 获取工作目录
+    const entries = context.workspaceManager.getAllEntries();
+    const cwd = entries.length > 0 ? entries[0].directory : (vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd());
 
     // Build message with thinking mode prefix if enabled
     let actualMessage = text;
@@ -61,7 +62,7 @@ const handleSendMessage = requireLogin(async (
     context.sendAndSaveMessage({ type: "userInput", data: text });
 
     // Set processing state
-    context.postMessage({ type: "setProcessing", isProcessing: true });
+    context.postMessage({ type: "setProcessing", isProcessing: true, sessionId: context.claudeService.sessionId });
     context.postMessage({ type: "loading", message: "CANNBot正在处理中..." });
 
     // Get configuration and message options
@@ -121,16 +122,15 @@ const handleStopGeneration = async (
     _message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    console.log("[MessageHandler] === STOP GENERATION REQUEST RECEIVED ===");
-    console.log("[MessageHandler] Current session state:", context.getState());
     // Save the conversation before stopping (so interrupted conversations are preserved)
-    await context.saveConversation();
-    console.log("[MessageHandler] Conversation saved, calling claudeService.stopProcess()");
+    try {
+        await context.saveConversation();
+    } catch (err) {
+    }
     await context.claudeService.stopProcess();
 
     // Clear processing state to update frontend UI
-    console.log("[MessageHandler] Clearing processing state and updating frontend");
-    context.postMessage({ type: "setProcessing", isProcessing: false });
+    context.postMessage({ type: "setProcessing", isProcessing: false, sessionId: context.claudeService.sessionId });
     context.postMessage({ type: "loading", message: "" });
     context.postMessage({ type: "clearLoading" });
 
@@ -140,7 +140,6 @@ const handleStopGeneration = async (
     });
     context.setState({ isProcessing: false });
 
-    console.log("[MessageHandler] === STOP GENERATION COMPLETED ===");
 };
 
 const handleClearConversation = async (
@@ -1132,11 +1131,11 @@ const handleRetryMarketplace = async (
 
 const handleGetTeamDetail = async (
     message: WebviewMessage,
-    context: MessageHandlerContext,
+    _context: MessageHandlerContext,
 ): Promise<void> => {
     const teamName = message.teamName as string | undefined;
     if (!teamName) {
-        context.postMessage({
+        _context.postMessage({
             type: "teamDetailLoaded",
             teamName: null,
             detail: null,
@@ -1145,22 +1144,28 @@ const handleGetTeamDetail = async (
         return;
     }
     try {
-        const detail = await context.marketplaceService.getTeamDetail(teamName);
-        context.postMessage({ type: "teamDetailLoaded", teamName, detail });
+        // 缓存不存在时自动下载 team zip，避免详情页空
+        const isCached = await vscode.commands.executeCommand<boolean>("cannbot.package.isCached", teamName);
+        if (!isCached) {
+            console.log(`[MessageHandler] team "${teamName}" 未缓存，自动下载...`);
+            await vscode.commands.executeCommand("cannbot.package.ensure", teamName);
+        }
+        const detail = await vscode.commands.executeCommand<any>("cannbot.package.getTeamDetail", teamName);
+        _context.postMessage({ type: "teamDetailLoaded", teamName, detail });
     } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
-        context.postMessage({ type: "teamDetailLoaded", teamName, detail: null, error });
+        _context.postMessage({ type: "teamDetailLoaded", teamName, detail: null, error });
     }
 };
 
 const handleGetSkillForm = async (
     message: WebviewMessage,
-    context: MessageHandlerContext,
+    _context: MessageHandlerContext,
 ): Promise<void> => {
     const skillName = message.skillName as string | undefined;
     console.log(`[handleGetSkillForm] received, skillName="${skillName}"`);
     if (!skillName) {
-        context.postMessage({
+        _context.postMessage({
             type: "skillFormLoaded",
             skillName: null,
             form: null,
@@ -1169,13 +1174,14 @@ const handleGetSkillForm = async (
         return;
     }
     try {
-        const form = await context.marketplaceService.getSkillForm(skillName);
+        // 使用 PackageManager.getSkillForm 命令
+        const form = await vscode.commands.executeCommand<any>("cannbot.package.getSkillForm", skillName);
         console.log(`[handleGetSkillForm] result for "${skillName}": ${form ? `form(title="${form.title}")` : "null"}`);
-        context.postMessage({ type: "skillFormLoaded", skillName, form });
+        _context.postMessage({ type: "skillFormLoaded", skillName, form });
     } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
         console.error(`[handleGetSkillForm] ERROR for "${skillName}":`, error);
-        context.postMessage({ type: "skillFormLoaded", skillName, form: null, error });
+        _context.postMessage({ type: "skillFormLoaded", skillName, form: null, error });
     }
 };
 
@@ -1333,9 +1339,14 @@ const handleStartTeam = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
+    const teamStartMs = Date.now();
     const teamName = message.teamName as string | undefined;
-    const directory = (message.directory as string | undefined)
+    const claimedWs = (message.workspaceUri ?? message.directory) as string | undefined;
+    const fallbackDir = context.workspaceManager.getAllEntries()[0]?.directory
         ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const directory = claimedWs
+        ? (context.workspaceManager.getEntryForWorkspace(String(claimedWs))?.directory ?? fallbackDir)
+        : fallbackDir;
     const description = message.description as string | undefined;
 
     if (!teamName) {
@@ -1353,10 +1364,36 @@ const handleStartTeam = async (
     }
 
     try {
+        const callStartMs = Date.now();
         const { sessionId, teamDir } = await context.openCodeService.startTeam({
             teamName,
             directory,
             description,
+        });
+        const afterStartMs = Date.now();
+
+        // R4.5 M3-6：createSession（startTeam 内部调用）已写入正确的 SessionBinding，
+        // sessionDirectory = _teamWorkspaceDir（agent 实际工作目录）。
+        // 此处不重复 setBinding，避免用父工作区 directory 覆盖正确值。
+        // 只设 activeSessionId + 推送 sessionBindingChanged 给前端。
+        try {
+            const store = context.openCodeService.sessionBindings;
+            if (!store.loaded) store.loadFromGlobalState();
+            await store.setActiveSessionId(sessionId);
+        } catch (bindErr) {
+            console.warn("[MessageHandler] startTeam: setActiveSessionId 失败（非致命）:", bindErr);
+        }
+
+        // R4.5 M3-6：向前端回推 sessionBindingChanged（teamName/versionChannel/sessionDirectory
+        // 同步到前端 session Map，teamModeState 派生自动更新）。
+        // sessionDirectory 从 binding store 读取（createSession 已写入正确值），不用 directory。
+        const binding = context.openCodeService.sessionBindings.getBinding(sessionId);
+        context.postMessage({
+            type: "sessionBindingChanged",
+            sessionId,
+            teamName,
+            versionChannel: "stable",
+            sessionDirectory: binding?.sessionDirectory || directory,
         });
 
         // 持久化 lastSession + 推给 webview
@@ -1393,6 +1430,7 @@ const handleStartTeam = async (
             step: initialStep,
             totalSteps,
             lastSession: record,
+            initialPrompt: description || undefined, // P3: 前端可显示为第一条用户消息
         });
         // 2) 只读模式通知 — 用 nested team envelope（与 frontend activeExecutionStore 对齐）
         context.postMessage({
@@ -1406,10 +1444,59 @@ const handleStartTeam = async (
             },
             teamDir,
         });
+        const totalMs = Date.now() - teamStartMs;
+    } catch (err) {
+        const totalMs = Date.now() - teamStartMs;
+        const error = err instanceof Error ? err.message : String(err);
+        context.postMessage({ type: "teamStarted", ok: false, teamName, error });
+    }
+};
+
+// V2: 打开 Team 工作区目录
+const handleOpenTeamFolder = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const teamName = message.teamName as string;
+    if (!teamName) return;
+    const dir = context.workspaceManager.getAllEntries()[0]?.directory
+        ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!dir) return;
+    const teamDir = path.join(dir, ".cannbot", "teams", teamName);
+    const uri = vscode.Uri.file(teamDir);
+    await vscode.commands.executeCommand("revealFileInOS", uri);
+};
+
+// V2: 编辑 Agent（在 VS Code 中打开 .md 文件）
+const handleEditAgent = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const teamName = message.teamName as string;
+    const agentName = message.agentName as string;
+    if (!teamName || !agentName) return;
+    const dir = context.workspaceManager.getAllEntries()[0]?.directory
+        ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!dir) return;
+    const agentPath = path.join(dir, ".cannbot", "teams", teamName, ".opencode", "agents", `${agentName}.md`);
+    const uri = vscode.Uri.file(agentPath);
+    const doc = await vscode.workspace.openTextDocument(uri);
+    await vscode.window.showTextDocument(doc);
+};
+
+// V2: 恢复单个 Agent 到原始版本
+const handleRestoreAgent = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const agentName = message.agentName as string;
+    if (!agentName) return;
+    try {
+        await context.openCodeService.restoreAgent(agentName);
+        context.postMessage({ type: "agentRestored", agentName });
     } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
-        console.error("[MessageHandler] startTeam 失败:", error);
-        context.postMessage({ type: "teamStarted", ok: false, teamName, error });
+        context.postMessage({ type: "agentRestored", agentName, error });
     }
 };
 
@@ -1426,7 +1513,7 @@ const handleInvokeSkill = async (
     }
 
     try {
-        const { sessionId } = await context.openCodeService.invokeSkill({ skillName, args, forceNewSession: true });
+        const { sessionId } = await context.openCodeService.invokeSkill({ skillName, args, forceNewSession: false });
 
         const meta = await resolveSkillMeta(context, skillName);
         const record = {
@@ -1527,13 +1614,13 @@ const handleStopActiveTask = async (
     _message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
+
     // Resolve active mode first so we know which failure shape to send back.
     let mode: "ask" | "agent" | "team" = "agent";
     try {
         const snapshot = await context.openCodeService.getActiveMode();
         mode = snapshot.mode;
     } catch (err) {
-        console.warn("[MessageHandler] stopActiveTask: getActiveMode failed, assuming agent:", err);
     }
 
     const sessionId = context.openCodeService.sessionId;
@@ -1542,10 +1629,10 @@ const handleStopActiveTask = async (
             // stopSession internally emits teamEnded {reason:'user-stopped'} when
             // a team is active; we still send the mode downgrade below.
             await context.openCodeService.stopSession(sessionId);
+        } else {
         }
     } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
-        console.warn("[MessageHandler] stopActiveTask: stopSession failed (swallow):", error);
     }
 
     // Always nudge the UI back to ask. For a team, PanelProvider's teamEnded
@@ -1568,6 +1655,7 @@ const handleStopActiveTask = async (
             });
         }
     }
+
 };
 
 const handleClearLastSession = async (
@@ -1696,6 +1784,10 @@ export const messageHandlers: MessageHandlerMap = {
     // Team / Skill actions + implicit mode (Phase 3)
     startTeam: handleStartTeam,
     invokeSkill: handleInvokeSkill,
+    // V2: Agent edit/restore/open folder
+    openTeamFolder: handleOpenTeamFolder,
+    editAgent: handleEditAgent,
+    restoreAgent: handleRestoreAgent,
     getActiveMode: handleGetActiveMode,
     getLastSession: handleGetLastSession,
     clearLastSession: handleClearLastSession,

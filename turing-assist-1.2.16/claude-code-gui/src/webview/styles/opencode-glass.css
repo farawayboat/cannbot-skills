@@ -63,47 +63,47 @@
    =================================================================== */
 
 .app-mode-opencode {
-    /* Ayu 主题配色 */
-    --background: var(--ayu-bg, #0D1017);
-    --foreground: var(--ayu-fg, #BFBDB6);
-    --card: var(--ayu-editor-bg, #10141C);
-    --card-foreground: var(--ayu-fg, #BFBDB6);
-    --popover: var(--ayu-panel-bg, #141821);
-    --popover-foreground: var(--ayu-fg, #BFBDB6);
-    --primary: var(--ayu-accent, #E6B450);
-    --primary-foreground: var(--ayu-editor-bg, #10141C);
-    --secondary: var(--ayu-line, #161A24);
-    --secondary-foreground: var(--ayu-fg, #BFBDB6);
-    --muted: var(--ayu-line, #161A24);
-    --muted-foreground: var(--ayu-ui-fg, #555E73);
-    --accent: var(--ayu-accent, #E6B450);
-    --accent-foreground: var(--ayu-editor-bg, #10141C);
-    --destructive: var(--ayu-error, #D95757);
+    /* 使用 OpenCode 的颜色变量 */
+    --background: #181818;
+    --foreground: #ffffff;
+    --card: #212121;
+    --card-foreground: #ffffff;
+    --popover: #282828;
+    --popover-foreground: #ffffff;
+    --primary: #ffffff;
+    --primary-foreground: #0d0d0d;
+    --secondary: #212121;
+    --secondary-foreground: #ffffff;
+    --muted: #282828;
+    --muted-foreground: #afafaf;
+    --accent: #282828;
+    --accent-foreground: #ffffff;
+    --destructive: #fa423e;
     --destructive-foreground: #ffffff;
-    --border: var(--ayu-border, #1B1F29);
-    --input: var(--ayu-editor-bg, #10141C);
-    --ring: var(--ayu-accent, #E6B450);
+    --border: #2e2e2e;
+    --input: #2e2e2e;
+    --ring: #6fcbf3;
 }
 
-/* 亮色模式覆盖 — Ayu Light 配色 */
+/* 亮色模式覆盖 */
 .app-mode-opencode.light {
-    --background: #FAFAFA;
-    --foreground: #5C6778;
-    --card: #FFFFFF;
-    --card-foreground: #5C6778;
-    --popover: #FFFFFF;
-    --popover-foreground: #5C6778;
-    --primary: #E6B450;
-    --primary-foreground: #0D1017;
-    --secondary: #F0F0F0;
-    --secondary-foreground: #5C6778;
-    --muted: #F0F0F0;
-    --muted-foreground: #8B8E96;
-    --accent: #E6B450;
-    --accent-foreground: #0D1017;
-    --border: #E8E8E8;
-    --input: #FFFFFF;
-    --ring: #E6B450;
+    --background: #ffffff;
+    --foreground: #0d0d0d;
+    --card: #ffffff;
+    --card-foreground: #0d0d0d;
+    --popover: #fcfcfc;
+    --popover-foreground: #0d0d0d;
+    --primary: #0d0d0d;
+    --primary-foreground: #ffffff;
+    --secondary: #f9f9f9;
+    --secondary-foreground: #0d0d0d;
+    --muted: #f9f9f9;
+    --muted-foreground: #414141;
+    --accent: #ededed;
+    --accent-foreground: #0d0d0d;
+    --border: #ededed;
+    --input: #ededed;
+    --ring: #0080bd;
 }
 
 /* ===================================================================

@@ -20,7 +20,7 @@ export type ServerCommandSource = "command" | "mcp" | "skill";
 /**
  * 特殊命令操作类型
  */
-export type SlashCommandAction = "skills" | "fork" | "clear" | "connect";
+export type SlashCommandAction = "skills" | "fork" | "clear" | "connect" | "team";
 
 /**
  * Slash 命令定义
@@ -121,6 +121,12 @@ export const CLIENT_COMMANDS: SlashCommand[] = [
         source: "client",
         action: "connect",
     },
+    {
+        name: "team",
+        description: "选择并切换 Team",
+        source: "client",
+        action: "team",
+    },
 ];
 
 // ============================================================================
@@ -156,6 +162,8 @@ export function getCommandIconName(name: string): string {
             return "wrench";
         case "connect":
             return "cloud";
+        case "team":
+            return "users";
         default:
             return "terminal";
     }

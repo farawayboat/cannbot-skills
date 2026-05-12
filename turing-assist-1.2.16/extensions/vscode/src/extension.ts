@@ -16,7 +16,7 @@ import { ReviewCommentManager } from "./codeReview/reviewCommentManager";
 import { ContextHandlers, WeCodeExs } from './docCheck/utils/wecodeEx';
 import { SecretStorageManager } from "./stubs/SecretStorage";
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
-import { getSkillsManager } from "./util/skillsManager";
+import { getPackageManager } from "./util/PackageManager";
 import { getExtensionVersion } from "./util/util";
 
 async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
@@ -69,28 +69,11 @@ export async function activate(context: vscode.ExtensionContext) {
     console.error("初始化 Claude Path Manager 失败:", error);
   }
 
-  const skillsManager = getSkillsManager(context);
-  console.log("初始化 Skills Manager...");
-  skillsManager.downloadAndExtractSkills().catch((error) => {
-    console.error("下载 Skills 失败:", error);
+  // 拉取统一 index.json（teams + skills 全局索引）
+  const packageManager = getPackageManager(context);
+  packageManager.fetchIndex().catch((error) => {
+    console.error("下载 index.json 失败:", error);
   });
-
-  skillsManager.downloadMetadata().catch((error) => {
-    console.error("下载元数据失败:", error);
-  });
-
-  // 后台 clone/pull skills 仓到 .cannbot-skills/，供 MarketplaceService 读取 live 数据
-  const triggerSkillsSync = () => {
-    const workDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    if (!workDir) return;
-    skillsManager.cloneSkillsRepo(workDir).catch((err) => {
-      console.warn("[Skills] 后台同步 skills 仓失败（离线或无 git）:", err?.message ?? err);
-    });
-  };
-  triggerSkillsSync();
-  context.subscriptions.push(
-    vscode.workspace.onDidChangeWorkspaceFolders(triggerSkillsSync),
-  );
 
   WeCodeEx.InitWeCode(context);
   WeCodeExs.InitWeCode(context);

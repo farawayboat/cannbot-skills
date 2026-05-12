@@ -89,13 +89,5 @@ export {
   type QuestionRequest,
 } from "./ui"
 
-// Event Processor
-export { processEvent, type SSEEvent } from "./event-processor"
-
-// Event Batcher
-export {
-  createEventBatcher,
-  getEventBatcher,
-  disposeEventBatcher,
-  enqueueEvent,
-} from "./event-batcher"
+// Event Processor — removed, logic now in lib/event-batcher.ts
+// Event Batcher — removed, replaced by lib/event-batcher.ts
