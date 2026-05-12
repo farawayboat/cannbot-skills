@@ -127,21 +127,23 @@ if [ "$LEVEL" = "global" ]; then
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
-    # Project-level: default to current directory, allow override via install_path arg
+    # Project-level: default to plugin directory, allow override via install_path arg
     if [ -n "$INSTALL_PATH" ]; then
         INSTALL_BASE="$(cd "$INSTALL_PATH" && pwd)"
+        CONFIG_ROOT_BASE="$INSTALL_BASE"
     else
         INSTALL_BASE="$PWD"
+        CONFIG_ROOT_BASE="$SCRIPT_DIR"
     fi
 
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$INSTALL_BASE/.opencode"
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$INSTALL_BASE/.trae"
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae"
     elif [ "$TOOL" = "cursor" ]; then
-        CONFIG_ROOT="$INSTALL_BASE/.cursor"
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
     else
-        CONFIG_ROOT="$INSTALL_BASE/.claude"
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.claude"
     fi
 fi
 
