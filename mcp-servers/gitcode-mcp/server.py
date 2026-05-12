@@ -66,6 +66,27 @@ def _set_if(d: dict, key: str, value: Any) -> None:
         d[key] = value
 
 
+async def _request_once(
+    session: aiohttp.ClientSession,
+    method: str,
+    url: str,
+    headers: dict,
+    params: Optional[dict],
+    json_body: Optional[dict | list],
+    path: str,
+    method_name: str,
+) -> dict | list | ErrorResponse:
+    """Single HTTP request attempt."""
+    async with session.request(
+        method, url, headers=headers, params=params or {}, json=json_body
+    ) as resp:
+        if resp.status >= 400:
+            return _error(resp.status, await resp.text(), path, method_name)
+        if "json" in (resp.content_type or ""):
+            return await resp.json()
+        return {"content": await resp.text()}
+
+
 async def _request(
     method: str,
     path: str,
@@ -91,14 +112,7 @@ async def _request(
 
     for attempt in range(retries):
         try:
-            async with session.request(
-                method, url, headers=headers, params=params or {}, json=json_body
-            ) as resp:
-                if resp.status >= 400:
-                    return _error(resp.status, await resp.text(), path, method)
-                if "json" in (resp.content_type or ""):
-                    return await resp.json()
-                return {"content": await resp.text()}
+            return await _request_once(session, method, url, headers, params, json_body, path, method)
         except aiohttp.ClientError as e:
             if attempt < retries - 1:
                 await asyncio.sleep(1 + attempt)
@@ -111,8 +125,7 @@ async def _paginated_request(
     path: str,
     params: Optional[dict] = None,
     json_body: Optional[dict | list] = None,
-    default_pages: int = 5,
-    per_page: int = 20,
+    page_config: Optional[dict] = None,
 ) -> dict | ErrorResponse:
     """Paginated request using _request. Fetches multiple pages by default.
 
@@ -121,12 +134,14 @@ async def _paginated_request(
         path: API path
         params: Query parameters
         json_body: Request body
-        default_pages: Number of pages to fetch (default 5)
-        per_page: Items per page (default 20)
+        page_config: Dict with "pages" (default 5) and "per_page" (default 20)
 
     Returns:
         {"result": [...]} on success
     """
+    cfg = page_config or {}
+    default_pages = cfg.get("pages", 5)
+    per_page = cfg.get("per_page", 20)
     all_results = []
     base_params = params.copy() if params else {}
     base_params["per_page"] = per_page
@@ -766,7 +781,7 @@ async def gitcode_update_issue(
     labels: Optional[str] = None,
 ) -> dict | list | str:
     """Update an issue. Use state_event='close' or 'reopen' to change state."""
-    json_body: dict = {"repo": repo}
+    json_body = {"repo": repo}
     _set_if(json_body, "title", title)
     _set_if(json_body, "body", body)
     _set_if(json_body, "state_event", state_event)
@@ -1007,11 +1022,9 @@ async def gitcode_list_pulls(
     _set_if(params, "per_page", per_page)
     # Use paginated request if no specific page is requested
     if page is None:
-        default_pages = pages if pages is not None else 5
-        page_size = per_page if per_page is not None else 20
         return await _paginated_request(
             "GET", f"/repos/{owner}/{repo}/pulls", params=params,
-            default_pages=default_pages, per_page=page_size
+            page_config={"pages": pages or 5, "per_page": per_page or 20}
         )
     else:
         return await _request("GET", f"/repos/{owner}/{repo}/pulls", params=params)
@@ -1337,7 +1350,8 @@ async def gitcode_remove_pull_testers(owner: str, repo: str, number: int) -> dic
 
 
 async def _submit_pull_action(
-    owner: str, repo: str, number: int, suffix: str, body: Optional[str], event: Optional[str]
+    owner: str, repo: str, number: int, *, suffix: str = "review",
+    body: Optional[str] = None, event: Optional[str] = None
 ) -> dict | list | str:
     """Internal helper for submit_pull_review and submit_pull_test."""
     json_body = {}
@@ -1356,7 +1370,7 @@ async def gitcode_submit_pull_review(
     event: Optional[str] = None,
 ) -> dict | list | str:
     """Submit a review on a pull request."""
-    return await _submit_pull_action(owner, repo, number, "review", body, event)
+    return await _submit_pull_action(owner, repo, number, suffix="review", body=body, event=event)
 
 
 @_tool
@@ -1369,7 +1383,7 @@ async def gitcode_submit_pull_test(
     event: Optional[str] = None,
 ) -> dict | list | str:
     """Submit a test result on a pull request."""
-    return await _submit_pull_action(owner, repo, number, "test", body, event)
+    return await _submit_pull_action(owner, repo, number, suffix="test", body=body, event=event)
 
 
 @_tool
@@ -2103,6 +2117,22 @@ async def gitcode_list_my_repos(
     return await _request("GET", "/user/repos", params=params)
 
 
+async def _list_user_items(
+    path: str,
+    sort: Optional[str] = None,
+    direction: Optional[str] = None,
+    page: Optional[int] = None,
+    per_page: Optional[int] = None,
+) -> dict | list | str:
+    """List user-scoped items with sort/direction/pagination."""
+    params = {}
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    return await _request("GET", path, params=params)
+
+
 @_tool
 async def gitcode_list_my_starred(
     *,
@@ -2112,12 +2142,7 @@ async def gitcode_list_my_starred(
     per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List repositories starred by the authenticated user."""
-    params = {}
-    _set_if(params, "sort", sort)
-    _set_if(params, "direction", direction)
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
-    return await _request("GET", "/user/starred", params=params)
+    return await _list_user_items("/user/starred", sort, direction, page, per_page)
 
 
 @_tool
@@ -2129,12 +2154,7 @@ async def gitcode_list_my_subscriptions(
     per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List repositories watched by the authenticated user."""
-    params = {}
-    _set_if(params, "sort", sort)
-    _set_if(params, "direction", direction)
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
-    return await _request("GET", "/user/subscriptions", params=params)
+    return await _list_user_items("/user/subscriptions", sort, direction, page, per_page)
 
 
 @_tool
