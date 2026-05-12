@@ -10,7 +10,7 @@
 """GitCode MCP Server — exposes GitCode.com API as MCP tools."""
 import os
 import asyncio
-from typing import Optional, TypedDict
+from typing import Any, Optional, TypedDict
 from urllib.parse import quote
 import aiohttp
 from dotenv import load_dotenv
@@ -51,6 +51,21 @@ async def _get_session() -> aiohttp.ClientSession:
     return _SESSION
 
 
+def _build_url(path: str) -> str:
+    if path.startswith("/api/"):
+        return f"https://api.gitcode.com{path}"
+    return f"https://api.gitcode.com/api/v5{path}"
+
+
+def _error(status: int, message: str, path: str, method: str) -> ErrorResponse:
+    return ErrorResponse(error=True, status=status, message=str(message), path=path, method=method)
+
+
+def _set_if(d: dict, key: str, value: Any) -> None:
+    if value is not None:
+        d[key] = value
+
+
 async def _request(
     method: str,
     path: str,
@@ -70,12 +85,8 @@ async def _request(
     Returns:
         dict/list on success, ErrorResponse on failure
     """
-    if path.startswith("/api/"):
-        url = f"https://api.gitcode.com{path}"
-    else:
-        url = f"https://api.gitcode.com/api/v5{path}"
+    url = _build_url(path)
     headers = {"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"}
-
     session = await _get_session()
 
     for attempt in range(retries):
@@ -84,29 +95,15 @@ async def _request(
                 method, url, headers=headers, params=params or {}, json=json_body
             ) as resp:
                 if resp.status >= 400:
-                    # Return structured error for AI to understand
-                    return ErrorResponse(
-                        error=True,
-                        status=resp.status,
-                        message=await resp.text(),
-                        path=path,
-                        method=method
-                    )
+                    return _error(resp.status, await resp.text(), path, method)
                 if "json" in (resp.content_type or ""):
                     return await resp.json()
                 return {"content": await resp.text()}
         except aiohttp.ClientError as e:
-            # Retry on transient network errors
             if attempt < retries - 1:
-                await asyncio.sleep(1 + attempt)  # Exponential backoff: 1s, 2s, 3s
+                await asyncio.sleep(1 + attempt)
                 continue
-            return ErrorResponse(
-                error=True,
-                status=0,
-                message=f"Network error after {retries} retries: {str(e)}",
-                path=path,
-                method=method
-            )
+            return _error(0, f"Network error after {retries} retries: {e}", path, method)
 
 
 async def _paginated_request(
@@ -117,62 +114,32 @@ async def _paginated_request(
     default_pages: int = 5,
     per_page: int = 20,
 ) -> dict | ErrorResponse:
-    """Authenticated paginated request to GitCode API. Fetches multiple pages by default.
+    """Paginated request using _request. Fetches multiple pages by default.
 
     Args:
         method: HTTP method (GET, POST, PUT, DELETE, PATCH)
-        path: API path (auto-prefixes with /api/v5 if needed)
+        path: API path
         params: Query parameters
-        json_body: Request body for POST/PUT/PATCH
+        json_body: Request body
         default_pages: Number of pages to fetch (default 5)
         per_page: Items per page (default 20)
 
     Returns:
-        {"result": [...]} on success, ErrorResponse on failure
+        {"result": [...]} on success
     """
-    if path.startswith("/api/"):
-        url = f"https://api.gitcode.com{path}"
-    else:
-        url = f"https://api.gitcode.com/api/v5{path}"
-    headers = {"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"}
-
     all_results = []
     base_params = params.copy() if params else {}
     base_params["per_page"] = per_page
-
-    session = await _get_session()
 
     for page in range(1, default_pages + 1):
         page_params = base_params.copy()
         page_params["page"] = page
 
-        try:
-            async with session.request(
-                method, url, headers=headers, params=page_params, json=json_body
-            ) as resp:
-                if resp.status >= 400:
-                    return ErrorResponse(
-                        error=True,
-                        status=resp.status,
-                        message=await resp.text(),
-                        path=path,
-                        method=method
-                    )
-                if "json" in (resp.content_type or ""):
-                    result = await resp.json()
-                else:
-                    result = {"content": await resp.text()}
-        except aiohttp.ClientError as e:
-            return ErrorResponse(
-                error=True,
-                status=0,
-                message=f"Network error: {str(e)}",
-                path=path,
-                method=method
-            )
+        result = await _request(method, path, params=page_params, json_body=json_body)
 
-        # Stop if no more results or result is not a list
-        if not isinstance(result, list) or len(result) == 0:
+        if isinstance(result, ErrorResponse):
+            return result
+        if not isinstance(result, list):
             break
 
         all_results.extend(result)
@@ -209,20 +176,13 @@ async def gitcode_update_repo(
 ) -> dict | list | str:
     """Update repository settings."""
     body = {}
-    if name is not None:
-        body["name"] = name
-    if description is not None:
-        body["description"] = description
-    if homepage is not None:
-        body["homepage"] = homepage
-    if private is not None:
-        body["private"] = private
-    if has_issues is not None:
-        body["has_issues"] = has_issues
-    if has_wiki is not None:
-        body["has_wiki"] = has_wiki
-    if default_branch is not None:
-        body["default_branch"] = default_branch
+    _set_if(body, "name", name)
+    _set_if(body, "description", description)
+    _set_if(body, "homepage", homepage)
+    _set_if(body, "private", private)
+    _set_if(body, "has_issues", has_issues)
+    _set_if(body, "has_wiki", has_wiki)
+    _set_if(body, "default_branch", default_branch)
     return await _request("PATCH", f"/repos/{owner}/{repo}", json_body=body)
 
 
@@ -232,8 +192,7 @@ async def gitcode_get_readme(
 ) -> dict | list | str:
     """Get the README of a repository."""
     params = {}
-    if ref is not None:
-        params["ref"] = ref
+    _set_if(params, "ref", ref)
     return await _request("GET", f"/repos/{owner}/{repo}/readme", params=params)
 
 
@@ -255,10 +214,8 @@ async def gitcode_list_stargazers(
 ) -> dict | list | str:
     """List users who starred a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/stargazers", params=params)
 
 
@@ -268,10 +225,8 @@ async def gitcode_list_subscribers(
 ) -> dict | list | str:
     """List users watching a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/subscribers", params=params)
 
 
@@ -286,12 +241,9 @@ async def gitcode_list_forks(
 ) -> dict | list | str:
     """List forks of a repository."""
     params = {}
-    if sort is not None:
-        params["sort"] = sort
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "sort", sort)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/forks", params=params)
 
 
@@ -301,8 +253,7 @@ async def gitcode_create_fork(
 ) -> dict | list | str:
     """Fork a repository."""
     body = {}
-    if organization is not None:
-        body["organization"] = organization
+    _set_if(body, "organization", organization)
     return await _request("POST", f"/repos/{owner}/{repo}/forks", json_body=body)
 
 
@@ -317,12 +268,9 @@ async def gitcode_list_events(
 ) -> dict | list | str:
     """List events for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-    if limit is not None:
-        params["limit"] = limit
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    _set_if(params, "limit", limit)
     return await _request("GET", f"/repos/{owner}/{repo}/events", params=params)
 
 
@@ -338,14 +286,10 @@ async def gitcode_list_repo_notifications(
 ) -> dict | list | str:
     """List notifications for a repository."""
     params = {}
-    if unread is not None:
-        params["unread"] = unread
-    if participating is not None:
-        params["participating"] = participating
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "unread", unread)
+    _set_if(params, "participating", participating)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/notifications", params=params)
 
 
@@ -366,14 +310,10 @@ async def gitcode_search_repos(
 ) -> dict | list | str:
     """Search repositories."""
     params = {"q": q}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-    if sort is not None:
-        params["sort"] = sort
-    if order is not None:
-        params["order"] = order
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    _set_if(params, "sort", sort)
+    _set_if(params, "order", order)
     return await _request("GET", "/search/repositories", params=params)
 
 
@@ -385,8 +325,7 @@ async def gitcode_get_contents(
 ) -> dict | list | str:
     """Get file or directory contents from a repository."""
     params = {}
-    if ref is not None:
-        params["ref"] = ref
+    _set_if(params, "ref", ref)
     return await _request("GET", f"/repos/{owner}/{repo}/contents/{path}", params=params)
 
 
@@ -401,12 +340,9 @@ async def gitcode_get_file_list(
 ) -> dict | list | str:
     """Get a flat file list for a repository."""
     params = {}
-    if ref is not None:
-        params["ref"] = ref
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "ref", ref)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/file_list", params=params)
 
 
@@ -416,8 +352,7 @@ async def gitcode_get_raw_file(
 ) -> dict | list | str:
     """Get the raw content of a file."""
     params = {}
-    if ref is not None:
-        params["ref"] = ref
+    _set_if(params, "ref", ref)
     return await _request("GET", f"/repos/{owner}/{repo}/raw/{path}", params=params)
 
 
@@ -433,8 +368,7 @@ async def gitcode_get_tree(
 ) -> dict | list | str:
     """Get a git tree by SHA."""
     params = {}
-    if recursive is not None:
-        params["recursive"] = recursive
+    _set_if(params, "recursive", recursive)
     return await _request("GET", f"/repos/{owner}/{repo}/git/trees/{sha}", params=params)
 
 
@@ -452,12 +386,9 @@ async def gitcode_create_file(
 ) -> dict | list | str:
     """Create a new file in a repository."""
     body: dict = {"content": content, "message": message}
-    if branch is not None:
-        body["branch"] = branch
-    if author_name is not None:
-        body["author_name"] = author_name
-    if author_email is not None:
-        body["author_email"] = author_email
+    _set_if(body, "branch", branch)
+    _set_if(body, "author_name", author_name)
+    _set_if(body, "author_email", author_email)
     return await _request("POST", f"/repos/{owner}/{repo}/contents/{path}", json_body=body)
 
 
@@ -476,12 +407,9 @@ async def gitcode_update_file(
 ) -> dict | list | str:
     """Update an existing file in a repository."""
     body: dict = {"content": content, "sha": sha, "message": message}
-    if branch is not None:
-        body["branch"] = branch
-    if author_name is not None:
-        body["author_name"] = author_name
-    if author_email is not None:
-        body["author_email"] = author_email
+    _set_if(body, "branch", branch)
+    _set_if(body, "author_name", author_name)
+    _set_if(body, "author_email", author_email)
     return await _request("PUT", f"/repos/{owner}/{repo}/contents/{path}", json_body=body)
 
 
@@ -497,8 +425,7 @@ async def gitcode_delete_file(
 ) -> dict | list | str:
     """Delete a file from a repository."""
     body: dict = {"sha": sha, "message": message}
-    if branch is not None:
-        body["branch"] = branch
+    _set_if(body, "branch", branch)
     return await _request("DELETE", f"/repos/{owner}/{repo}/contents/{path}", json_body=body)
 
 
@@ -515,12 +442,9 @@ async def gitcode_list_branches(
 ) -> dict | list | str:
     """List all branches of a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-    if sort is not None:
-        params["sort"] = sort
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    _set_if(params, "sort", sort)
     return await _request("GET", f"/repos/{owner}/{repo}/branches", params=params)
 
 
@@ -583,10 +507,8 @@ async def gitcode_create_branch_protection(
 ) -> dict | list | str:
     """Create a new branch protection rule."""
     body: dict = {"wildcard": wildcard}
-    if pusher is not None:
-        body["pusher"] = pusher
-    if merger is not None:
-        body["merger"] = merger
+    _set_if(body, "pusher", pusher)
+    _set_if(body, "merger", merger)
     return await _request("PUT", f"/repos/{owner}/{repo}/branches/setting/new", json_body=body)
 
 
@@ -601,10 +523,8 @@ async def gitcode_update_branch_protection(
 ) -> dict | list | str:
     """Update a branch protection rule."""
     body = {}
-    if pusher is not None:
-        body["pusher"] = pusher
-    if merger is not None:
-        body["merger"] = merger
+    _set_if(body, "pusher", pusher)
+    _set_if(body, "merger", merger)
     return await _request(
         "PUT", f"/repos/{owner}/{repo}/branches/{wildcard}/setting", json_body=body
     )
@@ -637,20 +557,13 @@ async def gitcode_list_commits(
 ) -> dict | list | str:
     """List commits for a repository."""
     params = {}
-    if sha is not None:
-        params["sha"] = sha
-    if path is not None:
-        params["path"] = path
-    if author is not None:
-        params["author"] = author
-    if since is not None:
-        params["since"] = since
-    if until is not None:
-        params["until"] = until
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "sha", sha)
+    _set_if(params, "path", path)
+    _set_if(params, "author", author)
+    _set_if(params, "since", since)
+    _set_if(params, "until", until)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/commits", params=params)
 
 
@@ -672,10 +585,8 @@ async def gitcode_compare_commits(
 ) -> dict | list | str:
     """Compare two commits or branches."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request(
         "GET", f"/repos/{owner}/{repo}/compare/{base}...{head}", params=params
     )
@@ -704,10 +615,8 @@ async def gitcode_list_commit_comments(
 ) -> dict | list | str:
     """List comments on a commit."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request(
         "GET", f"/repos/{owner}/{repo}/commits/{ref}/comments", params=params
     )
@@ -733,10 +642,8 @@ async def gitcode_list_repo_comments(
 ) -> dict | list | str:
     """List all commit comments for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/comments", params=params)
 
 
@@ -781,24 +688,15 @@ async def gitcode_list_issues(
 ) -> dict | list | str:
     """List issues for a repository."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if labels is not None:
-        params["labels"] = labels
-    if milestone is not None:
-        params["milestone"] = milestone
-    if creator is not None:
-        params["creator"] = creator
-    if assignee is not None:
-        params["assignee"] = assignee
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "labels", labels)
+    _set_if(params, "milestone", milestone)
+    _set_if(params, "creator", creator)
+    _set_if(params, "assignee", assignee)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/issues", params=params)
 
 
@@ -847,14 +745,10 @@ async def gitcode_create_issue(
                                  labels=["bug", "priority-high"])
     """
     json_body: dict = {"repo": repo, "title": title}
-    if body is not None:
-        json_body["body"] = body
-    if assignee is not None:
-        json_body["assignee"] = assignee
-    if milestone is not None:
-        json_body["milestone"] = milestone
-    if labels is not None:
-        json_body["labels"] = labels
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "assignee", assignee)
+    _set_if(json_body, "milestone", milestone)
+    _set_if(json_body, "labels", labels)
     return await _request("POST", f"/repos/{owner}/issues", json_body=json_body)
 
 
@@ -873,18 +767,12 @@ async def gitcode_update_issue(
 ) -> dict | list | str:
     """Update an issue. Use state_event='close' or 'reopen' to change state."""
     json_body: dict = {"repo": repo}
-    if title is not None:
-        json_body["title"] = title
-    if body is not None:
-        json_body["body"] = body
-    if state_event is not None:
-        json_body["state_event"] = state_event
-    if assignee is not None:
-        json_body["assignee"] = assignee
-    if milestone is not None:
-        json_body["milestone"] = milestone
-    if labels is not None:
-        json_body["labels"] = labels
+    _set_if(json_body, "title", title)
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "state_event", state_event)
+    _set_if(json_body, "assignee", assignee)
+    _set_if(json_body, "milestone", milestone)
+    _set_if(json_body, "labels", labels)
     return await _request("PATCH", f"/repos/{owner}/issues/{number}", json_body=json_body)
 
 
@@ -901,14 +789,10 @@ async def gitcode_list_issue_comments(
 ) -> dict | list | str:
     """List comments on an issue."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-    if since is not None:
-        params["since"] = since
-    if order is not None:
-        params["order"] = order
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    _set_if(params, "since", since)
+    _set_if(params, "order", order)
     return await _request(
         "GET", f"/repos/{owner}/{repo}/issues/{number}/comments", params=params
     )
@@ -957,16 +841,11 @@ async def gitcode_list_all_issue_comments(
 ) -> dict | list | str:
     """List all issue comments for a repository."""
     params = {}
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if since is not None:
-        params["since"] = since
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "since", since)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/issues/comments", params=params)
 
 
@@ -1036,18 +915,12 @@ async def gitcode_list_user_issues(
 ) -> dict | list | str:
     """List issues assigned to the authenticated user."""
     params = {}
-    if filter is not None:
-        params["filter"] = filter
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "filter", filter_param)
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/user/issues", params=params)
 
 
@@ -1064,18 +937,12 @@ async def gitcode_list_org_issues(
 ) -> dict | list | str:
     """List issues for an organization."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if labels is not None:
-        params["labels"] = labels
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "labels", labels)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/orgs/{org}/issues", params=params)
 
 
@@ -1096,26 +963,16 @@ async def gitcode_search_issues(
 ) -> dict | list | str:
     """Search issues."""
     params: dict = {"q": q}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-    if repo is not None:
-        params["repo"] = repo
-    if language is not None:
-        params["language"] = language
-    if label is not None:
-        params["label"] = label
-    if state is not None:
-        params["state"] = state
-    if author is not None:
-        params["author"] = author
-    if assignee is not None:
-        params["assignee"] = assignee
-    if sort is not None:
-        params["sort"] = sort
-    if order is not None:
-        params["order"] = order
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    _set_if(params, "repo", repo)
+    _set_if(params, "language", language)
+    _set_if(params, "label", label)
+    _set_if(params, "state", state)
+    _set_if(params, "author", author)
+    _set_if(params, "assignee", assignee)
+    _set_if(params, "sort", sort)
+    _set_if(params, "order", order)
     return await _request("GET", "/search/issues", params=params)
 
 
@@ -1139,25 +996,15 @@ async def gitcode_list_pulls(
 ) -> dict | list | str:
     """List pull requests for a repository. Default fetches 5 pages (100 PRs) for comprehensive results."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if head is not None:
-        params["head"] = head
-    if base is not None:
-        params["base"] = base
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if milestone is not None:
-        params["milestone"] = milestone
-    if labels is not None:
-        params["labels"] = labels
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-
+    _set_if(params, "state", state)
+    _set_if(params, "head", head)
+    _set_if(params, "base", base)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "milestone", milestone)
+    _set_if(params, "labels", labels)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     # Use paginated request if no specific page is requested
     if page is None:
         default_pages = pages if pages is not None else 5
@@ -1216,14 +1063,10 @@ async def gitcode_create_pull(
                             head="user:feature-branch", base="master")
     """
     json_body: dict = {"title": title, "head": head, "base": base}
-    if body is not None:
-        json_body["body"] = body
-    if milestone is not None:
-        json_body["milestone"] = milestone
-    if labels is not None:
-        json_body["labels"] = labels
-    if assignees is not None:
-        json_body["assignees"] = assignees
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "milestone", milestone)
+    _set_if(json_body, "labels", labels)
+    _set_if(json_body, "assignees", assignees)
     return await _request("POST", f"/repos/{owner}/{repo}/pulls", json_body=json_body)
 
 
@@ -1265,18 +1108,12 @@ async def gitcode_update_pull(
                             state="open")
     """
     json_body = {}
-    if title is not None:
-        json_body["title"] = title
-    if body is not None:
-        json_body["body"] = body
-    if state is not None:
-        json_body["state"] = state
-    if milestone is not None:
-        json_body["milestone"] = milestone
-    if labels is not None:
-        json_body["labels"] = labels
-    if assignees is not None:
-        json_body["assignees"] = assignees
+    _set_if(json_body, "title", title)
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "state", state)
+    _set_if(json_body, "milestone", milestone)
+    _set_if(json_body, "labels", labels)
+    _set_if(json_body, "assignees", assignees)
     return await _request(
         "PATCH", f"/repos/{owner}/{repo}/pulls/{number}", json_body=json_body
     )
@@ -1299,10 +1136,8 @@ async def gitcode_list_pull_commits(
 ) -> dict | list | str:
     """List commits on a pull request."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request(
         "GET", f"/repos/{owner}/{repo}/pulls/{number}/commits", params=params
     )
@@ -1321,14 +1156,10 @@ async def gitcode_list_pull_comments(
 ) -> dict | list | str:
     """List review comments on a pull request."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-    if since is not None:
-        params["since"] = since
-    if direction is not None:
-        params["direction"] = direction
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    _set_if(params, "since", since)
+    _set_if(params, "direction", direction)
     return await _request(
         "GET", f"/repos/{owner}/{repo}/pulls/{number}/comments", params=params
     )
@@ -1346,10 +1177,8 @@ async def gitcode_create_pull_comment(
 ) -> dict | list | str:
     """Create a review comment on a pull request."""
     json_body: dict = {"body": body}
-    if path is not None:
-        json_body["path"] = path
-    if position is not None:
-        json_body["position"] = position
+    _set_if(json_body, "path", path)
+    _set_if(json_body, "position", position)
     return await _request(
         "POST", f"/repos/{owner}/{repo}/pulls/{number}/comments", json_body=json_body
     )
@@ -1397,12 +1226,9 @@ async def gitcode_merge_pull(
 ) -> dict | list | str:
     """Merge a pull request."""
     body = {}
-    if merge_method is not None:
-        body["merge_method"] = merge_method
-    if title is not None:
-        body["title"] = title
-    if description is not None:
-        body["description"] = description
+    _set_if(body, "merge_method", merge_method)
+    _set_if(body, "title", title)
+    _set_if(body, "description", description)
     return await _request(
         "PUT", f"/repos/{owner}/{repo}/pulls/{number}/merge", json_body=body
     )
@@ -1467,10 +1293,8 @@ async def gitcode_reset_pull_review(
 ) -> dict | list | str:
     """Reset review status on a pull request."""
     body = {}
-    if assignees is not None:
-        body["assignees"] = assignees
-    if reset_all is not None:
-        body["reset_all"] = reset_all
+    _set_if(body, "assignees", assignees)
+    _set_if(body, "reset_all", reset_all)
     return await _request(
         "PATCH", f"/repos/{owner}/{repo}/pulls/{number}/assignees", json_body=body
     )
@@ -1523,10 +1347,8 @@ async def gitcode_submit_pull_review(
 ) -> dict | list | str:
     """Submit a review on a pull request."""
     json_body = {}
-    if body is not None:
-        json_body["body"] = body
-    if event is not None:
-        json_body["event"] = event
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "event", event)
     return await _request(
         "POST", f"/repos/{owner}/{repo}/pulls/{number}/review", json_body=json_body
     )
@@ -1543,10 +1365,8 @@ async def gitcode_submit_pull_test(
 ) -> dict | list | str:
     """Submit a test result on a pull request."""
     json_body = {}
-    if body is not None:
-        json_body["body"] = body
-    if event is not None:
-        json_body["event"] = event
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "event", event)
     return await _request(
         "POST", f"/repos/{owner}/{repo}/pulls/{number}/test", json_body=json_body
     )
@@ -1587,10 +1407,8 @@ async def gitcode_list_pull_issues(
 ) -> dict | list | str:
     """List issues linked to a pull request."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request(
         "GET", f"/repos/{owner}/{repo}/pulls/{number}/issues", params=params
     )
@@ -1613,16 +1431,11 @@ async def gitcode_list_user_pulls(
 ) -> dict | list | str:
     """List pull requests for the authenticated user."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/user/pulls", params=params)
 
 
@@ -1638,16 +1451,11 @@ async def gitcode_list_org_pulls(
 ) -> dict | list | str:
     """List pull requests for an organization."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/org/{org}/pull_requests", params=params)
 
 
@@ -1663,10 +1471,8 @@ async def gitcode_list_labels(
 ) -> dict | list | str:
     """List labels for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/labels", params=params)
 
 
@@ -1691,10 +1497,8 @@ async def gitcode_update_label(
 ) -> dict | list | str:
     """Update a label in a repository."""
     body = {}
-    if name is not None:
-        body["name"] = name
-    if color is not None:
-        body["color"] = color
+    _set_if(body, "name", name)
+    _set_if(body, "color", color)
     return await _request(
         "PATCH", f"/repos/{owner}/{repo}/labels/{original_name}", json_body=body
     )
@@ -1721,16 +1525,11 @@ async def gitcode_list_milestones(
 ) -> dict | list | str:
     """List milestones for a repository."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/milestones", params=params)
 
 
@@ -1752,12 +1551,9 @@ async def gitcode_create_milestone(
 ) -> dict | list | str:
     """Create a milestone in a repository."""
     body: dict = {"title": title}
-    if description is not None:
-        body["description"] = description
-    if due_on is not None:
-        body["due_on"] = due_on
-    if state is not None:
-        body["state"] = state
+    _set_if(body, "description", description)
+    _set_if(body, "due_on", due_on)
+    _set_if(body, "state", state)
     return await _request("POST", f"/repos/{owner}/{repo}/milestones", json_body=body)
 
 
@@ -1774,14 +1570,10 @@ async def gitcode_update_milestone(
 ) -> dict | list | str:
     """Update a milestone."""
     body = {}
-    if title is not None:
-        body["title"] = title
-    if description is not None:
-        body["description"] = description
-    if due_on is not None:
-        body["due_on"] = due_on
-    if state is not None:
-        body["state"] = state
+    _set_if(body, "title", title)
+    _set_if(body, "description", description)
+    _set_if(body, "due_on", due_on)
+    _set_if(body, "state", state)
     return await _request(
         "PATCH", f"/repos/{owner}/{repo}/milestones/{number}", json_body=body
     )
@@ -1805,10 +1597,8 @@ async def gitcode_list_tags(
 ) -> dict | list | str:
     """List tags for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/tags", params=params)
 
 
@@ -1823,8 +1613,7 @@ async def gitcode_create_tag(
 ) -> dict | list | str:
     """Create a tag in a repository."""
     body: dict = {"tag_name": tag_name, "refs": refs}
-    if tag_message is not None:
-        body["tag_message"] = tag_message
+    _set_if(body, "tag_message", tag_message)
     return await _request("POST", f"/repos/{owner}/{repo}/tags", json_body=body)
 
 
@@ -1844,10 +1633,8 @@ async def gitcode_list_protected_tags(
 ) -> dict | list | str:
     """List protected tags for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/protected_tags", params=params)
 
 
@@ -1880,10 +1667,8 @@ async def gitcode_update_protected_tag(
 ) -> dict | list | str:
     """Update a protected tag."""
     body: dict = {"tag_name": tag_name}
-    if create_access_level is not None:
-        body["create_access_level"] = create_access_level
-    if allowed_users is not None:
-        body["allowed_users"] = allowed_users
+    _set_if(body, "create_access_level", create_access_level)
+    _set_if(body, "allowed_users", allowed_users)
     return await _request("PUT", f"/repos/{owner}/{repo}/protected_tags", json_body=body)
 
 
@@ -1909,10 +1694,8 @@ async def gitcode_list_releases(
 ) -> dict | list | str:
     """List releases for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/releases", params=params)
 
 
@@ -1947,14 +1730,10 @@ async def gitcode_create_release(
 ) -> dict | list | str:
     """Create a release."""
     json_body: dict = {"tag_name": tag_name}
-    if name is not None:
-        json_body["name"] = name
-    if body is not None:
-        json_body["body"] = body
-    if prerelease is not None:
-        json_body["prerelease"] = prerelease
-    if target_commitish is not None:
-        json_body["target_commitish"] = target_commitish
+    _set_if(json_body, "name", name)
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "prerelease", prerelease)
+    _set_if(json_body, "target_commitish", target_commitish)
     return await _request("POST", f"/repos/{owner}/{repo}/releases", json_body=json_body)
 
 
@@ -1971,14 +1750,10 @@ async def gitcode_update_release(
 ) -> dict | list | str:
     """Update a release."""
     json_body = {}
-    if tag_name is not None:
-        json_body["tag_name"] = tag_name
-    if name is not None:
-        json_body["name"] = name
-    if body is not None:
-        json_body["body"] = body
-    if prerelease is not None:
-        json_body["prerelease"] = prerelease
+    _set_if(json_body, "tag_name", tag_name)
+    _set_if(json_body, "name", name)
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "prerelease", prerelease)
     return await _request(
         "PATCH", f"/repos/{owner}/{repo}/releases/{tag}", json_body=json_body
     )
@@ -1996,10 +1771,8 @@ async def gitcode_list_webhooks(
 ) -> dict | list | str:
     """List webhooks for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/hooks", params=params)
 
 
@@ -2015,21 +1788,17 @@ async def gitcode_create_webhook(
     repo: str,
     *,
     url: str,
-    content_repo_type: Optional[str] = None,
+    content_type: Optional[str] = None,
     secret: Optional[str] = None,
     events: Optional[list[str]] = None,
     active: Optional[bool] = None,
 ) -> dict | list | str:
     """Create a webhook for a repository."""
     body: dict = {"url": url}
-    if content_type is not None:
-        body["content_type"] = content_type
-    if secret is not None:
-        body["secret"] = secret
-    if events is not None:
-        body["events"] = events
-    if active is not None:
-        body["active"] = active
+    _set_if(body, "content_type", content_type)
+    _set_if(body, "secret", secret)
+    _set_if(body, "events", events)
+    _set_if(body, "active", active)
     return await _request("POST", f"/repos/{owner}/{repo}/hooks", json_body=body)
 
 
@@ -2040,23 +1809,18 @@ async def gitcode_update_webhook(
     id: int,
     *,
     url: Optional[str] = None,
-    content_repo_type: Optional[str] = None,
+    content_type: Optional[str] = None,
     secret: Optional[str] = None,
     events: Optional[list[str]] = None,
     active: Optional[bool] = None,
 ) -> dict | list | str:
     """Update a webhook."""
     body = {}
-    if url is not None:
-        body["url"] = url
-    if content_type is not None:
-        body["content_type"] = content_type
-    if secret is not None:
-        body["secret"] = secret
-    if events is not None:
-        body["events"] = events
-    if active is not None:
-        body["active"] = active
+    _set_if(body, "url", url)
+    _set_if(body, "content_type", content_type)
+    _set_if(body, "secret", secret)
+    _set_if(body, "events", events)
+    _set_if(body, "active", active)
     return await _request("PATCH", f"/repos/{owner}/{repo}/hooks/{item_id}", json_body=body)
 
 
@@ -2084,10 +1848,8 @@ async def gitcode_list_collaborators(
 ) -> dict | list | str:
     """List collaborators for a repository."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/collaborators", params=params)
 
 
@@ -2117,8 +1879,7 @@ async def gitcode_add_collaborator(
 ) -> dict | list | str:
     """Add a collaborator to a repository."""
     body = {}
-    if permission is not None:
-        body["permission"] = permission
+    _set_if(body, "permission", permission)
     return await _request(
         "PUT", f"/repos/{owner}/{repo}/collaborators/{username}", json_body=body
     )
@@ -2143,10 +1904,8 @@ async def gitcode_list_org_members(
 ) -> dict | list | str:
     """List members of an organization."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/orgs/{org}/members", params=params)
 
 
@@ -2162,8 +1921,7 @@ async def gitcode_invite_org_member(
 ) -> dict | list | str:
     """Invite a user to an organization."""
     body = {}
-    if role is not None:
-        body["role"] = role
+    _set_if(body, "role", role)
     return await _request(
         "POST", f"/orgs/{org}/memberships/{username}", json_body=body
     )
@@ -2192,10 +1950,8 @@ async def gitcode_update_org(
 ) -> dict | list | str:
     """Update an organization."""
     body = {}
-    if description is not None:
-        body["description"] = description
-    if name is not None:
-        body["name"] = name
+    _set_if(body, "description", description)
+    _set_if(body, "name", name)
     return await _request("PATCH", f"/orgs/{org}", json_body=body)
 
 
@@ -2209,12 +1965,9 @@ async def gitcode_list_org_repos(
 ) -> dict | list | str:
     """List repositories for an organization."""
     params = {}
-    if type is not None:
-        params["type"] = type
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "type", repo_type)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/orgs/{org}/repos", params=params)
 
 
@@ -2230,14 +1983,10 @@ async def gitcode_create_org_repo(
 ) -> dict | list | str:
     """Create a repository for an organization."""
     body: dict = {"name": name}
-    if description is not None:
-        body["description"] = description
-    if private is not None:
-        body["private"] = private
-    if has_issues is not None:
-        body["has_issues"] = has_issues
-    if has_wiki is not None:
-        body["has_wiki"] = has_wiki
+    _set_if(body, "description", description)
+    _set_if(body, "private", private)
+    _set_if(body, "has_issues", has_issues)
+    _set_if(body, "has_wiki", has_wiki)
     return await _request("POST", f"/orgs/{org}/repos", json_body=body)
 
 
@@ -2249,10 +1998,8 @@ async def gitcode_list_user_orgs(
 ) -> dict | list | str:
     """List organizations for the authenticated user."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/users/orgs", params=params)
 
 
@@ -2265,10 +2012,8 @@ async def gitcode_list_user_orgs_by_name(
 ) -> dict | list | str:
     """List organizations for a user."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/users/{username}/orgs", params=params)
 
 
@@ -2290,14 +2035,10 @@ async def gitcode_update_user(
 ) -> dict | list | str:
     """Update the authenticated user's profile."""
     body = {}
-    if name is not None:
-        body["name"] = name
-    if blog is not None:
-        body["blog"] = blog
-    if email is not None:
-        body["email"] = email
-    if bio is not None:
-        body["bio"] = bio
+    _set_if(body, "name", name)
+    _set_if(body, "blog", blog)
+    _set_if(body, "email", email)
+    _set_if(body, "bio", bio)
     return await _request("PATCH", "/user", json_body=body)
 
 
@@ -2319,16 +2060,11 @@ async def gitcode_list_user_repos_by_name(
 ) -> dict | list | str:
     """List repositories for a user."""
     params = {}
-    if type is not None:
-        params["type"] = type
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "type", repo_type)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/users/{username}/repos", params=params)
 
 
@@ -2341,10 +2077,8 @@ async def gitcode_list_user_events(
 ) -> dict | list | str:
     """List events performed by a user."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/users/{username}/events", params=params)
 
 
@@ -2360,18 +2094,12 @@ async def gitcode_list_my_repos(
 ) -> dict | list | str:
     """List repositories for the authenticated user."""
     params = {}
-    if visibility is not None:
-        params["visibility"] = visibility
-    if affiliation is not None:
-        params["affiliation"] = affiliation
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "visibility", visibility)
+    _set_if(params, "affiliation", affiliation)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/user/repos", params=params)
 
 
@@ -2385,14 +2113,10 @@ async def gitcode_list_my_starred(
 ) -> dict | list | str:
     """List repositories starred by the authenticated user."""
     params = {}
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/user/starred", params=params)
 
 
@@ -2406,14 +2130,10 @@ async def gitcode_list_my_subscriptions(
 ) -> dict | list | str:
     """List repositories watched by the authenticated user."""
     params = {}
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/user/subscriptions", params=params)
 
 
@@ -2425,10 +2145,8 @@ async def gitcode_list_ssh_keys(
 ) -> dict | list | str:
     """List SSH public keys for the authenticated user."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/user/keys", params=params)
 
 
@@ -2467,10 +2185,8 @@ async def gitcode_search_users(
 ) -> dict | list | str:
     """Search users."""
     params: dict = {"q": q}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", "/search/users", params=params)
 
 
@@ -2485,10 +2201,8 @@ async def gitcode_list_enterprise_members(
 ) -> dict | list | str:
     """List members of an enterprise."""
     params = {}
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/enterprises/{enterprise}/members", params=params)
 
 
@@ -2507,22 +2221,14 @@ async def gitcode_list_enterprise_issues(
 ) -> dict | list | str:
     """List issues for an enterprise."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if labels is not None:
-        params["labels"] = labels
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
-    if milestone is not None:
-        params["milestone"] = milestone
-    if since is not None:
-        params["since"] = since
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "labels", labels)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    _set_if(params, "milestone", milestone)
+    _set_if(params, "since", since)
     return await _request("GET", f"/enterprises/{enterprise}/issues", params=params)
 
 
@@ -2544,16 +2250,11 @@ async def gitcode_list_enterprise_pulls(
 ) -> dict | list | str:
     """List pull requests for an enterprise."""
     params = {}
-    if state is not None:
-        params["state"] = state
-    if sort is not None:
-        params["sort"] = sort
-    if direction is not None:
-        params["direction"] = direction
-    if page is not None:
-        params["page"] = page
-    if per_page is not None:
-        params["per_page"] = per_page
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
     return await _request("GET", f"/enterprises/{enterprise}/pull_requests", params=params)
 
 
