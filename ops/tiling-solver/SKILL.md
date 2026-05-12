@@ -12,15 +12,26 @@ description: TilingSolver CLI 工具使用指南。指导用户下载二进制�
 ## 获取工具
 
 ```bash
-curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/tiling_solver
-curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/platform_info
+# aarch64
+curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/tiling_solver_aarch64
+curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/platform_info_aarch64
+mv tiling_solver_aarch64 tiling_solver
+mv platform_info_aarch64 platform_info
+
+# x86_64
+curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/tiling_solver_x86_64
+curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/platform_info_x86_64
+mv tiling_solver_x86_64 tiling_solver
+mv platform_info_x86_64 platform_info
+
 chmod +x tiling_solver platform_info
 ```
 
-- `tiling_solver` — tiling 参数求解器
+- `tiling_solver` — tiling 参数求解器（aarch64 / x86_64）
+- `platform_info` — 硬件平台信息采集工具（aarch64 / x86_64）
 - `platform_info` — 硬件平台信息采集工具
 
-环境要求：aarch64 架构，glibc ≥ 2.38。
+环境要求：aarch64 或 x86_64 架构，glibc ≥ 2.38。
 
 ## 完整使用流程
 
@@ -39,7 +50,7 @@ chmod +x tiling_solver platform_info
 ### 第三步：运行求解
 
 ```bash
-./bin/tiling_solver input.json
+./tiling_solver input.json
 ```
 
 输出为 JSON，包含最优 tiling 参数。
@@ -129,7 +140,7 @@ chmod +x tiling_solver platform_info
 
 ## 故障排查
 
-- **"cannot execute binary file"** — 非 aarch64 架构，需在 Ascend 设备上运行
+- **"cannot execute binary file"** — 下载了错误架构的二进制，确认用 `uname -m` 查看平台（aarch64 / x86_64），下载对应版本
 - **"GLIBC_2.38 not found"** — glibc 版本过旧，升级系统或使用容器
 - **返回 unsat** — 尝试缩小维度确认是否有可行解，再逐步放大
 - **返回 timeout** — 增大 `timeout_ms`（如 30000），或设 `"optimize": false` 获取可行解
@@ -137,8 +148,8 @@ chmod +x tiling_solver platform_info
 ## 协助用户
 
 1. 未提供算子类型和维度时，主动询问
-2. 建议用户先运行 `PlatformInfo/bin/platform_info` 获取硬件参数
-3. 将 PlatformInfo 输出整合到 tiling JSON 中
-4. 构造完整 JSON 文件并运行 `bin/tiling_solver`
+2. 建议用户先运行 `platform_info` 获取硬件参数
+3. 将 platform_info 输出整合到 tiling JSON 中
+4. 构造完整 JSON 文件并运行 `tiling_solver`
 5. 解读输出，解释每个字段对算子性能的影响
 6. 报错时根据 status 诊断并给出修复建议
