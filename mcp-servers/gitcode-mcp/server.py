@@ -1336,6 +1336,16 @@ async def gitcode_remove_pull_testers(owner: str, repo: str, number: int) -> dic
     return await _request("DELETE", f"/repos/{owner}/{repo}/pulls/{number}/testers")
 
 
+async def _submit_pull_action(
+    owner: str, repo: str, number: int, suffix: str, body: Optional[str], event: Optional[str]
+) -> dict | list | str:
+    """Internal helper for submit_pull_review and submit_pull_test."""
+    json_body = {}
+    _set_if(json_body, "body", body)
+    _set_if(json_body, "event", event)
+    return await _request("POST", f"/repos/{owner}/{repo}/pulls/{number}/{suffix}", json_body=json_body)
+
+
 @_tool
 async def gitcode_submit_pull_review(
     owner: str,
@@ -1346,12 +1356,7 @@ async def gitcode_submit_pull_review(
     event: Optional[str] = None,
 ) -> dict | list | str:
     """Submit a review on a pull request."""
-    json_body = {}
-    _set_if(json_body, "body", body)
-    _set_if(json_body, "event", event)
-    return await _request(
-        "POST", f"/repos/{owner}/{repo}/pulls/{number}/review", json_body=json_body
-    )
+    return await _submit_pull_action(owner, repo, number, "review", body, event)
 
 
 @_tool
@@ -1364,12 +1369,7 @@ async def gitcode_submit_pull_test(
     event: Optional[str] = None,
 ) -> dict | list | str:
     """Submit a test result on a pull request."""
-    json_body = {}
-    _set_if(json_body, "body", body)
-    _set_if(json_body, "event", event)
-    return await _request(
-        "POST", f"/repos/{owner}/{repo}/pulls/{number}/test", json_body=json_body
-    )
+    return await _submit_pull_action(owner, repo, number, "test", body, event)
 
 
 @_tool
@@ -1806,7 +1806,7 @@ async def gitcode_create_webhook(
 async def gitcode_update_webhook(
     owner: str,
     repo: str,
-    id: int,
+    item_id: int,
     *,
     url: Optional[str] = None,
     content_type: Optional[str] = None,
