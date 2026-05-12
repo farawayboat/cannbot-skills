@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -142,11 +143,24 @@ def collect_csv_case_ids(testcases_dir: Path) -> tuple[list[str], set[str], set[
     return [str(p) for p in csv_files], case_ids, levels
 
 
+def load_observer_module() -> Any:
+    observer_path = Path(__file__).with_name("observe-workflow.py")
+    if not observer_path.is_file():
+        raise FileNotFoundError(f"observer script not found: {observer_path}")
+    spec = importlib.util.spec_from_file_location("ops_registry_workflow_observer", observer_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load observer script: {observer_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class Validator:
-    def __init__(self, operator_dir: Path, min_whitebox_cases: int) -> None:
+    def __init__(self, operator_dir: Path, min_whitebox_cases: int, require_trace: bool) -> None:
         self.operator_dir = operator_dir
         self.repo_root = Path(__file__).resolve().parents[4]
         self.min_whitebox_cases = min_whitebox_cases
+        self.require_trace = require_trace
         self.errors: list[str] = []
         self.blackbox_required_ids: set[str] = set()
         self.blackbox_dev_passed_ids: set[str] = set()
@@ -161,6 +175,17 @@ class Validator:
             self.errors.append(f"missing required file: {rel_path}")
             return None
         return path
+
+    def check_workflow_trace(self, stage: str) -> None:
+        if not self.require_trace:
+            return
+        try:
+            observer = load_observer_module()
+            trace_errors = observer.validate_trace(self.operator_dir, stage)
+        except Exception as exc:  # noqa: BLE001 - report validation detail
+            self.errors.append(f"workflow trace validation failed: {exc}")
+            return
+        self.errors.extend(trace_errors)
 
     def resolve_operator_file(self, rel_path: str, context: str) -> Path | None:
         if not rel_path or Path(rel_path).is_absolute():
@@ -471,6 +496,7 @@ class Validator:
                 "tests/st/results/st_dev_result.json",
             },
         )
+        self.check_workflow_trace("cp2")
 
     def load_whitebox_case_ids(self) -> set[str]:
         rel_path = "tests/whitebox/cases.json"
@@ -752,6 +778,7 @@ class Validator:
         self.require_report_pass("tests/reports/test-branches-merge-exec-report.md")
         self.check_process_provenance()
         self.check_evidence_index()
+        self.check_workflow_trace("cp3")
 
     def run(self, stage: str) -> int:
         if not self.operator_dir.is_dir():
@@ -785,9 +812,14 @@ def main() -> int:
         default=50,
         help="Minimum acceptable cases.json entries for the selected whitebox coverage profile",
     )
+    parser.add_argument(
+        "--require-trace",
+        action="store_true",
+        help="Require tests/reports/workflow_trace.jsonl and validate workflow event order",
+    )
     args = parser.parse_args()
 
-    validator = Validator(Path(args.operator_dir), args.min_whitebox_cases)
+    validator = Validator(Path(args.operator_dir), args.min_whitebox_cases, args.require_trace)
     return validator.run(args.stage)
 
 

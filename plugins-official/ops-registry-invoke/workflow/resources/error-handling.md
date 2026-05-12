@@ -394,6 +394,7 @@ Phase 3 验证失败
 | 白盒证据不一致 | cases.json、pytest_collect.json、pytest_result.json 的 case_id 动态对账不一致 | 高 |
 | 报告证据不一致 | Markdown 报告数字与 evidence_index.json 或 result JSON 不一致 | 高 |
 | 流程 provenance 不一致 | 黑盒/白盒 provenance 缺失、skill_name/invoked_by 不符合流程，或 sha256 与当前文件不一致 | 高 |
+| 工作流 trace 不一致 | workflow_trace.jsonl 缺失、hash 链被改、关键事件缺失或顺序/actor/skill 错误 | 高 |
 | 只执行 L0 | L1/L2 CSV 存在但报告只列出 L0 执行结果 | 高 |
 | 迭代报告错位 | 仅存在 iter1-* 或 iter2-* 报告，却准备触发 CP2/CP3 | 高 |
 | 工作流状态验证失败 | `validate-workflow-state.py --stage cp2/cp3` 输出 `STATUS: FAILED` | 高 |
@@ -411,9 +412,10 @@ Phase 3 验证失败
 6. 只有 `iter1-*` 或 `iter2-*` 报告时，继续阶段二迭代开发，禁止询问 CP2/CP3。
 7. 工作流状态验证器失败时，按错误摘要补齐产物或修正报告；不得用手工解释覆盖验证器失败结论。Markdown 只能展示证据，不能替代机器证据。
 8. provenance 校验失败时，阻塞 CP2/CP3；重新执行对应流程生成产物并更新 sha256，不允许只手改报告数字绕过验证器。
-9. 执行失败时，记录失败摘要和 issue 链接，阻塞 CP3。
-10. 环境缺失时，记录未执行原因和恢复建议；禁止把未执行项计为通过。CP3 需要真实执行证据时，环境缺失默认阻塞。
-11. 最多重试两轮；两轮后仍失败时，记录失败摘要和 issue 链接，并阻塞 CP3。
+9. workflow trace 校验失败时，阻塞 CP2/CP3；必须从缺失或顺序错误的事件处恢复流程，不允许只补写报告绕过 `--require-trace`。
+10. 执行失败时，记录失败摘要和 issue 链接，阻塞 CP3。
+11. 环境缺失时，记录未执行原因和恢复建议；禁止把未执行项计为通过。CP3 需要真实执行证据时，环境缺失默认阻塞。
+12. 最多重试两轮；两轮后仍失败时，记录失败摘要和 issue 链接，并阻塞 CP3。
 
 ---
 

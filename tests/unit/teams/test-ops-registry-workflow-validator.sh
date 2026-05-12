@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
 VALIDATOR="$ROOT_DIR/plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py"
+OBSERVER="$ROOT_DIR/plugins-official/ops-registry-invoke/workflow/resources/observe-workflow.py"
 
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
@@ -140,6 +141,31 @@ write_process_provenance() {
 JSON
 }
 
+emit_trace() {
+    local op_dir="$1"
+    shift
+    python3 "$OBSERVER" emit "$op_dir" "$@" >/dev/null
+}
+
+write_cp2_trace() {
+    local op_dir="$1"
+    emit_trace "$op_dir" workflow.start --actor main_agent --status passed
+    emit_trace "$op_dir" cp1.approved --actor user --status passed
+    emit_trace "$op_dir" blackbox_design.start --actor ascendc-ops-tester --skill-name ascendc-st-design --status started
+    emit_trace "$op_dir" blackbox_design.pass --actor ascendc-ops-tester --skill-name ascendc-st-design --status passed
+    emit_trace "$op_dir" code_dev.iter3.pass --actor main_agent --status passed
+}
+
+write_cp3_trace_tail() {
+    local op_dir="$1"
+    emit_trace "$op_dir" cp2.approved --actor user --status passed
+    emit_trace "$op_dir" whitebox_design.start --actor main_agent --skill-name ascendc-whitebox-design --status started
+    emit_trace "$op_dir" whitebox_design.pass --actor main_agent --skill-name ascendc-whitebox-design --status passed
+    emit_trace "$op_dir" basic_acceptance.pass --actor ascendc-ops-tester --status passed
+    emit_trace "$op_dir" test_branch_merge.start --actor ascendc-ops-tester --status started
+    emit_trace "$op_dir" test_branch_merge.pass --actor ascendc-ops-tester --status passed
+}
+
 operator_dir="$tmpdir/operators/generic_case"
 mkdir -p "$operator_dir/docs" \
     "$operator_dir/tests/st/testcases" \
@@ -230,6 +256,9 @@ assert_fails "required provenance step coverage_review is not passed" \
 write_blackbox_provenance "$operator_dir"
 
 assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp2
+assert_fails "workflow_trace.jsonl" python3 "$VALIDATOR" "$operator_dir" --stage cp2 --require-trace
+write_cp2_trace "$operator_dir"
+assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp2 --require-trace
 
 cat > "$operator_dir/tests/reports/basic-acceptance-report.md" <<'MD'
 **状态**: ✅通过
@@ -359,6 +388,8 @@ cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
 JSON
 
 assert_fails "whitebox.passed_count mismatch" python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
+assert_fails "missing required event cp2.approved" \
+    python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2 --require-trace
 
 cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
 {
@@ -379,6 +410,8 @@ cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
 JSON
 
 assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
+write_cp3_trace_tail "$operator_dir"
+assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2 --require-trace
 
 operator_dir_from_names="$tmpdir/operators/filename_levels"
 mkdir -p "$operator_dir_from_names/tests/st/testcases" \

@@ -492,6 +492,8 @@ get_incremental_tests() {
         tests+="unit/teams/test-structure.sh:fast\n"
         tests+="unit/teams/test-content.sh:fast\n"
         tests+="unit/teams/test-version.sh:fast\n"
+        tests+="unit/teams/test-ops-registry-workflow-observer.sh:fast\n"
+        tests+="unit/teams/test-ops-registry-workflow-validator.sh:fast\n"
     fi
 
     echo -e "$tests" | grep -v '^$' || true
@@ -536,6 +538,7 @@ get_tests_for_category() {
             echo "unit/teams/test-structure.sh:fast"
             echo "unit/teams/test-content.sh:fast"
             echo "unit/teams/test-version.sh:fast"
+            echo "unit/teams/test-ops-registry-workflow-observer.sh:fast"
             echo "unit/teams/test-ops-registry-workflow-validator.sh:fast"
             echo "unit/install/test-init-install.sh:fast"
             ;;
