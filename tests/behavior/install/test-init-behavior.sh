@@ -472,12 +472,20 @@ scenario_project_opencode() {
     check_common_artifacts "$config_root" "opencode"
 
     # Project OpenCode specific: AGENTS.md in PWD and in .opencode/
-    if [ -L "$tmp_pwd/AGENTS.md" ]; then
-        print_pass "PWD/AGENTS.md is a symlink"
+    # When install_path differs from plugin dir, AGENTS.md is a copy with absolute paths
+    if [ -e "$tmp_pwd/AGENTS.md" ]; then
+        print_pass "PWD/AGENTS.md exists"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "PWD/AGENTS.md is not a symlink (or missing)"
+        print_fail "PWD/AGENTS.md is missing"
         FAIL_COUNT=$((FAIL_COUNT + 1))
+    fi
+    if [ -f "$tmp_pwd/AGENTS.md" ] && [ ! -L "$tmp_pwd/AGENTS.md" ] && grep -q "$TEAM_DIR" "$tmp_pwd/AGENTS.md" 2>/dev/null; then
+        print_pass "PWD/AGENTS.md contains absolute paths (project mode rewrite)"
+        PASS_COUNT=$((PASS_COUNT + 1))
+    elif [ -L "$tmp_pwd/AGENTS.md" ]; then
+        print_pass "PWD/AGENTS.md is a symlink (plugin dir = PWD)"
+        PASS_COUNT=$((PASS_COUNT + 1))
     fi
 
     if grep -q 'AGENTS.md → \.opencode/' "$INIT_SCRIPT" 2>/dev/null; then
@@ -619,12 +627,20 @@ scenario_project_claude() {
     check_common_artifacts "$config_root" "claude"
 
     # Project Claude specific: CLAUDE.md in PWD
-    if [ -L "$tmp_pwd/CLAUDE.md" ]; then
-        print_pass "PWD/CLAUDE.md is a symlink"
+    # When install_path differs from plugin dir, CLAUDE.md is a copy with absolute paths
+    if [ -e "$tmp_pwd/CLAUDE.md" ]; then
+        print_pass "PWD/CLAUDE.md exists"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "PWD/CLAUDE.md is not a symlink (or missing)"
+        print_fail "PWD/CLAUDE.md is missing"
         FAIL_COUNT=$((FAIL_COUNT + 1))
+    fi
+    if [ -f "$tmp_pwd/CLAUDE.md" ] && [ ! -L "$tmp_pwd/CLAUDE.md" ] && grep -q "$TEAM_DIR" "$tmp_pwd/CLAUDE.md" 2>/dev/null; then
+        print_pass "PWD/CLAUDE.md contains absolute paths (project mode rewrite)"
+        PASS_COUNT=$((PASS_COUNT + 1))
+    elif [ -L "$tmp_pwd/CLAUDE.md" ]; then
+        print_pass "PWD/CLAUDE.md is a symlink (plugin dir = PWD)"
+        PASS_COUNT=$((PASS_COUNT + 1))
     fi
 
     # Repos should NOT be symlinked into CONFIG_ROOT in project mode

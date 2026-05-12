@@ -339,8 +339,8 @@ config_src="$PLUGIN_ROOT/AGENTS.md"
 if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
     ok "$(basename "$config_target") already in project directory"
 else
-    if [ "$LEVEL" = "global" ]; then
-        # Global mode: generate a copy with absolute paths so that
+    if [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        # Global mode or project mode with custom target: generate a copy with absolute paths so that
         # relative references (workflows/, asc-devkit/) work from any CWD.
         # Must remove existing symlink first, otherwise `>` would truncate
         # the symlink target (the original AGENTS.md) before sed reads it.
@@ -354,7 +354,11 @@ else
           -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
           -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
           "$config_src" > "$config_target"
-        ok "$(basename "$config_target") (absolute paths for global mode)"
+        if [ "$LEVEL" = "global" ]; then
+            ok "$(basename "$config_target") (absolute paths for global mode)"
+        else
+            ok "$(basename "$config_target") (absolute paths for project mode)"
+        fi
     else
         ln -sf "$config_src" "$config_target"
         ok "$(basename "$config_target")"
@@ -365,7 +369,7 @@ fi
 if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ]; then
     if [ "$CONFIG_ROOT/AGENTS.md" != "$config_target" ]; then
         mkdir -p "$CONFIG_ROOT"
-        ln -sf "$config_src" "$CONFIG_ROOT/AGENTS.md"
+        ln -sf "$config_target" "$CONFIG_ROOT/AGENTS.md"
         ok "AGENTS.md → $(basename "$CONFIG_ROOT")/"
     fi
 fi
