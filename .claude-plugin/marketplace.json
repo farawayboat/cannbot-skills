@@ -26,10 +26,24 @@
         "./ascendc-precision-debug",
         "./ascendc-runtime-debug",
         "./ascendc-tiling-design",
-        "./tiling-solver",
         "./ops-precision-standard",
         "./ops-profiling",
         "./torch-ascendc-op-extension"
+      ]
+    },
+    {
+      "name": "tiling-solver-skills",
+      "description": "TilingSolver CLI 工具使用 Skills。指导用户下载二进制、采集硬件参数、构造 JSON 输入、运行求解、解读输出参数和故障排查。",
+      "source": "./ops",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["tiling", "solver", "ascendc"],
+      "category": "skills",
+      "skills": [
+        "./tiling-solver"
       ]
     },
     {
@@ -74,14 +88,15 @@
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
       "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": {
         "name": "CANNBot"
       },
       "keywords": ["ascendc", "kernel", "direct-invoke", "operator"],
       "category": "development",
       "dependencies": [
-        "ops-direct-invoke-skills"
+        "ops-direct-invoke-skills",
+        "tiling-solver-skills"
       ]
     },
     {
