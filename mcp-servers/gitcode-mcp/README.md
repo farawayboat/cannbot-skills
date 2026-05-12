@@ -57,7 +57,7 @@
 - Python 3.10+
 - GitCode 个人访问令牌（[在此获取](https://gitcode.com/setting/token-classic)）
 
-### 安装
+### 1. 安装依赖
 
 ```bash
 # 进入 MCP Server 目录
@@ -71,17 +71,19 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 配置 Claude Code
+### 2. 配置 Claude Code
 
-添加到 `~/.claude.json`：
+**推荐方式：项目级配置**
+
+在仓库根目录创建 `.claude/mcp.json`（已在 `.gitignore` 中，不会泄漏令牌）：
 
 ```json
 {
   "mcpServers": {
     "gitcode": {
-      "type": "stdio",
-      "command": "/path/to/cannbot-skills/mcp-servers/gitcode-mcp/.venv/bin/python",
-      "args": ["/path/to/cannbot-skills/mcp-servers/gitcode-mcp/server.py"],
+      "command": "/absolute/path/to/cannbot-skills/mcp-servers/gitcode-mcp/.venv/bin/python",
+      "args": ["server.py"],
+      "cwd": "/absolute/path/to/cannbot-skills/mcp-servers/gitcode-mcp",
       "env": {
         "GITCODE_TOKEN": "your-token-here",
         "GITCODE_TOOLSETS": "all"
@@ -89,6 +91,41 @@ pip install -r requirements.txt
     }
   }
 }
+```
+
+**备选方式：全局配置**
+
+添加到 `~/.claude.json`（适用于 Claude Code 桌面版）：
+
+```json
+{
+  "mcpServers": {
+    "gitcode": {
+      "type": "stdio",
+      "command": "/absolute/path/to/cannbot-skills/mcp-servers/gitcode-mcp/.venv/bin/python",
+      "args": ["/absolute/path/to/cannbot-skills/mcp-servers/gitcode-mcp/server.py"],
+      "env": {
+        "GITCODE_TOKEN": "your-token-here",
+        "GITCODE_TOOLSETS": "all"
+      }
+    }
+  }
+}
+```
+
+### 3. 验证
+
+```bash
+# 方式一：通过 MCP Server 自身验证
+cd cannbot-skills/mcp-servers/gitcode-mcp
+.venv/bin/python -c "
+from server import _ALL_TOOLS
+print(f'工具数: {len(_ALL_TOOLS)}')
+"
+
+# 方式二：在 Claude Code 中验证
+# /reload-plugins     ← 重新加载配置
+# /mcp                ← 应看到 gitcode 服务可用
 ```
 
 ### 配置 OpenCode
@@ -99,8 +136,8 @@ pip install -r requirements.txt
 {
   "mcpServers": {
     "gitcode": {
-      "command": "/path/to/cannbot-skills/mcp-servers/gitcode-mcp/.venv/bin/python",
-      "args": ["/path/to/cannbot-skills/mcp-servers/gitcode-mcp/server.py"],
+      "command": "/absolute/path/to/cannbot-skills/mcp-servers/gitcode-mcp/.venv/bin/python",
+      "args": ["/absolute/path/to/cannbot-skills/mcp-servers/gitcode-mcp/server.py"],
       "env": {
         "GITCODE_TOKEN": "your-token-here",
         "GITCODE_TOOLSETS": "all"
@@ -108,6 +145,16 @@ pip install -r requirements.txt
     }
   }
 }
+```
+
+### 常见问题
+
+| 问题 | 原因 | 解决 |
+|------|------|------|
+| `/mcp` 看不到 gitcode 服务 | 配置未生效 | 执行 `/reload-plugins` 后再次检查 |
+| 服务启动但工具调用失败 | Token 无效或过期 | 检查 `GITCODE_TOKEN` 是否正确 |
+| 提示 "command not found" | Python 路径错误 | 使用绝对路径，确认 `.venv/bin/python` 存在 |
+| 403 错误 | 令牌权限不足 | 在 GitCode 设置页面检查令牌范围 |
 ```
 
 ## 工具集说明
