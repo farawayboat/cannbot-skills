@@ -66,22 +66,57 @@ def _set_if(d: dict, key: str, value: Any) -> None:
         d[key] = value
 
 
+def _build_list_params(
+    state: Optional[str] = None,
+    sort: Optional[str] = None,
+    direction: Optional[str] = None,
+    page: Optional[int] = None,
+    per_page: Optional[int] = None,
+) -> dict:
+    """Build query params dict for list endpoints with common filtering/pagination."""
+    params: dict = {}
+    _set_if(params, "state", state)
+    _set_if(params, "sort", sort)
+    _set_if(params, "direction", direction)
+    _set_if(params, "page", page)
+    _set_if(params, "per_page", per_page)
+    return params
+
+
+async def _list_pr_related(
+    owner: str, repo: str, number: int, endpoint: str,
+    page: Optional[int] = None, per_page: Optional[int] = None,
+) -> dict | list | str:
+    """List resources related to a pull request (commits, issues, etc.)."""
+    params = _build_list_params(page=page, per_page=per_page)
+    return await _request("GET", f"/repos/{owner}/{repo}/pulls/{number}/{endpoint}",
+                          params=params)
+
+
+class _RequestCtx:
+    __slots__ = ("method", "url", "headers", "params", "json_body", "path")
+
+    def __init__(self, method: str, url: str, headers: dict, params: Optional[dict],
+                 json_body: Optional[dict | list], path: str):
+        self.method = method
+        self.url = url
+        self.headers = headers
+        self.params = params
+        self.json_body = json_body
+        self.path = path
+
+
 async def _request_once(
     session: aiohttp.ClientSession,
-    method: str,
-    url: str,
-    headers: dict,
-    params: Optional[dict],
-    json_body: Optional[dict | list],
-    path: str,
-    method_name: str,
+    ctx: _RequestCtx,
 ) -> dict | list | ErrorResponse:
     """Single HTTP request attempt."""
     async with session.request(
-        method, url, headers=headers, params=params or {}, json=json_body
+        ctx.method, ctx.url, headers=ctx.headers,
+        params=ctx.params or {}, json=ctx.json_body,
     ) as resp:
         if resp.status >= 400:
-            return _error(resp.status, await resp.text(), path, method_name)
+            return _error(resp.status, await resp.text(), ctx.path, ctx.method)
         if "json" in (resp.content_type or ""):
             return await resp.json()
         return {"content": await resp.text()}
@@ -112,7 +147,8 @@ async def _request(
 
     for attempt in range(retries):
         try:
-            return await _request_once(session, method, url, headers, params, json_body, path, method)
+            ctx = _RequestCtx(method, url, headers, params, json_body, path)
+            return await _request_once(session, ctx)
         except aiohttp.ClientError as e:
             if attempt < retries - 1:
                 await asyncio.sleep(1 + attempt)
@@ -775,16 +811,14 @@ async def gitcode_update_issue(
     *,
     title: Optional[str] = None,
     body: Optional[str] = None,
-    state_event: Optional[str] = None,
     assignee: Optional[str] = None,
     milestone: Optional[int] = None,
     labels: Optional[str] = None,
 ) -> dict | list | str:
-    """Update an issue. Use state_event='close' or 'reopen' to change state."""
+    """Update an issue."""
     json_body = {"repo": repo}
     _set_if(json_body, "title", title)
     _set_if(json_body, "body", body)
-    _set_if(json_body, "state_event", state_event)
     _set_if(json_body, "assignee", assignee)
     _set_if(json_body, "milestone", milestone)
     _set_if(json_body, "labels", labels)
@@ -1140,20 +1174,11 @@ async def gitcode_list_pull_files(owner: str, repo: str, number: int) -> dict | 
 
 @_tool
 async def gitcode_list_pull_commits(
-    owner: str,
-    repo: str,
-    number: int,
-    *,
-    page: Optional[int] = None,
-    per_page: Optional[int] = None,
+    owner: str, repo: str, number: int,
+    *, page: Optional[int] = None, per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List commits on a pull request."""
-    params = {}
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
-    return await _request(
-        "GET", f"/repos/{owner}/{repo}/pulls/{number}/commits", params=params
-    )
+    return await _list_pr_related(owner, repo, number, "commits", page, per_page)
 
 
 @_tool
@@ -1412,20 +1437,11 @@ async def gitcode_unlink_pull_issues(
 
 @_tool
 async def gitcode_list_pull_issues(
-    owner: str,
-    repo: str,
-    number: int,
-    *,
-    page: Optional[int] = None,
-    per_page: Optional[int] = None,
+    owner: str, repo: str, number: int,
+    *, page: Optional[int] = None, per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List issues linked to a pull request."""
-    params = {}
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
-    return await _request(
-        "GET", f"/repos/{owner}/{repo}/pulls/{number}/issues", params=params
-    )
+    return await _list_pr_related(owner, repo, number, "issues", page, per_page)
 
 
 @_tool
@@ -1444,12 +1460,7 @@ async def gitcode_list_user_pulls(
     per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List pull requests for the authenticated user."""
-    params = {}
-    _set_if(params, "state", state)
-    _set_if(params, "sort", sort)
-    _set_if(params, "direction", direction)
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
+    params = _build_list_params(state, sort, direction, page, per_page)
     return await _request("GET", "/user/pulls", params=params)
 
 
@@ -1464,12 +1475,7 @@ async def gitcode_list_org_pulls(
     per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List pull requests for an organization."""
-    params = {}
-    _set_if(params, "state", state)
-    _set_if(params, "sort", sort)
-    _set_if(params, "direction", direction)
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
+    params = _build_list_params(state, sort, direction, page, per_page)
     return await _request("GET", f"/org/{org}/pull_requests", params=params)
 
 
@@ -1538,12 +1544,7 @@ async def gitcode_list_milestones(
     per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List milestones for a repository."""
-    params = {}
-    _set_if(params, "state", state)
-    _set_if(params, "sort", sort)
-    _set_if(params, "direction", direction)
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
+    params = _build_list_params(state, sort, direction, page, per_page)
     return await _request("GET", f"/repos/{owner}/{repo}/milestones", params=params)
 
 
@@ -2269,12 +2270,7 @@ async def gitcode_list_enterprise_pulls(
     per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List pull requests for an enterprise."""
-    params = {}
-    _set_if(params, "state", state)
-    _set_if(params, "sort", sort)
-    _set_if(params, "direction", direction)
-    _set_if(params, "page", page)
-    _set_if(params, "per_page", per_page)
+    params = _build_list_params(state, sort, direction, page, per_page)
     return await _request("GET", f"/enterprises/{enterprise}/pull_requests", params=params)
 
 
