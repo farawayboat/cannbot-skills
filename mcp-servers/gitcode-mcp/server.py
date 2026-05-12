@@ -83,16 +83,6 @@ def _build_list_params(
     return params
 
 
-async def _list_pr_related(
-    owner: str, repo: str, number: int, endpoint: str,
-    page: Optional[int] = None, per_page: Optional[int] = None,
-) -> dict | list | str:
-    """List resources related to a pull request (commits, issues, etc.)."""
-    params = _build_list_params(page=page, per_page=per_page)
-    return await _request("GET", f"/repos/{owner}/{repo}/pulls/{number}/{endpoint}",
-                          params=params)
-
-
 class _RequestCtx:
     __slots__ = ("method", "url", "headers", "params", "json_body", "path")
 
@@ -1178,7 +1168,8 @@ async def gitcode_list_pull_commits(
     *, page: Optional[int] = None, per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List commits on a pull request."""
-    return await _list_pr_related(owner, repo, number, "commits", page, per_page)
+    params = _build_list_params(page=page, per_page=per_page)
+    return await _request("GET", f"/repos/{owner}/{repo}/pulls/{number}/commits", params=params)
 
 
 @_tool
@@ -1441,7 +1432,8 @@ async def gitcode_list_pull_issues(
     *, page: Optional[int] = None, per_page: Optional[int] = None,
 ) -> dict | list | str:
     """List issues linked to a pull request."""
-    return await _list_pr_related(owner, repo, number, "issues", page, per_page)
+    params = _build_list_params(page=page, per_page=per_page)
+    return await _request("GET", f"/repos/{owner}/{repo}/pulls/{number}/issues", params=params)
 
 
 @_tool
