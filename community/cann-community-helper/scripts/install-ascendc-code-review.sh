@@ -66,7 +66,7 @@ git clone --depth 1 "$REMOTE_REPO" "$TEMP_DIR"
 echo -e "${GREEN}[完成]${NC} 仓库克隆成功"
 
 # 检查源目录是否存在
-SOURCE_DIR="${TEMP_DIR}/ops/skills/${SKILL_NAME}"
+SOURCE_DIR="${TEMP_DIR}/ops/${SKILL_NAME}"
 if [ ! -d "$SOURCE_DIR" ]; then
     echo -e "${RED}[错误]${NC} 未找到 ${SKILL_NAME} skill"
     echo "源目录不存在: ${SOURCE_DIR}"
