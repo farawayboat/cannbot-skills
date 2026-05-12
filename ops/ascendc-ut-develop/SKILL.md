@@ -1,6 +1,6 @@
 ---
 name: ascendc-ut-develop
-description: Ascend C 算子 UT 开发与覆盖率增强技能。通过分析 op_host / op_api / op_kernel 的测试空白、生成或补充 UT 用例并定位未覆盖代码来提升覆盖率，支持 ops-math / ops-nn / ops-transformer / ops-cv。当用户提及 UT、单元测试、覆盖率、补测、未覆盖代码或需要新增/完善 UT 时使用，不适用于 ST 测试。
+description: Ascend C 算子 UT 开发与覆盖率增强技能。支持 UT 框架检查/重构、CSV 格式整改（ops-transformer）、用例补全、覆盖率分析与报告生成。覆盖 op_host / op_api / op_kernel 三种测试模块，覆盖 ops-math / ops-nn / ops-transformer / ops-cv 四类仓库及 ascend310p / ascend910b / ascend910_93 / ascend950 四种芯片架构。提供交互和自动两种模式。触发词：UT、单元测试、覆盖率、补测、未覆盖代码、CSV 整改/格式/化、UT 框架重构。不适用于 ST 测试。
 ---
 
 # AscendC 算子 UT 开发
@@ -11,7 +11,7 @@ description: Ascend C 算子 UT 开发与覆盖率增强技能。通过分析 op
 |-------|------|---------|---------|
 | op_name | 算子名 | 采用下划线命名法 | 驼峰命名自动转换，无法推断时询问 |
 | repo_type | 仓库类型 | 枚举值["ops-math", "ops-nn", "ops-transformer", "ops-cv", "custom"] | 根据工作目录推断，无法推断时询问 |
-| soc_type | 芯片架构 | 枚举值列表["ascend310p", "ascend910b", "ascend910_93", "ascend910_95"] | 用户没有提及则默认全选 |
+| soc_type | 芯片架构 | 枚举值列表["ascend310p", "ascend910b", "ascend910_93", "ascend950"] | 用户没有提及则默认全选 |
 | test_model | 测试模块 | 枚举值列表["opapi", "ophost", "opkernel"] | 用户没有提及则默认全选 |
 | interactive_mode | 使用模式 | 枚举值["auto", "interactive"]，auto 为自动模式不向用户问询，interactive 为交互模式允许向用户问询 | 默认 "auto" |
 
