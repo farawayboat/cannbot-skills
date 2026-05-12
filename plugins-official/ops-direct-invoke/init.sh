@@ -53,22 +53,25 @@ show_help() {
     cat << EOF
 CANNBot - Ascend C Kernel Development Environment Installer
 
-Usage: init.sh [level] [tool]
+Usage: init.sh [level] [tool] [install_path]
 
 Arguments:
-  level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "opencode" (default), "claude", "trae", or "cursor"
+  level        - Installation level: "project" (default) or "global"
+  tool         - Target tool: "opencode" (default), "claude", "trae", or "cursor"
+  install_path - Project-level installation directory (default: current working directory)
 
 Options:
   --help  - Show this help message
 
 Examples:
-  init.sh                      # Project-level, OpenCode
-  init.sh project opencode     # Project-level, OpenCode
-  init.sh global claude        # Global-level, Claude Code
-  init.sh project claude       # Project-level, Claude Code
-  init.sh project trae         # Project-level, Trae
-  init.sh project cursor       # Project-level, Cursor
+  init.sh                              # Project-level, OpenCode
+  init.sh project opencode             # Project-level, OpenCode
+  init.sh global claude                # Global-level, Claude Code
+  init.sh project claude               # Project-level, Claude Code
+  init.sh project trae                 # Project-level, Trae
+  init.sh project cursor               # Project-level, Cursor
+  init.sh project opencode /path/to/proj  # Project-level, OpenCode, custom path
+  init.sh project trae /path/to/proj      # Project-level, Trae, custom path
 
 Installation paths (CANNBot brand):
   OpenCode: .opencode/{skills,agents}/  (auto-discovered)
@@ -99,10 +102,17 @@ for arg in "$@"; do
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
         opencode|claude|trae|cursor)   TOOL="$arg" ;;
-        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, cursor, --help."
-            exit 1 ;;
     esac
 done
+
+# If last argument is not a known keyword, treat it as install_path
+if [ $# -gt 0 ]; then
+    last_arg="${!#}"
+    case "$last_arg" in
+        --help|global|project|opencode|claude|trae|cursor) ;;
+        *) INSTALL_PATH="$last_arg" ;;
+    esac
+fi
 
 # Determine config root directory
 if [ "$LEVEL" = "global" ]; then
@@ -117,14 +127,21 @@ if [ "$LEVEL" = "global" ]; then
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
-    if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
-    elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.trae"
-    elif [ "$TOOL" = "cursor" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.cursor"
+    # Project-level: default to current directory, allow override via install_path arg
+    if [ -n "$INSTALL_PATH" ]; then
+        INSTALL_BASE="$(cd "$INSTALL_PATH" && pwd)"
     else
-        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
+        INSTALL_BASE="$PWD"
+    fi
+
+    if [ "$TOOL" = "opencode" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.opencode"
+    elif [ "$TOOL" = "trae" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.trae"
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.cursor"
+    else
+        CONFIG_ROOT="$INSTALL_BASE/.claude"
     fi
 fi
 
@@ -206,9 +223,9 @@ fi
 echo -e "${CYAN}配置文件：${NC}"
 if [ "$LEVEL" = "project" ]; then
     if [ "$TOOL" = "opencode" ]; then
-        config_target="$PWD/AGENTS.md"
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$PWD/CLAUDE.md"
+        config_target="$INSTALL_BASE/CLAUDE.md"
     fi
 else
     if [ "$TOOL" = "opencode" ]; then
@@ -218,7 +235,7 @@ else
     fi
 fi
 config_src="$PLUGIN_ROOT/AGENTS.md"
-if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
+if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
     echo -e "  ${GREEN}$(basename "$config_target")${NC} (已存在，无需操作)"
 elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
     echo -e "  ${YELLOW}$(basename "$config_target")${NC} (将被替换)"
@@ -298,11 +315,11 @@ step "[2/5] Installing configuration..."
 
 # Determine target path for config file
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
+    # Project-level: config file should be in the project root
     if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$PWD/AGENTS.md"
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$PWD/CLAUDE.md"
+        config_target="$INSTALL_BASE/CLAUDE.md"
     fi
 else
     # Global-level: config file in CONFIG_ROOT
@@ -317,8 +334,8 @@ fi
 config_src="$PLUGIN_ROOT/AGENTS.md"
 
 # Primary config symlink / copy
-if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
-    ok "$(basename "$config_target") already in current directory"
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
+    ok "$(basename "$config_target") already in project directory"
 else
     if [ "$LEVEL" = "global" ]; then
         # Global mode: generate a copy with absolute paths so that
@@ -460,6 +477,15 @@ if [ "$LEVEL" = "global" ] && [ -d "$ASC_DEVKIT_DIR" ]; then
     ln -sfn "$(realpath "$ASC_DEVKIT_DIR")" "$CONFIG_ROOT/asc-devkit"
     ok "asc-devkit → $CONFIG_ROOT/"
 fi
+
+# For project-level with custom target: also symlink asc-devkit into INSTALL_BASE
+# so relative references from agents/workflows work correctly
+if [ "$LEVEL" = "project" ] && [ -d "$ASC_DEVKIT_DIR" ]; then
+    if [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; then
+        ln -sfn "$(realpath "$ASC_DEVKIT_DIR")" "$INSTALL_BASE/asc-devkit"
+        ok "asc-devkit → $INSTALL_BASE/"
+    fi
+fi
 echo ""
 
 # --- Step 5: Health check ---
@@ -487,14 +513,18 @@ fi
 if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/asc-devkit" ]; then
   health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit symlink missing in $CONFIG_ROOT"
 fi
+# When installed to a custom directory, also check the symlink there
+if [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ] && [ ! -d "$INSTALL_BASE/asc-devkit" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit symlink missing in $INSTALL_BASE"
+fi
 
 # Check config file
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file is in current directory (PWD)
+    # Project-level: config file is in the project root
     if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        [ -f "$PWD/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in current directory"; health_ok=false; }
+        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
     else
-        [ -f "$PWD/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in current directory"; health_ok=false; }
+        [ -f "$INSTALL_BASE/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in project directory"; health_ok=false; }
     fi
 else
     # Global-level: config file in CONFIG_ROOT

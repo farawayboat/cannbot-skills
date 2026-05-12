@@ -45,6 +45,8 @@ PLUGIN_ROOT="$SCRIPT_DIR"
 SHARED_SKILL_ROOT="$(cd "$SCRIPT_DIR/../../ops" && pwd)"
 LOCAL_AGENT_ROOT="$SCRIPT_DIR/agents"
 
+
+
 show_banner() {
   echo ""
   echo -e "${CYAN}"
@@ -64,22 +66,25 @@ show_help() {
     cat << EOF
 Team Dependency Installer - Auto-scan and install team dependencies
 
-Usage: init.sh [level] [tool]
+Usage: init.sh [level] [tool] [install_path]
 
 Arguments:
-  level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "opencode" (default), "claude", "trae", or "cursor"
+  level        - Installation level: "project" (default) or "global"
+  tool         - Target tool: "opencode" (default), "claude", "trae", or "cursor"
+  install_path - Project-level installation directory (default: current working directory)
 
 Options:
   --help  - Show this help message
 
 Examples:
-  init.sh                      # Project-level, OpenCode
-  init.sh project opencode     # Project-level, OpenCode
-  init.sh global claude        # Global-level, Claude Code
-  init.sh project claude       # Project-level, Claude Code
-  init.sh project trae         # Project-level, Trae
-  init.sh project cursor       # Project-level, Cursor
+  init.sh                              # Project-level, OpenCode
+  init.sh project opencode             # Project-level, OpenCode
+  init.sh global claude                # Global-level, Claude Code
+  init.sh project claude               # Project-level, Claude Code
+  init.sh project trae                 # Project-level, Trae
+  init.sh project cursor               # Project-level, Cursor
+  init.sh project opencode /path/to/proj  # Project-level, OpenCode, custom path
+  init.sh project trae /path/to/proj      # Project-level, Trae, custom path
 
 Installation paths:
   OpenCode: .opencode/{skills,agents}/  (auto-discovered)
@@ -98,16 +103,24 @@ EOF
 # --- Parse arguments ---
 LEVEL="project"
 TOOL="opencode"
+INSTALL_PATH=""
 
 for arg in "$@"; do
     case "$arg" in
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
         opencode|claude|trae|cursor)   TOOL="$arg" ;;
-        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, cursor, --help."
-            exit 1 ;;
     esac
 done
+
+# If last argument is not a known keyword, treat it as install_path
+if [ $# -gt 0 ]; then
+    last_arg="${!#}"
+    case "$last_arg" in
+        --help|global|project|opencode|claude|trae|cursor) ;;
+        *) INSTALL_PATH="$last_arg" ;;
+    esac
+fi
 
 # --- Determine config root ---
 if [ "$LEVEL" = "global" ]; then
@@ -122,14 +135,21 @@ if [ "$LEVEL" = "global" ]; then
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
-    if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$SCRIPT_DIR/.opencode"
-    elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$SCRIPT_DIR/.trae"
-    elif [ "$TOOL" = "cursor" ]; then
-        CONFIG_ROOT="$SCRIPT_DIR/.cursor"
+    # Project-level: default to current directory, allow override via install_path arg
+    if [ -n "$INSTALL_PATH" ]; then
+        INSTALL_BASE="$(cd "$INSTALL_PATH" && pwd)"
     else
-        CONFIG_ROOT="$SCRIPT_DIR/.claude"
+        INSTALL_BASE="$PWD"
+    fi
+
+    if [ "$TOOL" = "opencode" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.opencode"
+    elif [ "$TOOL" = "trae" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.trae"
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.cursor"
+    else
+        CONFIG_ROOT="$INSTALL_BASE/.claude"
     fi
 fi
 
@@ -354,11 +374,11 @@ link_workflow_skill() {
 }
 
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
+    # Project-level: config file should be in the project root
     if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$PWD/AGENTS.md"
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$PWD/CLAUDE.md"
+        config_target="$INSTALL_BASE/CLAUDE.md"
     fi
 else
     # Global-level: config file in CONFIG_ROOT
@@ -453,6 +473,15 @@ if [ -d "$ASC_DEVKIT_DIR" ]; then
     fi
 fi
 
+# For project-level with custom target: also symlink asc-devkit into INSTALL_BASE
+# so relative references from agents/workflow work correctly
+if [ "$LEVEL" = "project" ] && [ -d "$ASC_DEVKIT_DIR" ]; then
+    if [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; then
+        ln -sfn "$(realpath "$ASC_DEVKIT_DIR")" "$INSTALL_BASE/asc-devkit"
+        ok "asc-devkit → $INSTALL_BASE/"
+    fi
+fi
+
 # --- Step 7: Generate manifest + Health check ---
 MANIFEST="$CONFIG_ROOT/cannbot-manifest.json"
 
@@ -491,6 +520,10 @@ done
 
 if [ ! -d "$ASC_DEVKIT_DIR" ]; then
   health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit not available"
+fi
+# When installed to a custom directory, also check the symlink there
+if [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ] && [ ! -d "$INSTALL_BASE/asc-devkit" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit symlink missing in $INSTALL_BASE"
 fi
 
 if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
