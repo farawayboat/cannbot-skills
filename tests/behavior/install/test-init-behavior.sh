@@ -78,9 +78,10 @@ cleanup_fake_repos() {
     FAKE_REPOS_CREATED=""
 }
 
-# Remove artifacts created by init.sh inside the team directory
+# Remove artifacts created by init.sh inside the team directory (or given dir)
 cleanup_team_artifacts() {
-    rm -rf "$TEAM_DIR/.opencode" "$TEAM_DIR/.claude"
+    local dir="${1:-$TEAM_DIR}"
+    rm -rf "$dir/.opencode" "$dir/.claude"
 }
 
 get_expected_skill_count() {
@@ -313,6 +314,7 @@ check_common_artifacts() {
 # Verify via opencode CLI that installed agents are recognized
 # =============================================================================
 verify_opencode_cli_agents() {
+    local scan_dir="${1:-$TEAM_DIR}"
     if ! command -v opencode &>/dev/null; then
         print_skip "opencode CLI not available, skipping CLI agent recognition check"
         return 0
@@ -337,7 +339,7 @@ verify_opencode_cli_agents() {
 
     local output
     # opencode agent list scans the current directory's .opencode/ config
-    output=$(cd "$TEAM_DIR" && opencode agent list 2>&1 || true)
+    output=$(cd "$scan_dir" && opencode agent list 2>&1 || true)
 
     for agent in "${expected[@]}"; do
         if echo "$output" | grep -q "^$agent "; then
@@ -448,10 +450,10 @@ scenario_project_opencode() {
     tmp_pwd=$(mktemp -d)
 
     # Cleanup on exit or error
-    trap "rm -rf '$tmp_home' '$tmp_pwd'; cleanup_team_artifacts" EXIT
+    trap "rm -rf '$tmp_home' '$tmp_pwd'; cleanup_team_artifacts '$tmp_pwd'" EXIT
 
     setup_fake_repos "$TEAM_DIR"
-    cleanup_team_artifacts
+    cleanup_team_artifacts "$tmp_pwd"
 
     local output
     local exit_code=0
@@ -466,7 +468,7 @@ scenario_project_opencode() {
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 
-    local config_root="$TEAM_DIR/.opencode"
+    local config_root="$tmp_pwd/.opencode"
     check_common_artifacts "$config_root" "opencode"
 
     # Project OpenCode specific: AGENTS.md in PWD and in .opencode/
@@ -506,10 +508,10 @@ scenario_project_opencode() {
 
     # Verify via opencode CLI (project mode only; global mode agents live in
     # ~/.config/opencode which opencode agent list does not scan from a temp dir)
-    verify_opencode_cli_agents
+    verify_opencode_cli_agents "$tmp_pwd"
 
     rm -rf "$tmp_home" "$tmp_pwd"
-    cleanup_team_artifacts
+    cleanup_team_artifacts "$tmp_pwd"
     trap - EXIT
 }
 
@@ -595,10 +597,10 @@ scenario_project_claude() {
     tmp_home=$(mktemp -d)
     tmp_pwd=$(mktemp -d)
 
-    trap "rm -rf '$tmp_home' '$tmp_pwd'; cleanup_team_artifacts" EXIT
+    trap "rm -rf '$tmp_home' '$tmp_pwd'; cleanup_team_artifacts '$tmp_pwd'" EXIT
 
     setup_fake_repos "$TEAM_DIR"
-    cleanup_team_artifacts
+    cleanup_team_artifacts "$tmp_pwd"
 
     local output
     local exit_code=0
@@ -613,7 +615,7 @@ scenario_project_claude() {
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 
-    local config_root="$TEAM_DIR/.claude"
+    local config_root="$tmp_pwd/.claude"
     check_common_artifacts "$config_root" "claude"
 
     # Project Claude specific: CLAUDE.md in PWD
@@ -642,7 +644,7 @@ scenario_project_claude() {
     verify_claude_discovery "$config_root" "project" "$tmp_pwd"
 
     rm -rf "$tmp_home" "$tmp_pwd"
-    cleanup_team_artifacts
+    cleanup_team_artifacts "$tmp_pwd"
     trap - EXIT
 }
 
