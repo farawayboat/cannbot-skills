@@ -22,6 +22,9 @@
 - 技术设计：operators/{operator_name}/docs/DESIGN.md，参考`workflows/templates/design-template.md`
 - 开发计划：operators/{operator_name}/docs/PLAN.md，参考`workflows/templates/plan-template.md`
 
+【推荐 Skill】
+- /ascendc-regbase-best-practice — 仅当用户需求中明确写出 `ascend950 / regbase` 时使用，用于补充 regbase 设计知识和参考实现线索
+
 【验收标准】
 - DESIGN.md 和 PLAN.md 都已创建
 - 设计包含：Tiling 策略、API 映射、数据流、分支场景
@@ -53,6 +56,7 @@
 【推荐 Skill】
 - /ascendc-api-best-practices — 质疑 API 选择时查阅确认可行性
 - /ascendc-docs-search — 需要官方文档支撑质疑时使用
+- /ascendc-regbase-best-practice — 仅当用户需求中明确写出 `ascend950 / regbase` 时使用，用于核对 regbase 路径下的设计约束
 
 【API 验证规则】
 验证 API 是否存在时，禁止只读单个文件（如 ReduceMax.md）就下结论。
@@ -119,6 +123,9 @@
 【输出】
 - 更新 operators/{operator_name}/docs/WALKTHROUGH.md（添加回应）
 - 如需修改，更新 operators/{operator_name}/docs/DESIGN.md
+
+【推荐 Skill】
+- /ascendc-regbase-best-practice — 仅当用户需求中明确写出 `ascend950 / regbase` 时使用，用于回应设计是否仍保持 regbase 路径
 
 【验收标准】
 - 每个质疑都有回应（采纳 / 保留原设计 + 理由）
@@ -192,6 +199,9 @@ Step D: 添加测试用例和精度验证 → 运行通过
 【参考文档】
 - 编码规范与审查清单：workflows/development-guide.md
 
+【推荐 Skill】
+- /ascendc-regbase-best-practice — 仅当用户需求中明确写出 `ascend950 / regbase` 时使用，用于补充 regbase kernel 语义和参考实现线索
+
 【输出】
 - 算子代码：operators/{operator_name}/
 - 更新进度：operators/{operator_name}/docs/PLAN.md
@@ -229,6 +239,7 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - /ascendc-docs-search — 验证 API 约束、查找官方示例对照
 - /ops-profiling — 独立采集性能数据验证
 - /ops-precision-standard — 精度验证阶段确认 atol/rtol 标准
+- /ascendc-regbase-best-practice — 仅当用户需求中明确写出 `ascend950 / regbase` 时使用，用于核对实现是否保持 regbase 路径
 
 【验收标准】
 - 独立编译验证
@@ -265,6 +276,7 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - /ascendc-precision-debug — 遇到以下症状时使用：输出全为0、输出随机错误值、核心超时/挂起、Cast后数据错误、非对齐数据失败、精度不达标
 - /ascendc-api-best-practices — review 指出 API 参数/约束错误时使用
 - /ascendc-docs-search — 查找替代方案、确认 API 用法
+- /ascendc-regbase-best-practice — 仅当用户需求中明确写出 `ascend950 / regbase` 时使用，用于确保修复仍保持 regbase 路径
 
 【验收标准】
 - 审查报告中的所有修复项已处理
