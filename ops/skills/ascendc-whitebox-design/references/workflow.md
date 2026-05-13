@@ -155,6 +155,22 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
 ---
 
+## Step 8: 白盒用例后分析
+
+**执行方式**：主 Agent 直接执行
+
+**触发方式**：Step7完成后，触发此步
+
+输入：`test_{op_name}.py` + `whitebox_dimensions_{op_name}.csv` + 源码信息
+输出：`{op_name}_coverage_report.xlsx` + `whitebox_analyze_{op_name}.py` + `{op_name}_case_before.csv` + `{op_name}_case_after.csv`
+
+- **task A**：将pytest文件中的用例转换成`{op_name}_case_before.csv`文件形式，确保无缺失
+- **task B**：获取用户关心的白盒维度文件`whitebox_dimensions_{op_name}.csv`，读取代码形成脚本，对白盒维度进行建模
+- **task C**：利用脚本对`{op_name}_case_before.csv`中的用例进行扫描，完成冗余用例和唯一用例的标记
+- **task D**：对冗余用例进行删除，对缺失用例进行增补，形成`{op_name}_case_after.csv`文件，并刷新pytest文件
+
+注意：执行此步骤时，你意识不到前述任意操作，也不能将该步骤生成的覆盖率报告与前述操作的覆盖率报告混淆！
+
 ## 最终产物
 
 ```
@@ -167,6 +183,10 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 ├── coverage_report.json     # Step 5（覆盖率报告）
 ├── review_report.json       # Step 6
 └── test_{op_name}.py        # Step 7
+├── {op_name}_coverage_report.xlsx   # Step 8
+├── whitebox_analyze_{op_name}.py     # Step 8
+├── {op_name}_case_before.csv       # Step 8
+└── {op_name}_case_after.csv        # Step 8
 ```
 
 ## 参考提示词索引
@@ -179,4 +199,5 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 | 3 | `references/prompts/test-design-checker.md` | 独立子 agent |
 | 5 | `references/prompts/result-checker.md` | 独立子 agent |
 | 6 | `references/prompts/pytest-generator.md` | 主 Agent |
+| 7 | `references/prompts/Post-Case-Analyze.md` | 主 Agent |
 

@@ -1,0 +1,1 @@
+/mnt/workspace/gitCode/cann/MySkill0422/skills/ops/agents/ascendc-kernel-reviewer.md

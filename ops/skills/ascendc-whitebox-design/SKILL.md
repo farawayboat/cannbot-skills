@@ -74,6 +74,7 @@ Ascend C 算子白盒测试用例生成系统。
 | `references/prompts/result-checker.md` | Step 5 | 审查提示词 |
 | `references/prompts/pytest-generator.md` | Step 6 | pytest 生成提示词 |
 | `scripts/run.py` | Step 5（**仅用户确认 Step 4 后**） | CLI 入口 |
+| `references/prompts/Post-Case-Analyze.md` | Step 7 | 用例生成后处理 |
 
 ## 运行前提
 
