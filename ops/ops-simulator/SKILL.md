@@ -95,14 +95,6 @@ cannsim 生成的 `trace_core*.json` 是 Chrome Trace Format，包含每个 core
 3. **周期性模式检测**：判断空泡是系统性（每个 tile 重复）还是偶发
 4. **重叠度判定**：验证双缓冲是否生效（MTE2 与 VECTOR/CUBE 时间重叠比例）
 
-### 5. 优化与验证
-
-**定位子类型后**：
-1. 查阅 `ops-profiling/references/optimization_quickref.md` 获取对应优化方法
-2. 修改算子代码（如启用双缓冲、调整 tile 大小、简化标量计算等）
-3. 验证优化可行性（UB 容量、对齐、负载均衡）
-4. 重新执行仿真（路径 A）或上板采集（路径 B）验证效果
-
 ## 命令参考
 
 ### cannsim record - 执行仿真
