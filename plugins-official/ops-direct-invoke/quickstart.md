@@ -115,12 +115,6 @@ opencode
 帮我开发一个 abs 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]
 ```
 
-Ascend950 RegBase 场景可以直接说明目标路径：
-
-```
-帮我在 Ascend950 上用 RegBase 开发一个 GELU 融合算子，要求使用 RegTensor、__simd_vf__ 和 asc_vf_call 组织 VF 计算。
-```
-
 ### 核心工作流
 
 采用标准工作流，确保算子开发质量：

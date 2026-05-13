@@ -153,7 +153,6 @@ Step 7: 完成汇报
 
 **触发条件**：Step 1 通过
 **调用模板**：[Step 2](workflows/task-prompts.md#step-2设计) — 读取此链接的完整内容作为 prompt
-**RegBase 分支**：Architect 负责识别 RegBase / Ascend950 vector、逐元素、融合链路场景；命中后按 `ascendc-regbase-best-practice` 进入 Host / Kernel / UB / VF 分层设计，并在 DESIGN.md 中显式记录 RegBase API 映射和 tail mask 策略。
 **完成判定**：`operators/{operator_name}/docs/DESIGN.md` 和 `operators/{operator_name}/docs/PLAN.md` 都存在；如果只输出了单文件，重新调用 architect 要求拆分
 
 #### Step 2.5：设计串讲（Architect ↔ Developer 质量关卡）
