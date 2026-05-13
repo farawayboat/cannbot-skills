@@ -140,7 +140,7 @@ Write-Host "  Path:      $ConfigRoot"
 Write-Host ""
 
 # --- Step 1: Link skills & agents ---
-Write-Host "[1/4] Setting up CANNBot directory..." -ForegroundColor DarkGray
+Write-Host "[1/5] Setting up CANNBot directory..." -ForegroundColor DarkGray
 New-Item -ItemType Directory -Path $CannbotDir -Force | Out-Null
 
 $skillCount = 0
@@ -193,7 +193,7 @@ if ($Tool -eq "opencode") {
 Write-Host ""
 
 # --- Step 2: Install AGENTS.md / CLAUDE.md ---
-Write-Host "[2/4] Installing configuration..." -ForegroundColor DarkGray
+Write-Host "[2/5] Installing configuration..." -ForegroundColor DarkGray
 New-Item -ItemType Directory -Path $ConfigRoot -Force | Out-Null
 
 $SrcAgents = Join-Path $ProjectRoot "AGENTS.md"
@@ -209,7 +209,7 @@ if ($Tool -eq "opencode") {
 Write-Host ""
 
 # --- Step 3: Configure tool discovery (Claude only) ---
-Write-Host "[3/4] Configuring tool discovery..." -ForegroundColor DarkGray
+Write-Host "[3/5] Configuring tool discovery..." -ForegroundColor DarkGray
 
 $linkCount = 0
 $agentLinkCount = 0
@@ -251,7 +251,52 @@ if ($Tool -eq "opencode") {
 }
 Write-Host ""
 
-# --- Step 4: Manifest + health check ---
+# --- Step 4: Setup asc-devkit ---
+Write-Host "[4/5] Setting up asc-devkit..." -ForegroundColor DarkGray
+$AscDevkitDir = Join-Path $ScriptDir "asc-devkit"
+
+if (Test-Path $AscDevkitDir) {
+    Push-Location $AscDevkitDir
+    try {
+        git checkout . 2>$null | Out-Null
+        git pull --quiet 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "  ! git pull failed, using existing version" -ForegroundColor Yellow
+        }
+    } finally {
+        Pop-Location
+    }
+    Write-Host "  v asc-devkit updated" -ForegroundColor Green
+} else {
+    git clone --quiet https://gitcode.com/cann/asc-devkit.git $AscDevkitDir 2>$null | Out-Null
+    if (Test-Path $AscDevkitDir) {
+        Write-Host "  v asc-devkit cloned" -ForegroundColor Green
+    } else {
+        Write-Host "  ! git clone failed, skipping asc-devkit" -ForegroundColor Yellow
+    }
+}
+
+if (Test-Path $AscDevkitDir) {
+    $cleanScript = Join-Path $AscendAgentRoot "ops/ascendc-docs-search/scripts/clean_markdown.py"
+    if (Test-Path $cleanScript) {
+        try {
+            python3 $cleanScript --dir $AscDevkitDir --no-backup --quiet 2>$null | Out-Null
+        } catch {
+            Write-Host "  ! markdown cleanup failed" -ForegroundColor Yellow
+        }
+    }
+}
+
+# For global mode: also copy asc-devkit reference into CONFIG_ROOT (Windows: copy, not symlink)
+if ($Level -eq "global" -and (Test-Path $AscDevkitDir)) {
+    $GlobalAscDevkit = Join-Path $ConfigRoot "asc-devkit"
+    if (Test-Path $GlobalAscDevkit) { Remove-Item -Path $GlobalAscDevkit -Recurse -Force }
+    Copy-Item -Path $AscDevkitDir -Destination $GlobalAscDevkit -Recurse -Force
+    Write-Host "  v asc-devkit -> $ConfigRoot\" -ForegroundColor Green
+}
+Write-Host ""
+
+# --- Step 5: Manifest + health check ---
 $Manifest = Join-Path $ConfigRoot "cannbot-manifest.json"
 
 $SkillsJson = "[]"
@@ -285,7 +330,7 @@ $manifestJson = @"
 "@
 Set-Content -Path $Manifest -Value $manifestJson -Encoding utf8
 
-Write-Host "[4/4] Running health check..." -ForegroundColor DarkGray
+Write-Host "[5/5] Running health check..." -ForegroundColor DarkGray
 $healthOk = $true
 $healthWarnings = @()
 $healthErrors = @()
@@ -303,6 +348,14 @@ foreach ($sub in @("skills", "agents")) {
         $healthErrors += "$sub/ missing"
         $healthOk = $false
     }
+}
+
+# Check asc-devkit
+if (-not (Test-Path $AscDevkitDir)) {
+    $healthWarnings += "asc-devkit not available"
+}
+if ($Level -eq "global" -and -not (Test-Path (Join-Path $ConfigRoot "asc-devkit"))) {
+    $healthWarnings += "asc-devkit missing in $ConfigRoot"
 }
 
 if ($Tool -eq "opencode") {

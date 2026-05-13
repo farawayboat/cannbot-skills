@@ -148,7 +148,7 @@ is_skill_excluded() {
 }
 
 # --- Step 1: Create directory symlinks ---
-step "[1/4] Setting up CANNBot directory..."
+step "[1/5] Setting up CANNBot directory..."
 mkdir -p "$CANNBOT_DIR"
 
 step1_summary=""
@@ -205,7 +205,7 @@ fi
 echo ""
 
 # --- Step 2: Install config file (AGENTS.md / CLAUDE.md) ---
-step "[2/4] Installing configuration..."
+step "[2/5] Installing configuration..."
 mkdir -p "$CONFIG_ROOT"
 
 if [ "$TOOL" = "opencode" ]; then
@@ -218,7 +218,7 @@ fi
 echo ""
 
 # --- Step 3: Configure tool discovery (Claude only) ---
-step "[3/4] Configuring tool discovery..."
+step "[3/5] Configuring tool discovery..."
 
 link_count=0
 agent_link_count=0
@@ -294,7 +294,34 @@ else
 fi
 echo ""
 
-# --- Step 4: Generate brand manifest & health check ---
+# --- Step 4: Setup asc-devkit ---
+step "[4/5] Setting up asc-devkit..."
+ASC_DEVKIT_DIR="$SCRIPT_DIR/asc-devkit"
+
+if [ -d "$ASC_DEVKIT_DIR" ]; then
+    cd "$ASC_DEVKIT_DIR"
+    git checkout . 2>/dev/null || true
+    git pull --quiet 2>/dev/null || warn "git pull failed, using existing version"
+    cd "$SCRIPT_DIR"
+    ok "asc-devkit updated"
+else
+    git clone --quiet https://gitcode.com/cann/asc-devkit.git "$ASC_DEVKIT_DIR" 2>/dev/null || warn "git clone failed, skipping asc-devkit"
+    [ -d "$ASC_DEVKIT_DIR" ] && ok "asc-devkit cloned"
+fi
+
+if [ -d "$ASC_DEVKIT_DIR" ]; then
+    python3 "$ASCEND_AGENT_ROOT/ops/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
+fi
+
+# For global mode: also symlink asc-devkit into CONFIG_ROOT so it can be discovered
+# from any working directory (not just the plugin directory)
+if [ "$LEVEL" = "global" ] && [ -d "$ASC_DEVKIT_DIR" ]; then
+    ln -sfn "$(realpath "$ASC_DEVKIT_DIR")" "$CONFIG_ROOT/asc-devkit"
+    ok "asc-devkit -> $CONFIG_ROOT/"
+fi
+echo ""
+
+# --- Step 5: Generate brand manifest & health check ---
 MANIFEST="$CONFIG_ROOT/cannbot-manifest.json"
 
 build_json_array() {
@@ -345,7 +372,7 @@ cat > "$MANIFEST" << MANIFEST_EOF
 }
 MANIFEST_EOF
 
-step "[4/4] Running health check..."
+step "[5/5] Running health check..."
 health_ok=true
 health_errors=""
 
@@ -363,6 +390,15 @@ for sub in skills agents; do
     health_ok=false
   fi
 done
+
+# Check asc-devkit
+if [ ! -d "$ASC_DEVKIT_DIR" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}!${NC} asc-devkit not available"
+fi
+# Check global asc-devkit symlink
+if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/asc-devkit" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}!${NC} asc-devkit symlink missing in $CONFIG_ROOT"
+fi
 
 if [ "$TOOL" = "opencode" ]; then
   [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}x${NC} AGENTS.md missing"; health_ok=false; }
