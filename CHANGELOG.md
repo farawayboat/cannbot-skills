@@ -1,4 +1,8 @@
 ## 🔥 更新日志
+### 【2026-05-13】
+#### 新特性 New Features
+- 【算子直调，ops-direct-invoke】新增 Ascend950 RegBase 工作流支持，在设计、串讲、开发和审查阶段接入 RegBase best practice，强化 Host / UB / VF 分层设计。
+
 ### 【2026-05-11】
 #### 新特性 New Features
 - 新增 ascendc-crash-debug 技能，剥离 runtime-debug 中卡死/崩溃/挂起内容，与 precision-debug 形成三分类调试体系。

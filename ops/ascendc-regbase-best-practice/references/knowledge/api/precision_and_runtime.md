@@ -94,4 +94,5 @@ These restrictions often surface as runtime or build failures, so treat them as 
 
 - [[regbase_api_reference]]
 - [[regbase_api_whitelist]]
+- [[arithmetic_and_reduce]]
 - [[datacopy_best_practices]]

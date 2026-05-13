@@ -22,6 +22,11 @@
 - 技术设计：operators/{operator_name}/docs/DESIGN.md，参考`workflows/templates/design-template.md`
 - 开发计划：operators/{operator_name}/docs/PLAN.md，参考`workflows/templates/plan-template.md`
 
+【RegBase 场景】
+- 如果用户需求明确包含 RegBase / regbase / RegTensor / asc_vf_call / __simd_vf__，或目标平台是 Ascend950 且需求属于 vector / 逐元素 / 融合链路等适合 RegBase 的场景，必须加载 /ascendc-regbase-best-practice。
+- 设计前必须读取 references/index.md 和 references/knowledge/regbase_development_guide.md；如要写新 RegBase 算子，至少检查一个真实 RegBase reference：references/reference-ops/open_source_operator_table.md。
+- DESIGN.md 必须包含 Host / Kernel / UB / VF 边界、RegBase API 映射、RegTensor / MaskReg 生命周期、asc_vf_call / __simd_vf__ 调用关系，以及 tail mask 策略。
+
 【验收标准】
 - DESIGN.md 和 PLAN.md 都已创建
 - 设计包含：Tiling 策略、API 映射、数据流、分支场景
@@ -53,6 +58,7 @@
 【推荐 Skill】
 - /ascendc-api-best-practices — 质疑 API 选择时查阅确认可行性
 - /ascendc-docs-search — 需要官方文档支撑质疑时使用
+- /ascendc-regbase-best-practice — DESIGN.md 标记为 RegBase 或涉及 Ascend950 RegBase/VF 路径时使用
 
 【API 验证规则】
 验证 API 是否存在时，禁止只读单个文件（如 ReduceMax.md）就下结论。
@@ -73,6 +79,14 @@
 | 4 | 伪代码可实现性 | 设计中的计算流程能否直接翻译为 Ascend C 代码？是否有遗漏步骤？ |
 | 5 | 精度风险 | 是否有未考虑的精度损失点？混合精度策略是否完整？除零保护是否到位？ |
 
+【RegBase 额外审查维度】
+- VF 边界是否清晰，Host / Kernel / UB / VF 是否分层明确
+- RegTensor / MaskReg 使用是否合理，生命周期是否局限在 VF / reg-compute 层
+- asc_vf_call / __simd_vf__ 调用关系是否可实现
+- tail mask 是否覆盖尾块和非对齐数据
+- 是否混淆 MemBase 与 RegBase 数据流或 API
+- API 是否来自 RegBase 白名单或已通过 RegBase 文档验证
+
 【WALKTHROUGH.md 输出格式】
 输出到 operators/{operator_name}/docs/WALKTHROUGH.md，使用以下结构：
 
@@ -86,7 +100,7 @@
 ### 质疑清单
 
 #### 问题 1：[简述]
-- **类别**：API 可行性 / 内存规划 / 多核策略 / 伪代码可实现性 / 精度风险
+- **类别**：API 可行性 / 内存规划 / 多核策略 / 伪代码可实现性 / 精度风险 / RegBase 分层
 - **严重程度**：阻塞 / 需讨论 / 建议
 - **设计文档位置**：DESIGN.md 第 X 节
 - **问题描述**：...
@@ -189,6 +203,11 @@ Step D: 添加测试用例和精度验证 → 运行通过
 注意：DESIGN.md 中的代码模板是伪代码，展示计算逻辑和 API 选择，不能直接编译。
 实际代码结构以 /ascendc-direct-invoke-template 的工程模板为准。
 
+【RegBase 开发规则】
+- 如果 DESIGN.md 标记为 RegBase，必须加载 /ascendc-regbase-best-practice。
+- RegBase 代码应优先使用标准 VF 结构：__simd_vf__ 定义 VF 函数，UB Compute 层通过 asc_vf_call 调用。
+- 不要把 DESIGN.md 中的 RegBase 伪代码原样当成可编译代码；必须按工程模板、真实 API 签名和 RegBase reference 调整。
+
 【参考文档】
 - 编码规范与审查清单：workflows/development-guide.md
 
@@ -229,6 +248,13 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - /ascendc-docs-search — 验证 API 约束、查找官方示例对照
 - /ops-profiling — 独立采集性能数据验证
 - /ops-precision-standard — 精度验证阶段确认 atol/rtol 标准
+- /ascendc-regbase-best-practice — 审查 RegBase 算子的 API、VF 边界、tail mask 和数据流分层
+
+【RegBase 审查要求】
+- DESIGN.md 或代码标记为 RegBase 时，必须使用 /ascendc-regbase-best-practice 交叉检查。
+- 检查 Host / tiling、Kernel outer shell、UB CopyIn -> Compute -> CopyOut、VF / reg-compute 层边界是否清晰。
+- 检查 RegTensor / MaskReg / AscendC::Reg::* / __simd_vf__ / asc_vf_call 用法是否来自 RegBase 白名单或文档验证。
+- 检查 tail mask、尾块写回和 MemBase / RegBase 边界是否正确。
 
 【验收标准】
 - 独立编译验证

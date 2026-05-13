@@ -225,9 +225,24 @@ for (tile = 0; tile < totalTiles; tile++) {
 |------------|------|---------|
 | ... | ... | ... |
 
+### 2.5 RegBase 场景补充设计（仅 RegBase 分支填写）
+
+> 非 RegBase 算子标注“不适用”即可，不需要展开本节。
+
+| 检查项 | 设计结论 |
+|--------|----------|
+| RegBase 触发依据 | 是否由 RegBase / RegTensor / asc_vf_call / __simd_vf__ 关键词触发，或由 Ascend950 + vector/逐元素/融合链路触发 |
+| 参考实现检查 | 已检查的 `references/reference-ops/open_source_operator_table.md` 条目或其他真实 RegBase reference |
+| Host / Kernel / UB / VF 分层 | Host / tiling、Kernel outer shell、UB `CopyIn -> Compute -> CopyOut`、VF / reg-compute 的职责边界 |
+| VF API 映射 | `AscendC::Reg::*` / `asc_vf_call` / `__simd_vf__` 与数学操作的对应关系 |
+| RegTensor 生命周期 | `RegTensor` / `MaskReg` 在 VF 内创建、使用、释放或复用的范围 |
+| tail / mask 策略 | 尾块有效长度、mask 生成、越界读写规避策略 |
+| RegBase 与 MemBase 边界 | GM/UB 搬运与 VF 寄存器计算的边界，避免混用 MemBase 数据流和 RegBase API |
+
 ## 3. 确认清单
 - [ ] 多核切分策略已确定
 - [ ] UB 切分策略已确定
 - [ ] Buffer 规划已完成
 - [ ] 分支场景已覆盖
 - [ ] 类别特有设计已完成
+- [ ] RegBase 分支已完成补充设计或确认不适用

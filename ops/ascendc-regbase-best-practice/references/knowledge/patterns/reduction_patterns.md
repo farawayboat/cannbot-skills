@@ -17,7 +17,7 @@ keywords:
 next_reads:
   - regbase_operator_patterns.md
   - ../pitfalls/precision_guide.md
-  - ../api/regbase_api_reference.md
+  - ../api/arithmetic_and_reduce.md
 depth: foundation
 topic_type: pattern
 type: knowledge_card

@@ -114,4 +114,5 @@ These families exist in the SDK and are useful in regbase work, but they are not
 - [[regbase_api_reference]]
 - [[regbase_api_sync]]
 - [[datacopy_best_practices]]
+- [[arithmetic_and_reduce]]
 - [[precision_and_runtime]]

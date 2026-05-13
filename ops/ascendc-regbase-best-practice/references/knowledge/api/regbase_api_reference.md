@@ -14,6 +14,7 @@ keywords:
   - LoadDist
 next_reads:
   - regbase_api_whitelist.md
+  - arithmetic_and_reduce.md
   - ../patterns/regbase_kernel_dataflow_patterns.md
 depth: foundation
 topic_type: api
@@ -83,4 +84,5 @@ For GM/UB movement details, prefer [[datacopy_best_practices]] rather than tryin
 - [[regbase_api_sync]]
 - [[datacopy_best_practices]]
 - [[pipeline_and_buffer]]
+- [[arithmetic_and_reduce]]
 - [[precision_and_runtime]]

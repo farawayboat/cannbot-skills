@@ -83,4 +83,5 @@ This pattern is often better than issuing one copy call per row in a queue-based
 
 - [[regbase_api_sync]]
 - [[datacopy_best_practices]]
+- [[arithmetic_and_reduce]]
 - [[precision_and_runtime]]
