@@ -12,6 +12,7 @@
     "ops-code-reviewer-skills"
   ],
   "agents": [
-    "./agents/ascendc-ops-reviewer.md"
+    "./agents/ascendc-ops-reviewer.md",
+    "./agents/ascendc-code-summarizer.md"
   ]
 }
