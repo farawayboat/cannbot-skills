@@ -60,8 +60,10 @@ SKILL_PATH="${SKILL_PATH_ARG:-$SKILL_PATH}"
 EVAL_PLATFORM="${PLATFORM_ARG:-${PLATFORM:-opencode}}"
 
 if [[ -z "$SKILL_PATH" ]]; then
-    echo "SKIP: No skill path specified (use --skill PATH or SKILL_PATH env var)"
-    exit 0
+    echo "Error: No skill path specified"
+    echo "Usage: $0 <skill-path> [--platform claude|opencode] [--ci-output PATH] [--no-llm] [--skip-trigger] [--skip-functional]"
+    echo "Or set SKILL_PATH environment variable"
+    exit 1
 fi
 
 if [[ ! -f "$TEST_SCRIPT" ]]; then

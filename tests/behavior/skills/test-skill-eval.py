@@ -30,9 +30,47 @@ from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
 
-# Import shared utilities from skill-eval-helper
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / ".claude" / "skills" / "skill-eval-helper"))
-from scripts.utils import parse_skill_md
+# Inline parse_skill_md (avoids dependency on skill-eval-helper module path)
+def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
+    """Parse a SKILL.md file, returning (name, description, full_content)."""
+    content = (skill_path / "SKILL.md").read_text()
+    lines = content.split("\n")
+
+    if lines[0].strip() != "---":
+        raise ValueError("SKILL.md missing frontmatter (no opening ---)")
+
+    end_idx = None
+    for i, line in enumerate(lines[1:], start=1):
+        if line.strip() == "---":
+            end_idx = i
+            break
+
+    if end_idx is None:
+        raise ValueError("SKILL.md missing frontmatter (no closing ---)")
+
+    name = ""
+    description = ""
+    frontmatter_lines = lines[1:end_idx]
+    i = 0
+    while i < len(frontmatter_lines):
+        line = frontmatter_lines[i]
+        if line.startswith("name:"):
+            name = line[len("name:"):].strip().strip('"').strip("'")
+        elif line.startswith("description:"):
+            value = line[len("description:"):].strip()
+            if value in (">", "|", ">-", "|-"):
+                continuation_lines: list[str] = []
+                i += 1
+                while i < len(frontmatter_lines) and (frontmatter_lines[i].startswith("  ") or frontmatter_lines[i].startswith("\t")):
+                    continuation_lines.append(frontmatter_lines[i].strip())
+                    i += 1
+                description = " ".join(continuation_lines)
+                continue
+            else:
+                description = value.strip('"').strip("'")
+        i += 1
+
+    return name, description, content
 
 # =============================================================================
 # Configuration
@@ -113,7 +151,7 @@ def run_command(cmd: list, timeout: int = 300, cwd: Path = None) -> tuple:
             capture_output=True,
             text=True,
             timeout=timeout,
-            cwd=cwd or SKILL_EVAL_HELPER
+            cwd=cwd or SKILLS_DIR
         )
         return result.returncode == 0, result.stdout, result.stderr
     except subprocess.TimeoutExpired:
@@ -322,7 +360,7 @@ Output ONLY a valid JSON array, no other text:
 """
 
         success, stdout, stderr = run_simple_llm(
-            platform, prompt, timeout=120, cwd=SKILL_EVAL_HELPER
+            platform, prompt, timeout=120, cwd=SKILLS_DIR
         )
 
         if success:
@@ -471,7 +509,7 @@ Output ONLY valid JSON, no other text.
 """
 
         success, stdout, stderr = run_simple_llm(
-            platform, prompt, timeout=120, cwd=SKILL_EVAL_HELPER
+            platform, prompt, timeout=120, cwd=SKILLS_DIR
         )
 
         if success:
@@ -1464,6 +1502,65 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
     return observations
 
 
+def aggregate_benchmark_inline(workspace: Path, skill_name: str):
+    """Inline aggregation of grading results into benchmark.json.
+
+    Replaces `python -m scripts.aggregate_benchmark` to avoid external module dependency.
+    Reads grading.json from eval-*/with_skill/run-*/ and eval-*/without_skill/run-*/,
+    computes pass_rate stats, and writes benchmark.json + benchmark.md.
+    """
+    def _stats(values: list[float]) -> dict:
+        if not values:
+            return {"mean": 0, "stddev": 0, "min": 0, "max": 0, "count": 0}
+        n = len(values)
+        mean = sum(values) / n
+        variance = sum((v - mean) ** 2 for v in values) / n if n > 1 else 0
+        return {"mean": mean, "stddev": variance ** 0.5, "min": min(values), "max": max(values), "count": n}
+
+    run_summary = {}
+    for config in ("with_skill", "without_skill"):
+        pass_rates: list[float] = []
+        eval_dirs = sorted(workspace.glob("eval-*"))
+        for eval_dir in eval_dirs:
+            for run_dir in sorted((eval_dir / config).glob("run-*")):
+                grading_file = run_dir / "grading.json"
+                if grading_file.exists():
+                    try:
+                        grading = json.loads(grading_file.read_text())
+                        score = grading.get("overall_score", 0)
+                        if isinstance(score, (int, float)):
+                            pass_rates.append(float(score))
+                    except (json.JSONDecodeError, OSError):
+                        pass
+        run_summary[config] = {"pass_rate": _stats(pass_rates)}
+
+    # Delta
+    with_mean = run_summary.get("with_skill", {}).get("pass_rate", {}).get("mean", 0)
+    without_mean = run_summary.get("without_skill", {}).get("pass_rate", {}).get("mean", 0)
+    delta_pass = with_mean - without_mean
+    run_summary["delta"] = {"pass_rate": f"{delta_pass:+.2f}"}
+
+    benchmark = {
+        "skill_name": skill_name,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "run_summary": run_summary,
+    }
+
+    benchmark_file = workspace / "benchmark.json"
+    benchmark_file.write_text(json.dumps(benchmark, ensure_ascii=False, indent=2))
+
+    # Generate brief markdown report
+    md_lines = [f"# Benchmark: {skill_name}", ""]
+    ws = run_summary.get("with_skill", {}).get("pass_rate", {})
+    wos = run_summary.get("without_skill", {}).get("pass_rate", {})
+    md_lines.append(f"| Config | Mean | StdDev | Min | Max | Runs |")
+    md_lines.append(f"|--------|------|--------|-----|-----|------|")
+    md_lines.append(f"| with_skill | {ws.get('mean',0)*100:.1f}% | {ws.get('stddev',0)*100:.1f}% | {ws.get('min',0)*100:.1f}% | {ws.get('max',0)*100:.1f}% | {ws.get('count',0)} |")
+    md_lines.append(f"| without_skill | {wos.get('mean',0)*100:.1f}% | {wos.get('stddev',0)*100:.1f}% | {wos.get('min',0)*100:.1f}% | {wos.get('max',0)*100:.1f}% | {wos.get('count',0)} |")
+    md_lines.append(f"| delta | {delta_pass:+.2f} | | | | |")
+    (workspace / "benchmark.md").write_text("\n".join(md_lines) + "\n")
+
+
 def aggregate_and_report(workspace: Path, skill_name: str):
     """
     Aggregate results and generate benchmark report with analyst pass.
@@ -1475,14 +1572,12 @@ def aggregate_and_report(workspace: Path, skill_name: str):
     """
     print_banner("Step 6: Aggregating Results + Analyst Pass")
 
-    # Run aggregate benchmark
-    print_info("Running aggregation script...")
-    success, stdout, stderr = run_command(
-        ["python", "-m", "scripts.aggregate_benchmark",
-         str(workspace),
-         "--skill-name", skill_name],
-        timeout=60
-    )
+    # Run aggregate benchmark (inline, no external module dependency)
+    print_info("Aggregating benchmark results...")
+    try:
+        aggregate_benchmark_inline(workspace, skill_name)
+    except Exception as e:
+        print_fail(f"Aggregation failed: {e}")
 
     # Check benchmark file
     benchmark_file = workspace / "benchmark.json"
@@ -1535,18 +1630,21 @@ def aggregate_and_report(workspace: Path, skill_name: str):
     print(flush=True)
     print_info("Generating review HTML...")
     review_file = workspace / "review.html"
+    generate_review_script = SKILL_EVAL_HELPER / "eval-viewer" / "generate_review.py"
 
-    success, stdout, stderr = run_command(
-        ["python", str(SKILL_EVAL_HELPER / "eval-viewer" / "generate_review.py"),
-         str(workspace),
-         "--skill-name", skill_name,
-         "--benchmark", str(benchmark_file),
-         "--static", str(review_file)],
-        timeout=60
-    )
-
-    if review_file.exists():
-        print_pass(f"Review HTML: {review_file}")
+    if generate_review_script.exists():
+        success, stdout, stderr = run_command(
+            ["python", str(generate_review_script),
+             str(workspace),
+             "--skill-name", skill_name,
+             "--benchmark", str(benchmark_file),
+             "--static", str(review_file)],
+            timeout=60
+        )
+        if review_file.exists():
+            print_pass(f"Review HTML: {review_file}")
+    else:
+        print_warn("generate_review.py not found, skipping review HTML generation")
 
     return benchmark_file
 
@@ -1677,8 +1775,7 @@ def main():
     print_info(f"Max workers: {args.workers}")
 
     if not SKILL_EVAL_HELPER.exists():
-        print_fail(f"skill-eval-helper not found at {SKILL_EVAL_HELPER}")
-        sys.exit(1)
+        print_warn(f"skill-eval-helper not found at {SKILL_EVAL_HELPER}, some features may be limited")
 
     start_time = time.time()
 
