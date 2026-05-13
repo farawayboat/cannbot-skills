@@ -91,6 +91,46 @@
       ]
     },
     {
+      "name": "model-infer-skills",
+      "description": "NPU 模型推理优化原子 Skills（11 个）。覆盖框架适配、并行策略、KVCache/FA、融合算子、图模式、精度/运行时调试、多流、预取和 SuperKernel。",
+      "source": "./model/skills",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["model-infer", "npu", "pytorch", "inference", "skills"],
+      "category": "skills",
+      "skills": [
+        "./model-infer-migrator",
+        "./model-infer-parallel-analysis",
+        "./model-infer-parallel-impl",
+        "./model-infer-kvcache",
+        "./model-infer-fusion",
+        "./model-infer-graph-mode",
+        "./model-infer-precision-debug",
+        "./model-infer-runtime-debug",
+        "./model-infer-multi-stream",
+        "./model-infer-prefetch",
+        "./model-infer-superkernel"
+      ]
+    },
+    {
+      "name": "model-infer-optimize-workflow",
+      "description": "NPU 模型推理端到端优化 workflow skill。负责编排分析、实施、验证三类 Subagent 按阶段推进优化。",
+      "source": "./plugins-official/model-infer-optimize/skills",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["model-infer", "workflow", "orchestrator"],
+      "category": "skills",
+      "skills": [
+        "./model-infer-optimize"
+      ]
+    },
+    {
       "name": "tilelang-op-orchestrator-skills",
       "description": "TileLang 算子开发 Skills（5 个）。API 最佳实践、编程模式指南、算子设计、算子开发、代码审查。",
       "source": "./ops-lab/tilelang/skills",
@@ -163,6 +203,21 @@
       "category": "development",
       "dependencies": [
         "torch-npugraph-ex-skills"
+      ]
+    },
+    {
+      "name": "model-infer-optimize",
+      "source": "./plugins-official/model-infer-optimize",
+      "description": "NPU 模型推理端到端优化 Plugin。含 workflow、分析/实施/验证 Subagent，覆盖并行、KVCache/FA、融合算子、图模式、多流、预取和 SuperKernel。",
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["model-infer", "npu", "pytorch", "inference", "orchestrator"],
+      "category": "development",
+      "dependencies": [
+        "model-infer-skills",
+        "model-infer-optimize-workflow"
       ]
     },
     {

@@ -8,6 +8,7 @@
     ".claude-plugin/marketplace.json",
     "ops",
     "graph",
+    "model",
     "plugins-official"
   ]
 }
