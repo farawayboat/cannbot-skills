@@ -10,12 +10,12 @@ CANNBot Triton-Ascend 算子生成模式适用于通过 Triton DSL 开发高性�
 
 ### 安装
 
-**方式一：install.sh 脚本（推荐，一键完成，含 CLAUDE.md 自动配置）**
+**方式一：install.sh 脚本（一键完成，含 CLAUDE.md 自动配置）**
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
 cd cannbot-skills/plugins-official/triton-op-generator
-bash install.sh project claude     # 项目级
+bash install.sh project claude     # 项目级, 推荐
 bash install.sh global claude      # 全局级
 ```
 
@@ -76,27 +76,26 @@ git clone https://gitcode.com/cann/cannbot-skills.git
 cd cannbot-skills/plugins-official/triton-op-generator
 
 # 2. 运行安装脚本
-bash install.sh project opencode   # 项目级（默认）
 bash install.sh global opencode    # 全局级
 ```
 
 ### 验证
 
 ```bash
-opencode agent list
+cd ~/.config/opencode && opencode agent list
 # 应看到 triton-op-generator
 ```
 
 ### 启动
 
 ```bash
-opencode
+cd ~/.config/opencode && opencode
 ```
 
 ### 更新
 
 ```bash
-cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh
+cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh global opencode
 ```
 
 ---

@@ -63,13 +63,12 @@ Examples:
   install.sh                       # Project-level, Claude Code
   install.sh project claude        # Project-level, Claude Code
   install.sh global  claude        # Global-level, Claude Code
-  install.sh project opencode      # Project-level, OpenCode
   install.sh global  opencode      # Global-level, OpenCode
   install.sh project trae          # Project-level, Trae
 
 Installation paths:
   Claude:   .claude/skills/ + CLAUDE.md    (per-item symlinks auto-created)
-  OpenCode: .opencode/skills/ + AGENTS.md  (auto-discovered)
+  OpenCode: ~/.config/opencode/skills/ + ~/.config/opencode/agents/triton-op-generator.md  (global-level only)
   Trae:     .trae/skills/ + CLAUDE.md      (project-level only)
 
 After installation, launch directly:
@@ -150,7 +149,8 @@ if [ "$LEVEL" = "global" ]; then
     fi
 else
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
+        echo "Error: Project-level installation is not supported for OpenCode. Use global-level instead."
+        exit 1
     elif [ "$TOOL" = "trae" ]; then
         CONFIG_ROOT="$PLUGIN_ROOT/.trae"
     else
@@ -160,7 +160,7 @@ fi
 
 # Determine target md filename based on tool
 if [ "$TOOL" = "opencode" ]; then
-    TARGET_MD_NAME="AGENTS.md"
+    TARGET_MD_NAME="agents/${BRAND}.md"
 else
     TARGET_MD_NAME="CLAUDE.md"
 fi
@@ -266,16 +266,16 @@ step "[2/3] Installing configuration..."
 
 # Determine target path for config file
 # Project-level: install in current directory (PWD) so Claude Code can discover it
-# Global-level: install in CONFIG_ROOT
+#                (opencode is rejected at project level, so only claude/trae here → CLAUDE.md)
+# Global-level:
+#   - opencode → ~/.config/opencode/agents/triton-op-generator.md
+#   - claude   → $CONFIG_ROOT/CLAUDE.md
 if [ "$LEVEL" = "project" ]; then
-    if [ "$TOOL" = "opencode" ]; then
-        config_target="$PWD/AGENTS.md"
-    else
-        config_target="$PWD/CLAUDE.md"
-    fi
+    config_target="$PWD/CLAUDE.md"
 else
     if [ "$TOOL" = "opencode" ]; then
-        config_target="$CONFIG_ROOT/AGENTS.md"
+        mkdir -p "$CONFIG_ROOT/agents"
+        config_target="$CONFIG_ROOT/agents/${BRAND}.md"
     else
         config_target="$CONFIG_ROOT/CLAUDE.md"
     fi
@@ -283,28 +283,21 @@ fi
 
 config_src="$PLUGIN_ROOT/AGENTS.md"
 
-# Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
-# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
-if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
-    ok "$(basename "$config_target") already in current directory"
+if [ "$LEVEL" = "global" ]; then
+    # Global mode: generate a copy with absolute paths so that
+    # relative references work from any CWD.
+    # Must remove existing symlink first, otherwise `>` would truncate
+    # the symlink target (the original AGENTS.md) before sed reads it.
+    [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+    PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+    ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+    sed \
+      -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+      "$config_src" > "$config_target"
+    ok "$(basename "$config_target") (absolute paths for global mode)"
 else
-    if [ "$LEVEL" = "global" ]; then
-        # Global mode: generate a copy with absolute paths so that
-        # relative references work from any CWD.
-        # Must remove existing symlink first, otherwise `>` would truncate
-        # the symlink target (the original AGENTS.md) before sed reads it.
-        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
-        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
-        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
-        sed \
-          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
-          "$config_src" > "$config_target"
-        ok "$(basename "$config_target") (absolute paths for global mode)"
-    else
-        ln -sf "$config_src" "$config_target"
-        ok "$(basename "$config_target")"
-    fi
+    ln -sf "$config_src" "$config_target"
+    ok "$(basename "$config_target")"
 fi
 echo ""
 
@@ -326,16 +319,12 @@ done
 
 # Check config file (AGENTS.md / CLAUDE.md)
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file is in current directory (PWD)
-    if [ "$TOOL" = "opencode" ]; then
-        [ -f "$PWD/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in current directory"; health_ok=false; }
-    else
-        [ -f "$PWD/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in current directory"; health_ok=false; }
-    fi
+    # Project-level: config file is in current directory (PWD); only claude/trae reach here
+    [ -f "$PWD/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in current directory"; health_ok=false; }
 else
     # Global-level: config file in CONFIG_ROOT
     if [ "$TOOL" = "opencode" ]; then
-        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+        [ -f "$CONFIG_ROOT/agents/${BRAND}.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} agents/${BRAND}.md missing"; health_ok=false; }
     else
         [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
     fi
