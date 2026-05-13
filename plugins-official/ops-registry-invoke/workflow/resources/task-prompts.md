@@ -68,12 +68,13 @@
 
 ## 工作流 Trace 事件记录
 
-主 Agent 必须用 `observe-workflow.py` 记录关键事件链，供另一个终端实时观测流程是否跳步或顺序错误。trace 文件为 `operators/{operator_name}/tests/reports/workflow_trace.jsonl`。
+主 Agent 必须用 `observe-workflow.py` 记录关键事件链，供另一个终端实时观测流程是否跳步或顺序错误。trace 文件为 `operators/{operator_name}/tests/reports/workflow_trace.jsonl`。外部观察终端必须同时写入算子目录外的 audit log，默认路径为 `/tmp/ops-registry-observer/{operator_name}.audit.jsonl`。
 
 外部观测命令：
 
 ```bash
-python3 plugins-official/ops-registry-invoke/workflow/resources/observe-workflow.py watch operators/{operator_name} --stage cp3 --follow
+mkdir -p /tmp/ops-registry-observer
+python3 plugins-official/ops-registry-invoke/workflow/resources/observe-workflow.py watch operators/{operator_name} --stage cp3 --follow --audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl
 ```
 
 关键事件命令按流程顺序记录：
@@ -92,7 +93,7 @@ python3 plugins-official/ops-registry-invoke/workflow/resources/observe-workflow
 python3 plugins-official/ops-registry-invoke/workflow/resources/observe-workflow.py emit operators/{operator_name} test_branch_merge.pass --actor ascendc-ops-tester --status passed
 ```
 
-CP2 前必须执行 `validate-workflow-state.py operators/{operator_name} --stage cp2 --require-trace`；CP3 前必须执行 `validate-workflow-state.py operators/{operator_name} --stage cp3 --require-trace`。trace 缺失、hash 链被改、黑盒/白盒 actor 或 skill 错误、白盒早于 CP2、测试分支汇合早于基础验收时，不得进入对应确认点。
+CP2 前必须执行 `validate-workflow-state.py operators/{operator_name} --stage cp2 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`；CP3 前必须执行 `validate-workflow-state.py operators/{operator_name} --stage cp3 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`。trace 缺失、audit log 缺失或位于算子目录内、hash 链被改、黑盒/白盒 actor 或 skill 错误、白盒早于 CP2、测试分支汇合早于基础验收、关键事件在同一观察快照中批量出现时，不得进入对应确认点。
 
 **拒绝恢复流程**：
 1. 主 Agent 检查 Subagent 【日志摘要】中的问题链接
@@ -521,7 +522,7 @@ scene: test-execution
 - 迭代一：L0 CSV 用例覆盖完整，ST通过率 = 100%
 - 迭代二：L0 + L1 CSV 用例覆盖完整，多shape/TilingKey分支覆盖达标，累计通过率 = 100%
 - 迭代三：L0/L1/L2 CSV 全量 required case_id 均已执行或路由验证，st_real_result.json 覆盖 case_manifest.json 中全部 required case_id，累计通过率 = 100%（无回归）
-- 迭代三报告写为通过前，必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2 --require-trace`；若输出不是 `STATUS: PASSED`，验收报告状态必须为 ❌失败，并粘贴验证器错误摘要
+- 迭代三报告写为通过前，必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`；若输出不是 `STATUS: PASSED`，验收报告状态必须为 ❌失败，并粘贴验证器错误摘要
 - 如果实际执行日志无法列出 case_id，或 case_manifest.json / st_dev_result.json / st_real_result.json 与 CSV 不一致，报告状态必须为 ❌失败
 - 仅执行 L0 或只存在 iter1 报告时，不得声明基础用例验收通过
 - 日志摘要已输出
@@ -553,6 +554,7 @@ scene: test-branch-merge-exec
 - 黑盒真实执行证据：operators/{operator_name}/tests/st/results/st_real_result.json
 - 白盒目录：operators/{operator_name}/tests/whitebox/
 - 工作流 trace：operators/{operator_name}/tests/reports/workflow_trace.jsonl
+- 外部观察 audit log：/tmp/ops-registry-observer/{operator_name}.audit.jsonl
 
 【输出】
 - 测试分支汇合执行报告：operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md
@@ -583,12 +585,12 @@ scene: test-branch-merge-exec
 - coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，verification_report.json/review_report.json 必须为通过，blocking_issues 必须为 0
 - py_compile 与 pytest collect-only 通过；pytest_collect.json 的 case_id 必须与 cases.json 中启用 case_id 一致，pytest_result.json 的通过 case_id 必须覆盖全部启用 case_id
 - process_provenance.json 必须列出 `tests/st/design/provenance.json` 和 `tests/whitebox/provenance.json`，并记录 sha256；两份 provenance 的 skill_name、invoked_by、required_steps 和关键输出哈希必须通过验证器校验
-- workflow_trace.jsonl 必须记录到 `test_branch_merge.pass`，且 `whitebox_design.start/pass` 为 `main_agent + ascendc-whitebox-design`
+- workflow_trace.jsonl 必须记录到 `test_branch_merge.pass`，且 `whitebox_design.start/pass` 为 `main_agent + ascendc-whitebox-design`；外部 audit log 必须证明这些事件按观察顺序逐步出现，而不是同一快照批量补写
 - 黑盒或白盒产物缺失、仅执行 L0、只有 iter1/iter2 验收报告、白盒 cases.json 缺失时，状态必须为 ❌失败
 - 如存在失败项或未覆盖项，状态必须为 ❌失败
 - 环境导致无法执行时，必须记录环境原因和未执行数量；未执行项不得计入通过数
 - evidence_index.json 必须列出 case_manifest.json、st_real_result.json、pytest_collect.json、pytest_result.json、process_provenance.json，并给出与这些证据一致的动态汇总
-- 报告初稿生成后必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3 --require-trace`；若输出不是 `STATUS: PASSED`，必须将报告状态改为 ❌失败，并粘贴验证器错误摘要
+- 报告初稿生成后必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`；若输出不是 `STATUS: PASSED`，必须将报告状态改为 ❌失败，并粘贴验证器错误摘要
 - 日志摘要已输出
   "
 }
