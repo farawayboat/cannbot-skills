@@ -1,78 +1,48 @@
 ---
-title: Small Channel Transpose Notes
-purpose: Preserve a proven small-channel transpose compatibility case so layout-change tasks can learn from it without mistaking it for the default regbase route.
+title: 小通道转置笔记
+purpose: 记录小 channel、transpose 或 layout 敏感场景下的 RegBase 判断经验。
 read_when:
-  - The task involves transpose or layout conversion with very small channel counts.
-  - You need a compatibility-side case note before deciding whether a specialized path is worth it.
-not_for:
-  - Default regbase kernel skeleton design
-  - General broadcast or reduction routing
+  - shape 中 channel 很小或 layout 转换占主要成本。
+  - 需求类似 transpose、reorder、pack/unpack。
 keywords:
+  - channel
   - transpose
-  - small channel
-  - compatibility case
-  - 910b
+  - layout
 next_reads:
   - complexity_and_route_selection.md
-  - ../patterns/regbase_operator_patterns.md
-  - ../pitfalls/regbase_vs_membase_confusions.md
-depth: case
-topic_type: dev-experience
+  - ../patterns/broadcast_patterns.md
+  - ../patterns/regbase_buffer_partitioning.md
+depth: practice
+topic_type: experience
 ---
 
-# Small Channel Transpose Notes
+# 小通道转置笔记
 
-This note preserves a high-value compatibility case from the 910b knowledge base. The filename is neutral because the lesson is about the engineering pattern, but the original evidence and performance numbers come from a `910b / membase` implementation context.
+小 channel 或 transpose 类场景容易把问题误判成纯 VF 计算。实际上瓶颈可能在 layout、stride 和 copy。
 
-## 1. When This Case Is Useful
+## 1. 先看 layout
 
-Read this when the task involves:
+- 输入是否连续。
+- 输出是否连续。
+- channel 维是否在内层。
+- 每个 tile 是否能形成规则 load/store。
 
-- NCHW to NHWC transpose
-- very small channel count
-- a question about whether a specialized path is worth it
-- evaluating a compatibility-side reference before designing a new route
+## 2. RegBase 适合的情况
 
-This is not a regbase default pattern. It is a proven compatibility experience note.
+- 每个 tile 内有稳定、规则的通道映射。
+- pack/unpack 能在寄存器内完成。
+- 中间值不需要大量 UB scratch。
+- tail mask 简单。
 
-## 2. The Winning Trick For Very Small `C`
+## 3. 谨慎情况
 
-For very small channel counts, the practical winner in the source case was:
+- 每个通道对应的 GM/UB offset 高度不规则。
+- 转置导致大量非合并 copy。
+- 为了 RegBase 引入复杂 gather/scatter。
+- Host 侧必须预处理输入 tensor，这通常不符合直接调用设计原则。
 
-- `vnchwconv` to interleave channels into a 16-element block
-- then `Gather` to extract only the valid channels
-
-The key lesson is that a specialized vector-friendly route can beat more “generic” transpose or per-pixel extraction paths by a large margin.
-
-## 3. What Lost And Why
-
-The losing patterns in the source case were valuable because they failed for understandable reasons:
-
-- scalar packing introduced `GetValue` / `SetValue` style overhead
-- tiny `DataCopyPad` blocks paid DMA setup costs too often
-- generic transpose APIs carried internal overhead that was too large for the shape
-
-The experience lesson is to distrust generic-looking APIs for micro-shape transpose work until the actual shape has been tested.
-
-## 4. Practical Pitfalls
-
-- `Gather` path may force an intermediate cast route depending on dtype
-- small transfer sizes can make DMA-heavy ideas look elegant but perform terribly
-- alignment behavior in UB and GM still matters even when the logical tensor is tiny
-
-## 5. How To Use This In Regbase Work
-
-Use this note as:
-
-- a compatibility reference
-- a performance intuition source
-- a reminder that small-shape transpose work may justify a special path
-
-Do not treat it as direct proof that the same implementation should be copied into the regbase branch.
-
-## Related Documents
+## 相关文档
 
 - [[complexity_and_route_selection]]
-- [[regbase_performance_practices]]
-- [[../../reference-ops/open_source_operator_table]]
-- [[../pitfalls/regbase_vs_membase_confusions]]
+- [[../patterns/broadcast_patterns]]
+- [[../patterns/regbase_buffer_partitioning]]

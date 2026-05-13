@@ -1,89 +1,52 @@
 ---
-name: regbase_vs_membase_confusions
-description: Decision aid for separating regbase-first guidance from membase compatibility habits that still leak into direct-invoke work.
-title: Regbase vs Membase Confusions
-purpose: Separate regbase-authoritative guidance from membase compatibility habits that keep leaking into direct-invoke work.
+title: RegBase 与 MemBase 混淆
+purpose: 区分 RegBase VF/寄存器数据流与 MemBase/LocalTensor 数据流，避免混用 API 和设计语言。
 read_when:
-  - Review feedback or code structure still behaves as if the template queue model were authoritative.
-  - The task is in regbase but the mental model is drifting toward membase assumptions.
-not_for:
-  - Exact API signatures
-  - Pure numerical failure analysis
+  - 设计或代码同时出现 `LocalTensor` compute 和 `RegTensor` compute。
+  - 审查怀疑工作流走错分支。
 keywords:
-  - regbase vs membase
-  - template drift
-  - branch confusion
-  - mental model
+  - RegBase
+  - MemBase
+  - LocalTensor
 next_reads:
-  - ../dev-experience/regbase_programming_notes.md
-  - api_misuse.md
-  - ../patterns/regbase_operator_patterns.md
+  - ../api/regbase_api_reference.md
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+  - common_traps.md
 depth: foundation
 topic_type: pitfall
-type: knowledge_card
-platform: ascend950-regbase
-tags: [regbase, membase, confusion, branch_selection, debugging]
 ---
 
-# Regbase vs Membase Confusions
+# RegBase 与 MemBase 混淆
 
-This document is for cases where the task is already routed to regbase, but the implementation or review conversation still behaves as if the authoritative guidance were membase-first.
+## 1. 核心区别
 
-## 1. The most common mistaken assumption
-
-Mistake:
-
-- "The default direct-invoke template shows the real implementation semantics, so regbase should follow the same queue and buffer model."
-
-Correction:
-
-- for regbase tasks, the template is an engineering scaffold
-- regbase knowledge, whitelist, and pattern notes are the authoritative source for implementation semantics
-
-## 2. Confusion table
-
-| Confusion | Why It Is Wrong | What To Do Instead |
+| 维度 | RegBase | MemBase / LocalTensor 路径 |
 |---|---|---|
-| "`ascend950` and `ascend910b` are interchangeable if the math is the same." | The math may match while API families, execution assumptions, and failure modes do not. | Keep the branch regbase-first once routed there, and only treat membase as compatibility context. |
-| "I can port a membase queue flow directly and optimize later." | That changes semantics before correctness is proven. | Re-derive the compute path from regbase docs, then use the template only for project skeleton concerns. |
-| "If output is wrong, I should add more membase-style pipeline structure." | The issue may be wrong branch reasoning, wrong API choice, or unstable numerics. | First confirm API-family correctness and the first bad intermediate. |
-| "Sync advice from membase examples applies unchanged." | Regbase and membase do not share identical synchronization assumptions or abstractions. | Use regbase sync guidance and inspect non-determinism before adding arbitrary barriers. |
-| "A familiar API name means the usage contract is the same." | Similar names can hide different branch expectations and data movement assumptions. | Re-check the regbase whitelist and usage notes before implementation. |
-| "Reference-ops or default template guidance outranks shared regbase docs." | In the regbase branch, shared regbase docs are the authoritative guidance source. | Use reference-ops only to choose an existing implementation to inspect; it does not outrank the shared regbase docs. |
+| compute 核心 | `__VEC_SCOPE__` 内 `RegTensor` / `MaskReg` | `LocalTensor` 上调用 vector API |
+| 中间值 | 尽量留在寄存器 | 常物化到 UB tensor |
+| 有效通道控制 | `MaskReg` | API count / mask 语义依具体 API |
+| 数据流语言 | UB address -> 寄存器 -> UB address | LocalTensor -> LocalTensor |
 
-## 3. How confusion shows up in practice
+## 2. 可以共存的部分
 
-Typical failure shapes:
+RegBase outer shell 可以使用 `TPipe`、`TQue`、`LocalTensor` 做 UB staging。这不等于 MemBase。关键在于 `Compute` 的数学核心是否进入寄存器级 VF body。
 
-- review says the code "fell back to default template thinking"
-- repair loops keep changing buffering structure while the same functional bug remains
-- the implementation reads like a membase port with regbase vocabulary added afterwards
-- precision debugging never converges because the branch semantics were wrong from the start
+## 3. 不应混用的部分
 
-## 4. Recovery Pattern
+- 在 VF body 内调用只适用于 `LocalTensor` 的 API。
+- 用 `LocalTensor` 中间值替代本应短生命周期的 `RegTensor`。
+- 设计文档一边说 `asc_vf_call`，一边给出 MemBase API 伪代码。
+- 审查时看到 `TQue` 就否定 RegBase。
 
-When a regbase task shows membase leakage:
+## 4. 修复方式
 
-1. restate the branch decision: this task is regbase-first
-2. identify the first place where membase assumptions entered the design
-3. re-check API choice, synchronization, and compute structure against regbase guidance
-4. only then continue with numeric tuning or performance repair
+- 重新画 Host / Kernel / UB / VF 分层。
+- 把 UB staging 和 VF compute 分开写。
+- API 映射表标注每个 API 所在层。
+- 对不确定 API 回到白名单和参考实现验证。
 
-## 5. Safe Use of Membase Context
+## 相关文档
 
-Membase context is still useful for:
-
-- understanding compatibility constraints called out by the team workflow
-- recognizing which habits should not be copied into regbase
-- reviewing whether a failure is actually caused by cross-branch confusion
-
-It is not the source of truth for regbase implementation details.
-
-## Related Documents
-
-- [[api_misuse]]
+- [[../api/regbase_api_reference]]
+- [[../patterns/regbase_kernel_dataflow_patterns]]
 - [[common_traps]]
-- [[symptom_to_cause]]
-- [[precision_guide]]
-- [[../api/regbase_api_whitelist]]
-- [[../patterns/regbase_operator_patterns]]

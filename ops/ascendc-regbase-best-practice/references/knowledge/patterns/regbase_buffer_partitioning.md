@@ -1,122 +1,63 @@
 ---
-title: Regbase Buffer Partitioning
-purpose: Decide what should live in GM, UB, and registers so regbase kernels stage data cleanly across shell, UB, and VF layers.
+title: RegBase Buffer 划分
+purpose: 按 GM、UB、寄存器域规划数据驻留，避免把 buffer 与寄存器生命周期混在一起。
 read_when:
-  - You are planning tile-local buffers, scratch storage, or register residency.
-  - The design needs clear GM to UB to register boundaries before coding.
+  - tile buffer、scratch 或寄存器临时变量放置不清楚。
+  - 需要评估 UB 使用量。
 not_for:
-  - High-level operator classification
-  - Exact API signature lookup
+  - 纯 API 签名查询。
 keywords:
-  - buffer partitioning
   - GM
   - UB
   - RegTensor
 next_reads:
   - regbase_kernel_dataflow_patterns.md
-  - regbase_sync_patterns.md
-  - ../api/regbase_api_whitelist.md
-depth: intermediate
+  - ../api/pipeline_and_buffer.md
+  - ../dev-experience/regbase_kernel_case_notes.md
+depth: foundation
 topic_type: pattern
 ---
 
-# Regbase Buffer Partitioning
+# RegBase Buffer 划分
 
-This note explains where data should live during regbase execution. The main rule is to separate GM state, UB-stage buffers, and register-state temporaries instead of treating them as one pool.
+RegBase buffer 规划应按域写清楚：GM 保存全局数据，UB 保存当前 tile 和临时 scratch，寄存器保存 VF 内短生命周期值。
 
-## 1. The Three Storage Domains
+## 1. 域表
 
-| Domain | Typical Objects | What Belongs Here |
+| 域 | 常见对象 | 用途 |
 |---|---|---|
-| GM | `GlobalTensor<T>` | full inputs, full outputs, persistent tensor state |
-| UB | `LocalTensor<T>`, `TQue`, raw `__ubuf__` pointers | tile-sized staged data, ping-pong buffers, reusable tile-local scratch |
-| Registers | `RegTensor<T>`, `MaskReg` | VF-local operands, masks, cast temporaries, compare results, fused arithmetic intermediates |
+| GM | `GlobalTensor`、workspace、tiling | 输入、输出、全局临时数据 |
+| UB | `TQue`、`TBuf`、`LocalTensor`、raw `__ubuf__` pointer | tile staging、copy、临时 scratch |
+| 寄存器 | `RegTensor<T>`、`MaskReg` | VF 操作数、mask、cast/compare/select 中间值 |
 
-## 2. Unary And Binary Operator Baseline
+## 2. 规划顺序
 
-For a simple unary or binary regbase operator:
+1. 先确定每个 tile 的输入和输出 UB 大小。
+2. 再确认中间 UB scratch 是否真的需要。
+3. 再列出 VF 内 `RegTensor` 临时变量。
+4. 最后计算总 UB 使用量和对齐方式。
 
-- input tiles enter UB first
-- `Compute` receives UB addresses or UB tensors
-- VF loads pieces from UB into register objects
-- register results are stored back into UB
-- `CopyOut` writes final UB tiles back to GM
+## 3. 何时放 UB
 
-Baseline examples:
+- 值需要跨多个 VF loop 复用。
+- 值需要在 `CopyOut` 前以 tile 形式存在。
+- 值太大，不能只靠寄存器链表达。
 
-- one input / one output:
-  - one input UB tile
-  - one output UB tile
-- two inputs / one output:
-  - two input UB tiles
-  - one output UB tile
+## 4. 何时放寄存器
 
-Only materialize an extra UB temp if the same tile-local result must be reused across multiple VF chains or multiple output writes.
+- 值只在一个 VF 链内使用。
+- cast、compare、select、fused arithmetic 的中间结果。
+- tail mask 或 compare mask。
 
-## 3. Register Temp Versus UB Temp
+## 5. 常见错误
 
-Prefer **register temps** when the value:
+- 把每个数学中间值都物化为 UB buffer，导致 UB 爆掉。
+- 让 `RegTensor` 跨 `__VEC_SCOPE__` 或跨 tile 保存。
+- UB 大小按有效长度算，但 offset 按对齐长度走，二者不一致。
+- 没有把 ping-pong buffer 的双份开销算进去。
 
-- only exists inside one VF loop
-- is consumed immediately by the next register instruction
-- does not need to survive across queue handoff or tile boundary
+## 相关文档
 
-Prefer **UB temps** when the value:
-
-- is reused by more than one VF sub-step
-- must be shared across different local stages
-- needs to be revisited after another asynchronous or staged action
-
-Bad habit:
-
-- materializing every intermediate into UB because the VF chain feels unfamiliar
-
-Better habit:
-
-- keep short-lived math in `RegTensor`
-- promote to UB only when reuse or staging actually requires it
-
-## 4. Dtype-Sensitive Buffer Planning
-
-For fp16 / bf16 routes, separate:
-
-- the UB storage type
-- the compute-register type
-
-Typical pattern:
-
-1. UB keeps packed fp16/bf16 tiles
-2. VF loads packed narrow values into a narrow `RegTensor`
-3. VF casts into fp32 `RegTensor`
-4. compute happens in fp32
-5. result is cast back to narrow `RegTensor`
-6. VF stores packed narrow result back to UB
-
-This means extra **register** state is often required even when extra **UB** state is not.
-
-## 5. Buffer Checklist Before Coding
-
-Before coding, answer these:
-
-1. Which tensors live in GM for the full kernel lifetime?
-2. Which tile slices need UB residency?
-3. Which intermediates can stay in registers?
-4. Do any results need a second UB pass before `CopyOut`?
-5. Does the dtype route need separate narrow and wide register objects?
-6. Is there a ping-pong requirement, or is one active tile enough?
-
-If these answers are unclear, the operator is not ready for implementation.
-
-## 6. Reference Cases
-
-- a compact unary regbase implementation
-  - clear split between UB staging and register math
-- a fused register-chain implementation
-  - more register intermediates, but not a general outer-shell template
-
-## Related Documents
-
-- [[../regbase_development_guide]]
 - [[regbase_kernel_dataflow_patterns]]
-- [[regbase_sync_patterns]]
-- [[../api/regbase_api_whitelist]]
+- [[../api/pipeline_and_buffer]]
+- [[../dev-experience/regbase_kernel_case_notes]]

@@ -1,199 +1,60 @@
 ---
-name: regbase_common_traps
-description: High-frequency regbase debugging traps that waste repair cycles when treated as isolated implementation mistakes.
-title: Common Traps
-purpose: Surface the highest-frequency regbase debugging traps before repair work turns into blind trial and error.
+title: 常见陷阱
+purpose: 汇总 RegBase 设计和实现中的高频错误，作为审查前快速检查表。
 read_when:
-  - Review or runtime failures feel familiar but the exact root cause is still broad.
-  - You are about to enter a repair loop and want the shortest list of high-yield checks.
-not_for:
-  - Exact numerical mechanism analysis
-  - API signature lookup
+  - 设计缺少分层或实现出现不稳定问题。
+  - 需要快速判断是否偏离 RegBase 主路径。
 keywords:
   - traps
-  - debugging
-  - repair loop
-  - first checks
+  - review
+  - layer
 next_reads:
-  - symptom_to_cause.md
   - api_misuse.md
-  - precision_guide.md
+  - regbase_vs_membase_confusions.md
+  - precision_failures.md
 depth: foundation
 topic_type: pitfall
-type: knowledge_card
-platform: ascend950-regbase
-tags: [pitfalls, debugging, traps, regbase, direct_invoke]
 ---
 
-# Common Traps
+# 常见陷阱
 
-This document lists the failure patterns that most often send direct-invoke repair work in the wrong direction. Each trap is written as an operational warning: what it looks like, why it happens, and what to check first.
+## 1. 分层陷阱
 
-## 1. Treating a branch error as a precision error
+- 把整个 kernel 写成一个大 VF 函数。
+- 把 GM/UB copy 和寄存器计算写在同一层，不说明 ownership。
+- 在 `Process` 里直接堆寄存器级数学，导致 `CopyIn -> Compute -> CopyOut` 不可读。
+- 只写 “RegBase path”，没有说明 Host / Kernel / UB / VF 边界。
 
-Signal:
+## 2. API 陷阱
 
-- outputs are wildly wrong, all zero, or obviously off-scale
-- review mentions a default template or membase-style implementation showing through in a regbase task
+- 编造 `AscendC::Reg::*` 签名。
+- 把 MemBase / LocalTensor API 当成 RegBase VF API。
+- 没有检查 header 或 SDK 文档。
+- API 参数顺序和 mask 位置靠猜。
 
-Why it happens:
+## 3. tail / mask 陷阱
 
-- the design borrowed the wrong API family or wrong execution mental model
+- copy 层处理了 tail，但 VF store 没有 mask。
+- mask 使用对齐长度而不是有效长度。
+- compare mask 和 store mask 混用但语义不同。
+- padding 值进入数学结果。
 
-Check first:
+## 4. dtype / precision 陷阱
 
+- fp16/bf16 不说明是否升 fp32。
+- cast 回输出 dtype 的位置不清楚。
+- reduce accumulation dtype 不明确。
+- quant/dequant 缺少 scale、rounding、saturate 说明。
+
+## 5. 同步陷阱
+
+- 用 `SyncAll` 修本地 stage ordering。
+- 把 `MaskReg` 当同步。
+- 没有参考实现就加 `SetFlag` / `WaitFlag`。
+- cross-core flag 用来补本地 UB 交接。
+
+## 相关文档
+
+- [[api_misuse]]
 - [[regbase_vs_membase_confusions]]
-- [[api_misuse]]
-
-## 2. Promoting too late
-
-Signal:
-
-- `fp32` patches are added but the failure barely improves
-- the first large diff appears before the promoted step
-
-Why it happens:
-
-- the code upgrades precision after an unstable low-precision reduction, subtract, or nonlinear operation already destroyed signal
-
-Check first:
-
-- identify the earliest bad intermediate
-- move promotion in front of the risky step
-
-## 3. Assuming small-shape success proves correctness
-
-Signal:
-
-- unit tests on tiny or aligned shapes pass
-- production shapes, long axes, or tails fail
-
-Why it happens:
-
-- small aligned cases hide tail handling, partial-tile masking, and scale-dependent accumulation drift
-
-Check first:
-
-- add one aligned case, one non-aligned case, and one long-axis case
-- inspect whether the first failure starts at a tail or merge boundary
-
-## 4. Using a single failure metric
-
-Signal:
-
-- mean error looks fine but a few samples explode
-- relative error looks huge only around zero
-
-Why it happens:
-
-- the chosen metric hides the real failure mode
-
-Check first:
-
-- inspect absolute and relative error together
-- print worst-case samples and their neighborhoods
-
-## 5. Chasing the final output instead of the first divergence
-
-Signal:
-
-- many speculative fixes, little understanding
-- every patch changes the surface symptom but not the root cause
-
-Why it happens:
-
-- the debugging loop compares only the final tensor
-
-Check first:
-
-- stage the formula
-- compare the first unstable intermediate
-- if quick checks stall, switch to a binary-search style intermediate walk
-
-## 6. Trusting the template as semantic truth
-
-Signal:
-
-- regbase code is forced into queue- or pipeline-centric design just because the default direct-invoke template uses it
-
-Why it happens:
-
-- the template is an engineering skeleton, not the authoritative regbase implementation model
-
-Check first:
-
-- re-read the regbase whitelist and operator pattern notes
-- confirm the design is regbase-first, not "template-first"
-
-## 7. Ignoring hardware and shape constraints
-
-Signal:
-
-- only certain axis lengths or tile sizes fail
-- behavior flips around minimum-size thresholds
-
-Why it happens:
-
-- reduction width, alignment, tail masks, or buffer limits were assumed instead of checked
-
-Check first:
-
-- shape boundaries
-- minimum reduction width
-- tail and mask logic
-
-## 8. Treating non-determinism as harmless noise
-
-Signal:
-
-- identical input produces different mismatches
-- re-running the same case changes which elements fail
-
-Why it happens:
-
-- synchronization or branch-selection problems are masquerading as precision drift
-
-Check first:
-
-- [[../api/regbase_api_sync]]
-- branch and API-family correctness
-
-## 9. Blindly widening everything to `fp32`
-
-Signal:
-
-- the bug disappears but performance or design clarity collapses
-- no one can explain which step actually needed wider precision
-
-Why it happens:
-
-- the fix was chosen for convenience, not diagnosis
-
-Check first:
-
-- narrow the repair to the unstable sub-chain
-- prove which intermediate requires widening
-
-## 10. Using weak reference outputs
-
-Signal:
-
-- NPU output is compared against a reference that shares the same numerical weakness
-- `fp16` and `bf16` are judged against another reduced-precision path
-
-Why it happens:
-
-- the golden path is not strong enough to expose the real error budget
-
-Check first:
-
-- prefer a higher-precision reference
-- verify rounding and cast behavior assumptions before claiming 1 ULP bugs
-
-## Related Documents
-
-- [[precision_guide]]
-- [[symptom_to_cause]]
-- [[api_misuse]]
 - [[precision_failures]]
-- [[regbase_vs_membase_confusions]]

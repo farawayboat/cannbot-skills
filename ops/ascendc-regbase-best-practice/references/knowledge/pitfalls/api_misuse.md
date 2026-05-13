@@ -1,161 +1,50 @@
 ---
-name: regbase_api_misuse
-description: API misuse patterns that frequently appear as regbase precision bugs, review failures, or broken repair loops.
-title: API Misuse
-purpose: Catch wrong API-family and wrong execution-model decisions before they are misdiagnosed as precision bugs.
+title: API 误用
+purpose: 定位 RegBase API 家族、签名、层级和 dtype 误用。
 read_when:
-  - Outputs are structurally wrong, review points to wrong API families, or repair loops keep failing without a numeric explanation.
-  - The task may have mixed regbase and membase assumptions.
-not_for:
-  - Happy-path greenfield design before any failure signal
-  - Build or packaging troubleshooting
+  - 编译失败指向 API。
+  - 审查怀疑 API 不存在或不适用于 VF。
 keywords:
-  - api misuse
-  - wrong family
-  - regbase
-  - review failure
+  - API
+  - misuse
+  - signature
 next_reads:
   - ../api/regbase_api_whitelist.md
+  - ../api/regbase_api_reference.md
   - regbase_vs_membase_confusions.md
-  - common_traps.md
 depth: foundation
 topic_type: pitfall
-type: knowledge_card
-platform: ascend950-regbase
-tags: [api, misuse, regbase, review, debugging]
 ---
 
-# API Misuse
+# API 误用
 
-Many "precision bugs" are actually API-family or execution-model mistakes. This document focuses on misuse classes that should be ruled out before tuning tolerances or widening precision.
+## 1. 常见误用
 
-## 1. Mixing regbase and membase mental models
+| 误用 | 风险 | 修复 |
+|---|---|---|
+| 未验证 API 名称 | 构建失败或幻觉 API | 查 SDK 文档、header 或参考实现 |
+| MemBase API 写进 VF 层 | 层级错误，无法编译或语义错 | 回到 RegBase API 白名单 |
+| 忽略模板参数 | dtype route 不匹配 | 明确 `RegTensor<T>` 和 API 模板参数 |
+| mask 参数缺失 | tail 通道错误 | 为每个 VF API 明确 `MaskReg` |
+| load/store dist 错 | UB/寄存器数据布局错 | 检查 `LoadDist` / `StoreDist` |
 
-Misuse:
+## 2. 验证步骤
 
-- designing a regbase kernel as if the authoritative model were `LocalTensor + TPipe + TQue`
+1. 在白名单或 SDK 文档中确认 API 家族。
+2. 查真实参考实现是否使用相同模式。
+3. 确认参数顺序、模板参数、dtype 限制。
+4. 确认 API 所在层：Host、UB pipeline 还是 VF/寄存器。
+5. 在 DESIGN.md 的 API 映射表中记录依据。
 
-Why it fails:
+## 3. 构建失败时不要做
 
-- regbase work is defined by regbase APIs and patterns, not by the membase queue pipeline
+- 不要把函数名改成“看起来类似”的名字。
+- 不要删掉 mask 让编译先过。
+- 不要把 RegBase 路径改成 LocalTensor 路径而不回到设计。
+- 不要把参考实现中不同 dtype 的调用直接搬过来。
 
-Visible symptom:
+## 相关文档
 
-- review says the branch fell back to default-template logic
-- fixes keep rewriting buffer flow without improving the actual branch correctness
-
-## 2. Skipping whitelist-first validation
-
-Misuse:
-
-- selecting an API because it looked familiar in another branch or example
-
-Why it fails:
-
-- the implementation can drift into unsupported or misleading usage before anyone verifies the regbase contract
-
-Visible symptom:
-
-- design and code disagree on which primitive is actually supposed to exist or be used
-
-First check:
-
-- read `../api/regbase_api_whitelist.md` before debugging implementation detail
-
-## 3. Treating synchronization bugs as numeric noise
-
-Misuse:
-
-- blaming dtype or tolerance when the failure is unstable between runs
-
-Why it fails:
-
-- synchronization and event misuse often produce outputs that look like random numeric corruption
-
-Visible symptom:
-
-- repeated runs fail at different indices
-- intermediate tensors look partially old or partially uninitialized
-
-First check:
-
-- read `../api/regbase_api_sync.md`
-- determine whether the first bad value is stable across reruns
-
-## 4. Assuming reduction validity across all shapes
-
-Misuse:
-
-- using a reduction path without validating width, tail, or alignment assumptions
-
-Why it fails:
-
-- the API may be mathematically right but operationally wrong for the tested shape
-
-Visible symptom:
-
-- only certain dimensions fail
-- tails or minimum-size cases are unstable
-
-## 5. Casting based on convenience instead of contract
-
-Misuse:
-
-- downcasting early to simplify storage or reuse
-- comparing output against a reference that assumes a different cast mode
-
-Why it fails:
-
-- cast placement and rounding behavior can dominate the error budget
-
-Visible symptom:
-
-- stable systematic bias
-- "small but stubborn" mismatches that survive algorithm fixes
-
-## 6. Repairing the final output only
-
-Misuse:
-
-- clamping or recasting the last stage without checking where the first semantic misuse happened
-
-Why it fails:
-
-- the repair hides the symptom while preserving the wrong execution path
-
-Visible symptom:
-
-- one case improves, neighboring cases still fail
-- review continues to flag wrong branch reasoning
-
-## 7. Letting template scaffolding override regbase semantics
-
-Misuse:
-
-- treating the default direct-invoke template as the source of truth for how regbase compute must be structured
-
-Why it fails:
-
-- the template is a scaffold for project layout and build shape, not a proof that the compute path should inherit membase-style semantics
-
-Visible symptom:
-
-- queue- and buffer-oriented rewrites dominate the fix even when the real issue is API choice or numeric stability
-
-## Repair Order
-
-Before making a precision-only fix:
-
-1. validate branch and API family
-2. validate whitelist and sync assumptions
-3. identify the first bad intermediate
-4. only then tune dtype, cast point, or stabilization logic
-
-## Related Documents
-
-- [[regbase_vs_membase_confusions]]
-- [[precision_guide]]
-- [[symptom_to_cause]]
-- [[precision_failures]]
-- [[../api/regbase_api_sync]]
 - [[../api/regbase_api_whitelist]]
+- [[../api/regbase_api_reference]]
+- [[regbase_vs_membase_confusions]]

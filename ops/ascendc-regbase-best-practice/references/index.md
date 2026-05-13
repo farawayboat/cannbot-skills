@@ -1,50 +1,50 @@
-# Ascend C Regbase Knowledge Index
+# Ascend C RegBase 知识索引
 
-This is the global retrieval entry for `ascendc-regbase-best-practice`, organized so agents can enter by stage, knowledge type, platform context, or common question.
+这是 `ascendc-regbase-best-practice` 的全局检索入口，按任务阶段、知识类型、平台上下文和常见问题组织，帮助 agent 快速进入正确分支。
 
-`reference-ops` is a conditional asset. Do not treat it as a default entry point unless the task already needs at least one existing regbase implementation to inspect.
+`reference-ops` 是条件资产。只有任务已经需要检查至少一个现有 RegBase 实现时，才把它作为入口；不要把它当成默认阅读入口。
 
-## Routing Rules
+## 路由规则
 
-- Start with one primary branch: `knowledge/regbase_development_guide`, `knowledge/index`, or `reference-ops/open_source_operator_table`.
-- If you enter `api/`, `patterns/`, `pitfalls/`, or `dev-experience/`, read that directory's `index.md` before any leaf note.
-- For one subproblem, expand at most 5 leaf notes from a directory. If that is still not enough, split the subproblem or switch branches.
+- 先选择一个主入口：`knowledge/regbase_development_guide`、`knowledge/index` 或 `reference-ops/open_source_operator_table`。
+- 如果进入 `api/`、`patterns/`、`pitfalls/` 或 `dev-experience/`，先读该目录的 `index.md`，再读叶子文档。
+- 针对一个子问题，最多展开 5 篇叶子文档；仍不够时拆分子问题或切换分支。
 
-## By Task Stage
+## 按任务阶段
 
-- Branch entry and scoping: [[knowledge/regbase_development_guide]], [[knowledge/index]], [[knowledge/dev-experience/index]]
-- Design and walkthrough: [[knowledge/index]], [[knowledge/patterns/index]]
-- Implementation: [[knowledge/api/index]], [[knowledge/patterns/index]]
-- Review: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
-- Repair and debugging: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
-- Reference-implementation selection: [[reference-ops/open_source_operator_table]]
+- 分支入口和范围判断：[[knowledge/regbase_development_guide]]、[[knowledge/index]]、[[knowledge/dev-experience/index]]
+- 设计和串讲：[[knowledge/index]]、[[knowledge/patterns/index]]
+- 实现：[[knowledge/api/index]]、[[knowledge/patterns/index]]
+- 审查：[[knowledge/pitfalls/index]]、[[knowledge/dev-experience/index]]
+- 修复和调试：[[knowledge/pitfalls/index]]、[[knowledge/dev-experience/index]]
+- 参考实现选择：[[reference-ops/open_source_operator_table]]
 
-## By Knowledge Type
+## 按知识类型
 
-- Practical development mainline: [[knowledge/regbase_development_guide]]
-- Core knowledge hub: [[knowledge/index]]
-- API constraints and signatures: [[knowledge/api/index]]
-- Regbase implementation patterns: [[knowledge/patterns/index]]
-- Pitfalls and precision risks: [[knowledge/pitfalls/index]]
-- Workflow and execution experience: [[knowledge/dev-experience/index]]
-- Reference-implementation selection: [[reference-ops/open_source_operator_table]]
+- 实用开发主线：[[knowledge/regbase_development_guide]]
+- 核心知识中心：[[knowledge/index]]
+- API 约束和签名：[[knowledge/api/index]]
+- RegBase 实现模式：[[knowledge/patterns/index]]
+- 陷阱和精度风险：[[knowledge/pitfalls/index]]
+- 工作流与执行经验：[[knowledge/dev-experience/index]]
+- 参考实现选择：[[reference-ops/open_source_operator_table]]
 
-## By Platform Context
+## 按平台上下文
 
-- `ascend950 / regbase` primary path: [[knowledge/api/index]], [[knowledge/patterns/index]], [[knowledge/dev-experience/index]]
-- `ascend910b / membase` compatibility context: [[knowledge/index]], [[knowledge/pitfalls/index]]
-- Existing-code reference context: [[reference-ops/open_source_operator_table]]
+- `ascend950 / regbase` 主路径：[[knowledge/api/index]]、[[knowledge/patterns/index]]、[[knowledge/dev-experience/index]]
+- `ascend910b / membase` 兼容上下文：[[knowledge/index]]、[[knowledge/pitfalls/index]]
+- 既有代码参考上下文：[[reference-ops/open_source_operator_table]]
 
-## Common Questions
+## 常见问题
 
-- How do I actually develop a regbase operator end to end? [[knowledge/regbase_development_guide]]
-- Which APIs are safe to start from in regbase? [[knowledge/api/index]]
-- How should I structure a regbase kernel or VF / Reg-MicroAPI chain? [[knowledge/patterns/index]]
-- Where do precision and numeric stability issues usually come from? [[knowledge/pitfalls/index]]
-- Which existing regbase operators are worth checking as real reference implementations? [[reference-ops/open_source_operator_table]]
-- What operational experience should I use before coding or repairing? [[knowledge/dev-experience/index]]
+- 如何端到端开发一个 RegBase 算子？[[knowledge/regbase_development_guide]]
+- RegBase 中哪些 API 可以作为起点？[[knowledge/api/index]]
+- RegBase kernel 或 VF / Reg-MicroAPI 链应该如何组织？[[knowledge/patterns/index]]
+- 精度和数值稳定问题通常来自哪里？[[knowledge/pitfalls/index]]
+- 哪些现有 RegBase 算子值得作为真实参考实现检查？[[reference-ops/open_source_operator_table]]
+- 编码或修复前应该参考哪些工程经验？[[knowledge/dev-experience/index]]
 
-## Related Documents
+## 相关文档
 
 - [[knowledge/regbase_development_guide]]
 - [[knowledge/index]]

@@ -1,15 +1,15 @@
 ---
-title: Regbase API Sync
-purpose: Distinguish queue handoff, VF lane control, local event flags, pipe barriers, stronger full barriers, and cross-core coordination so sync choices stay on the right layer.
+title: RegBase API 同步
+purpose: 区分队列交接、VF 有效通道控制、本地事件标志、pipe barrier、强 barrier 和跨 core 协调，避免把所有同步混成一个概念。
 read_when:
-  - The task needs a sync decision tree rather than a single generic sync answer.
-  - You are debugging or designing handoff boundaries around regbase kernels.
+  - 任务需要同步决策树，而不是单个同步答案。
+  - 需要设计或调试 RegBase kernel 周围的交接边界。
 not_for:
-  - Top-level operator classification
-  - Pure build failures
+  - 顶层算子分类。
+  - 纯构建失败。
 keywords:
   - sync
-  - queue handoff
+  - 队列交接
   - VF
   - overlap
 next_reads:
@@ -20,135 +20,50 @@ depth: foundation
 topic_type: api
 ---
 
-# Regbase API Sync
+# RegBase API 同步
 
-This card records synchronization decisions that commonly appear around regbase kernels. Use it to distinguish:
+RegBase kernel 周围常见的同步概念包括：
 
-- UB-stage handoff
-- VF-internal lane control
-- local directional event sync
-- pipe-local barriers
-- stronger full barriers
-- cross-core coordination
+- UB stage 交接。
+- VF 内部有效通道控制。
+- 本地定向事件同步。
+- pipe-local barrier。
+- 更强的 whole-kernel / all-core barrier。
+- 跨核协调。
 
-Do not collapse those into one “sync” concept.
+不要把这些都叫“同步”后混用。
 
-## 1. Sync Types And Typical Primitives
+## 1. 同步类型与典型原语
 
-Use this table first when the question is "what kind of synchronization is this?".
+| 同步类型 | 协调对象 | 典型原语 | 使用场景 | 不应误认为 |
+|---|---|---|---|---|
+| 队列交接 | `CopyIn`、`Compute`、`CopyOut` 之间的 UB tile 就绪关系 | `EnQue`、`DeQue` | stage 等待当前 UB tile 就绪 | VF 内部事件同步 |
+| VF 有效通道控制 | `__VEC_SCOPE__` 内有效通道与 load/store 语义 | `MaskReg`、`LoadDist`、`StoreDist` | 描述 VF body 如何 load、compute、store | barrier、flag 或队列同步 |
+| 本地定向事件同步 | 手工 overlap 时 local pipe 的生产者/消费者顺序 | `SetFlag`、`WaitFlag` | 参考实现已使用 event flag 且确实 overlap MTE/vector | 简单 RegBase kernel 的默认要求 |
+| Pipe-local barrier | 一个 pipe 或本地 pipe set 的顺序保证 | `PipeBarrier<PIPE_V>`、`PipeBarrier<PIPE_M>`、`PipeBarrier<PIPE_ALL>` | 特定 pipe 需要显式 barrier | 跨核或队列交接 |
+| 全局/强 barrier | 更强的 block-wide 或 all-used-core 同步 | `SyncAll()` 或 workspace-backed `SyncAll` | 确实需要比 local flag 更强的同步点 | 普通 VF 顺序 |
+| 跨核协调 | 不同 core 或 sub-block 的依赖 | `CrossCoreSetFlag`、`CrossCoreWaitFlag` | 一个 core 需要等待另一个 core 的进度 | 本地 UB 顺序的补丁 |
 
-| Sync type | What it coordinates | Typical primitive(s) | Typical direction or shape | Use when | Do not treat it as |
-|---|---|---|---|---|---|
-| Queue handoff | readiness between `CopyIn`, `Compute`, and `CopyOut` around UB tiles | `EnQue`, `DeQue` | stage-to-stage handoff inside one kernel shell | a stage must wait until the current UB tile is ready | VF-internal event sync |
-| VF lane control | active lanes and register load/store semantics inside `__VEC_SCOPE__` | `MaskReg`, `LoadDist`, `StoreDist` | lane masks and register distribution policies | you are shaping how the VF body loads, computes, or stores | barrier, flag, or queue sync |
-| Local directional event sync | explicit producer-consumer ordering between local pipes when overlap is manual | `SetFlag`, `WaitFlag` | `HardEvent::MTE2_V`, `V_MTE2`, `S_V`, `V_S`, `S_MTE3`, `MTE3_MTE2` and similar directional pairs | vector work and movement work are overlapped manually and the reference implementation already uses event flags | a default requirement for light regbase kernels |
-| Pipe-local barrier | flush or order work inside one pipe before continuing | `PipeBarrier<PIPE_V>`, `PipeBarrier<PIPE_M>`, `PipeBarrier<PIPE_ALL>` | one pipe or all local pipes | a single pipe needs an explicit barrier after a staged sequence | cross-core or queue handoff |
-| Whole-kernel / all-core barrier | stronger block-wide or all-used-core synchronization | `SyncAll()` or `SyncAll(gmWorkspace, ubWorkspace, usedCores)` | full local barrier or workspace-backed all-core sync | the design truly needs a stronger synchronization point than local flags | ordinary VF sequencing |
-| Cross-core coordination | dependencies between different cores or sub-blocks | `CrossCoreSetFlag`, `CrossCoreWaitFlag` | flag-based inter-core producer/consumer | one core must wait for another core’s progress | a patch for local UB ordering |
+## 2. 默认判断
 
-The directional `HardEvent::*` names are part of the sync type, not incidental decoration. They tell you which producer/consumer relationship is being synchronized.
+多数 RegBase 算子中：
 
-## 2. Default Reading
+- outer shell 可使用基于队列的 stage 交接。
+- VF body 通常不需要显式事件同步。
+- `SetFlag` / `WaitFlag` 是高级手工 overlap 特例。
+- `PipeBarrier` 和 `SyncAll` 比普通 stage 顺序更重，只有排除轻量模型后才加入。
 
-For most regbase operators:
+## 3. 决策路径
 
-- the outer kernel shell may still use queue-based stage handoff
-- the VF body usually does not need explicit event synchronization
-- advanced `SetFlag` / `WaitFlag` patterns are a special case, not the default
-- `PipeBarrier` and `SyncAll` are heavier than ordinary stage ordering, so add them only after the lighter models are ruled out
+1. 判断问题属于 UB stage 就绪、VF 通道语义、显式 overlap、本地 pipe 顺序、更强 barrier 还是跨核依赖。
+2. UB stage 就绪优先从 queue 生命周期或显式 stage 顺序处理。
+3. VF body 内把 `MaskReg`、`LoadDist`、`StoreDist` 归为寄存器语义，不归为同步原语。
+4. 手工 overlap pipe 时，先确认真实参考实现使用的 `HardEvent::*` 方向，再使用 `SetFlag` / `WaitFlag`。
+5. 只有一个 local pipe 确实需要 fence 时才加 `PipeBarrier<PIPE_*>`。
+6. 只有确实需要强同步时才用 `SyncAll`。
+7. 只有真实跨 core 依赖才用跨核 flag。
 
-## 3. Queue-Based Stage Handoff
-
-When the kernel uses queue-backed UB staging:
-
-- `EnQue` marks a UB tile ready for the next stage
-- `DeQue` makes the next stage wait until that tile is ready
-
-That is valid local stage ordering in the kernel shell. It is not a sign that the task has automatically left the regbase path.
-
-Use this model when the question is:
-
-- has `CopyIn` finished preparing the current UB tile?
-- can `Compute` consume it yet?
-- can `CopyOut` now write the finished UB tile?
-
-## 4. VF Lane Control Is Not Event Sync
-
-Inside `__VEC_SCOPE__`:
-
-- `MaskReg` controls active lanes
-- `LoadDist` controls how UB data is loaded into register objects
-- `StoreDist` controls how register results are written back to UB
-
-These are part of the VF execution model. They do not replace:
-
-- queue lifecycle
-- event flags
-- cross-core coordination
-
-## 5. Explicit Event Flags
-
-Use explicit flags only when the design truly overlaps movement and compute manually.
-
-Typical families:
-
-- `SetFlag`
-- `WaitFlag`
-
-Typical directional pairs seen in SDK code include:
-
-- `HardEvent::MTE2_V` / `HardEvent::V_MTE2`
-- `HardEvent::S_V` / `HardEvent::V_S`
-- `HardEvent::S_MTE3`
-- `HardEvent::MTE3_MTE2`
-
-Typical use:
-
-- ping-pong overlap between vector work and MTE work
-- proving that a bug is caused by missing stage ordering
-- advanced kernels with multiple concurrent UB slices
-
-Do not add explicit flags to a simple regbase kernel unless a real reference operator proves the need.
-
-## 6. Pipe Barriers And Stronger Barriers
-
-Use `PipeBarrier<PIPE_*>` when a specific pipe or the whole local pipe set must be ordered before continuing.
-
-Typical shapes:
-
-- `PipeBarrier<PIPE_V>`: order vector-pipe work
-- `PipeBarrier<PIPE_M>`: order matrix or M-pipe work
-- `PipeBarrier<PIPE_ALL>`: local full-pipe barrier
-
-`PipeBarrier` is still local to the current core and local pipeline context. It is not a substitute for cross-core or workspace-backed synchronization.
-
-Use `SyncAll` only when the design truly needs a stronger full barrier:
-
-- `SyncAll()`: stronger whole-kernel barrier style entry
-- `SyncAll(gmWorkspace, ubWorkspace, usedCores)`: workspace-backed barrier form
-
-Treat `SyncAll` as a heavy tool. Do not add it to solve a problem that is really just a missing queue handoff or a missing local directional flag.
-
-## 7. Cross-Core Coordination
-
-Use cross-core flags only for real inter-core dependencies:
-
-- `CrossCoreSetFlag`
-- `CrossCoreWaitFlag`
-
-These are not substitutes for local UB stage ordering. They are also a device- and design-sensitive choice, so verify actual platform support before depending on them.
-
-## 8. Practical Decision Path
-
-1. Ask whether the problem is UB-stage readiness, VF lane semantics, explicit overlap, local pipe ordering, stronger full barriers, or cross-core dependency.
-2. For UB-stage readiness, start with queue lifecycle or stable stage ordering.
-3. For VF bodies, keep `MaskReg` and `LoadDist` / `StoreDist` in the “register semantics” bucket, not the “sync primitive” bucket.
-4. If the design overlaps pipes manually, choose the directional `HardEvent::*` pair first, then use `SetFlag` / `WaitFlag`.
-5. Add `PipeBarrier<PIPE_*>` only when one local pipe really needs an explicit barrier.
-6. Use `SyncAll` only when a stronger barrier is genuinely required.
-7. Use cross-core flags only when the design truly crosses core boundaries.
-
-## Related Documents
+## 相关文档
 
 - [[../regbase_development_guide]]
 - [[../patterns/regbase_sync_patterns]]

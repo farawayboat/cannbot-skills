@@ -1,90 +1,48 @@
 ---
-title: Process Memory Cards
-purpose: Recover the right regbase context after long sessions, compression, or handoff without drifting to the wrong branch assumptions.
+title: 流程记忆卡
+purpose: 给 agent 在长任务中保持 RegBase 路径一致性的简短提醒。
 read_when:
-  - The session is long, compressed, or handed off to another agent.
-  - You can still see the code but no longer trust the reasoning behind the current branch choices.
-not_for:
-  - First-pass algorithm design
-  - API-family selection
+  - 任务很长，跨设计、开发、审查和修复。
+  - agent 已经多次切换上下文。
 keywords:
-  - context reload
-  - handoff
-  - memory loss
-  - branch drift
+  - process
+  - memory
+  - checkpoint
 next_reads:
-  - ../regbase_development_guide.md
   - regbase_programming_notes.md
-  - regbase_build_notes.md
-depth: foundation
-topic_type: dev-experience
+  - tiling_review_notes.md
+  - ../pitfalls/common_traps.md
+depth: practice
+topic_type: experience
 ---
 
-# Process Memory Cards
+# 流程记忆卡
 
-This note distills the highest-value process reminders from the shared `docs/knowledge/notes/process/` material into a regbase-friendly form. It is meant for long sessions, context compression, or any point where the branch feels stable but the reasoning behind it is getting fuzzy.
+## 进入 RegBase 分支后反复检查
 
-## Card 1: Reload The Routed Context After Memory Loss
+- 重新加载 `/ascendc-regbase-best-practice` 后再解释 RegBase 专属行为。
+- 先读 `references/index.md`，再按任务进入具体目录。
+- 编码前至少检查一个真实 RegBase 参考实现。
+- 每次修改设计，都确认 Host / Kernel / UB / VF 边界仍然清楚。
+- 每次修改代码，都确认 `RegTensor` / `MaskReg` 生命周期没有越界。
 
-After a long session or compression event:
+## 设计阶段
 
-- reload the current team workflow before acting
-- reload `/ascendc-regbase-best-practice` before explaining regbase-specific behavior
-- re-confirm target platform and branch in the design packet or user request
-- do not continue critical implementation steps from memory alone
+- 不要只写“使用 RegBase”。要写触发依据。
+- 不要只列 API。要写 API 属于哪一层。
+- 不要把伪代码写成可直接编译承诺。
+- tail mask 必须在设计里出现。
 
-This prevents “quiet branch drift”, where the code stays in regbase but the reasoning silently falls back to the default template path.
+## 开发阶段
 
-## Card 2: Separate Structural Progress From Mathematical Progress
+- 先搭工程骨架，再加 tiling，再加 kernel，再加 VF chain。
+- 参考实现用于学习结构，不直接复制。
+- `__simd_vf__` + `asc_vf_call` 路径要和工程模板对齐。
+- 每步构建失败先定位层级，不要盲目改 API。
 
-Treat these as different milestones:
+## 审查阶段
 
-1. project skeleton exists
-2. host tiling contract is wired
-3. kernel entry and branch packet compile
-4. compute chain is correct
-5. validation artifacts are credible
-
-Do not count a later milestone as complete just because an earlier one succeeded. A build that proves the skeleton compiles says nothing about the math path.
-
-## Card 3: Compile Success Is Not Artifact Success
-
-Compilation logs can claim success while the actual artifact set is incomplete. Re-check:
-
-- kernel objects or generated binaries really exist
-- the expected output directory contains fresh files
-- the targeted operator was actually included in the build scope
-- the selected SoC is supported by the operator’s config
-
-The practical lesson is simple: trust produced files and installable artifacts more than a green-looking console line.
-
-## Card 4: Re-read API Semantics Before Explaining Or Fixing
-
-If the issue is about API meaning, synchronization, or data movement:
-
-- re-open the relevant regbase API reference
-- verify the semantic assumption against the local knowledge cards
-- only then explain, redesign, or patch
-
-The expensive mistakes in Ascend C often come from “pattern memory” rather than from syntax. Regbase and membase can make similar-looking code imply different execution models.
-
-## Card 5: Keep Phase Boundaries Sharp
-
-When recovering a partially completed task, first ask which phase is actually broken:
-
-- branch routing
-- design packet
-- host tiling contract
-- kernel compute path
-- precision validation
-- build/package/install path
-
-Fix the first broken phase instead of editing every layer at once. This keeps repairs narrow and stops a structural issue from turning into a fake math issue.
-
-## Related Documents
-
-- [[requirements_analysis_patterns]]
-- [[regbase_programming_notes]]
-- [[regbase_build_notes]]
-- [[../patterns/kernel_design_patterns]]
-- [[../pitfalls/symptom_to_cause]]
+- 检查 API 是否来自白名单、文档或参考实现。
+- 检查 MemBase 和 RegBase 是否混用。
+- 检查 tail mask、dtype cast 和 store 长度。
+- 检查分层，不只看最终结果。

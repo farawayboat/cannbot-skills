@@ -1,132 +1,52 @@
 ---
-name: broadcast_patterns
-description: Regbase-first 广播模式选择，覆盖维度折叠、OneDim、UB Broadcast、NDDMA Broadcast 以及标量快速路径。
-title: Broadcast Patterns
-purpose: Choose the correct broadcast route after dimensions are collapsed and the operand reuse pattern is clear.
+title: Broadcast 模式
+purpose: 说明 RegBase 中 scalar、row/column broadcast 和 shape 扩展的设计方式。
 read_when:
-  - The task contains broadcasting and you need a concrete route such as OneDim, UB broadcast, or NDDMA broadcast.
-  - Broadcast shape handling affects the overall regbase kernel design.
+  - 算子输入 shape 不一致。
+  - 需要处理 scalar、逐通道或逐行参数。
 not_for:
-  - Reduction-only design
-  - Detailed synchronization debugging
+  - 完全同 shape 的 elementwise 算子。
 keywords:
   - broadcast
-  - onedim
-  - nddma
-  - dimension collapse
+  - scalar
+  - stride
 next_reads:
   - regbase_operator_patterns.md
-  - regbase_kernel_dataflow_patterns.md
-  - ../pitfalls/common_traps.md
-depth: intermediate
+  - regbase_buffer_partitioning.md
+  - ../api/arithmetic_and_reduce.md
+depth: foundation
 topic_type: pattern
-type: knowledge_card
-platform: common
-verified: false
-patterns: [broadcast, dimension_collapse, onedim, nddma, ub_broadcast]
 ---
 
-# Broadcast Patterns
+# Broadcast 模式
 
-This note captures the broadcast routes that are most useful for regbase-first direct-invoke work on Ascend 950 and adjacent compatibility contexts.
+Broadcast 的核心不是“复制数据”，而是决定每个 VF 通道从哪里取对应输入。设计时必须说明 broadcast 维度、stride 和重复 load 策略。
 
-## Start With Dimension Collapse
+## 1. 常见形态
 
-Before branch selection:
+| 形态 | 处理方式 |
+|---|---|
+| scalar broadcast | 使用 scalar helper，或先 `Duplicate` 到 `RegTensor` |
+| 逐通道 | Host tiling 传 channel stride，VF 中按通道或 tile 读取 |
+| per-row / per-col | 明确 row/col 主维和内存连续性 |
+| shape 扩展 | 设计 GM/UB offset 映射，避免真实复制大 tensor |
 
-- left-pad smaller-rank inputs with `1`
-- compute per-axis broadcast flags
-- merge adjacent axes that share the same broadcast pattern
-- compute stride-zero axes explicitly
+## 2. 设计要求
 
-After collapse, most tasks become one of two categories:
+- 写清楚 broadcast 发生在哪个维度。
+- 写清楚每个输入的 GM/UB offset 计算。
+- 如果某个值在 tile 内复用，说明放 UB 还是寄存器。
+- tail mask 要同时覆盖 broadcast 输入和输出 store。
 
-- one-dimensional linear work
-- multi-dimensional broadcast work
+## 3. 常见错误
 
-## Pattern 1: OneDim Fast Path
+- 只写“支持 broadcast”，没有 stride 公式。
+- 把 scalar 当成每个通道都从 GM load。
+- 忽略非连续 broadcast 维度，导致 offset 错。
+- broadcast 与 dtype cast 顺序不清楚。
 
-Choose OneDim when collapse leaves one logical dimension.
+## 相关文档
 
-Key traits:
-
-- all data is processed linearly
-- scalar inputs are a first-class case
-- UB and block tiling can be computed from a simple linear length
-
-Fast path rule:
-
-- prefer TensorScalar forms such as `Adds` / `Muls` when one side is scalar
-- use `Duplicate` only when no scalar form exists
-
-## Pattern 2: UB Broadcast
-
-Use UB Broadcast when the task is multi-dimensional and the chosen platform path cannot or should not rely on NDDMA broadcast.
-
-Shape:
-
-1. copy the un-broadcast source tile into UB
-2. expand it in UB
-3. run the arithmetic step on the broadcasted tile
-
-Best fit:
-
-- compatibility-oriented routes
-- shapes where explicit UB-side expansion is easier to reason about than a multi-copy setup
-- cases where tmp-buffer cost is acceptable
-
-## Pattern 3: NDDMA Broadcast on Ascend 950
-
-For `ascend950 / regbase`, NDDMA broadcast is often the preferred multi-dimensional route when the shape fits its constraints.
-
-Why:
-
-- broadcast happens during GM-to-UB movement
-- no extra UB-side broadcast instruction is needed
-- destination tiles arrive already expanded
-
-Checkpoints:
-
-- only use it when the broadcasted axes can be encoded as stride-zero movement
-- respect the limited multi-dimensional copy rank
-- when an input does not actually broadcast on the split axis, let it degenerate to a normal copy
-
-## Pattern 4: Split-Axis and Loop Selection
-
-Multi-dimensional broadcast design still needs a stable split:
-
-- find the innermost product that fits UB
-- define `ubSplitAxis`, `ubFormer`, `ubOuter`, and tail behavior
-- fuse the outer product for multi-core scheduling
-
-The split axis is not just a size calculation. It determines:
-
-- the loop structure
-- the GM offset logic
-- whether the broadcast can stay inside a single copy primitive
-
-## Pattern 5: Broadcast Is Still a Dataflow Contract
-
-Even when the math is elementwise, broadcast work must record:
-
-- which input axes are broadcasted
-- whether the path is OneDim, UB Broadcast, or NDDMA Broadcast
-- whether any scalar fast path is available
-- what shape the compute stage actually sees after expansion
-
-Without this, implementation and review will silently disagree on what the kernel is doing.
-
-## Regbase-First Checks
-
-- On Ascend 950, prefer NDDMA broadcast only when its rank and stride-zero assumptions actually fit.
-- Keep scalar fast paths explicit; they often remove one buffer and one copy.
-- Use `DataCopyPad`-style safe copy behavior whenever alignment is uncertain.
-- Avoid mixing a broadcast route with an unrelated membase execution explanation.
-
-## Related Documents
-
-- [[tiling_patterns]]
 - [[regbase_operator_patterns]]
-- [[kernel_design_patterns]]
-- [[../api/index]]
-- [Precision Guide](../pitfalls/precision_guide.md)
+- [[regbase_buffer_partitioning]]
+- [[../api/arithmetic_and_reduce]]

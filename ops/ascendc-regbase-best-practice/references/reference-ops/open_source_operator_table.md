@@ -1,16 +1,16 @@
-# Open Source Operator Table
+# 开源算子参考表
 
-This table is a lightweight open-source reference table distilled from the legacy fusion-ops operator catalog used during the regbase migration. It keeps operator name, basic type, and the repository code path so agents can quickly choose an existing regbase-related implementation worth studying before coding. Treat it as candidate context rather than as automatic proof of reuse.
+该表是轻量开源参考表，来源于 RegBase 迁移过程中使用的旧 fusion-ops 算子目录。表中保留算子名、基础类型和代码路径，帮助 agent 在编码前快速选择值得阅读的现有 RegBase 相关实现。请把它当作候选上下文，而不是可直接复用的证明。
 
-## How To Use This
+## 使用方式
 
-- Use this when you want to know whether the open-source repos already contain an operator worth checking as a real reference implementation.
-- Treat a match as a reference-reading hint, not as proof that the target task can be directly reused.
-- Inspect `Code Path` to see which repository subtree contains the closest candidate implementation.
+- 想确认开源仓中是否已有值得检查的真实参考实现时使用本表。
+- 命中只表示“建议阅读该参考实现”，不表示目标任务可以直接复用。
+- 查看 `代码路径`，定位最接近候选实现所在的仓库子树。
 
-## Operator Table
+## 算子表
 
-| Operator | Basic Type | Code Path |
+| 算子 | 基础类型 | 代码路径 |
 |---|---|---|
 | `abs` | `math` | `ops-math/math/abs/` |
 | `acos` | `math` | `ops-math/experimental/math/acos/` |

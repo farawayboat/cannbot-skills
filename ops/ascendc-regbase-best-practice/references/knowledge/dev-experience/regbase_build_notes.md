@@ -1,87 +1,49 @@
 ---
-title: Regbase Build Notes
-purpose: Prevent false build progress by checking environment, source layout, packaging assumptions, and output artifacts early.
+title: RegBase 构建笔记
+purpose: 汇总 RegBase 构建阶段常见 header、宏、模板和路径问题。
 read_when:
-  - You are about to build, package, or install a regbase operator.
-  - A compile or packaging result looks suspiciously successful or fails late.
-not_for:
-  - VF compute-body design
-  - Precision debugging
+  - 编译失败但设计看起来合理。
+  - 新增 RegBase body 或 VF 函数后出现构建错误。
 keywords:
   - build
-  - packaging
-  - artifacts
-  - ascend950
+  - header
+  - compile
 next_reads:
-  - ../regbase_development_guide.md
-  - ../api/precision_and_runtime.md
-  - regbase_kernel_case_notes.md
-depth: foundation
-topic_type: dev-experience
+  - regbase_programming_notes.md
+  - ../api/regbase_api_whitelist.md
+  - ../pitfalls/api_misuse.md
+depth: practice
+topic_type: experience
 ---
 
-# Regbase Build Notes
+# RegBase 构建笔记
 
-This note extracts the most reusable build and delivery lessons from the project’s `ascend950` build guide. It is not a full packaging manual; it is the shortlist of checks that prevent false progress.
+## 1. 先判断失败层级
 
-## 1. Preflight Before Any Build
+| 失败位置 | 常见原因 |
+|---|---|
+| Host 编译 | tiling struct、注册宏或 include 路径不匹配 |
+| kernel entry | `TILING_KEY_IS`、模板实例或参数列表不一致 |
+| RegBase header | API 家族不存在、模板参数错误、dtype 不支持 |
+| VF body | `RegTensor` 类型、mask 参数、load/store dist 不匹配 |
 
-Confirm these first:
+## 2. 构建前检查
 
-- `ASCEND_HOME_PATH` is set and points to the intended CANN installation
-- the expected include and library directories are reachable under that path
-- the target operator is in the intended repo and directory
-- the selected SoC really matches the operator’s supported compute units
+- RegBase body 所在路径是否与 arch 目录一致，例如 `arch35`。
+- include 是否能找到 RegBase API header。
+- `__VEC_SCOPE__`、`__simd_vf__`、`asc_vf_call` 的位置是否符合工程模板。
+- 模板 dtype 与 tiling route 是否一致。
+- Host 和 kernel 的 tiling data struct 是否一致。
 
-Build problems discovered after packaging are usually just preflight problems found too late.
+## 3. 常见处理方式
 
-## 2. Remember The `ascend950` Source Layout
+- API 不存在：回到 `regbase_api_whitelist.md` 和 SDK 文档确认，不要改成猜测名称。
+- 模板报错：先缩小到单 dtype route。
+- mask 类型不匹配：检查 `MaskReg` 生成和 API 参数顺序。
+- store 报错：检查 `StoreDist`、输出 dtype 和 UB address 类型。
 
-For `ascend950`, the high-value mental model is:
+## 相关文档
 
-- regbase kernel entry usually lives in `_apt.cpp`
-- host tiling lives under `op_host/arch35/`
-- operator CMake must declare `ascend950`
-- the config path that registers the operator must agree with the same SoC assumption
-
-If these files disagree, the build can look partially healthy while the target route is actually absent.
-
-## 3. Prefer Commands That Prove One Thing At A Time
-
-Useful command classes:
-
-- full package build for end-to-end delivery
-- kernel-only build for compute-path iteration
-- debug build when compiler diagnostics matter
-- clean rebuild when stale artifacts may be masking the issue
-
-The engineering lesson is to match the command to the uncertainty. Do not use full packaging when the real question is whether the kernel route compiles.
-
-## 4. Verify Artifacts, Not Just Exit Codes
-
-After a “successful” build, inspect:
-
-- expected files in `build_out/`
-- generated kernel binaries or objects
-- installable package presence
-- config entries for the target operator after installation
-
-This catches the common failure mode where the log is green but the operator route was skipped or never registered.
-
-## 5. Common False-Progress Patterns
-
-Watch for these:
-
-- `--soc=ascend950` passed, but the operator does not advertise `ascend950`
-- `_def.cpp` or config registration disagrees with CMake support
-- build completes, but no fresh kernel artifact is produced
-- package installs, but the operator is absent from the installed config
-
-Treat each of these as a structural problem, not as a numeric or API problem.
-
-## Related Documents
-
-- [[process_memory_cards]]
 - [[regbase_programming_notes]]
-- [[../patterns/kernel_design_patterns]]
-- [[../pitfalls/common_traps]]
+- [[../api/regbase_api_whitelist]]
+- [[../pitfalls/api_misuse]]

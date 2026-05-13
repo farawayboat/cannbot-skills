@@ -1,152 +1,58 @@
 ---
-name: reduction_patterns
-description: Regbase-first 归约模式选择，覆盖 AR/ARA、全载与分载、多轴变换、Welford、Group Reduce、二分累加和索引跟踪。
-title: Reduction Patterns
-purpose: Route regbase reduction work by shape form, load strategy, and algorithm family before writing the compute chain.
+title: Reduction 模式
+purpose: 说明 RegBase 中 reduction 维度、partial result、mask 和 dtype accumulation 的设计方式。
 read_when:
-  - The task contains reduction, norm, variance, softmax-style rows, or with-index accumulation.
-  - You need to decide AR vs ARA, full-load vs split-load, or extra reduction algorithms.
+  - 算子包含 sum、max、min、mean、norm 或类似聚合。
+  - 不清楚 reduce 在 VF 内完成还是跨 tile 合并。
 not_for:
-  - Pure broadcast-only operators
-  - Build or packaging issues
+  - 纯 elementwise unary 算子。
 keywords:
   - reduction
-  - AR
-  - ARA
-  - Welford
+  - partial
+  - accumulation
 next_reads:
   - regbase_operator_patterns.md
   - ../pitfalls/precision_guide.md
   - ../api/arithmetic_and_reduce.md
 depth: foundation
 topic_type: pattern
-type: knowledge_card
-platform: common
-verified: false
-patterns: [reduction, ar, ara, welford, group_reduce, with_index]
 ---
 
-# Reduction Patterns
+# Reduction 模式
 
-This note condenses the general Ascend C reduction routes into a regbase-first selection guide.
+Reduction 在 RegBase 中需要同时考虑 reduce 维度、tile 切分、partial result 和 dtype accumulation。不要只写一个 `ReduceSum` 名称就结束设计。
 
-## Route the Reduction Before Choosing APIs
+## 1. 先回答四个问题
 
-The stable order is:
+1. reduce 维度是哪一个，内存是否连续。
+2. 一个 tile 能否覆盖完整 reduce 维度。
+3. partial result 存在 register、UB 还是 GM。
+4. accumulation dtype 是什么，最终何时 cast。
 
-1. Collapse dimensions into `A/R` form.
-2. Decide whether the reduced shape is single-axis or multi-axis.
-3. For single-axis cases, decide `AR` vs `ARA`.
-4. Decide full-load vs split-load.
-5. Add orthogonal algorithm choices such as Welford, Group Reduce, dichotomy addition, or with-index tracking.
+## 2. 常见方案
 
-## Pattern 1: `AR` Route
+| 场景 | 方案 |
+|---|---|
+| reduce 维度在一个 tile 内 | VF 内 reduce，结果写回 UB |
+| reduce 维度跨多个 tile | 每 tile 生成 partial，再在 UB 或后续 pass 合并 |
+| reduce 后继续 elementwise | 尽量在寄存器或 UB 中保留 partial，减少 GM 往返 |
+| mean / variance | sum 与 count 要同时明确，除法和 epsilon 在精度策略里说明 |
 
-Use `AR` when the reduced axis is the tail axis after collapse and each row of `R` elements is logically continuous.
+## 3. tail 与 mask
 
-Branch split:
+- reduce tail 必须用 `MaskReg` 控制无效通道。
+- padding 值必须符合 reduce 语义，例如 max 的 padding 不能影响结果。
+- partial result 合并时要说明是否包含 tail count。
 
-- full-load: a whole row fits, so copy-in happens once and the row can be reduced locally
-- split-load: `R` must be chunked and partial results must be merged across chunks
+## 4. 审查红线
 
-Typical fit:
+- 没有说明 reduce 是否跨 tile。
+- accumulation dtype 不明确。
+- padding 值可能改变 max/min/sum 语义。
+- 把 reduction API 当作已存在但没有文档依据。
 
-- scalar-per-row outputs
-- tail-axis `sum` / `max` / `mean`
-- the final reduction step of a multi-stage design
+## 相关文档
 
-## Pattern 2: `ARA` Route
-
-Use `ARA` when the reduced axis is not the tail axis after collapse and each working block is logically `[R, A0]`.
-
-Branch split:
-
-- full-load: one `[R, tileA0Len]` block fits and can be reduced as a local 2D unit
-- split-load: rows or row groups must be streamed and merged
-
-Typical fit:
-
-- channel-preserving reductions
-- norm-like work where the kept axis is vector-valued
-- post-reduction work that still needs the kept `A0` lanes
-
-## Pattern 3: Multi-Axis Reduction
-
-When collapse still leaves alternating `A/R` segments:
-
-- do not invent a brand-new branch type
-- decompose the route into nested `AR` and `ARA` decisions
-- keep each reduced segment explicit in the design packet
-
-This is the right place to document whether the kernel is truly multi-axis or just a collapsed single-axis special case.
-
-## Pattern 4: Welford for Streaming Dual Statistics
-
-Use Welford when split-load reduction must produce two coupled statistics such as mean plus variance.
-
-Choose it when:
-
-- two related statistics would otherwise require two passes
-- streaming precision matters
-- the merge rule must support chunked or grouped partials
-
-Design reminders:
-
-- keep mean, `M2`, and count merge rules explicit
-- prefer fp32 intermediate state
-- document whether the design uses plain Welford or grouped Welford
-
-## Pattern 5: Group Reduce for Large `R`
-
-Use Group Reduce when:
-
-- `R` is too large for one core to traverse economically
-- the kept `A` side is too small to expose enough ordinary parallelism
-
-The shape becomes two phases:
-
-1. each core computes a partial
-2. partials are written to workspace and merged after synchronization
-
-If the design uses Group Reduce, it should name:
-
-- the partial shape
-- workspace layout and alignment
-- who performs the final merge
-
-## Pattern 6: Dichotomy Addition for Precision-Sensitive Sum
-
-Use dichotomy or half-interval addition when the problem is specifically sum precision, not generic reduction routing.
-
-Good fit:
-
-- large `sum`
-- high dynamic range
-- chunked accumulation where linear order would swallow small values
-
-Do not apply this pattern to `max` / `min` where the precision problem is of a different kind.
-
-## Pattern 7: With-Index Is an Orthogonal Variant
-
-With-index tracking does not replace the normal branch route.
-
-Instead:
-
-- reuse the same `AR` / `ARA` / full-load / split-load decision
-- layer index tracking on top
-- make the extra constraints explicit: index dtype, compare/select alignment, and cross-chunk offset merge
-
-## Regbase-First Checks
-
-- Verify the chosen reduction APIs in `../api/index.md` before freezing the design.
-- Keep precision-sensitive summaries in fp32 long enough for post-processing.
-- If no useful existing reference implementation exists, stay greenfield; do not import a reduction shape by analogy alone.
-- Do not slip back into membase queue reasoning to explain a regbase reduction route.
-
-## Related Documents
-
+- [[../api/arithmetic_and_reduce]]
+- [[../pitfalls/precision_guide]]
 - [[regbase_operator_patterns]]
-- [[tiling_patterns]]
-- [[broadcast_patterns]]
-- [Precision Guide](../pitfalls/precision_guide.md)
-- [[../api/index]]

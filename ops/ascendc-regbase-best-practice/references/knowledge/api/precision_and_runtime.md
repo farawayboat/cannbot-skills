@@ -1,98 +1,69 @@
 ---
-title: Precision And Runtime
-purpose: Combine cast, precision, host runtime, and launch-time guardrails that usually decide whether a regbase implementation is viable.
+title: 精度与运行时
+purpose: 把 RegBase 中的 cast、精度策略、Host launch 和运行时护栏放到同一个检查路径中。
 read_when:
-  - Host launch order, cast placement, or runtime guardrails are part of the question.
-  - Design and debugging need both precision rules and runtime sequencing together.
+  - 设计涉及 fp16/bf16 到 fp32 的计算链。
+  - 需要确认 tail、mask、dtype route 或 Host launch 是否会导致运行时问题。
 not_for:
-  - Full kernel-structure design
-  - Existing-source reference selection
+  - 只检查 API 名称拼写。
 keywords:
   - precision
   - runtime
   - cast
-  - host launch
+  - tail
 next_reads:
+  - regbase_api_reference.md
+  - regbase_api_whitelist.md
   - ../pitfalls/precision_guide.md
-  - regbase_api_sync.md
-  - ../regbase_development_guide.md
 depth: foundation
 topic_type: api
 ---
 
-# Precision And Runtime
+# 精度与运行时
 
-This card combines precision rules with the host-side runtime sequence and the most important launch-time guardrails for regbase direct-invoke work.
+RegBase 精度问题通常不是单个 API 的问题，而是 dtype route、寄存器 cast、tail mask 和 Host launch 参数共同作用的结果。
 
-## Precision Rules
+## 1. dtype route 必须显式
 
-Keep numerically sensitive chains in higher precision until the final cast:
+设计中至少说明：
 
-- use fp32 for reduce, `exp`, `log`, reciprocal-style, and normalization intermediates
-- cast back to fp16 or bf16 only when the output boundary requires it
-- avoid chaining low-precision intermediates through several nonlinear operations
+- 输入 dtype 和输出 dtype。
+- VF 内部计算 dtype。
+- 是否需要 fp16/bf16 -> fp32 扩展。
+- 何时 cast 回输出 dtype。
+- tail 通道的 mask 是否与 cast/store 使用同一有效长度。
 
-## Cast Rules
+## 2. 常见精度策略
 
-- `half -> float`: use `CAST_NONE`
-- `float -> half`: use `CAST_ROUND`
-- `int32_t -> float`: use `CAST_NONE`
-- `half -> int32_t`: choose the rounding mode that matches the quantization rule
+| 场景 | 策略 |
+|---|---|
+| fp16/bf16 激活函数 | load 后扩展到 fp32，完成近似或多项式计算，再 cast 回窄类型 |
+| compare/select | compare 使用明确 mask，select 两侧 dtype 保持一致 |
+| reduce | 明确 partial accumulation dtype 和最终 cast 点 |
+| quant/dequant | 说明 scale、zero point、rounding 和 saturate 策略 |
 
-The safe rule is simple: raise precision early, lower precision late.
+## 3. 运行时护栏
 
-## Host Runtime Order
+Host/tiling 层必须保证：
 
-On the host side, the launch sequence should be deterministic:
+- `TILING_KEY` 与 dtype route 一致。
+- blockDim 和每核工作量不会产生空分支或越界。
+- UB buffer 大小覆盖对齐长度。
+- VF loop count 与 tail count 都可解释。
+- workspace 或临时 buffer 的生命周期清晰。
 
-1. initialize ACL
-2. call `aclrtSetDevice`
-3. call `aclrtGetDeviceInfo`
-4. choose the core count attribute that matches the operator family
-5. allocate GM
-6. compute tiling
-7. launch the kernel
-8. clean up
+## 4. 审查信号
 
-`aclrtGetDeviceInfo` must come after `aclrtSetDevice`.
+看到以下情况要回到设计阶段：
 
-## Core Count Selection
+- 伪代码没有说明 cast 方向。
+- tail mask 与 store 长度不一致。
+- Host 侧 shape/stride 假设没有进入 tiling packet。
+- 精度策略只写“使用 fp32 提高精度”，没有说明输入输出转换。
 
-Pick the resource query by operator type:
-
-- pure vector work: `ACL_DEV_ATTR_VECTOR_CORE_NUM`
-- matrix work: `ACL_DEV_ATTR_CUBE_CORE_NUM`
-- mixed work: `ACL_DEV_ATTR_AICORE_CORE_NUM`
-
-Do not hardcode a core count when the runtime can query it for you.
-
-## Kernel-Side Guardrails
-
-The kernel side should avoid host-style facilities that are not available in AI Core code:
-
-- no `std::` math functions in kernel code
-- no dynamic memory allocation
-- keep host and kernel headers separated
-
-These restrictions often surface as runtime or build failures, so treat them as part of the launch contract.
-
-## Parameter Limits
-
-- `repeatTime`-style repeat counters can overflow when they are stored in `uint8_t`
-- compare-style operations still need their documented alignment constraints
-- if a row count or repeat count can exceed the limit, split the work in the host tiling or in the kernel loop
-
-## Practical Precision Checklist
-
-- Is the critical intermediate in fp32?
-- Is the final cast happening at the boundary, not in the middle of the nonlinear chain?
-- Is the host querying the device after `aclrtSetDevice`?
-- Is the selected core count attribute correct for the operator family?
-- Are repeat and alignment limits satisfied before launch?
-
-## Related Documents
+## 相关文档
 
 - [[regbase_api_reference]]
 - [[regbase_api_whitelist]]
 - [[arithmetic_and_reduce]]
-- [[datacopy_best_practices]]
+- [[../pitfalls/precision_guide]]

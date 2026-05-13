@@ -1,55 +1,30 @@
-# Development Experience Index
+# 开发经验索引
 
-This subtree stores distilled development experience for regbase work. Unlike the rest of `knowledge/`, these notes are not API cards or pattern taxonomies. They answer questions such as “what do experienced contributors re-check after context loss?”, “what requirements are easy to miss before design?”, and “what build habits prevent false progress on ascend950?”
+该目录沉淀 RegBase 开发过程中的工程经验。需要判断路线、避免重复踩坑、准备构建或解释失败案例时，先读这里。
 
-## How To Use This Index
+## 选择表
 
-- Read this index first when the task needs engineering judgment, execution habits, or reference-reading advice rather than raw API lookup.
-- For one subproblem, shortlist the most relevant notes by `purpose`, `read_when`, and `keywords`, then expand **at most 5 leaf documents** from this directory.
-- If 5 notes are still not enough, split the question into smaller subproblems or switch to `api/`, `patterns/`, or `pitfalls/` instead of loading the whole directory.
+| 文档 | 用途 | 何时阅读 |
+|---|---|---|
+| [复杂度与路由选择](./complexity_and_route_selection.md) | 判断是否进入 RegBase，以及是否拆分路线 | 需求边界不清或疑似过度设计 |
+| [流程记忆卡](./process_memory_cards.md) | 给 agent 的执行提醒 | 长任务容易丢失上下文 |
+| [RegBase 构建笔记](./regbase_build_notes.md) | 处理 build/header/路径问题 | 编译前或构建失败时 |
+| [RegBase Kernel 案例笔记](./regbase_kernel_case_notes.md) | 阅读真实案例时抓重点 | 找到参考实现后 |
+| [RegBase 性能实践](./regbase_performance_practices.md) | 评估性能瓶颈和优化优先级 | 性能审查或调优 |
+| [RegBase 编程笔记](./regbase_programming_notes.md) | 编码前的写法提醒 | 开发者开始实现前 |
+| [需求分析模式](./requirements_analysis_patterns.md) | 从用户需求提取 RegBase 规格 | Step 2 设计前 |
+| [小通道转置笔记](./small_channel_transpose_notes.md) | 小 channel transpose 类场景经验 | shape 与 layout 特殊时 |
+| [Tiling 审查笔记](./tiling_review_notes.md) | 审查 tiling 设计 | 设计串讲或 review |
+| [950 成功/失败案例](./working_vs_failed_950_cases.md) | 对照成功和失败路径 | 修复或判断路线时 |
 
-## Routing Table
+## 使用原则
 
-| File | Purpose | Read When | Not For | Keywords |
-|---|---|---|---|---|
-| [Regbase Development Guide](../regbase_development_guide.md) | Main end-to-end regbase development path | you need the full practical flow before drilling down | isolated API lookup | mainline, end-to-end |
-| [Process Memory Cards](./process_memory_cards.md) | restore routed context after memory loss or handoff | long sessions, compression, ownership handoff | new algorithm design | context reload, handoff |
-| [Requirements Analysis Patterns](./requirements_analysis_patterns.md) | lock dtype, shape, and precision requirements early | the task definition is still ambiguous | final API signatures | requirements, dtype, shape |
-| [Regbase Programming Notes](./regbase_programming_notes.md) | keep the regbase mental model stable | code is drifting toward membase thinking | build/package issues | mental model, SPMD |
-| [Regbase Build Notes](./regbase_build_notes.md) | avoid false build and packaging progress | starting compile/package/install work | VF compute-body design | build, artifacts |
-| [Complexity And Route Selection](./complexity_and_route_selection.md) | classify the operator before coding | route choice is still unclear | low-level sync or buffer details | route, complexity |
-| [Working Vs Failed 950 Cases](./working_vs_failed_950_cases.md) | compare stable and broken 950 patterns | you want concrete success/failure evidence | exact API lookup | 950 cases, failure evidence |
-| [Regbase Performance Practices](./regbase_performance_practices.md) | apply performance-minded habits early | functional shape is clear and perf concerns matter | first correctness pass | performance, full-load |
-| [Regbase Kernel Case Notes](./regbase_kernel_case_notes.md) | choose real regbase references to inspect | you must study at least one existing operator before coding | abstract theory only | reference implementation, case study |
-| [Tiling Review Notes](./tiling_review_notes.md) | review tiling implementation risks | tiling code exists or design is about to land | first operator classification | tiling review, storage shape |
-| [Small Channel Transpose Notes](./small_channel_transpose_notes.md) | preserve a specialized small-channel transpose case | transpose/layout-change with very small channels | default regbase skeleton design | transpose, small channel |
+- 这些文档是工程经验，不替代 API 文档或真实源码。
+- 如果经验来自兼容路径，应在设计中标注适用范围。
+- 经验只能缩短判断路径，不能省略验证。
 
-## Common Paths
+## 相关文档
 
-- Need one practical “how do I actually develop a regbase operator?” main guide: [Regbase Development Guide](../regbase_development_guide.md)
-- Long session, context compression, or handoff recovery: [Process Memory Cards](./process_memory_cards.md)
-- Requirement ambiguity before design or implementation: [Requirements Analysis Patterns](./requirements_analysis_patterns.md)
-- Regbase vs membase mental-model drift: [Regbase Programming Notes](./regbase_programming_notes.md)
-- `ascend950` build, package, install, and artifact validation: [Regbase Build Notes](./regbase_build_notes.md)
-- Unsure how complex the operator really is or which route to pick: [Complexity And Route Selection](./complexity_and_route_selection.md)
-- Need concrete “working vs failed” 950 lessons before coding: [Working Vs Failed 950 Cases](./working_vs_failed_950_cases.md)
-- Need performance-oriented implementation habits instead of API lookup: [Regbase Performance Practices](./regbase_performance_practices.md)
-- Need real implementation reading advice before writing a new kernel: [Regbase Kernel Case Notes](./regbase_kernel_case_notes.md)
-- Need a high-yield review pass over tiling implementation risk: [Tiling Review Notes](./tiling_review_notes.md)
-- Need a proven small-channel transpose compatibility case from 910b experience: [Small Channel Transpose Notes](./small_channel_transpose_notes.md)
-
-## Related Documents
-
-- [[../index]]
 - [[../regbase_development_guide]]
-- [[process_memory_cards]]
-- [[requirements_analysis_patterns]]
-- [[regbase_programming_notes]]
-- [[regbase_build_notes]]
-- [[complexity_and_route_selection]]
-- [[working_vs_failed_950_cases]]
-- [[regbase_performance_practices]]
-- [[regbase_kernel_case_notes]]
-- [[tiling_review_notes]]
-- [[small_channel_transpose_notes]]
-- [[../../reference-ops/open_source_operator_table]]
+- [[../patterns/index]]
+- [[../pitfalls/index]]

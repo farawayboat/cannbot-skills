@@ -1,16 +1,14 @@
 ---
-title: Regbase API Reference
-purpose: Provide a compact regbase signature map after API availability and VF boundary have already been narrowed down.
+title: RegBase API 参考
+purpose: 给出 RegBase 设计中最常见的 API 家族、对象和 VF 边界提醒。
 read_when:
-  - You already know the task is in regbase and need a family-level signature overview.
-  - You need to map names, scopes, and call families before checking headers in detail.
+  - 需要确认 `RegTensor`、`MaskReg`、`LoadDist`、`StoreDist` 的角色。
+  - 需要把数学操作映射到 RegBase API 家族。
 not_for:
-  - Exhaustive header verification
-  - High-level route selection
+  - 只做参考算子搜索。
 keywords:
-  - api reference
-  - signatures
   - RegTensor
+  - MaskReg
   - LoadDist
 next_reads:
   - regbase_api_whitelist.md
@@ -20,65 +18,47 @@ depth: foundation
 topic_type: api
 ---
 
-# Ascend C Regbase API Reference
+# RegBase API 参考
 
-This card is the local regbase signature map for direct-invoke work. It is intentionally compact: use it to orient yourself, then verify the exact availability and call form against the whitelist and the installed SDK headers.
+该文档提供设计层面的 API 地图。具体签名仍必须以 SDK 文档、真实源码和当前 CANN 版本为准。
 
-## Scope
+## 1. 核心对象
 
-- Covers regbase-first kernel-side APIs used in ascend950 direct-invoke work.
-- Separates ordinary kernel-side APIs from VF-function-safe `AscendC::Reg::*` APIs.
-- Notes that open-source kernels often spell the same VF-safe surface as `AscendC::MicroAPI::*`, because `MicroAPI` is an SDK alias of `Reg`.
-- Keeps membase compatibility as context only; it is not the source of truth for LocalTensor / TQue-based workflows.
-- Focuses on the core types and call families that typically appear in design and implementation reviews.
+| 对象 | 角色 |
+|---|---|
+| `RegTensor<T>` | 寄存器级 tensor 存储，用于 VF 内部操作数和中间值 |
+| `MaskReg` | VF 有效通道控制，常用于 tail、compare 和 select |
+| `LoadDist` | 从 UB address load 到寄存器时的分布策略 |
+| `StoreDist` | 从寄存器 store 回 UB address 时的分布策略 |
+| `__VEC_SCOPE__` | VF body 的作用域边界 |
 
-## Core Types And Scope Markers
+## 2. 典型调用链
 
-- `RegTensor<T>`: register-level tensor storage.
-- `MaskReg`: mask register for vector operations.
-- `__VEC_SCOPE__ { ... }`: regbase compute scope.
-- `LoadDist` / `StoreDist`: distributed load and store between GM and registers.
-- `CastTrait`: cast behavior control, including `RegLayout`, `SatMode`, `MaskMergeMode`, and `RoundMode`.
-- VF-function-safe callable families live under `$ASCEND_HOME_PATH/include/ascendc/basic_api/interface/reg_compute/`.
-- Ordinary kernel-side callable families live under `$ASCEND_HOME_PATH/include/ascendc/basic_api/interface/`.
-- In local SDKs, many real kernels include `kernel_operator.h` and write these VF-safe calls as `AscendC::MicroAPI::*`; the alias is defined in `$ASCEND_HOME_PATH/asc/impl/basic_api/kernel_macros.h`.
+1. `CopyIn` 把 GM tile 搬到 UB。
+2. `Compute` 进入 `__VEC_SCOPE__`。
+3. `DataCopy<..., LoadDist::...>` 从 UB load 到 `RegTensor`。
+4. 使用 `AscendC::Reg::*` 或 `AscendC::MicroAPI::*` 做算术、比较、select、cast。
+5. `DataCopy<..., StoreDist::...>` store 回 UB。
+6. `CopyOut` 把 UB 结果写回 GM。
 
-## Compute Family
+## 3. API 映射表应包含
 
-Typical regbase compute calls include:
+| 字段 | 要求 |
+|---|---|
+| 数学操作 | 写清楚公式中的哪个子操作 |
+| API 家族 | 写真实 family，不编造函数名 |
+| 输入/输出 register | 标明 `RegTensor` 类型和 dtype |
+| mask | 标明 `MaskReg` 来源和 tail 处理 |
+| 文档依据 | 指向 SDK 文档、白名单或真实参考实现 |
 
-- unary math: `Abs`, `Exp`, `Relu`, `Sqrt`, `Reciprocal`
-- binary math: `Add`, `Sub`, `Mul`, `Div`, `Max`, `Min`
-- scalar helpers: `Adds`, `Muls`
-- compare and select: `Compare`, `Select`
-- type conversion and packing: `Cast`, `Pack`, `UnPack`
-- reduction-related helpers: `ReduceSum`, `WholeReduceSum`, `BlockReduceSum`
+## 4. 不能跳过的验证
 
-Use the whitelist first, then confirm the exact signature shape here before writing guidance. In particular, use the whitelist to decide whether the current code path needs an ordinary kernel-side API or a VF-function-safe `AscendC::Reg::*` API, which may appear in source code through the `AscendC::MicroAPI::*` alias.
+- 目标 CANN 版本是否支持该 API。
+- header 中是否存在对应 family。
+- 参数顺序、模板参数和 dtype 限制是否匹配。
+- API 是 VF-safe 还是 MemBase / LocalTensor API。
 
-## Data Movement Family
-
-The regbase direct-invoke path also relies on a small data movement set:
-
-- `LoadDist`
-- `StoreDist`
-- `DataCopy<T>`
-- `DataCopyGather`
-- `DataCopyUnAlignPre`
-- `DataCopyUnAlign`
-- `DataCopyUnAlignPost`
-
-For GM/UB movement details, prefer [[datacopy_best_practices]] rather than trying to infer behavior from the raw signature list.
-
-## Decision Rules
-
-1. Check [[regbase_api_whitelist]] first.
-2. Use this file to confirm the broad regbase call family and the right mental model.
-3. Use [[regbase_api_sync]] when the question is about readiness, stalls, or cross-core coordination.
-4. Use [[precision_and_runtime]] when the task is likely to change precision, cast timing, or host-side launch behavior.
-5. If the task actually depends on a membase-only workflow, treat that as a scope change and do not force regbase semantics onto it.
-
-## Related Documents
+## 相关文档
 
 - [[regbase_api_whitelist]]
 - [[regbase_api_sync]]

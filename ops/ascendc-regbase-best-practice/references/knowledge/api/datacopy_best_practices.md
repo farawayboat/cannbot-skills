@@ -1,87 +1,60 @@
 ---
-title: DataCopy Best Practices
-purpose: Record DataCopy and DataCopyPad usage as compatibility and fallback material, not as the default regbase data-movement model.
+title: DataCopy 最佳实践
+purpose: 说明 RegBase 设计中 GM/UB 搬运与兼容 DataCopy 路径的边界，避免把 copy 问题误写成 VF 问题。
 read_when:
-  - You need to compare a regbase path with a queued compatibility path.
-  - A fallback or contrast design needs DataCopy/DataCopyPad rules spelled out.
+  - 需要描述 GM 到 UB 或 UB 到 GM 的搬运。
+  - 需要为非对齐、padding 或 fallback copy 路径做设计。
 not_for:
-  - Default VF load/store semantics
-  - Main regbase kernel mental model
+  - 纯寄存器级数学选择。
 keywords:
-  - datacopy
-  - datacopypad
-  - compatibility
-  - fallback
+  - DataCopy
+  - DataCopyPad
+  - GM
+  - UB
 next_reads:
   - pipeline_and_buffer.md
-  - regbase_api_whitelist.md
-  - ../pitfalls/api_misuse.md
-depth: intermediate
+  - regbase_api_sync.md
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+depth: foundation
 topic_type: api
 ---
 
-# DataCopy Best Practices
+# DataCopy 最佳实践
 
-This card records GM and UB movement rules as compatibility and contrast material for regbase direct-invoke work. Use it when you need to compare against membase-style buffer handling or document a non-regbase fallback path.
+RegBase 的 compute 核心在 VF/寄存器层，但输入输出仍然需要 GM/UB 搬运。设计时必须明确：copy 发生在 UB pipeline 层，VF body 只消费已经准备好的 UB address。
 
-## Selection Rules
+## 1. 默认边界
 
-When you are documenting or comparing a queued compatibility path, prefer `DataCopyPad` when the alignment is uncertain, tile sizes are irregular, or the design may need copy-in and copy-out padding symmetry.
+- `CopyIn` 负责从 GM 准备当前 tile 到 UB。
+- `Compute` 负责从 UB address load 到 `RegTensor`，运行 VF chain，再 store 回 UB。
+- `CopyOut` 负责把 UB 结果写回 GM。
 
-Use plain `DataCopy` only when the data layout is already known to be safe and aligned for the exact transfer you are making in that compatibility path.
+不要把 GM address 直接带进 VF body 做寄存器计算。
 
-`SetValue` and `GetValue` are debugging aids, not production data movement APIs. They are too slow for normal kernel code and should not be treated as the regbase default path.
+## 2. `DataCopy` 与 `DataCopyPad`
 
-## Alignment Rules
+| 场景 | 倾向选择 | 说明 |
+|---|---|---|
+| 连续且对齐 | `DataCopy` | 记录 blockLen、stride 和对齐假设 |
+| 非对齐输入 | `DataCopyPad` 或显式 padding 策略 | 说明 padding 值和有效长度 |
+| 非对齐输出 | 按有效长度写回，必要时使用安全 copy 策略 | 避免写出 tail 边界 |
+| 兼容 fallback | 可继续使用 `TQue` / `LocalTensor` copy 结构 | 但 compute 层仍应说明是否进入 RegBase VF |
 
-- `DataCopy` expects the transfer to respect the platform alignment requirements.
-- In compatibility or fallback notes, choose `DataCopyPad` when the layout is not obviously safe and make the padding explicit.
-- Do not mix a padded copy-in with an unpadded copy-out unless you have proved the downstream shape is still aligned and correct.
+## 3. 长度使用规则
 
-## Padding Behavior
+- copy API 的数据长度通常使用有效长度。
+- UB buffer 大小和 offset 通常使用对齐长度。
+- VF mask 使用 tail 有效通道，而不是对齐后的通道。
 
-`DataCopyPad` can either let the framework manage padding or use an explicit pad value in a compatibility path:
+## 4. 审查重点
 
-- `isPad = false`: framework-controlled padding behavior
-- `isPad = true`: use the provided `paddingValue`
+- `CopyIn` 和 `CopyOut` 是否成对处理非对齐。
+- padding 是否只影响 UB staging，不污染数学语义。
+- tail 写回是否不会越界。
+- copy 路径是否与 VF `LoadDist` / `StoreDist` 语义一致。
 
-Treat the copy-in and copy-out sides as a pair. If the input side needs padding, the output side usually needs the same discipline.
+## 相关文档
 
-## Stride And Layout
-
-Keep the stride unit straight:
-
-- GM side stride is measured in bytes.
-- UB side stride is measured in 32-byte blocks.
-
-That difference is a common source of silent offset bugs, especially when copy loops are generated from tiling data.
-
-## Tiling And Limits
-
-- Keep `blockCount` within the documented limit.
-- Prefer batch copy when multiple rows share the same row length.
-- Size the tile so the buffer shape and the copy shape agree.
-- Handle the tail tile explicitly instead of assuming the last batch is regular.
-
-## Debug Sequence
-
-When copy output looks wrong:
-
-1. Verify copy-in alone.
-2. Verify copy-out alone.
-3. Check whether the requested size is actually aligned.
-4. Confirm the same padding rule is used on both ends.
-5. Re-check the stride unit on the GM and UB sides.
-
-## Practical Rule Of Thumb
-
-- Unknown alignment in a compatibility path: use `DataCopyPad`.
-- Regular and aligned in a compatibility path: `DataCopy` is acceptable.
-- Debug print or single-element inspection: `GetValue` only.
-
-## Related Documents
-
-- [[regbase_api_reference]]
-- [[regbase_api_sync]]
 - [[pipeline_and_buffer]]
-- [[precision_and_runtime]]
+- [[regbase_api_sync]]
+- [[../patterns/regbase_kernel_dataflow_patterns]]

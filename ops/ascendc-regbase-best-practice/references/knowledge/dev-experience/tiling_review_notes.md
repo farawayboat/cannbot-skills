@@ -1,87 +1,47 @@
 ---
-title: Tiling Review Notes
-purpose: Turn high-frequency tiling mistakes into a review checklist for already-designed or already-written regbase kernels.
+title: Tiling 审查笔记
+purpose: 审查 RegBase tiling 设计时使用的检查项。
 read_when:
-  - Tiling code already exists and needs review.
-  - A design packet is close to implementation and you want to catch high-yield tiling risks.
-not_for:
-  - First operator classification
-  - Exact API whitelist questions
+  - 设计串讲或 review 中需要检查 tiling。
+  - 出现 tail、block split 或 UB 大小问题。
 keywords:
-  - tiling review
-  - storage shape
-  - tiling key
-  - host kernel contract
+  - tiling
+  - review
+  - tail
 next_reads:
   - ../patterns/tiling_patterns.md
-  - regbase_performance_practices.md
+  - ../api/precision_and_runtime.md
   - ../pitfalls/common_traps.md
-depth: intermediate
-topic_type: dev-experience
+depth: practice
+topic_type: experience
 ---
 
-# Tiling Review Notes
+# Tiling 审查笔记
 
-This note turns the 950 tiling checklist into review-oriented engineering experience. It is for catching the high-frequency mistakes that make tiling code look almost right while still being broken.
+## 1. 必查项
 
-## 1. Treat Includes As Part Of The Contract
+- blockDim 是否动态计算，不能写死。
+- 每核工作量是否覆盖全部元素且无重叠。
+- tile 有效长度和对齐长度是否区分。
+- tail count 是否传入 kernel 或可由 kernel 推导。
+- UB 总使用量是否包含双缓冲和 scratch。
+- `TILING_KEY` 是否与 dtype route 匹配。
 
-Many tiling failures are not algorithmic. They come from file-role confusion:
+## 2. 常见问题
 
-- host tiling header
-- host tiling implementation
-- kernel entry
-- kernel-side struct
-- kernel implementation header
+| 问题 | 影响 |
+|---|---|
+| 用对齐长度参与数学 count | tail 结果错误 |
+| 用有效长度计算 UB offset | 下一 tile 地址错 |
+| 忽略最后一个 block 的剩余量 | 丢数据或越界 |
+| 多 route 使用同一 tiling 字段但语义不同 | 开发者难以实现 |
 
-The lesson is to review includes by file role, not by memory.
+## 3. 审查输出建议
 
-## 2. `StorageShape` Errors Are Usually Logic Smells
+问题要指向 DESIGN.md 的具体章节，并说明它会影响 API 可行性、内存规划、多核策略、伪代码可实现性还是精度风险。
 
-If a tiling implementation is confused about `StorageShape`, `OriginShape`, or where dimensions are read from, the underlying problem is often that the author has not clearly separated:
+## 相关文档
 
-- storage-level layout
-- logical operator semantics
-- runtime tiling data
-
-Fix the conceptual split, not just the method call.
-
-## 3. TilingKey Drift Breaks Otherwise Valid Routes
-
-A correct tiling decision is still broken if:
-
-- host sets one key
-- kernel branches on another
-- binary metadata advertises a third set
-
-Review TilingKey as a three-part contract: generation, dispatch, registration.
-
-## 4. Namespace Hygiene Matters More Than It Looks
-
-Tiling code often spans host and kernel boundaries. Namespace mismatches in `_struct.h`, `_tiling_arch35.*`, and `_apt.cpp` are easy to dismiss as cosmetic, but they are usually a sign that the route was assembled by copy-paste rather than by a stable mental model.
-
-## 5. `TilingPrepare` And `Tiling` Are Different Jobs
-
-Repeated failure pattern:
-
-- platform-only logic leaks into runtime shape logic
-- or runtime assumptions are incorrectly pushed into prepare-time code
-
-The stable habit is:
-
-- `TilingPrepare` captures platform facts
-- `Tiling` consumes real shape/dtype facts
-
-Review any code that blurs that boundary.
-
-## 6. Serialization Rules Need Their Own Review Pass
-
-The host side may use macros for tiling-data serialization while kernel-side code may need plain structs. When these are “almost aligned” rather than exactly aligned, the bug can hide until much later.
-
-## Related Documents
-
-- [[regbase_build_notes]]
-- [[working_vs_failed_950_cases]]
 - [[../patterns/tiling_patterns]]
-- [[../patterns/kernel_design_patterns]]
+- [[../api/precision_and_runtime]]
 - [[../pitfalls/common_traps]]

@@ -1,68 +1,66 @@
-# Regbase Development Guide
+# RegBase 开发指南
 
-This is the practical mainline guide for developing a regbase operator. Use it when you need the shortest path from a task statement to a workable `ascend950 / regbase` implementation plan.
+这是开发 RegBase 算子的实践主线。需要从需求描述快速走到可实现的 `ascend950 / regbase` 方案时使用它。
 
-This guide is intentionally grounded in real operator code. Do not treat regbase development as a blank-page exercise.
+本指南刻意以真实算子代码为基础。不要把 RegBase 开发当成空白页设计。
 
-## 1. Start From A Real Regbase Reference
+## 1. 从真实 RegBase 参考实现开始
 
-Do not start a new regbase operator from pure imagination. Before drafting code, inspect at least one existing regbase operator implementation.
+不要凭想象启动新 RegBase 算子。写设计或代码前，至少检查一个现有 RegBase 算子实现。
 
-Use [[../reference-ops/open_source_operator_table]] to locate a candidate operator, then inspect its actual source files:
+通过 [[../reference-ops/open_source_operator_table]] 找候选算子，然后阅读真实源码：
 
-- outer entry and routing: usually `op_kernel/*_apt.cpp` or `op_kernel/*.cpp`
-- regbase body: usually `op_kernel/arch35/*_regbase.h` or another arch35 header
+- 外层入口和路由：通常是 `op_kernel/*_apt.cpp` 或 `op_kernel/*.cpp`。
+- RegBase 主体：通常是 `op_kernel/arch35/*_regbase.h` 或其他 `arch35` 头文件。
 
-For the first pass, the minimum useful reference review is:
+第一次阅读至少要确认：
 
-1. How the kernel entry is declared and routed with `TILING_KEY_IS(...)`
-2. How `Init` and `Process` divide work
-3. How UB-level `CopyIn -> Compute -> CopyOut` is organized
-4. How `Compute` enters `__VEC_SCOPE__` and uses `RegTensor`, `MaskReg`, `LoadDist`, and `StoreDist`
-5. How dtype-specific VF paths are split
+1. kernel 入口如何声明，以及如何用 `TILING_KEY_IS(...)` 路由。
+2. `Init` 与 `Process` 如何分工。
+3. UB 层 `CopyIn -> Compute -> CopyOut` 如何组织。
+4. `Compute` 如何进入 `__VEC_SCOPE__`，并使用 `RegTensor`、`MaskReg`、`LoadDist`、`StoreDist`。
+5. dtype 专属 VF 路径如何拆分。
 
-Good starting reference shapes:
+适合作为起点的参考形态：
 
-- a small unary regbase implementation with a clear `_apt.cpp` entry and `arch35/*_regbase.h` body
-- a fused register-chain implementation that makes the VF path explicit without hiding it behind too much framework structure
-- an advanced explicit-sync implementation only when the task really needs manual overlap or ping-pong coordination
+- 小型 unary RegBase 实现，入口 `_apt.cpp` 清晰，主体位于 `arch35/*_regbase.h`。
+- 融合寄存器链实现，显式展示 VF 路径，而不是被框架结构完全遮住。
+- 只有任务确实需要手工 overlap 或 ping-pong 协调时，才优先读显式同步的高级实现。
 
-Reference code is for learning the existing regbase writing style. It is not automatic permission to copy whole implementations.
+参考代码用于学习现有 RegBase 写法，不等于允许复制整段实现。
 
-## 2. The Correct Layering Model
+## 2. 正确的分层模型
 
-The easiest way to get regbase wrong is to flatten all layers into one.
+RegBase 最常见错误是把所有层压成一层。应使用四层模型：
 
-Use this four-layer model instead:
-
-1. **Host and tiling layer**
-   - chooses dtype route, block split, tile shape, and launch parameters
+1. **Host 与 tiling 层**
+   - 选择 dtype 路由、block 切分、tile 形状和 launch 参数。
 2. **Kernel outer shell**
-   - owns `TPipe`, `GlobalTensor`, `TQue`, `LocalTensor`, `Init`, and `Process`
-3. **UB-level dataflow**
-   - moves tiles between GM and UB through `CopyIn -> Compute -> CopyOut`
-4. **VF / reg-compute inner body**
-   - runs inside `__VEC_SCOPE__`
-   - uses `RegTensor`, `MaskReg`, `LoadDist`, `StoreDist`, and VF-safe reg-compute calls exposed as `AscendC::Reg::*` or the common alias `AscendC::MicroAPI::*`
+   - 管理 `TPipe`、`GlobalTensor`、`TQue`、`LocalTensor`、`Init` 和 `Process`。
+3. **UB 层数据流**
+   - 通过 `CopyIn -> Compute -> CopyOut` 在 GM 与 UB 之间搬运 tile。
+4. **VF / 寄存器计算内层**
+   - 运行在 `__VEC_SCOPE__` 内。
+   - 使用 `RegTensor`、`MaskReg`、`LoadDist`、`StoreDist`，以及 `AscendC::Reg::*` 或常见别名 `AscendC::MicroAPI::*` 暴露的 VF-safe 寄存器计算调用。
 
-That means regbase is not “VF only” and it is not “queue-free”. Real regbase implementations often still have an outer shell and UB-stage movement. The regbase identity comes from the compute core being written as VF/reg-compute code instead of as a `LocalTensor`-centric compute body.
+这意味着 RegBase 不是“只有 VF”，也不是“不使用队列”。真实 RegBase 实现通常仍然有外层 shell 和 UB stage 搬运。RegBase 的身份来自 compute 核心写成 VF/寄存器计算代码，而不是以 `LocalTensor` 为中心的 compute 主体。
 
-See also:
+参见：
 
 - [[patterns/regbase_kernel_dataflow_patterns]]
 - [[dev-experience/regbase_programming_notes]]
 
-## 3. Prepare The Host And Tiling Packet First
+## 3. 先准备 Host 与 tiling packet
 
-Before writing VF code, make sure the host side can explain:
+写 VF 代码前，Host 侧必须能说明：
 
-- which dtype route is active
-- which `TILING_KEY_IS(...)` branch should run
-- how many blocks/cores are used
-- how much work each block owns
-- how tail elements are handled
+- 当前 dtype 路由是什么。
+- 应进入哪个 `TILING_KEY_IS(...)` 分支。
+- 使用多少 block/core。
+- 每个 block 负责多少工作量。
+- tail 元素如何处理。
 
-Small routing example:
+简化路由示例：
 
 ```cpp
 extern "C" __global__ __aicore__ void op_entry(
@@ -81,29 +79,29 @@ extern "C" __global__ __aicore__ void op_entry(
 }
 ```
 
-Use the reference operator to decide:
+通过参考算子判断：
 
-- whether one `TILING_KEY` is enough or multiple routes are needed
-- whether dtype differences only affect VF internals or also affect UB planning
-- whether the task needs one kernel branch or a split between simple and advanced routes
+- 一个 `TILING_KEY` 是否足够，还是需要多个路由。
+- dtype 差异只影响 VF 内部，还是也影响 UB 规划。
+- 任务只需要一个 kernel 分支，还是要拆成 simple/advanced 路由。
 
-See also:
+参见：
 
 - [[patterns/kernel_design_patterns]]
 - [[patterns/tiling_patterns]]
 - [[dev-experience/requirements_analysis_patterns]]
 
-## 4. Build The Kernel Outer Shell
+## 4. 构建 Kernel outer shell
 
-The outer shell is where regbase code still looks like a normal kernel implementation. Typical responsibilities are:
+Outer shell 中的 RegBase 代码仍然很像普通 kernel。典型职责包括：
 
-- bind GM tensors
-- initialize `TPipe`
-- allocate `TQue` or local UB buffers
-- decide tile loop count and tail count
-- call `CopyIn`, `Compute`, and `CopyOut`
+- 绑定 GM tensor。
+- 初始化 `TPipe`。
+- 分配 `TQue` 或本地 UB buffer。
+- 决定 tile loop count 和 tail count。
+- 调用 `CopyIn`、`Compute`、`CopyOut`。
 
-Minimal structure:
+最小结构：
 
 ```cpp
 class KernelOp {
@@ -124,35 +122,35 @@ private:
 };
 ```
 
-Do not put register-level math directly into `Process`. Keep the outer shell readable and make the VF core visible as its own stage.
+不要把寄存器级数学直接塞进 `Process`。保持 outer shell 可读，并让 VF 核心作为独立 stage 可见。
 
-## 5. Organize UB-Level `CopyIn -> Compute -> CopyOut`
+## 5. 组织 UB 层 `CopyIn -> Compute -> CopyOut`
 
-At the UB level, a regbase kernel still needs a stable tile pipeline:
+在 UB 层，RegBase kernel 仍然需要稳定的 tile pipeline：
 
-1. `CopyIn`: bring the current tile from GM into UB-local state
-2. `Compute`: consume that UB-local tile and run the VF body
-3. `CopyOut`: write the finished UB-local tile back to GM
+1. `CopyIn`：把当前 tile 从 GM 搬到 UB-local state。
+2. `Compute`：消费 UB-local tile 并运行 VF body。
+3. `CopyOut`：把结果 tile 从 UB-local state 写回 GM。
 
-This level is about UB ownership, not register instructions. Objects here are usually:
+该层关注 UB ownership，而不是寄存器指令。这里常见对象是：
 
 - `GlobalTensor<T>`
 - `LocalTensor<T>`
 - `TQue`
-- raw `__ubuf__` pointers derived from UB buffers
+- 从 UB buffer 派生出的 raw `__ubuf__` 指针
 
-That is why “CopyIn / Compute / CopyOut” is the right kernel-level language, while “Load / Compute / Store” belongs one layer deeper inside the VF body.
+因此，kernel 层应使用“CopyIn / Compute / CopyOut”语言；而“Load / Compute / Store”属于更深的 VF body。
 
-See also:
+参见：
 
 - [[patterns/regbase_kernel_dataflow_patterns]]
 - [[patterns/regbase_buffer_partitioning]]
 
-## 6. Put Register-Level Math Inside VF
+## 6. 把寄存器级数学放进 VF
 
-Inside `Compute`, the regbase-specific part is the VF body. This is where you enter `__VEC_SCOPE__` and operate on register objects instead of treating UB buffers as the final compute model.
+`Compute` 内的 RegBase 专属部分是 VF body。在这里进入 `__VEC_SCOPE__`，操作寄存器对象，而不是把 UB buffer 当成最终 compute 模型。
 
-Representative fragment from a real implementation:
+代表性片段：
 
 ```cpp
 __VEC_SCOPE__
@@ -173,111 +171,111 @@ __VEC_SCOPE__
 }
 ```
 
-This is the core regbase writing style:
+核心写法是：
 
-- load from UB address into `RegTensor`
-- compute on `RegTensor`
-- use `MaskReg` to express the active lanes
-- store back from `RegTensor` to UB address
+- 从 UB address load 到 `RegTensor`。
+- 在 `RegTensor` 上计算。
+- 用 `MaskReg` 表示有效通道。
+- 从 `RegTensor` store 回 UB address。
 
-For fp16/bf16 routes, the common pattern is:
+fp16/bf16 路径的常见模式：
 
-1. load packed narrow type from UB
-2. unpack or cast to a wider register type
-3. compute in fp32 if needed
-4. cast back
-5. pack and store
+1. 从 UB load packed narrow type。
+2. unpack 或 cast 到更宽的寄存器类型。
+3. 必要时以 fp32 计算。
+4. cast 回窄类型。
+5. pack 并 store。
 
-See also:
+参见：
 
 - [[api/regbase_api_whitelist]]
 - [[patterns/regbase_kernel_dataflow_patterns]]
 - [[patterns/regbase_buffer_partitioning]]
 
-## 7. Plan Buffers By Domain
+## 7. 按域规划 buffer
 
-A good regbase design says which state lives in which domain.
+好的 RegBase 设计必须说明每类状态属于哪个域。
 
-Typical domains:
+典型域：
 
-- **GM domain**
-  - input tensors
-  - output tensors
-  - tiling packet
-- **UB domain**
-  - staged tiles
-  - ping-pong input/output buffers
-  - temporary UB storage shared across tile stages
-- **register domain**
-  - `RegTensor`
-  - `MaskReg`
-  - short-lived cast, compare, select, and fused arithmetic state
+- **GM 域**
+  - 输入 tensor。
+  - 输出 tensor。
+  - tiling packet。
+- **UB 域**
+  - stage tile。
+  - ping-pong 输入/输出 buffer。
+  - tile stage 之间共享的临时 UB 存储。
+- **寄存器域**
+  - `RegTensor`。
+  - `MaskReg`。
+  - 短生命周期的 cast、compare、select 和 fused arithmetic 状态。
 
-Two practical rules:
+两个实用规则：
 
-- if data is reused across multiple VF steps but stays within one tile, it usually belongs in UB or registers, not GM
-- if a value only exists to serve one VF chain, prefer keeping it as a register object rather than materializing another UB buffer
+- 如果数据会在一个 tile 内被多个 VF step 复用，通常应放在 UB 或寄存器，而不是 GM。
+- 如果某个值只服务于一次 VF 链，优先保持为寄存器对象，而不是额外物化一个 UB buffer。
 
-See also:
+参见：
 
 - [[patterns/regbase_buffer_partitioning]]
 - [[dev-experience/regbase_kernel_case_notes]]
 
-## 8. Treat Synchronization By Layer
+## 8. 按层处理同步
 
-Synchronization decisions only make sense if you first know which layer you are in.
+同步决策只有在先确定所在层之后才有意义。
 
-At the **UB pipeline layer**:
+在 **UB pipeline 层**：
 
-- stage handoff is usually represented by the queue lifecycle or by explicit stage ordering in `Process`
-- when the kernel uses queue-based UB movement, `EnQue` / `DeQue` express local stage readiness
+- stage 交接通常由 queue 生命周期或 `Process` 中的显式 stage 顺序表达。
+- 当 kernel 使用基于 queue 的 UB 搬运时，`EnQue` / `DeQue` 表示本地 stage 就绪。
 
-At the **VF layer**:
+在 **VF 层**：
 
-- `MaskReg` is lane control, not synchronization
-- `LoadDist` / `StoreDist` describe load/store distribution, not inter-stage fencing
-- most simple VF bodies do not need explicit event flags
+- `MaskReg` 是有效通道控制，不是同步。
+- `LoadDist` / `StoreDist` 描述 load/store 分布，不是 stage 间 fence。
+- 大多数简单 VF body 不需要显式事件 flag。
 
-At the **advanced pipeline layer**:
+在 **高级 pipeline 层**：
 
-- explicit `SetFlag` / `WaitFlag` show up when the design overlaps MTE and vector work manually
-- use that only after confirming the reference operator really needs it
+- 当设计手工 overlap MTE 与 vector work 时，才会出现显式 `SetFlag` / `WaitFlag`。
+- 只有确认参考算子确实需要时才使用。
 
-At the **cross-core layer**:
+在 **cross-core 层**：
 
-- cross-core flags are for genuine inter-core coordination
-- do not use them as a substitute for local UB stage management
+- cross-core flag 用于真实跨 core 协调。
+- 不要把它当成本地 UB stage 管理的替代品。
 
-See also:
+参见：
 
 - [[patterns/regbase_sync_patterns]]
 - [[api/regbase_api_sync]]
 
-## 9. What To Check Before Writing Code
+## 9. 写代码前检查什么
 
-Before coding the first implementation:
+第一版实现前必须能回答：
 
-1. pick at least one real regbase reference operator
-2. identify its outer shell file and regbase body file
-3. decide your `TILING_KEY` and dtype routes
-4. sketch `CopyIn -> Compute -> CopyOut`
-5. identify the VF loop shape and `VL`
-6. decide which values stay in registers and which stay in UB
-7. decide whether the task needs only default stage ordering or advanced explicit sync
+1. 选了哪个真实 RegBase 参考算子。
+2. 它的 outer shell 文件和 RegBase body 文件在哪里。
+3. 当前 `TILING_KEY` 和 dtype route 如何设计。
+4. `CopyIn -> Compute -> CopyOut` 如何组织。
+5. VF loop 形状和 `VL` 是什么。
+6. 哪些值留在寄存器，哪些值留在 UB。
+7. 任务只需要默认 stage 顺序，还是需要高级显式同步。
 
-If you cannot answer these seven items, the design is still too vague.
+回答不了这七项，说明设计仍然太模糊。
 
-## 10. Common Mistakes
+## 10. 常见错误
 
-- Treating the whole kernel as one giant VF function
-- Treating UB-level movement and register-level compute as the same layer
-- Writing VF internals before the host and tiling packet are stable
-- Choosing APIs before the dataflow and route are clear
-- Assuming “regbase means no `TPipe`, no `TQue`, no `LocalTensor`”
-- Copying a full reference implementation instead of borrowing its proven writing style
-- Using a reference operator only for naming, without inspecting its actual kernel code
+- 把整个 kernel 写成一个巨大的 VF 函数。
+- 混淆 UB 层搬运与寄存器级计算。
+- Host 与 tiling packet 尚未稳定就写 VF 内部。
+- 在数据流和路由清楚前先选 API。
+- 误以为“RegBase 就是不需要 `TPipe`、`TQue`、`LocalTensor`”。
+- 复制完整参考实现，而不是借鉴其已验证写法。
+- 只用参考算子的名称做匹配，不读真实 kernel 代码。
 
-## Related Documents
+## 相关文档
 
 - [[patterns/regbase_kernel_dataflow_patterns]]
 - [[patterns/regbase_buffer_partitioning]]

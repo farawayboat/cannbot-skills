@@ -1,87 +1,64 @@
 ---
-title: Pipeline And Buffer
-purpose: Explain queued buffering and handoff only as compatibility material that can be contrasted with the regbase-authoritative path.
+title: Pipeline 与 Buffer
+purpose: 解释 queue、buffer 和交接在 RegBase 设计中的位置，并把兼容路径与 RegBase 主路径区分开。
 read_when:
-  - You need to explain or compare a membase-like queued pipeline.
-  - A fallback path still uses TQue/TBuf semantics and needs clear limits.
+  - 需要比较 `TQue` / `TBuf` fallback 语义。
+  - 需要说明 UB buffer、queue 交接或分阶段搬运。
 not_for:
-  - Default regbase shell semantics
-  - VF compute-body design
+  - 单个 VF arithmetic API 选择。
 keywords:
   - pipeline
   - buffer
   - TQue
-  - compatibility
+  - TBuf
 next_reads:
-  - datacopy_best_practices.md
   - regbase_api_sync.md
-  - ../pitfalls/regbase_vs_membase_confusions.md
-depth: intermediate
+  - datacopy_best_practices.md
+  - ../patterns/regbase_buffer_partitioning.md
+depth: foundation
 topic_type: api
 ---
 
-# Pipeline and Buffer
+# Pipeline 与 Buffer
 
-This card records UB buffering and queue-style handoff as compatibility material for regbase direct-invoke work. Use it when you need to contrast a membase-style pipeline with the regbase-authoritative path or document a fallback implementation.
+真实 RegBase kernel 可以同时拥有 queue/buffer 外壳和 VF/寄存器计算核心。不要因为看到 `TQue`、`TBuf` 或 `LocalTensor` 就判定它不是 RegBase；关键是 compute core 是否进入 `__VEC_SCOPE__` 并使用寄存器级 API。
 
-## Buffer Choice
+## 1. 三类 buffer
 
-When documenting a compatibility path, use `TQue` when the buffer participates in movement plus compute handoff.
+| 层 | 常见对象 | 职责 |
+|---|---|---|
+| GM | `GlobalTensor` | 输入、输出、workspace、tiling packet |
+| UB | `TQue`、`TBuf`、`LocalTensor`、`__ubuf__` address | tile staging、copy handoff、临时存储 |
+| 寄存器 | `RegTensor`、`MaskReg` | VF 计算、mask、短生命周期中间值 |
 
-Use `TBuf` when the buffer is only scratch space for vector computation in that compatibility path.
+## 2. Queue 交接的含义
 
-## Queue Depth And Double Buffer
+`EnQue` / `DeQue` 表示本地 stage readiness：
 
-Do not confuse queue depth with double buffering in the compatibility path:
+- `CopyIn` 准备好当前 UB tile。
+- `Compute` 等待并消费该 tile。
+- `CopyOut` 等待结果 tile 并写回。
 
-- `TQue<..., depth>` controls the queue abstraction.
-- `InitBuffer(que, num, size)` controls how many physical buffers are provisioned.
-- `num = 2` is what enables double buffering for the queue.
+这只是 UB pipeline 层的局部顺序，不是 VF 有效通道控制，也不是跨核同步。
 
-In practice, keep the template depth small and let the `InitBuffer` count do the work when you are comparing against or falling back to a queued model.
+## 3. 何时需要兼容路径说明
 
-## Pipeline Sync Model
+如果参考实现使用 queue-backed UB staging，应在设计中说明：
 
-The compatibility flow is:
+- queue 数量和每个 queue 的 buffer 大小。
+- 是否双缓冲或 ping-pong。
+- `CopyIn -> Compute -> CopyOut` 的 ownership 转移。
+- VF body 从哪个 UB address load，结果 store 到哪里。
 
-1. allocate a queue buffer
-2. copy into it
-3. `EnQue` it
-4. `DeQue` it in the next stage
-5. compute
-6. enqueue the output
-7. `DeQue` the output when it is ready to leave UB
+## 4. 设计禁区
 
-This is what makes movement and compute overlap safely in the compatibility path.
+- 不要把 `TQue` 当作 RegBase 的反例。
+- 不要把 `RegTensor` 跨 tile 或跨 stage 长期保存。
+- 不要让 UB buffer 规划和寄存器临时变量规划混在一张表里却不区分域。
 
-## When To Use `PipeBarrier`
-
-Use a barrier only when you need a coarse fence in the compatibility path or are diagnosing a sync defect.
-
-- good for debugging whether the bug is ordering-related
-- poor as a default performance strategy
-- not a substitute for proper queue handoff
-
-## Batch Movement Pattern
-
-For row-oriented work, a common pattern is:
-
-- batch copy multiple rows into UB
-- process rows one by one in place
-- batch copy the results back out
-
-This pattern is often better than issuing one copy call per row in a queue-based fallback.
-
-## Common Mistakes
-
-- Treating `AllocTensor` as if it also waits for data readiness.
-- Assuming `depth` is what turns on double buffering.
-- Using `TBuf` for a movement path that actually needs queue semantics.
-- Serializing the pipeline with barriers when queue handoff would keep the stages overlapped.
-
-## Related Documents
+## 相关文档
 
 - [[regbase_api_sync]]
 - [[datacopy_best_practices]]
 - [[arithmetic_and_reduce]]
-- [[precision_and_runtime]]
+- [[../patterns/regbase_buffer_partitioning]]

@@ -1,117 +1,60 @@
 ---
-name: kernel_design_patterns
-description: Regbase-first kernel 设计模式，覆盖设计包、API 语义校验、骨架优先实现顺序、串讲审查和修复闭环。
-title: Kernel Design Patterns
-purpose: Keep design packets, walkthroughs, implementation order, and repair loops coherent for regbase work.
+title: Kernel 设计模式
+purpose: 说明 RegBase 算子的 Host / Kernel / UB / VF 分层和文件职责。
 read_when:
-  - The task is moving from design into implementation or review.
-  - You need to keep branch packets, walkthrough artifacts, and repair loops aligned.
+  - 需要从需求生成 DESIGN.md。
+  - 不清楚 RegBase 代码应该拆到哪些层。
 not_for:
-  - Exact API whitelist questions
-  - Low-level VF math selection
+  - 单个 API 签名查询。
 keywords:
-  - design packet
-  - walkthrough
-  - repair loop
-  - semantic verification
+  - kernel
+  - route
+  - shell
 next_reads:
-  - ../regbase_development_guide.md
-  - ../dev-experience/regbase_kernel_case_notes.md
-  - ../pitfalls/common_traps.md
+  - regbase_kernel_dataflow_patterns.md
+  - tiling_patterns.md
+  - regbase_buffer_partitioning.md
 depth: foundation
 topic_type: pattern
-type: knowledge_card
-platform: common
-verified: false
-patterns: [kernel_design, workflow, semantic_verification, walkthrough, repair]
 ---
 
-# Kernel Design Patterns
+# Kernel 设计模式
 
-This note captures the engineering patterns that turn regbase-first design ideas into code and review artifacts that stay coherent through walkthrough, implementation, and repair.
+RegBase kernel 不是一个孤立的 VF 函数，而是由 Host/tiling、outer shell、UB pipeline 和 VF body 组成的分层系统。
 
-## Pattern 1: Branch Packet Before Code
+## 1. 文件职责
 
-Before implementation, the design packet should make the branch explicit:
+| 层 | 典型位置 | 职责 |
+|---|---|---|
+| Host / tiling | host 代码或 tiling 文件 | shape、dtype route、blockDim、tile、tail |
+| kernel entry | `*_apt.cpp` 或 kernel `.cpp` | 解析 tiling，选择 `TILING_KEY_IS(...)` 分支 |
+| RegBase body | `arch35/*_regbase.h` | 定义 `Init`、`Process`、`CopyIn`、`Compute`、`CopyOut` |
+| VF body | header 内 `__VEC_SCOPE__` | 使用 `RegTensor` / `MaskReg` 运行寄存器级计算 |
 
-- target platform and branch
-- mathematical route
-- shape abstraction and tiling route
-- reference-operator status: inspected reference vs greenfield
-- precision-sensitive stages
-- expected API families
+## 2. 设计顺序
 
-If any of these are missing, later stages tend to drift back toward default-template assumptions.
+1. 先确定算子数学和 dtype route。
+2. 再确定 Host tiling packet 需要传什么。
+3. 再确定 kernel route 和 outer shell。
+4. 再设计 UB tile pipeline。
+5. 最后写 VF body 的寄存器链。
 
-## Pattern 2: Skeleton Before Logic
+## 3. 典型 route
 
-Implementation order should be:
+- 简单 elementwise：一个 `TILING_KEY` + 一个 dtype route。
+- 多 dtype：多个 `TILING_KEY` 或模板实例。
+- 融合链路：outer shell 不复杂，VF body 中寄存器临时变量更多。
+- 高级 overlap：在 pipeline 层增加显式同步，先找参考实现证明必要性。
 
-1. start from the routed project skeleton and lock the branch packet first
-2. make the empty project compile
-3. add host tiling contract
-4. add kernel compute path
-5. add verification and edge-case checks
+## 4. DESIGN.md 必须记录
 
-This keeps structural errors separate from math errors and makes repair loops smaller.
+- 触发 RegBase 的依据。
+- Host / Kernel / UB / VF 的职责边界。
+- 每条 route 的 dtype、shape 范围和 tail 策略。
+- VF body 是否独立成函数或宏，以及 `asc_vf_call` / `__simd_vf__` 的调用关系。
 
-## Pattern 3: API Semantic Verification Before Commitment
+## 相关文档
 
-A candidate API is not “chosen” until it has passed all of these checks:
-
-- the API family matches the branch and dataflow
-- the name appears in the regbase-facing API material
-- the expected semantics match alignment, repeat, or synchronization needs
-- the design does not assume a membase primitive under a regbase label
-
-Use `../api/index.md` as the local constraint-check and regbase-facing lookup path, and reconcile any design mismatch before the API is treated as chosen.
-
-## Pattern 4: Walkthrough Uses Pattern Evidence
-
-In walkthrough:
-
-- review the shape abstraction
-- challenge the branch route
-- verify reduction or broadcast selection
-- question precision boundaries
-- question reuse claims
-
-A good walkthrough comment is not “this feels wrong”. It names the pattern mismatch:
-
-- wrong branch
-- wrong split axis
-- unsupported reuse claim
-- precision-sensitive state dropped too early
-
-## Pattern 5: Repair Preserves Branch Context
-
-When a review fails:
-
-- do not switch execution families casually
-- fix inside the current regbase route unless the branch assumption itself is proven wrong
-- re-check API whitelist and pattern choice before rewriting compute code
-- for fusion tasks, separate “keep reused” from “rewrite for regbase”
-
-This is how repair stays surgical instead of devolving into a hidden redesign.
-
-## Pattern 6: Minimal but Complete Test Boundaries
-
-At minimum, design and implementation should cover:
-
-- compile viability
-- tail block and tail tile behavior
-- non-aligned copy boundaries
-- precision-sensitive shapes
-- branch-specific edge cases such as split-load reduction or broadcast degenerating to scalar
-
-These are pattern tests, not just example tests. They prove the route, not only the sample input.
-
-## Related Documents
-
-- [[regbase_operator_patterns]]
+- [[regbase_kernel_dataflow_patterns]]
 - [[tiling_patterns]]
-- [[reduction_patterns]]
-- [[broadcast_patterns]]
-- [[../api/index]]
-- [Precision Guide](../pitfalls/precision_guide.md)
-- [[../../reference-ops/open_source_operator_table]]
+- [[regbase_operator_patterns]]

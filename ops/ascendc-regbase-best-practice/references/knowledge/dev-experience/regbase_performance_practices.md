@@ -1,92 +1,52 @@
 ---
-title: Regbase Performance Practices
-purpose: Capture performance-minded implementation habits that should influence design before profiling starts.
+title: RegBase 性能实践
+purpose: 给出 RegBase 性能审查和优化的优先级。
 read_when:
-  - The operator is already functionally clear and you need high-value performance heuristics.
-  - You are deciding between full-load vs split-load, vectorized reduction strategy, or scope placement.
-not_for:
-  - First-pass functional correctness
-  - Exact API availability lookup
+  - RegBase 算子功能正确但性能不达标。
+  - 需要评估融合链路是否真正减少 UB/GM 往返。
 keywords:
   - performance
-  - full load
-  - split load
-  - vector reduction
+  - fusion
+  - register
 next_reads:
-  - ../patterns/regbase_kernel_dataflow_patterns.md
   - ../patterns/regbase_buffer_partitioning.md
-  - tiling_review_notes.md
-depth: advanced
-topic_type: dev-experience
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+  - working_vs_failed_950_cases.md
+depth: practice
+topic_type: experience
 ---
 
-# Regbase Performance Practices
+# RegBase 性能实践
 
-This note extracts the most reusable engineering lessons from the 950 performance cards. It is meant for design and implementation decisions, not for a full optimization manual.
+RegBase 性能收益通常来自减少 UB/GM 往返、保持中间值在 register、减少不必要同步以及让 tail/mask 简洁。
 
-## 1. Full-Load vs Non-Full-Load Is A Design Split
+## 1. 优先检查
 
-Do not treat this as a late optimization detail.
+- 融合链路是否真的减少中间 UB 写回。
+- `RegTensor` 临时变量是否服务于真实数学链。
+- UB buffer 是否过度分配。
+- `CopyIn` / `CopyOut` 是否因为非对齐产生大量碎片 copy。
+- 是否引入了不必要 `PipeBarrier`、`SyncAll` 或 cross-core sync。
 
-The early question is:
+## 2. 优化方向
 
-- can the real working set stay resident locally?
+| 问题 | 方向 |
+|---|---|
+| GM 往返多 | 合并 VF chain，减少中间输出 |
+| UB 使用高 | 把短生命周期中间值留在 register |
+| tail 复杂 | 简化 tile 形状或集中 mask 逻辑 |
+| dtype cast 多 | 合并 cast 点，避免来回 cast |
+| 同步过重 | 回到分层同步模型，删除无依据 barrier |
 
-If yes, a full-load route can collapse several passes and avoid workspace.
-If not, the implementation must accept segmented execution and the extra bookkeeping that comes with it.
+## 3. 不要为了性能牺牲可验证性
 
-When scale is unknown, the safe experience-based default is to design with both routes in mind.
+- 不要删掉 tail mask。
+- 不要用未验证 API 替换已验证 API。
+- 不要把 Host shape 假设写死进 kernel。
+- 不要为了少一个 buffer 破坏数据 ownership。
 
-## 2. Vectorized Reduction Is Non-Negotiable
+## 相关文档
 
-Repeated failure pattern:
-
-- scalar loops get written because they are easy to reason about
-- then reduction performance collapses
-
-The practical rule is:
-
-- if the problem is a reduction, start from vectorized reduction assumptions
-- scalar accumulation is only acceptable for the tiny cross-segment summary layer, not the main body
-
-## 3. Double Buffering Must Earn Its Space
-
-Double-buffering helps when:
-
-- data movement is dominating
-- there is enough local memory for two useful stages
-- the implementation has enough steady work to hide the transfer
-
-Do not add it by reflex. It is valuable when it hides latency, not when it just complicates the buffer story.
-
-## 4. MTE Efficiency Is About Shape, Not Just API Choice
-
-Performance often depends less on “which API was used” and more on:
-
-- whether movement happens in large enough blocks
-- whether addresses are aligned cleanly
-- whether the design fragmented transfers into too many tiny pieces
-
-If the route is copy-bound, revisit transfer shape before revisiting math.
-
-## 5. `__VEC_SCOPE__` Placement Affects Real Performance
-
-On 950, `__VEC_SCOPE__` is not just syntax. Poor placement can:
-
-- repeatedly re-enter vector context
-- fragment a stable compute chain
-- increase register and scheduling overhead
-
-The working habit is to keep the hot path contiguous unless a real dataflow break forces a split.
-
-## 6. Multi-Row Batching Is Often The Real Optimization
-
-Some kernels speed up more from batching the right rows together than from inventing a fancier instruction sequence. When rows are naturally small, batching can be the difference between a plausible route and a slow one.
-
-## Related Documents
-
-- [[regbase_programming_notes]]
+- [[../patterns/regbase_buffer_partitioning]]
+- [[../patterns/regbase_kernel_dataflow_patterns]]
 - [[working_vs_failed_950_cases]]
-- [[tiling_review_notes]]
-- [[../patterns/reduction_patterns]]
-- [[../patterns/tiling_patterns]]

@@ -1,164 +1,97 @@
 ---
-title: Regbase Kernel Dataflow Patterns
-purpose: Explain the three-layer regbase structure: outer kernel shell, UB-level CopyIn/Compute/CopyOut flow, and VF/reg-compute body.
+title: RegBase Kernel 数据流模式
+purpose: 展示 RegBase kernel 如何从 GM/UB pipeline 进入 VF/寄存器计算，再回到 UB/GM。
 read_when:
-  - You are structuring a new regbase kernel or reading an existing reference implementation.
-  - The task needs a clear separation between shell logic, UB staging, and VF micro-instructions.
+  - 需要设计 `CopyIn -> Compute -> CopyOut`。
+  - 不清楚 UB address 与 `RegTensor` 的关系。
 not_for:
-  - Host runtime setup only
-  - Pure precision debugging
+  - 单独选择 Host tiling key。
 keywords:
-  - dataflow
-  - copyin compute copyout
-  - VF
-  - reg compute
+  - 数据流
+  - CopyIn
+  - Compute
+  - CopyOut
+  - RegTensor
 next_reads:
   - regbase_buffer_partitioning.md
-  - regbase_sync_patterns.md
-  - ../api/regbase_api_whitelist.md
+  - ../api/regbase_api_reference.md
+  - ../api/datacopy_best_practices.md
 depth: foundation
 topic_type: pattern
 ---
 
-# Regbase Kernel Dataflow Patterns
+# RegBase Kernel 数据流模式
 
-This note explains the most important structural pattern in regbase work: the outer kernel shell, the UB-level tile flow, and the inner VF/reg-compute body are different layers and should be designed separately.
+RegBase 数据流的核心是两级 pipeline：外层 GM/UB tile pipeline，内层 UB/寄存器 VF pipeline。
 
-## 1. The Three Working Layers
+## 1. 外层：GM / UB
 
-For kernel-side implementation, read the operator in three layers:
+```text
+GM input
+  -> CopyIn
+UB input tile
+  -> Compute
+UB output tile
+  -> CopyOut
+GM output
+```
 
-1. **Kernel shell**
-   - `__global__` entry
-   - `TILING_KEY_IS(...)`
-   - `TPipe`
-   - `Init` / `Process`
-2. **UB tile flow**
-   - `CopyIn -> Compute -> CopyOut`
-   - `GlobalTensor`, `LocalTensor`, `TQue`
-3. **VF body**
-   - `__VEC_SCOPE__`
-   - `RegTensor`
-   - `MaskReg`
-   - `Reg::*` / `MicroAPI::*` VF-safe loads such as `DataCopy<..., LoadDist::...>`
-   - arithmetic / compare / cast / select
-   - `Reg::*` / `MicroAPI::*` VF-safe stores such as `DataCopy<..., StoreDist::...>`
+外层负责数据所有权和 tile 生命周期，不负责具体数学。
 
-Do not flatten these three layers into one description. The outer shell organizes work; the VF body performs the core register math.
+## 2. 内层：UB / 寄存器
 
-## 2. Minimal Outer-Shell Pattern
+```text
+UB address
+  -> LoadDist / DataCopy
+RegTensor input
+  -> AscendC::Reg::* 或 AscendC::MicroAPI::*
+RegTensor output
+  -> StoreDist / DataCopy
+UB address
+```
+
+内层必须进入 `__VEC_SCOPE__`，用 `MaskReg` 控制有效通道。
+
+## 3. `Compute` 的职责
+
+`Compute` 是桥接层：
+
+- 从 UB buffer 取得当前 tile address。
+- 计算 VF loop count 和 tail mask。
+- 调用 `__simd_vf__` 或在 `__VEC_SCOPE__` 中运行 VF body。
+- 确保寄存器结果 store 回正确 UB address。
+
+## 4. 典型伪代码
 
 ```cpp
-extern "C" __global__ __aicore__ void op_entry(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling)
-{
-    REGISTER_TILING_DEFAULT(TilingData);
-    GET_TILING_DATA_WITH_STRUCT(TilingData, tilingData, tiling);
+__aicore__ inline void Compute(uint32_t count) {
+    auto inLocal = queIn_.DeQue<T>();
+    auto outLocal = queOut_.AllocTensor<T>();
+    auto inAddr = inLocal.GetPhyAddr();
+    auto outAddr = outLocal.GetPhyAddr();
 
-    TPipe pipe;
-    if (TILING_KEY_IS(101UL)) {
-        KernelOp op;
-        op.Init(x, y, workspace, &tilingData, &pipe);
-        op.Process();
+    __VEC_SCOPE__ {
+        RegTensor<float> vin, vout;
+        MaskReg mask = UpdateMask<float>(count);
+        DataCopy<float, LoadDist::DIST_NORM>(vin, inAddr);
+        // 在这里运行 RegBase 数学链
+        DataCopy<float, StoreDist::DIST_NORM_B32>(outAddr, vout, mask);
     }
+
+    queOut_.EnQue(outLocal);
+    queIn_.FreeTensor(inLocal);
 }
 ```
 
-Reference shape:
+## 5. 审查重点
 
-- a small unary regbase outer-shell implementation with one clear `TILING_KEY_IS(...)` branch and one compact `Init -> Process` flow
+- `CopyIn`、`Compute`、`CopyOut` 的 ownership 是否清晰。
+- VF body 是否只处理 UB/寄存器，不直接处理 GM。
+- tail mask 是否同时覆盖 load、compute、store。
+- `RegTensor` 生命周期是否局限在 VF 内。
 
-## 3. Minimal UB-Level Flow Pattern
+## 相关文档
 
-```cpp
-__aicore__ inline void Process()
-{
-    for (uint32_t i = 0; i < tileNum_; i++) {
-        uint32_t count = (i == tileNum_ - 1) ? tailTileElementNum_ : TILE_LENGTH;
-        CopyIn(i, count);
-        Compute(count);
-        CopyOut(i, count);
-    }
-}
-```
-
-This level decides:
-
-- how the tile loop runs
-- where the tail is handled
-- where UB-stage ownership changes
-
-It does not yet explain the register math.
-
-## 4. Minimal VF Body Pattern
-
-```cpp
-__VEC_SCOPE__
-{
-    RegTensor<float> vin, vtmp, vout;
-    MaskReg mask;
-
-    for (uint16_t i = 0; i < vfLoopNum; i++) {
-        mask = UpdateMask<float>(size);
-        DataCopy<float, LoadDist::DIST_NORM>(vin, inAddr + i * VL);
-        Exp(vtmp, vin, mask);
-        Adds(vtmp, vtmp, 1.0f, mask);
-        Div(vout, vin, vtmp, mask);
-        DataCopy<float, StoreDist::DIST_NORM_B32>(outAddr + i * VL, vout, mask);
-    }
-}
-```
-
-Here:
-
-- `inAddr` and `outAddr` are UB addresses
-- load/store instructions move data between UB and register objects
-- the actual math stays register-centric
-
-Reference patterns:
-
-- a small regbase body that clearly separates UB staging from VF math
-- a fused register-chain implementation that is useful for studying VF composition, but not as a full outer-shell starter
-
-## 5. Dtype-Split Pattern
-
-A stable regbase pattern is to keep the outer shell mostly unchanged while splitting the VF body by dtype.
-
-Typical split:
-
-- fp32 path: direct load and compute
-- fp16 / bf16 path:
-  - load packed narrow type
-  - unpack or cast to fp32 register state
-  - compute in fp32 if needed
-  - cast back and pack for store
-
-This keeps routing visible and avoids mixing dtype-specific casts into the host packet.
-
-## 6. When The Pattern Needs To Grow
-
-The simple three-layer pattern is enough for:
-
-- unary activation
-- binary math
-- short fused chains
-- many light cast/compare/select tasks
-
-The pattern needs explicit extension when:
-
-- multiple source tiles are synchronized manually
-- MTE/vector overlap is manually orchestrated with flags
-- the operator has a strong reduction or transpose component
-- cross-core coordination becomes part of the design
-
-At that point, keep the same layers, but add the advanced sync and buffer rules from:
-
-- [[regbase_sync_patterns]]
 - [[regbase_buffer_partitioning]]
-
-## Related Documents
-
-- [[../regbase_development_guide]]
-- [[regbase_buffer_partitioning]]
-- [[regbase_sync_patterns]]
-- [[regbase_operator_patterns]]
-- [[../api/regbase_api_whitelist]]
+- [[../api/regbase_api_reference]]
+- [[../api/datacopy_best_practices]]

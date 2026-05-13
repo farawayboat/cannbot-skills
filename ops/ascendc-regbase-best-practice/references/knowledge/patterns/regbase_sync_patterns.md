@@ -1,113 +1,54 @@
 ---
-title: Regbase Sync Patterns
-purpose: Choose synchronization by layer so UB handoff, VF lane control, and overlap logic are not mixed into one model.
+title: RegBase 同步模式
+purpose: 按层组织 RegBase 同步模式，避免误用事件、barrier 或跨核 flag。
 read_when:
-  - You need to reason about queue handoff, VF lane control, or explicit overlap flags.
-  - Failures look like synchronization bugs but the layer is still unclear.
+  - 设计涉及 stage 交接、overlap、barrier 或跨 core 协调。
+  - 审查怀疑存在同步缺陷。
 not_for:
-  - Operator classification
-  - Pure build-time problems
+  - 纯 API arithmetic 选择。
 keywords:
-  - synchronization
-  - queue handoff
-  - VF lane control
-  - SetFlag
+  - sync
+  - flag
+  - barrier
 next_reads:
   - ../api/regbase_api_sync.md
   - regbase_kernel_dataflow_patterns.md
-  - regbase_buffer_partitioning.md
-depth: intermediate
+  - ../pitfalls/symptom_to_cause.md
+depth: foundation
 topic_type: pattern
 ---
 
-# Regbase Sync Patterns
+# RegBase 同步模式
 
-This note explains synchronization by layer. The most common mistake is to use one sync model for every layer of the kernel.
+同步必须按层设计。大多数 RegBase 算子的默认顺序来自 UB pipeline 的 stage 顺序，而不是显式事件 flag。
 
-## 1. Default Rule
+## 1. 层级模式
 
-Start with the lightest synchronization model that matches the layer you are working in.
+| 层 | 典型机制 | 用途 |
+|---|---|---|
+| UB pipeline | `EnQue` / `DeQue` 或显式 stage 顺序 | `CopyIn`、`Compute`、`CopyOut` 交接 |
+| VF 有效通道 | `MaskReg` | 控制有效通道，不是同步 |
+| 手工 overlap | `SetFlag` / `WaitFlag` + `HardEvent::*` | 手工 overlap MTE/vector work |
+| Pipe 顺序 | `PipeBarrier<PIPE_*>` | 对单个 pipe 或本地 pipe set 加 fence |
+| 强 barrier | `SyncAll` | 需要更强同步点时使用 |
+| 跨核 | `CrossCoreSetFlag` / `CrossCoreWaitFlag` | 真实跨 core 生产者/消费者 |
 
-In many regbase operators:
+## 2. 默认路径
 
-- UB stage handoff is handled by queue lifecycle or straightforward stage ordering
-- VF internals need lane control, not event synchronization
-- explicit `SetFlag` / `WaitFlag` only appear in more advanced overlap or ping-pong designs
+- 先尝试用 stage ordering 表达本地顺序。
+- 只有参考实现或设计证明需要手工 overlap 时才引入 flag。
+- `MaskReg` 只说明有效通道，有效性不等于同步。
+- cross-core flag 不能修复本地 UB 顺序问题。
 
-## 2. UB-Level Stage Handoff
+## 3. 审查问题
 
-When the outer shell uses queue-based staging, the local readiness model is:
+- 问题是否其实是 tail mask，而不是同步。
+- 问题是否由 missing `EnQue` / `DeQue` ownership 导致。
+- 事件 flag 的方向是否和生产者/消费者 pipe 匹配。
+- `SyncAll` 是否过重，是否能用更小范围机制替代。
 
-- `EnQue`: a UB tile is ready for the next stage
-- `DeQue`: the next stage can consume the UB tile
+## 相关文档
 
-This is stage coordination for local pipeline flow. It is not the same thing as VF lane control.
-
-Use this level to reason about:
-
-- whether `CopyIn` has finished preparing the UB tile
-- whether `Compute` is done with the current UB tile
-- whether `CopyOut` can consume the finished UB tile
-
-## 3. VF-Level “Synchronization” Is Usually Not Event Sync
-
-Inside `__VEC_SCOPE__`:
-
-- `MaskReg` controls active lanes
-- `LoadDist` controls how UB data is loaded into registers
-- `StoreDist` controls how register results are written back
-
-None of those are event synchronization primitives.
-
-That means:
-
-- do not describe `MaskReg` as a sync mechanism
-- do not use `LoadDist` / `StoreDist` as if they were barriers
-- do not add `PipeBarrier` just because a VF loop has multiple instructions
-
-## 4. Explicit Event Flags Belong To Advanced Overlap Patterns
-
-Use `SetFlag` / `WaitFlag` when the design truly overlaps movement and compute manually and the reference implementation already uses that pattern.
-
-Representative pattern:
-
-```cpp
-SetFlag<HardEvent::V_MTE2>(pingPongID);
-WaitFlag<HardEvent::V_MTE2>(pingPongID);
-SetFlag<HardEvent::MTE2_V>(pingPongID);
-WaitFlag<HardEvent::MTE2_V>(pingPongID);
-```
-
-This style appears in advanced transformer kernels where multiple UB slices, ping-pong buffers, and MTE/vector overlap are orchestrated explicitly.
-
-Reference shape:
-
-- a multi-slice or ping-pong implementation that already proves explicit overlap is required
-
-Do not import this pattern into a light unary or short fused chain unless the operator really needs it.
-
-## 5. Cross-Core Flags Are A Separate Layer
-
-`CrossCoreSetFlag` and `CrossCoreWaitFlag` belong to true inter-core coordination.
-
-Use them only when:
-
-- one core depends on another core’s progress
-- the kernel design explicitly spans cross-core producer/consumer relationships
-
-Do not use them to patch a local UB ordering issue.
-
-## 6. Practical Decision Path
-
-1. Ask whether the issue is local stage readiness, VF lane control, explicit overlap, or cross-core coordination.
-2. For local stage readiness, start from queue lifecycle or stable stage ordering.
-3. For VF internals, use `MaskReg` and correct `LoadDist` / `StoreDist` semantics, not barriers.
-4. For explicit overlap, verify an existing regbase reference before introducing `SetFlag` / `WaitFlag`.
-5. For cross-core logic, only then consider cross-core flags.
-
-## Related Documents
-
-- [[../regbase_development_guide]]
-- [[regbase_kernel_dataflow_patterns]]
-- [[regbase_buffer_partitioning]]
 - [[../api/regbase_api_sync]]
+- [[regbase_kernel_dataflow_patterns]]
+- [[../pitfalls/symptom_to_cause]]

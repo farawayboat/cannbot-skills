@@ -1,103 +1,53 @@
 ---
-title: Regbase Kernel Case Notes
-purpose: Point to real regbase operator implementations that are worth reading before starting a new kernel.
+title: RegBase Kernel 案例笔记
+purpose: 指导如何阅读真实 RegBase kernel，提取可复用结构而不是复制实现。
 read_when:
-  - You need at least one proven regbase implementation to study before coding.
-  - The design is still too abstract and needs a concrete reference shape.
-not_for:
-  - API signature lookup
-  - Pure theory without source reading
+  - 已通过 open_source_operator_table 找到候选参考实现。
+  - 需要从参考实现中学习写法。
 keywords:
-  - reference implementation
-  - existing operator
-  - case study
-  - kernel reading
+  - case
+  - 参考实现
+  - kernel
 next_reads:
   - ../../reference-ops/open_source_operator_table.md
-  - ../regbase_development_guide.md
+  - regbase_programming_notes.md
   - ../patterns/regbase_kernel_dataflow_patterns.md
-depth: case
-topic_type: dev-experience
+depth: practice
+topic_type: experience
 ---
 
-# Regbase Kernel Case Notes
+# RegBase Kernel 案例笔记
 
-This note captures practical lessons from existing regbase-style operators. Use it when a new task feels too abstract and you need to ground your design in proven writing patterns.
+阅读真实 kernel 时，不要先看数学细节，先看结构。
 
-## Case 1: Clean Unary Regbase Skeleton
+## 1. 阅读顺序
 
-Reference shape:
+1. 找 kernel entry，确认 `TILING_KEY_IS(...)` 和 dtype route。
+2. 找 `Init`，确认 GM/UB binding 和 buffer 分配。
+3. 找 `Process`，确认 tile loop、tail 和 stage 顺序。
+4. 找 `CopyIn` / `Compute` / `CopyOut`。
+5. 找 `__VEC_SCOPE__` 或 `__simd_vf__`，确认 `RegTensor`、`MaskReg`、`LoadDist`、`StoreDist`。
 
-- a small unary operator with one readable outer-shell file and one readable `arch35` regbase body
+## 2. 记录模板
 
-What this case teaches:
+| 项 | 记录内容 |
+|---|---|
+| 参考路径 | 源文件和 header 路径 |
+| route | `TILING_KEY`、dtype、shape 范围 |
+| UB pipeline | queue/buffer 数量、tile 大小 |
+| VF 链 | load、compute、store 顺序 |
+| tail | mask 生成和 store 保护 |
+| 可借鉴点 | 结构、命名、分层，不是整段复制 |
 
-- the outer shell can stay compact and readable
-- `TILING_KEY_IS(...)` should make route selection obvious
-- UB-level staging and VF-level compute can stay clearly separated
-- dtype specialization is often cleaner inside the VF implementation than at the outer shell
+## 3. 好参考实现的特征
 
-Why it is a good first reference:
+- outer shell 清楚。
+- `CopyIn -> Compute -> CopyOut` 可见。
+- VF body 展示 `RegTensor`、`MaskReg`、`LoadDist`、`StoreDist`。
+- dtype route 和 tail 处理明确。
 
-- it is small enough to read end to end
-- it shows `RegTensor`, `MaskReg`, `LoadDist`, and `StoreDist` clearly
-- it does not bury the main idea under a heavy framework
+## 相关文档
 
-## Case 2: Fused Register-Chain Reading Material
-
-Reference shape:
-
-- a fused activation or short fused chain whose VF body clearly exposes register-level staging
-
-What this case teaches:
-
-- a fused activation chain can still be readable when the register pipeline is explicit
-- multiple `RegTensor` temporaries are normal when the fused chain is mathematically real
-- fp16/bf16 routes often add cast/unpack/pack logic around the same logical compute chain
-- this kind of implementation is useful for studying a fused register chain, but it is not a general starter for the outer shell when it comes from a DAG-side case
-
-What to copy from this case:
-
-- how the register pipeline is staged
-- how narrow-type and fp32 compute paths stay aligned
-- how one fused operator can still preserve a clear VF loop
-
-What not to copy blindly:
-
-- exact register count
-- temporary naming
-- loop shape, because the right `VL` and count rules still depend on your operator
-
-## Case 3: Advanced Explicit Sync
-
-Reference shape:
-
-- a multi-slice or ping-pong implementation that already uses explicit `SetFlag` / `WaitFlag`
-
-What this case teaches:
-
-- explicit `SetFlag` / `WaitFlag` belongs to advanced overlap scenarios, not to every regbase operator
-- the moment you orchestrate multiple UB slices and ping-pong events manually, the sync model becomes part of the design itself
-
-Why this matters:
-
-- many new regbase kernels do not need this complexity
-- reading one advanced case helps you recognize when not to over-engineer a small operator
-
-## Case-Based Development Rules
-
-Use these rules before coding:
-
-1. Pick at least one existing regbase operator and read its actual implementation.
-2. If your task is a short unary or short fused chain, start with a small unary-style reference before reading a heavy transformer-style kernel.
-3. If your task needs advanced overlap or manual ping-pong, read at least one explicit-flag case before inventing your own event choreography.
-4. Copy the writing style, layer boundaries, and route structure first. Copying line-for-line code is rarely the right move.
-
-## Related Documents
-
-- [[../regbase_development_guide]]
+- [[../../reference-ops/open_source_operator_table]]
 - [[regbase_programming_notes]]
-- [[complexity_and_route_selection]]
-- [[working_vs_failed_950_cases]]
 - [[../patterns/regbase_kernel_dataflow_patterns]]
-- [[../patterns/regbase_sync_patterns]]

@@ -1,41 +1,26 @@
-# Pitfalls Index
+# 陷阱索引
 
-This subtree is the regbase troubleshooting entry point for failure modes, precision regressions, API misuse, and regbase-vs-membase confusion.
+该目录用于定位 RegBase 设计、实现和审查中的常见错误。出现精度异常、构建失败、API 不确定、tail 错误或 MemBase / RegBase 混淆时，先读这里。
 
-## How To Use This Index
+## 选择表
 
-- Read this index first when the task has already moved into repair, debugging, or review and the issue is about failure shape rather than greenfield design.
-- For one subproblem, shortlist by `purpose`, `read_when`, and `keywords`, then expand **at most 5 leaf documents** from this directory.
-- If 5 pitfall notes are still not enough, split the issue by symptom family or move to `api/` or `patterns/` to verify the structural assumptions.
+| 文档 | 用途 | 何时阅读 |
+|---|---|---|
+| [常见陷阱](./common_traps.md) | 快速扫查高频错误 | 设计或代码看起来不稳 |
+| [API 误用](./api_misuse.md) | 定位 API 家族、签名、层级误用 | 构建失败或审查 API |
+| [精度指南](./precision_guide.md) | 设计精度策略 | 需要 dtype/cast/mask 判断 |
+| [精度失败](./precision_failures.md) | 从结果异常定位原因 | 输出错误、NaN、tail 错 |
+| [RegBase vs MemBase 混淆](./regbase_vs_membase_confusions.md) | 区分两类数据流和 API | 代码混用 LocalTensor 与 RegTensor |
+| [症状到原因](./symptom_to_cause.md) | 快速从症状找检查路径 | 修复循环中使用 |
 
-## Routing Table
+## 使用原则
 
-| File | Purpose | Read When | Not For | Keywords |
-|---|---|---|---|---|
-| [Precision Guide](./precision_guide.md) | primary precision-prevention and triage guide | reductions, nonlinear chains, casts, or mixed precision are involved | pure build issues | precision, mixed precision |
-| [Common Traps](./common_traps.md) | shortest high-yield debugging trap list | you are entering a repair loop or review flagged a familiar failure | exact numerical mechanism analysis | traps, repair loop |
-| [Symptom to Cause](./symptom_to_cause.md) | start from the visible failure shape | the symptom is clearer than the mechanism | greenfield design | symptom, triage |
-| [API Misuse](./api_misuse.md) | catch wrong API-family decisions | outputs are structurally wrong or review points to wrong API surfaces | happy-path design | api misuse, wrong family |
-| [Precision Failures](./precision_failures.md) | map numerical failures to repair directions | branch and API family already look correct but tolerance fails | structural branch mistakes | instability, reduction drift |
-| [Regbase vs Membase Confusions](./regbase_vs_membase_confusions.md) | separate regbase from template-default thinking | code or review still behaves as if membase were authoritative | exact API signatures | regbase vs membase |
+- 先按症状定位，再回到对应 API 或 pattern 文档验证。
+- 不要只修表面错误；RegBase 问题通常来自分层或 mask 设计不清。
+- 审查中发现阻塞问题时，要指向具体层级和修复建议。
 
-## Common Paths
+## 相关文档
 
-- Need the main precision-prevention and triage guide: [Precision Guide](./precision_guide.md)
-- Need a broad first-pass debug shortlist: [Common Traps](./common_traps.md)
-- Need to start from the visible failure shape: [Symptom to Cause](./symptom_to_cause.md)
-- Suspect wrong API-family usage: [API Misuse](./api_misuse.md)
-- Know the issue is numerical but need failure mechanisms: [Precision Failures](./precision_failures.md)
-- Suspect the task drifted from regbase into membase thinking: [Regbase vs Membase Confusions](./regbase_vs_membase_confusions.md)
-
-## Related Documents
-
-- [[precision_guide]]
-- [[common_traps]]
-- [[symptom_to_cause]]
-- [[api_misuse]]
-- [[precision_failures]]
-- [[regbase_vs_membase_confusions]]
-- [[../api/regbase_api_sync]]
-- [[../api/regbase_api_whitelist]]
-- [[../patterns/regbase_operator_patterns]]
+- [[../api/index]]
+- [[../patterns/index]]
+- [[../dev-experience/index]]

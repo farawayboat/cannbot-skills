@@ -1,37 +1,35 @@
-# API Index
+# RegBase API 索引
 
-This subtree is the regbase-authoritative API entry point for direct-invoke work. It groups the stable signature map, comparison and fallback notes, and the precision/runtime guardrails that usually decide whether an implementation is viable.
+该子树是 RegBase 直接调用工作流的 API 权威入口。需要确认 API 能否用于 RegBase、VF 边界如何划分、同步如何选择或运行时护栏如何设置时，先读这里。
 
-## How To Use This Index
+## 使用规则
 
-- Read this index first when the question is primarily about API family, VF boundary, data movement, synchronization, or runtime guardrails.
-- For one subproblem, shortlist by `purpose`, `read_when`, and `keywords`, then expand **at most 5 leaf documents** from this directory.
-- If 5 API notes are still not enough, split the issue into narrower API subproblems or move to `patterns/` or `pitfalls/` instead of loading the whole subtree.
+- 先用本索引选择最小 API 文档集合。
+- API 名、模板参数、枚举名和代码签名必须保持与源码/SDK 一致，不要翻译。
+- 如果一个问题读 5 篇叶子文档仍无法关闭，应拆成 API、数据流、精度或同步子问题。
 
-## Routing Table
+## API 文档表
 
-| File | Purpose | Read When | Not For | Keywords |
+| 文档 | 用途 | 何时阅读 | 不适用场景 | 关键词 |
 |---|---|---|---|---|
-| [Regbase API Whitelist](./regbase_api_whitelist.md) | verify allowed APIs and VF boundaries | you must confirm whether an API family is allowed before coding | perf tuning | whitelist, VF, Reg, MicroAPI |
-| [Regbase API Reference](./regbase_api_reference.md) | compact signature map after availability is narrowed down | you need family-level call reminders | exhaustive header verification | signatures, LoadDist |
-| [Regbase API Sync](./regbase_api_sync.md) | distinguish sync by layer | handoff, VF lane control, or overlap is the question | top-level route choice | sync, queue handoff |
-| [DataCopy Best Practices](./datacopy_best_practices.md) | contrast compatibility DataCopy paths with regbase defaults | documenting a fallback or compatibility path | default regbase VF loads/stores | datacopy, fallback |
-| [Pipeline and Buffer](./pipeline_and_buffer.md) | explain queued buffering only as compatibility material | comparing against TQue/TBuf fallback semantics | default regbase shell semantics | pipeline, TQue |
-| [Arithmetic and Reduce](./arithmetic_and_reduce.md) | choose arithmetic and reduce API families | math is fixed but helper family is unclear | build questions | arithmetic, reduce |
-| [Precision and Runtime](./precision_and_runtime.md) | combine cast, precision, and host launch guardrails | precision and runtime sequencing must be considered together | full kernel-structure design | precision, runtime |
+| [RegBase API 参考](./regbase_api_reference.md) | 给出 RegBase 核心 API 家族和 VF 函数边界 | 需要确认 `RegTensor`、`MaskReg`、`LoadDist`、`StoreDist` 的基本语义 | 只做 Host tiling 设计 | API、VF、寄存器 |
+| [RegBase API 白名单](./regbase_api_whitelist.md) | 提供可优先采用的 API 家族和验证要求 | 设计或审查需要确认 API 是否来自可信集合 | 只比较算法数学公式 | 白名单、API、header |
+| [RegBase API 同步](./regbase_api_sync.md) | 按层区分队列交接、VF 有效通道控制、事件标志、barrier 和跨核同步 | 问题涉及同步、overlap 或 stage 交接 | 纯精度问题 | 同步、队列、flag |
+| [DataCopy 最佳实践](./datacopy_best_practices.md) | 对比兼容 `DataCopy` 路径与 RegBase 默认数据流 | 需要描述 GM/UB 搬运、fallback 或兼容路径 | 纯 VF 算术选择 | DataCopy、GM、UB |
+| [Pipeline 与 Buffer](./pipeline_and_buffer.md) | 解释 queue/buffer 作为兼容材料时如何与 RegBase 主路径对齐 | 对比 `TQue` / `TBuf` fallback 语义 | 默认 RegBase VF 内核语义 | 流水、buffer |
+| [算术与归约](./arithmetic_and_reduce.md) | 选择算术、比较、broadcast、reduce API 家族 | 数学已定但 helper 家族不清楚 | 纯构建问题 | 算术、归约 |
+| [精度与运行时](./precision_and_runtime.md) | 合并 cast、精度和 Host launch 护栏 | 精度和运行时顺序需要一起考虑 | 单个 API 拼写检查 | 精度、运行时 |
 
-## Common Paths
+## 常见路径
 
-- Need API availability, VF-function boundary, and signature reminders: [[regbase_api_whitelist]] and [[regbase_api_reference]]
-- Need copy and fallback compatibility notes: [[datacopy_best_practices]]
-- Need buffering and compatibility notes: [[pipeline_and_buffer]] and [[regbase_api_sync]]
-- Need scalar, broadcast, reduce, and compare constraints: [[arithmetic_and_reduce]]
-- Need precision, host init, and runtime guardrails: [[precision_and_runtime]]
+- 需要 API 可用性、VF 函数边界和签名提醒：[[regbase_api_whitelist]] 与 [[regbase_api_reference]]。
+- 需要 copy 和 fallback 兼容说明：[[datacopy_best_practices]]。
+- 需要 buffering 和兼容说明：[[pipeline_and_buffer]] 与 [[regbase_api_sync]]。
+- 需要 scalar、broadcast、reduce、compare 约束：[[arithmetic_and_reduce]]。
+- 需要精度、Host init 和运行时护栏：[[precision_and_runtime]]。
 
-## Related Documents
+## 相关文档
 
-- [[../index]]
+- [[../regbase_development_guide]]
 - [[../patterns/index]]
 - [[../pitfalls/index]]
-- [[../dev-experience/index]]
-- [[../../reference-ops/open_source_operator_table]]

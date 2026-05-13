@@ -1,108 +1,51 @@
 ---
-title: Regbase Programming Notes
-purpose: Keep the regbase mental model stable by separating the outer shell, UB staging, and VF/reg-compute body.
+title: RegBase 编程笔记
+purpose: 编写 RegBase 代码前的实用提醒，强调分层、VF 边界和伪代码到可编译代码的差异。
 read_when:
-  - The implementation is drifting toward membase or template-default thinking.
-  - You need to restate what "regbase" means before choosing APIs or writing kernel structure.
-not_for:
-  - Exact API signatures
-  - Build, package, or install questions
+  - 开发者即将根据 DESIGN.md 实现 RegBase 算子。
+  - 需要确认 `__simd_vf__` / `asc_vf_call` 结构。
 keywords:
-  - mental model
-  - spmd
-  - vec scope
-  - regtensor
+  - programming
+  - __simd_vf__
+  - asc_vf_call
 next_reads:
-  - ../regbase_development_guide.md
+  - regbase_build_notes.md
+  - ../api/regbase_api_reference.md
   - ../patterns/regbase_kernel_dataflow_patterns.md
-  - ../pitfalls/regbase_vs_membase_confusions.md
-depth: foundation
-topic_type: dev-experience
+depth: practice
+topic_type: experience
 ---
 
-# Regbase Programming Notes
+# RegBase 编程笔记
 
-This note distills the project’s common programming-model reminders for `ascend950 / regbase`. It is meant to stabilize design judgment, especially when code starts drifting toward the wrong layer model.
+## 1. 伪代码不是可编译代码
 
-## 1. Think In SPMD First
+DESIGN.md 中的 RegBase 伪代码只表达层级、API 家族和数据流。实现时必须按工程模板、真实 API 签名和参考实现调整。
 
-Regbase kernel work still runs in the Ascend C SPMD model:
+## 2. 推荐结构
 
-- one kernel body executes on many cores
-- each core identifies its slice by `GetBlockIdx()`
-- host-side tiling and block routing decide what each core sees
+- Kernel outer shell 管理 `Init`、`Process`、`CopyIn`、`Compute`、`CopyOut`。
+- UB `Compute` 层准备 address、count、mask。
+- VF 函数通过 `__simd_vf__` 表达寄存器级 body。
+- UB `Compute` 层通过 `asc_vf_call` 调用 VF 函数。
 
-If the design cannot explain the block split clearly, it is not ready for detailed API selection.
+## 3. VF 内常见对象
 
-## 2. Regbase Is Register-Centric At The Compute Core
+- `RegTensor<T>`：输入、输出和中间寄存器。
+- `MaskReg`：tail、compare 和 select mask。
+- `LoadDist` / `StoreDist`：UB/寄存器之间的 load/store 分布。
+- `AscendC::Reg::*` 或 `AscendC::MicroAPI::*`：VF-safe 算术和辅助 API。
 
-At the compute core, regbase centers on:
+## 4. 编码检查
 
-- `__VEC_SCOPE__`
-- `RegTensor<T>`
-- `MaskReg`
-- `LoadDist` / `StoreDist`
-- VF-safe reg-compute chains such as `Cast`, `Add`, `Mul`, `Abs`, `Div`, usually written as `AscendC::MicroAPI::*` in open-source code and exposed as `AscendC::Reg::*` in the SDK headers
+- `RegTensor` 不跨 VF 作用域保存。
+- mask 生成与当前 tile 有效长度一致。
+- cast 链条和输出 dtype 一致。
+- store 回 UB 后再由 `CopyOut` 写 GM。
+- 如果 API 参数不确定，先查文档或参考实现，不试错编造。
 
-Use regbase when the design is naturally expressed as a tight local compute chain over register-shaped state.
+## 相关文档
 
-## 3. Do Not Collapse The Outer Shell Into The Compute Core
-
-Real regbase kernels often still have an outer shell with:
-
-- `TPipe`
-- `TQue`
-- `GlobalTensor`
-- `LocalTensor`
-- UB-level `CopyIn -> Compute -> CopyOut`
-
-Those constructs do not automatically mean the operator has left the regbase path.
-
-The real question is: **where does the actual math happen?**
-
-- if the core math is expressed through `__VEC_SCOPE__`, `RegTensor`, `MaskReg`, and VF-safe `Reg` / `MicroAPI` calls, the design is still aligned with regbase
-- if the core math is written as a `LocalTensor`-centric compute pipeline and the VF layer disappears, the design is drifting away from the regbase writing style
-
-## 4. Know The Boundary Against Membase
-
-Re-check the branch assumption when the implementation starts depending on:
-
-- `LocalTensor` as the main compute state instead of UB staging
-- arithmetic written directly over `LocalTensor` without a VF/reg-compute body
-- queue handoff being treated as the whole compute model
-- `DataCopyPad` and queue movement becoming the center of the design instead of a staging layer
-
-That does not automatically make the design wrong, but it does mean the branch assumption should be re-checked instead of silently mixed.
-
-## 5. Half Precision Usually Implies A Wider Compute Stage
-
-For fp16 or bf16 heavy paths, the practical rule is:
-
-- load or unpack the narrow type
-- promote into a wider compute representation when the math is sensitive
-- keep summaries local in fp32 when the post-process depends on them
-- only cast back once the stable result is ready
-
-This is a design choice, not a cosmetic optimization.
-
-## 6. TilingData And TilingKey Are Part Of The Programming Model
-
-Treat tiling structures as a first-class contract:
-
-- host computes the tiling packet
-- kernel reads it explicitly
-- `TILING_KEY_IS()` selects the route
-
-Do not leave dtype route, branch route, or reduction strategy implicit if they can be expressed in `TilingKey` and a stable tiling struct.
-
-## Related Documents
-
-- [[process_memory_cards]]
-- [[requirements_analysis_patterns]]
-- [[../regbase_development_guide]]
-- [[regbase_kernel_case_notes]]
-- [[../patterns/regbase_operator_patterns]]
-- [[../patterns/regbase_kernel_dataflow_patterns]]
-- [[../patterns/kernel_design_patterns]]
+- [[regbase_build_notes]]
 - [[../api/regbase_api_reference]]
-- [[../pitfalls/regbase_vs_membase_confusions]]
+- [[../patterns/regbase_kernel_dataflow_patterns]]
