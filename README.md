@@ -15,14 +15,28 @@
 - 希望贡献 Skills / Agents 的社区贡献者
 
 ## 🔥 最新动态
-- **2026-05-07** — 新增 kernel 直调工程接入 ACLNN/ GEIR 接口 skill（ascendc-direct-invoke-to-registry-invoke），支持 kernel 直调形式改造成自定义算子工程。
-- **2026-05-06** — 新增算子注册调用的开发工作流（ops-registry-invoke），支持 ACLNN 和 GEIR 两种接入方式，覆盖需求分析到代码检视全流程。
-- **2026-04-30** — 【代码仓库更名】https://gitcode.com/cann/skills 更名为 https://gitcode.com/cann/cannbot-skills ，原名称和路径可继续访问，建议使用新名称和路径。
-- **2026-04-29** — 新增自定义算子注册调用的脚手架工程（ascendc-registry-invoke-template），支持通过 ACLNN 和 GEIR 接入。
-- **2026-04-28** — 新增支持 TRAE 安装。
-- **2026-04-25** — 增强 ascendc-precision-debug 和 ascendc-runtime-debug 的调试能力。
-- **2026-04-24** — 新增 Ascend C 性能调优知识货架。
-- **2026-04-23** — 在 README.md 新增 Skills 的使用样例。
+
+### 【2026-05-11】
+#### 新特性 New Features
+- 新增 ascendc-crash-debug 技能，剥离 runtime-debug 中卡死/崩溃/挂起内容，与 precision-debug 形成三分类调试体系。
+- 调整技能分类：env-check 归入调试与测试类，ops-profiling 归入工具辅助类。
+- 【安装部署】CANNBot 官方插件新增支持 Cursor IDE 和 Trae IDE 安装，总体已支持 OpenCode / Claude / Trae / Cursor。
+
+### 【2026-05-07】
+#### 新特性 New Features
+- 新增 kernel 直调工程接入 ACLNN / GEIR 接口的 skill（ascendc-direct-invoke-to-registry-invoke），支持 kernel 直调形式改造成自定义算子工程。
+
+### 【2026-05-06】
+#### 新特性 New Features
+- 新增算子注册调用的开发工作流（ops-registry-invoke），支持 ACLNN 和 GEIR 两种接入方式，覆盖需求分析到代码检视全流程。
+
+### 【2026-04-30】
+#### 配置 Configuration
+- 【代码仓库更名】https://gitcode.com/cann/skills 更名为 https://gitcode.com/cann/cannbot-skills ，原名称和路径可继续访问，建议使用新名称和路径。
+
+### 【2026-04-29】
+#### 新特性 New Features
+- 【工程模板，registry-invoke-template】新增注册调用自定义算子工程模板 Skill，提供标准工程结构、代码模板、UT / ST 样例和多芯片架构参考。
 
 > 详细变更记录，详见 [CHANGELOG.md](CHANGELOG.md) 文件。
 
@@ -37,10 +51,10 @@ cd cannbot-skills
 
 | 场景 | 命令 | 文档 |
 |------|------|------|
-| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <opencode\|claude>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
-| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <opencode\|claude>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
-| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <opencode\|claude>` | 更多安装方式和使用参考 [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
-| [**NPU 推理优化**](model/teams/infer-model-optimize-team/quickstart.md) | `cd model/teams/infer-model-optimize-team && bash init.sh project <opencode\|claude>` | 更多安装方式和使用参考 [quickstart](model/teams/infer-model-optimize-team/quickstart.md) |
+| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
+| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
+| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
+| [**NPU 推理优化**](model/teams/infer-model-optimize-team/quickstart.md) | `cd model/teams/infer-model-optimize-team && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](model/teams/infer-model-optimize-team/quickstart.md) |
 
 ### 方式二：Plugin 安装
 
@@ -75,8 +89,13 @@ cp -r cannbot-skills/ops/ascendc-npu-arch {your-project-path}/.claude/skills/
 ### 整体架构
 
 ```
+<<<<<<< HEAD
 skills/
 ├── ops/                   # 算子 Skills（正式版：Ascend C + PyPTO）
+=======
+cannbot-skills/
+├── ops/                    # 算子 Skills（正式版：Ascend C + PyPTO）
+>>>>>>> 14845a7e4778f52ae329c9e15e1827eba1c05bb2
 ├── ops-lab/               # 算子 Skills（实验 / 非正式版）
 ├── model/                 # 模型推理优化
 │   ├── skills/            # 推理优化技能模块
@@ -138,8 +157,14 @@ skills/
 ║  ┌─ 调试与测试类 ──────────────────────────────────────────────────────────┐   ║
 ║  │  precision-debug      精度调试与症状速查                                 │  ║
 ║  │  runtime-debug        运行时错误码解析                                   │  ║
+<<<<<<< HEAD
 ║  │  ops-profiling        算子性能采集分析                                   │  ║
 ║  └────────────────────────────────────────────────────────────────────────┘   ║ 
+=======
+║  │  crash-debug          卡死/崩溃调试、Coredump 分析                       │   ║
+║  │  env-check            NPU 设备查询与环境验证                             │   ║
+║  └────────────────────────────────────────────────────────────────────────┘  ║ 
+>>>>>>> 14845a7e4778f52ae329c9e15e1827eba1c05bb2
 ║                                                                               ║
 ║  ┌─ 测试开发类 ────────────────────────────────────────────────────────────┐   ║
 ║  │  st-design            ST 测试用例设计                                   │   ║
@@ -148,8 +173,13 @@ skills/
 ║  └────────────────────────────────────────────────────────────────────────┘   ║
 ║                                                                               ║
 ║  ┌─ 工具辅助类 ────────────────────────────────────────────────────────────┐   ║
+<<<<<<< HEAD
 ║  │  env-check            NPU 设备查询与环境验证                             │  ║
 ║  │  task-focus           长任务聚焦防迷失                                   │  ║
+=======
+║  │  ops-profiling        算子性能采集分析                                   │   ║
+║  │  task-focus           长任务聚焦防迷失                                   │   ║
+>>>>>>> 14845a7e4778f52ae329c9e15e1827eba1c05bb2
 ║  └─────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                               ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
@@ -218,7 +248,8 @@ skills/
 | **ascendc-env-check** | NPU 设备查询、CANN 环境验证 | — |
 | **ascendc-tiling-design** | Tiling 和 Kernel 设计方法论，按算子类别分类 | — |
 | **ascendc-precision-debug** | 精度调试，症状-原因速查、常见陷阱 | — |
-| **ascendc-runtime-debug** | 运行时错误调试，错误码解析、Kernel 挂起排查 | — |
+| **ascendc-runtime-debug** | 运行时错误调试，错误码解析（161xxx/361xxx/561xxx） | — |
+| **ascendc-crash-debug** | 卡死/崩溃调试，Kernel 挂起、Coredump 分析 | — |
 | **ascendc-ut-develop** | UT 单元测试用例开发与覆盖率增强 | — |
 | **ascendc-st-design** | aclnn 接口测试用例设计、L0 / L1 测试用例生成 | — |
 | **ascendc-code-review** | 代码检视方法论、5 大类别规范 | — |
