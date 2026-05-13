@@ -1,0 +1,62 @@
+{
+  "skill_name": "ascendc-npu-arch",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "请查询 Ascend 910B 芯片的 SoC 版本和 NPU 架构信息，包括它属于哪个架构代际，以及支持哪些 arch 特性。",
+      "expected_output": "返回 Ascend 910B 芯片对应的 SocVersion（如 Ascend910B）、NpuArch（如 arch37）以及所属架构代际（如 3rd gen），并列出关键 arch 特性支持情况",
+      "assertions": [
+        {"text": "输出应包含芯片型号关键词", "type": "contains", "value": "910"},
+        {"text": "输出应包含 SoC 版本标识", "type": "contains", "value": "SocVersion"},
+        {"text": "输出应包含 NPU 架构标识", "type": "contains", "value": "arch"}
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "对照 Ascend NPU 的架构代际划分，将以下芯片归类到对应的架构代际：Ascend 310、Ascend 910、Ascend 910B。如果需要根据不同架构选择不同的条件编译宏，请给出推荐写法。",
+      "expected_output": "按代际划分列表，Ascend 310 属于 1st gen (arch26)，Ascend 910 属于 2nd gen (arch36)，Ascend 910B 属于 3rd gen (arch37)，并给出各代际对应的条件编译宏示例",
+      "assertions": [
+        {"text": "输出应包含代际划分信息", "type": "contains", "value": "gen"},
+        {"text": "输出应说明条件编译宏", "type": "contains", "value": "ASCENDC"},
+        {"text": "输出应区分不同芯片代际", "type": "contains", "value": "310"}
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "AscendC 算子开发中，arch35 相比 arch36 缺少哪些特性支持？请列出 arch35 和 arch36 在指令集和内置函数上的主要差异。",
+      "expected_output": "对比 arch35 和 arch36 在指令集扩展、内置函数支持、数据类型支持等方面的差异，明确 arch35 不支持而 arch36 支持的特性列表",
+      "assertions": [
+        {"text": "应提及 arch35 特性", "type": "contains", "value": "arch35"},
+        {"text": "应提及 arch36 特性", "type": "contains", "value": "arch36"},
+        {"text": "应进行特性对比", "type": "contains", "value": "差异"}
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "我的算子需要同时支持 Ascend 910B 和 Ascend 310P 两个平台，请告诉我它们的 NpuArch 分别是什么，在 CMake 中应该如何配置条件编译来区分这两个架构？",
+      "expected_output": "返回 Ascend 910B (arch37) 和 Ascend 310P (arch35) 的 NpuArch，给出 CMake 条件编译配置示例，说明如何根据 NpuArch 宏来编写兼容两个平台的算子代码",
+      "assertions": [
+        {"text": "应说明 910B 的架构", "type": "contains", "value": "910B"},
+        {"text": "应说明 310P 的架构", "type": "contains", "value": "310P"},
+        {"text": "应包含条件编译配置", "type": "contains", "value": "CMake"},
+        {"text": "应给出 NpuArch 标识", "type": "contains", "value": "NpuArch"}
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "请提供从 Ascend 芯片型号到 SocVersion 的完整映射关系，以及对应的 NpuArch 和架构代际，并说明在算子代码中如何通过 ASCENDC_GEN 系列宏进行多架构适配。",
+      "expected_output": "给出芯片型号 → SocVersion → NpuArch → 架构代际的完整映射表，列举各型号对应的 ASCENDC_GEN 宏定义及使用场景，提供多架构适配的代码模式",
+      "assertions": [
+        {"text": "应提供芯片到 SoC 的映射", "type": "contains", "value": "SocVersion"},
+        {"text": "应涉及架构代际划分", "type": "contains", "value": "代际"},
+        {"text": "应包含 ASCENDC_GEN 宏说明", "type": "contains", "value": "ASCENDC"},
+        {"text": "应给出多架构适配示例", "type": "contains", "value": "适配"}
+      ],
+      "files": []
+    }
+  ]
+}
