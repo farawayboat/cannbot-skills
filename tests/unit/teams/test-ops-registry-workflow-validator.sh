@@ -147,6 +147,13 @@ emit_trace() {
     python3 "$OBSERVER" emit "$op_dir" "$@" >/dev/null
 }
 
+audit_snapshot() {
+    local op_dir="$1"
+    local audit_log="$2"
+    local stage="${3:-cp3}"
+    python3 "$OBSERVER" watch "$op_dir" --stage "$stage" --audit-log "$audit_log" >/dev/null || true
+}
+
 write_cp2_trace() {
     local op_dir="$1"
     emit_trace "$op_dir" workflow.start --actor main_agent --status passed
@@ -154,6 +161,21 @@ write_cp2_trace() {
     emit_trace "$op_dir" blackbox_design.start --actor ascendc-ops-tester --skill-name ascendc-st-design --status started
     emit_trace "$op_dir" blackbox_design.pass --actor ascendc-ops-tester --skill-name ascendc-st-design --status passed
     emit_trace "$op_dir" code_dev.iter3.pass --actor main_agent --status passed
+}
+
+write_cp2_trace_with_audit() {
+    local op_dir="$1"
+    local audit_log="$2"
+    emit_trace "$op_dir" workflow.start --actor main_agent --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" cp1.approved --actor user --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" blackbox_design.start --actor ascendc-ops-tester --skill-name ascendc-st-design --status started
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" blackbox_design.pass --actor ascendc-ops-tester --skill-name ascendc-st-design --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" code_dev.iter3.pass --actor main_agent --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
 }
 
 write_cp3_trace_tail() {
@@ -166,12 +188,31 @@ write_cp3_trace_tail() {
     emit_trace "$op_dir" test_branch_merge.pass --actor ascendc-ops-tester --status passed
 }
 
+write_cp3_trace_tail_with_audit() {
+    local op_dir="$1"
+    local audit_log="$2"
+    emit_trace "$op_dir" cp2.approved --actor user --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" whitebox_design.start --actor main_agent --skill-name ascendc-whitebox-design --status started
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" whitebox_design.pass --actor main_agent --skill-name ascendc-whitebox-design --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" basic_acceptance.pass --actor ascendc-ops-tester --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" test_branch_merge.start --actor ascendc-ops-tester --status started
+    audit_snapshot "$op_dir" "$audit_log" cp3
+    emit_trace "$op_dir" test_branch_merge.pass --actor ascendc-ops-tester --status passed
+    audit_snapshot "$op_dir" "$audit_log" cp3
+}
+
 operator_dir="$tmpdir/operators/generic_case"
+audit_log="$tmpdir/audits/generic_case.audit.jsonl"
 mkdir -p "$operator_dir/docs" \
     "$operator_dir/tests/st/testcases" \
     "$operator_dir/tests/st/results" \
     "$operator_dir/tests/whitebox/results" \
-    "$operator_dir/tests/reports"
+    "$operator_dir/tests/reports" \
+    "$(dirname "$audit_log")"
 
 cat > "$operator_dir/tests/st/testcases/generic_L0_test_cases.csv" <<'CSV'
 case_id,level,expected_status
@@ -257,8 +298,9 @@ write_blackbox_provenance "$operator_dir"
 
 assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp2
 assert_fails "workflow_trace.jsonl" python3 "$VALIDATOR" "$operator_dir" --stage cp2 --require-trace
-write_cp2_trace "$operator_dir"
-assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp2 --require-trace
+write_cp2_trace_with_audit "$operator_dir" "$audit_log"
+assert_fails "observer audit log required" python3 "$VALIDATOR" "$operator_dir" --stage cp2 --require-trace
+assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp2 --require-trace --observer-audit-log "$audit_log"
 
 cat > "$operator_dir/tests/reports/basic-acceptance-report.md" <<'MD'
 **状态**: ✅通过
@@ -389,7 +431,7 @@ JSON
 
 assert_fails "whitebox.passed_count mismatch" python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
 assert_fails "missing required event cp2.approved" \
-    python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2 --require-trace
+    python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2 --require-trace --observer-audit-log "$audit_log"
 
 cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
 {
@@ -410,8 +452,8 @@ cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
 JSON
 
 assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
-write_cp3_trace_tail "$operator_dir"
-assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2 --require-trace
+write_cp3_trace_tail_with_audit "$operator_dir" "$audit_log"
+assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2 --require-trace --observer-audit-log "$audit_log"
 
 operator_dir_from_names="$tmpdir/operators/filename_levels"
 mkdir -p "$operator_dir_from_names/tests/st/testcases" \

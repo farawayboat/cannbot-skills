@@ -156,11 +156,18 @@ def load_observer_module() -> Any:
 
 
 class Validator:
-    def __init__(self, operator_dir: Path, min_whitebox_cases: int, require_trace: bool) -> None:
+    def __init__(
+        self,
+        operator_dir: Path,
+        min_whitebox_cases: int,
+        require_trace: bool,
+        observer_audit_log: Path | None,
+    ) -> None:
         self.operator_dir = operator_dir
         self.repo_root = Path(__file__).resolve().parents[4]
         self.min_whitebox_cases = min_whitebox_cases
         self.require_trace = require_trace
+        self.observer_audit_log = observer_audit_log
         self.errors: list[str] = []
         self.blackbox_required_ids: set[str] = set()
         self.blackbox_dev_passed_ids: set[str] = set()
@@ -182,6 +189,12 @@ class Validator:
         try:
             observer = load_observer_module()
             trace_errors = observer.validate_trace(self.operator_dir, stage)
+            if self.observer_audit_log is None:
+                trace_errors.append("observer audit log required when --require-trace is used")
+            else:
+                trace_errors.extend(
+                    observer.validate_audit_log(self.operator_dir, stage, self.observer_audit_log)
+                )
         except Exception as exc:  # noqa: BLE001 - report validation detail
             self.errors.append(f"workflow trace validation failed: {exc}")
             return
@@ -818,9 +831,21 @@ def main() -> int:
         action="store_true",
         help="Require tests/reports/workflow_trace.jsonl and validate workflow event order",
     )
+    parser.add_argument(
+        "--observer-audit-log",
+        help=(
+            "External audit JSONL produced by observe-workflow.py watch --audit-log. "
+            "Required when --require-trace is used."
+        ),
+    )
     args = parser.parse_args()
 
-    validator = Validator(Path(args.operator_dir), args.min_whitebox_cases, args.require_trace)
+    validator = Validator(
+        Path(args.operator_dir),
+        args.min_whitebox_cases,
+        args.require_trace,
+        Path(args.observer_audit_log) if args.observer_audit_log else None,
+    )
     return validator.run(args.stage)
 
 
