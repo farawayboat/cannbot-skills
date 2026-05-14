@@ -1,117 +1,14 @@
 # 新 SOC 芯片适配指南
 
-本文档以**交付件为维度**，列出 CANN 算子涉及的全部交付件，以及新增 SOC（芯片）时的逐项适配排查清单与修改方法。
+以**交付件为维度**，列出新增 SOC（芯片）时的逐项适配排查清单与修改方法。
 
 **核心原则：新芯片在运行时必须和基准芯片走完全相同的代码路径。**
 
-> 芯片架构参数（NpuArch、SocVersion、archXX 目录映射等）参见 [NPU 架构详细指南](npu-arch-guide.md)。
+> 算子目录结构与交付件清单参见 `ascendc-registry-invoke-template` 技能（SKILL.md §关键交付件）；芯片架构参数（NpuArch、SocVersion 映射表）参见 `ascendc-npu-arch` 技能。
 
 ---
 
-## 目录
-
-1. [新增算子交付件总览](#一新增算子交付件总览)
-2. [新增 SOC 适配排查清单](#二新增-soc-适配排查清单)
-3. [各交付件适配方法](#三各交付件适配方法)
-   - [3.1 算子注册 `_def.cpp`](#31-交付件-1算子注册文件-defcpp)
-   - [3.2 配置目录 `config/`](#32-交付件-2配置目录-config)
-   - [3.3 编译配置 `CMakeLists.txt`](#33-交付件-3编译配置-cmakeliststxt)
-   - [3.4 Tiling 代码](#34-交付件-4tiling-代码)
-   - [3.5 Infershape 代码](#35-交付件-5infershape-代码可选)
-   - [3.6 op_api 运行时分发](#36-交付件-6op_api-运行时分发最容易遗漏)
-   - [3.7 ascendc_config.json](#37-交付件-7ascendc_configjson)
-   - [3.8 枚举/基础设施层](#38-交付件-8枚举基础设施层)
-   - [3.9 build.sh](#39-交付件-9buildsh)
-4. [SOC 适配不需要修改的文件](#四soc-适配不需要修改的文件)
-5. [仓库关系与排查范围](#五仓库关系与排查范围)
-6. [芯片参数速查表](#六芯片参数速查表)
-7. [排查命令汇总](#七排查命令汇总)
-8. [常见陷阱速查](#八常见陷阱速查)
-
----
-
-## 一、新增算子交付件总览
-
-开发一个新算子需要准备以下交付件。按模块分为 8 类。
-
-### 1.1 标准算子目录结构
-
-```
-{domain}/{op}/
-├── CMakeLists.txt                  # 构建配置
-├── README.md                       # 算子说明
-├── docs/                           # API 文档
-│   └── aclnn{Op}.md
-├── examples/                       # 调用示例
-│   └── test_aclnn_{op}.cpp
-├── op_api/                         # ACLNN 对外接口层 ★
-│   ├── aclnn_{op}.h / .cpp         #   二级 aclnn 公共 API（GetWorkspaceSize + 执行）
-│   └── {op}.h / .cpp               #   Level 0 算子 API
-├── op_host/                        # Host 侧逻辑 ★
-│   ├── {op}_def.cpp                #   算子注册：输入输出、dtype、AICore 配置
-│   ├── {op}_infershape.cpp         #   Shape 推导
-│   ├── {op}_tiling.h / .cpp        #   Tiling 数据结构与实现
-│   ├── arch35/                     #   架构特定的 tiling（arch35/arch32）
-│   │   └── {op}_tiling_arch35.h / .cpp
-│   └── config/                     #   芯片特定的二进制配置 ★
-│       └── {soc}/
-│           ├── {op}_binary.json    #     内核二进制注册（dtype→bin 映射）
-│           └── {op}_simplified_key.ini
-├── op_kernel/                      # Kernel 侧实现
-│   ├── {op}_apt.cpp                #   Ascend C kernel 入口（__aicore__）
-│   └── arch35/                     #   架构特定的 kernel 代码
-│       └── {op}_dag.h / {op}_struct.h
-├── op_graph/                       # 图模式适配（可选）
-│   └── {op}_proto.h                #   GE 图 IR 注册
-├── tests/                          # 测试代码
-│   ├── st/                         #   集成测试
-│   └── ut/                         #   单元测试（op_api / op_host / op_kernel）
-└── framework/                      # ONNX 插件桥接（可选）
-    └── {op}_onnx_plugin.cpp
-```
-
-> ★ 标记的模块在 SOC 适配时需要重点排查。
-
-### 1.2 交付件清单
-
-| 类别       | 交付件                                 |  必需  | 说明                                                                                 |
-| ---------- | -------------------------------------- | :----: | ------------------------------------------------------------------------------------ |
-| **构建**   | `CMakeLists.txt`                       |   是   | 编译配置：SUPPORT_COMPUTE_UNIT、TILING_DIR、编译选项                                 |
-| **构建**   | `ascendc_config.json`                  |  是*  | 算子编译条目（compute_units、compile_options、auto_sync）。*ops-transformer 无此文件 |
-| **Host**   | `{op}_def.cpp`                         |   是   | 算子注册：输入输出规格、dtype、AICore 配置（AddConfig）                              |
-| **Host**   | `{op}_infershape.cpp`                  |   是   | Shape 推导逻辑                                                                       |
-| **Host**   | `{op}_tiling.h/.cpp`                   |   是   | Tiling 数据结构与切分逻辑                                                            |
-| **Host**   | `arch*/{op}_tiling_arch*.h/.cpp`       |   是   | 架构特定的 tiling 实现                                                               |
-| **Host**   | `config/{soc}/{op}_binary.json`        |   是   | 内核二进制注册（dtype→bin_file 映射）                                               |
-| **Host**   | `config/{soc}/{op}_simplified_key.ini` |   是   | simplified_key 编译模式                                                              |
-| **API**    | `aclnn_{op}.h/.cpp`                    |   是   | 二级 aclnn 公共 API（GetWorkspaceSize + Execute）                                    |
-| **API**    | `{op}.h/.cpp`                          |   是   | Level 0 算子 API                                                                     |
-| **Kernel** | `{op}_apt.cpp`                         |   是   | Ascend C kernel 入口                                                                 |
-| **Kernel** | `arch*/{op}_dag.h`                     |   是   | DAG 计算图定义                                                                       |
-| **Kernel** | `arch*/{op}_struct.h`                  | 视情况 | 结构体/参数定义                                                                      |
-| **图模式** | `op_graph/{op}_proto.h`                |   否   | GE 图 IR 注册                                                                        |
-| **文档**   | `docs/aclnn{Op}.md`                    |   是   | API 文档                                                                             |
-| **示例**   | `examples/test_aclnn_{op}.cpp`         |   是   | 调用示例                                                                             |
-| **测试**   | `tests/st/`、`tests/ut/`               |   是   | 集成测试与单元测试                                                                   |
-| **ONNX**   | `framework/{op}_onnx_plugin.cpp`       |   否   | ONNX 插件桥接                                                                        |
-| **构建**   | `build.sh`                             |   是   | 仓库编译入口脚本，控制 `--soc` 参数校验和 CI 流程                                      |
-
-### 1.3 仓库差异
-
-不同仓库的算子目录结构存在差异：
-
-| 特征                    | ops-nn / ops-math / ops-cv  | ops-transformer                             |
-| ----------------------- | --------------------------- | ------------------------------------------- |
-| **目录层级**            | 2 级：`{domain}/{op}/`      | 3 级：`{domain}/{family}/{op}/`             |
-| **op_api 位置**         | 独立目录 `op_api/`          | 混合：部分 `op_api/`，部分 `op_host/op_api/` |
-| **CMake 模式**          | `SUPPORT_COMPUTE_UNIT` 列表 | 条件编译块 `if/elseif`（见 §3.3 模式 B）    |
-| **ascendc_config.json** | 存在（集中式）              | **不存在**（使用按算子 config/ 替代）       |
-| **op_host/config/**     | 每个算子都有                | 部分算子有（mc2 族、ffn 变体）              |
-| **framework/**          | 无（ONNX 插件在 common/）   | 部分算子有独立 framework/ 目录              |
-
----
-
-## 二、新增 SOC 适配排查清单
+## 一、新增 SOC 适配排查清单
 
 新增 SOC 时，按以下清单逐项检查。每个交付件标注了**是否必查**、**容易遗漏程度**和**判定标准**。
 
@@ -131,7 +28,12 @@
 
 ---
 
-## 三、各交付件适配方法
+## 二、各交付件适配方法
+
+> **架构概念速查**（完整映射表见 `ascendc-npu-arch` 技能）：
+> - **Tiling 目录**：arch35（ascend950/350/mc62cm12a/910_96）、arch32（ascend910b/910_93/310p）
+> - **同构芯片** = NpuArch 相同 → 仅追加 SocVersion 等值判断，NpuArch 自动覆盖
+> - **异构芯片** = NpuArch 不同但 AICore 相同 → 需同时追加 SocVersion 和 NpuArch 判断
 
 ### 3.1 交付件 1：算子注册文件 `_def.cpp`
 
@@ -479,7 +381,7 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 
 ---
 
-## 四、SOC 适配不需要修改的文件
+## 三、SOC 适配不需要修改的文件
 
 以下交付件在芯片适配时**不需要修改**（共享相同 AICore 架构的芯片之间）：
 
@@ -494,7 +396,7 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 
 ---
 
-## 五、仓库关系与排查范围
+## 四、仓库关系与排查范围
 
 算子代码可能分布在多个仓库。**核心原则：cann 仓和 ops 子仓只要存在相同组件，两边都要排查和适配。**
 
@@ -515,34 +417,7 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 
 ---
 
-## 六、芯片参数速查表
-
-适配前**必须先确认目标芯片的架构参数**。
-
-| 芯片         | SocVersion 枚举 | NpuArch    | AICore | Tiling Dir | CMake COMPUTE_UNIT 标志          |
-| ------------ | --------------- | ---------- | ------ | ---------- | -------------------------------- |
-| ascend950    | `ASCEND950`     | `DAV_3510` | arch35 | `arch35`   | 算子特定（如 `Ascend950PR_9599`） |
-| ascend910_96 | `ASCEND910_96`  | `DAV_9201` | arch35 | `arch35`   | `ascend910_9691`                 |
-| ascend350    | `ASCEND350`     | `DAV_3510` | arch35 | `arch35`   | 算子特定（如 `Ascend350_355e`）   |
-| ascend910b   | `ASCEND910B`    | `DAV_2201` | arch32 | `arch32`   | —                               |
-| ascend910_93 | `ASCEND910_93`  | `DAV_1001` | arch32 | `arch32`   | —                               |
-| mc62cm12a    | `MC62CM12A`     | `DAV_3510` | arch35 | `arch35`   | `mc62cm12a`                      |
-
-**芯片→Tiling 目录映射：**
-
-- arch35：ascend950 / ascend350 / mc62cm12a / ascend910_96
-- arch32：ascend310p / ascend910_93 / ascend910b / ascend910 / ascend910a
-
-**NpuArch 关系判定：**
-
-- NpuArch 相同 → **同构芯片**（适配复杂度低，NpuArch 自动覆盖）
-- NpuArch 不同但 AICore 相同 → **异构芯片**（适配复杂度高，需同时改 NpuArch 和 SocVersion）
-
-> 更多架构细节参见 [NPU 架构详细指南](npu-arch-guide.md)。
-
----
-
-## 七、排查命令汇总
+## 五、排查命令汇总
 
 将 `<BASE>`、`<BASE_SV>`、`<BASE_SV_LABEL>`、`<BASE_NPUARCH>` 替换为实际芯片参数后执行：
 
@@ -579,7 +454,7 @@ grep -n '<BASE>' build.sh | grep -v '<TARGET>'
 
 ---
 
-## 八、常见陷阱速查
+## 六、常见陷阱速查
 
 | 陷阱                                   | 后果                                  | 预防                                               |
 | -------------------------------------- | ------------------------------------- | -------------------------------------------------- |
