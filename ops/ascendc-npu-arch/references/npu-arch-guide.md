@@ -236,3 +236,7 @@ asc_vf_call<SimtCompute<Y_T, OFFSET_T>>(dim3{USED_THREAD}, ...);
 | 资源 | 说明 |
 |------|------|
 | `include/platform/soc_spec.h`（CANN 安装路径） | NpuArch 枚举的完整定义 |
+
+### 相关文档
+
+- [新 SOC 芯片适配指南](npu-arch-adapt.md) — 当需要将算子适配到新芯片时，完整的交付件排查清单与逐项修改方法
