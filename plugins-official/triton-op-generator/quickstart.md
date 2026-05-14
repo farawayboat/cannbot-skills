@@ -179,7 +179,7 @@ Triton-Ascend 算子生成模式下，CANNBot 会在工作目录下生成以下�
 
 ```
 op_{op_name}_{timestamp}_{rid}/
-├── {op_name}.py                          # Phase 1: KernelBench 任务描述
+├── {op_name}.py                          # Phase 1: 算子任务描述
 ├── {op_name}.json                        # Phase 1: 多 case 模式专属
 ├── sketch.txt                            # Phase 2: 算法草图
 ├── output/
@@ -205,7 +205,7 @@ op_{op_name}_{timestamp}_{rid}/
 
 | Skill | 用途 | 触发阶段 |
 |-------|------|---------|
-| `triton-task-extractor` | 从用户代码中提取算子，构建 KernelBench 格式任务文件 | Phase 1 |
+| `triton-task-extractor` | 从用户代码中提取算子，构建算子任务格式任务文件 | Phase 1 |
 | `triton-op-designer` | 设计高质量算法草图（sketch），指导代码生成 | Phase 2 |
 | `triton-op-coding` | 根据任务描述生成 Triton Ascend 内核代码 | Phase 3 |
 | `triton-op-verifier` | 验证代码正确性（精度比对）和性能测试 | Phase 3 / Phase 4 |

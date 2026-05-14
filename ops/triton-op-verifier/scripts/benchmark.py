@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 # 性能测试脚本 — 使用 torch_npu.profiler 测试生成算子的性能表现
 
 import argparse
 import gc
+import importlib
 import json
+import logging
 import math
 import os
 import shutil
@@ -12,6 +24,22 @@ import time
 import traceback
 from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, field
+
+
+# ============================================================================
+# 日志配置
+# ============================================================================
+
+# 确保同目录下的 _log_utils 可被导入（脚本可能从其他工作目录调用）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _log_utils import setup_logger as _setup_logger_shared  # noqa: E402
+
+logger = logging.getLogger("triton_op_verifier.benchmark")
+
+
+def _setup_logger() -> None:
+    """配置 logger：复用 _log_utils.setup_logger。"""
+    _setup_logger_shared(logger)
 
 
 # ============================================================================
@@ -38,6 +66,24 @@ class BenchmarkConfig:
     repeats: int = REPEATS_DEFAULT
     skip_framework: bool = False
     framework_latency_ms: float = 0.0
+
+
+@dataclass
+class CaseContext:
+    """单个测试用例在整体序列中的定位（1-based）。"""
+    case_idx: int
+    total_cases: int
+
+
+@dataclass
+class MeasureContext:
+    """单次 profiling 测量所需的全部参数。"""
+    model: Any
+    inputs: List[Any]
+    warmup: int
+    repeats: int
+    profile_name: str
+    device: Any
 
 
 @dataclass
@@ -92,6 +138,19 @@ class BenchmarkResult:
     per_shape_results: List[SingleShapeResult] = field(default_factory=list)
 
 
+@dataclass
+class OverallAggregate:
+    """compute_overall 的聚合结果：跨 shape 的整体均值与异常索引分类。"""
+    framework: Optional[PerformanceResult]
+    implementation: Optional[PerformanceResult]
+    speedup_vs_torch: Optional[float]
+    nan_indices: List[int] = field(default_factory=list)
+    inf_indices: List[int] = field(default_factory=list)
+    zero_indices: List[int] = field(default_factory=list)
+    negative_indices: List[int] = field(default_factory=list)
+    none_indices: List[int] = field(default_factory=list)
+
+
 # ============================================================================
 # 通用辅助函数
 # ============================================================================
@@ -140,8 +199,9 @@ def cleanup_npu_memory() -> None:
         import torch
         import torch_npu  # noqa: F401
         torch.npu.empty_cache()
-    except Exception:
-        pass
+    except Exception as e:
+        # 例外：非 NPU 环境或 torch_npu 不可用时清理无意义，仅记录调试信息，不影响主流程
+        logger.debug("跳过 NPU 显存清理（环境不支持 torch_npu）: %s: %s", type(e).__name__, e)
     gc.collect()
 
 
@@ -161,7 +221,7 @@ def resolve_inputs(op_name: str, verify_dir: str):
     """
     import torch  # noqa: F401
     sys.path.insert(0, verify_dir)
-    torch_module = __import__(f"{op_name}_torch")
+    torch_module = importlib.import_module(f"{op_name}_torch")
 
     if hasattr(torch_module, "get_input_groups"):
         return torch_module.get_input_groups()
@@ -234,7 +294,9 @@ def parse_operator_latency(profile_path: str, active_count: int) -> Tuple[Option
     return _parse_with_count(df, profile_path, active_count)
 
 
-def _parse_without_count(df: Any, profile_path: str, active_count: int) -> Tuple[Optional[Dict[str, float]], Optional[float]]:
+def _parse_without_count(
+        df: Any, profile_path: str, active_count: int
+) -> Tuple[Optional[Dict[str, float]], Optional[float]]:
     operator_avg_times = {}
     grouped = df.groupby("Name")["Device Self Duration(us)"].sum()
     for op_name_str, total_us in grouped.items():
@@ -247,7 +309,9 @@ def _parse_without_count(df: Any, profile_path: str, active_count: int) -> Tuple
     return operator_avg_times, round(total_avg_ms, 4)
 
 
-def _parse_with_count(df: Any, profile_path: str, active_count: int) -> Tuple[Optional[Dict[str, float]], Optional[float]]:
+def _parse_with_count(
+        df: Any, profile_path: str, active_count: int
+) -> Tuple[Optional[Dict[str, float]], Optional[float]]:
     valid_ops = df[df["Count"] == active_count].copy()
 
     if valid_ops.empty:
@@ -273,11 +337,14 @@ def run_profiler_with_config(test_fn: callable, warmup: int, repeats: int, profi
     import torch
     import torch_npu
 
-    experimental_config = torch_npu.profiler._ExperimentalConfig(
+    # 例外：torch_npu 未提供 _ExperimentalConfig 的公开等价物，
+    # 上游官方示例同样以此方式配置 profiler，使用 getattr 间接访问以保持封装语义
+    experimental_config_cls = getattr(torch_npu.profiler, "_ExperimentalConfig")
+    experimental_config = experimental_config_cls(
         aic_metrics=None,
         profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
         l2_cache=False,
-        data_simplification=False
+        data_simplification=False,
     )
 
     test_fn()
@@ -314,41 +381,35 @@ def run_profiler_with_config(test_fn: callable, warmup: int, repeats: int, profi
 
 
 def measure_single(
-        model: Any,
-        inputs: List[Any],
-        warmup: int,
-        repeats: int,
-        profile_name: str,
-        device: Any
+        ctx: MeasureContext,
 ) -> Tuple[Optional[Dict[str, float]], Optional[float], float]:
     """测量单次性能（warmup + profiling）"""
     import torch
     import torch_npu  # noqa: F401
 
     torch.npu.reset_peak_memory_stats()
-    test_fn = prepare_model_fn(model, inputs, device)
+    test_fn = prepare_model_fn(ctx.model, ctx.inputs, ctx.device)
 
     try:
-        profile_path = run_profiler_with_config(test_fn, warmup, repeats, profile_name)
-        operators, latency_ms = parse_operator_latency(profile_path, repeats)
+        profile_path = run_profiler_with_config(test_fn, ctx.warmup, ctx.repeats, ctx.profile_name)
+        operators, latency_ms = parse_operator_latency(profile_path, ctx.repeats)
     except Exception as e:
-        print(f"torch_npu.profiler 获取数据失败: {e}，使用兜底测试机制...")
+        logger.warning("torch_npu.profiler 获取数据失败: %s，使用兜底测试机制...", e)
         operators, latency_ms = None, None
 
     if operators is None or latency_ms is None or latency_ms <= 0.0001:
-        print(f"警告: profiler 无法获取有效时延数据（当前:{latency_ms} ms），将使用 time.perf_counter() 进行兜底测试...")
-        return measure_single_fallback(model, inputs, warmup, repeats, device)
+        logger.warning(
+            "profiler 无法获取有效时延数据（当前:%s ms），将使用 time.perf_counter() 兜底...",
+            latency_ms,
+        )
+        return measure_single_fallback(ctx)
 
     peak_memory = torch.npu.max_memory_allocated() / (1024 * 1024)
     return operators, latency_ms, round(peak_memory, 2)
 
 
 def measure_single_fallback(
-        model: Any,
-        inputs: List[Any],
-        warmup: int,
-        repeats: int,
-        device: Any
+        ctx: MeasureContext,
 ) -> Tuple[Optional[Dict[str, float]], Optional[float], float]:
     """使用time.perf_counter()的兜底测试机制"""
     import torch
@@ -356,16 +417,16 @@ def measure_single_fallback(
     import statistics
 
     with torch.no_grad():
-        for _ in range(warmup):
-            _ = model(*inputs)
+        for _ in range(ctx.warmup):
+            _ = ctx.model(*ctx.inputs)
     torch.npu.synchronize()
 
     latencies = []
-    for _ in range(repeats):
+    for _ in range(ctx.repeats):
         torch.npu.synchronize()
         start = time.perf_counter()
         with torch.no_grad():
-            _ = model(*inputs)
+            _ = ctx.model(*ctx.inputs)
         torch.npu.synchronize()
         end = time.perf_counter()
         latencies.append((end - start) * 1000)
@@ -379,43 +440,115 @@ def measure_single_fallback(
 # 主测试逻辑
 # ============================================================================
 
+def _move_inputs_to_device(inputs: List[Any], device: Any) -> List[Any]:
+    """把张量类输入搬到目标 device，标量原样透传。"""
+    import torch
+    return [x.to(device) if isinstance(x, torch.Tensor) else x for x in inputs]
+
+
+def _measure_framework(
+    framework_model: Any,
+    inputs: List[Any],
+    config: BenchmarkConfig,
+    device: Any,
+    case_idx: int,
+) -> Tuple[Dict[str, float], Optional[float], float]:
+    """测量 framework 端时延 / 显存 / 算子分项；skip_framework 时直接返回参考值。"""
+    if config.skip_framework:
+        logger.info("    跳过 Framework 测试，使用参考延迟: %.4f ms", config.framework_latency_ms)
+        return {}, config.framework_latency_ms, 0.0
+
+    inputs_framework = _move_inputs_to_device(inputs, device)
+    logger.info("    测试 Framework (warmup=%d, active=%d)...", config.warmup, config.repeats)
+    operators, latency_ms, peak_memory = measure_single(
+        MeasureContext(
+            model=framework_model,
+            inputs=inputs_framework,
+            warmup=config.warmup,
+            repeats=config.repeats,
+            profile_name=f"framework_profile_case{case_idx}",
+            device=device,
+        )
+    )
+    return operators or {}, latency_ms, peak_memory
+
+
+def _measure_impl(
+    impl_model: Any,
+    inputs_impl: List[Any],
+    config: BenchmarkConfig,
+    device: Any,
+    case_idx: int,
+) -> Tuple[Dict[str, float], Optional[float], float]:
+    """测量 impl 端时延 / 显存 / 算子分项。"""
+    logger.info("    测试 Implementation (warmup=%d, active=%d)...", config.warmup, config.repeats)
+    operators, latency_ms, peak_memory = measure_single(
+        MeasureContext(
+            model=impl_model,
+            inputs=inputs_impl,
+            warmup=config.warmup,
+            repeats=config.repeats,
+            profile_name=f"impl_profile_case{case_idx}",
+            device=device,
+        )
+    )
+    return operators or {}, latency_ms, peak_memory
+
+
+def _compute_speedup(framework_latency_ms: float, impl_latency_ms: float) -> float:
+    """framework / impl 都为正时按比值算 speedup，否则 0。"""
+    if impl_latency_ms > 0 and framework_latency_ms > 0:
+        return framework_latency_ms / impl_latency_ms
+    return 0
+
+
+def _build_perf_pair(
+    framework_operators: Dict[str, float],
+    framework_latency_ms: float,
+    framework_peak_memory: float,
+    impl_operators: Dict[str, float],
+    impl_latency_ms: float,
+    impl_peak_memory: float,
+) -> Tuple[PerformanceResult, PerformanceResult]:
+    """把 framework / impl 的三元测量结果打包成两份 PerformanceResult。"""
+    return (
+        PerformanceResult(
+            avg_latency_ms=round(framework_latency_ms, 4),
+            peak_memory_mb=round(framework_peak_memory, 2),
+            operators=framework_operators,
+        ),
+        PerformanceResult(
+            avg_latency_ms=round(impl_latency_ms, 4),
+            peak_memory_mb=round(impl_peak_memory, 2),
+            operators=impl_operators,
+        ),
+    )
+
+
 def run_single_benchmark(
     framework_model: Any,
     impl_model: Any,
     inputs: List[Any],
     config: BenchmarkConfig,
     device: Any,
-    case_idx: int,
-    total_cases: int
+    case_ctx: CaseContext,
 ) -> Tuple[PerformanceResult, PerformanceResult, float]:
     """对单组输入进行性能测试（支持跳过 framework 测试）。
 
     Returns:
         (framework_result, implementation_result, speedup)
     """
-    import torch
+    case_idx = case_ctx.case_idx
+    total_cases = case_ctx.total_cases
+    logger.info("  测试第 %d/%d 组输入...", case_idx, total_cases)
 
-    print(f"  测试第 {case_idx}/{total_cases} 组输入...")
+    inputs_impl = _move_inputs_to_device(inputs, device)
 
-    inputs_impl = [x.to(device) if isinstance(x, torch.Tensor) else x for x in inputs]
-
-    if config.skip_framework:
-        print(f"    跳过 Framework 测试，使用参考延迟: {config.framework_latency_ms:.4f} ms")
-        framework_operators: Dict[str, float] = {}
-        framework_latency_ms = config.framework_latency_ms
-        framework_peak_memory = 0.0
-    else:
-        inputs_framework = [x.to(device) if isinstance(x, torch.Tensor) else x for x in inputs]
-        print(f"    测试 Framework (warmup={config.warmup}, active={config.repeats})...")
-        framework_operators, framework_latency_ms, framework_peak_memory = measure_single(
-            framework_model, inputs_framework, config.warmup, config.repeats,
-            f"framework_profile_case{case_idx}", device
-        )
-
-    print(f"    测试 Implementation (warmup={config.warmup}, active={config.repeats})...")
-    impl_operators, impl_latency_ms, impl_peak_memory = measure_single(
-        impl_model, inputs_impl, config.warmup, config.repeats,
-        f"impl_profile_case{case_idx}", device
+    framework_operators, framework_latency_ms, framework_peak_memory = _measure_framework(
+        framework_model, inputs, config, device, case_idx,
+    )
+    impl_operators, impl_latency_ms, impl_peak_memory = _measure_impl(
+        impl_model, inputs_impl, config, device, case_idx,
     )
 
     if (not config.skip_framework and framework_latency_ms is None) or impl_latency_ms is None:
@@ -423,25 +556,12 @@ def run_single_benchmark(
             f"[用例 {case_idx}/{total_cases}] 无法从 profiler 提取有效时延数据"
         )
 
-    speedup = (
-        framework_latency_ms / impl_latency_ms
-        if impl_latency_ms > 0 and framework_latency_ms > 0
-        else 0
+    speedup = _compute_speedup(framework_latency_ms, impl_latency_ms)
+    fw_perf, impl_perf = _build_perf_pair(
+        framework_operators, framework_latency_ms, framework_peak_memory,
+        impl_operators, impl_latency_ms, impl_peak_memory,
     )
-
-    return (
-        PerformanceResult(
-            avg_latency_ms=round(framework_latency_ms, 4),
-            peak_memory_mb=round(framework_peak_memory, 2),
-            operators=framework_operators or {}
-        ),
-        PerformanceResult(
-            avg_latency_ms=round(impl_latency_ms, 4),
-            peak_memory_mb=round(impl_peak_memory, 2),
-            operators=impl_operators or {}
-        ),
-        round(speedup, 4),
-    )
+    return fw_perf, impl_perf, round(speedup, 4)
 
 
 def classify_speedup(s: Any) -> str:
@@ -467,30 +587,18 @@ def classify_speedup(s: Any) -> str:
     return "valid"
 
 
-def compute_overall(
-    results: List[SingleShapeResult],
-) -> Tuple[Optional[PerformanceResult], Optional[PerformanceResult], Optional[float],
-           List[int], List[int], List[int], List[int], List[int]]:
-    """基于通过的 shape 做几何平均聚合。
+def _classify_passed_results(passed):
+    """按 classify_speedup 把通过的 shape 分桶。
 
-    异常 shape（speedup 为 None/NaN/Inf/负数/0）不进入几何平均，
-    但其 case_idx 收集到对应类别列表中，供报告展示。
-    异常 shape 仍计入 passed_cases（算子功能正常，只是测不准）。
-
-    Returns:
-        (overall_framework, overall_implementation, overall_speedup_geomean,
-         nan_indices, inf_indices, zero_indices, negative_indices, none_indices)
-        全部 shape 均失败时，前三个返回值为 None，索引列表为空。
+    返回 (valid_speedups, nan_indices, inf_indices, zero_indices,
+          negative_indices, none_indices)。
     """
-    passed = [r for r in results if r.status == "pass" and r.framework and r.implementation]
-
+    valid_speedups: List[float] = []
     nan_indices: List[int] = []
     inf_indices: List[int] = []
     zero_indices: List[int] = []
     negative_indices: List[int] = []
     none_indices: List[int] = []
-    valid_speedups: List[float] = []
-
     for r in passed:
         category = classify_speedup(r.speedup_vs_torch)
         if category == "valid":
@@ -505,19 +613,17 @@ def compute_overall(
             zero_indices.append(r.case_idx)
         else:  # "none"
             none_indices.append(r.case_idx)
+    return valid_speedups, nan_indices, inf_indices, zero_indices, negative_indices, none_indices
 
-    if not passed:
-        return (None, None, None,
-                nan_indices, inf_indices, zero_indices, negative_indices, none_indices)
 
+def _aggregate_perf(passed):
+    """聚合通过的 shape 的平均延时 / 显存 / 算子分项耗时。
+
+    返回 (avg_fw, avg_impl, avg_fw_mem, avg_impl_mem, fw_ops, impl_ops, n)。
+    """
     n = len(passed)
-    sum_fw = sum(r.framework.avg_latency_ms for r in passed)
-    sum_impl = sum(r.implementation.avg_latency_ms for r in passed)
-
-    # 兼容字段：avg_latency_ms = 各 shape 延时算术平均
-    avg_fw = sum_fw / n
-    avg_impl = sum_impl / n
-
+    avg_fw = sum(r.framework.avg_latency_ms for r in passed) / n
+    avg_impl = sum(r.implementation.avg_latency_ms for r in passed) / n
     avg_fw_mem = sum(r.framework.peak_memory_mb for r in passed) / n
     avg_impl_mem = sum(r.implementation.peak_memory_mb for r in passed) / n
 
@@ -528,34 +634,138 @@ def compute_overall(
             fw_ops[op] = fw_ops.get(op, 0) + t
         for op, t in r.implementation.operators.items():
             impl_ops[op] = impl_ops.get(op, 0) + t
+    return avg_fw, avg_impl, avg_fw_mem, avg_impl_mem, fw_ops, impl_ops, n
 
-    # 几何平均加速比（对数域，数值稳定），无有效 shape 则为 None
-    if valid_speedups:
-        overall_speedup: Optional[float] = round(
-            math.exp(sum(math.log(s) for s in valid_speedups) / len(valid_speedups)),
-            4,
+
+def _geomean_speedup(valid_speedups):
+    """对数域几何平均，空列表返回 None。"""
+    if not valid_speedups:
+        return None
+    return round(
+        math.exp(sum(math.log(s) for s in valid_speedups) / len(valid_speedups)),
+        4,
+    )
+
+
+def compute_overall(results: List[SingleShapeResult]) -> OverallAggregate:
+    """基于通过的 shape 做几何平均聚合。
+
+    异常 shape（speedup 为 None/NaN/Inf/负数/0）不进入几何平均，
+    但其 case_idx 收集到对应类别列表中，供报告展示。
+    异常 shape 仍计入 passed_cases（算子功能正常，只是测不准）。
+
+    Returns:
+        OverallAggregate；全部 shape 均失败时，framework/implementation/speedup 为 None，
+        索引列表为空。
+    """
+    passed = [r for r in results if r.status == "pass" and r.framework and r.implementation]
+    valid_speedups, nan_idx, inf_idx, zero_idx, neg_idx, none_idx = _classify_passed_results(passed)
+
+    if not passed:
+        return OverallAggregate(
+            framework=None,
+            implementation=None,
+            speedup_vs_torch=None,
+            nan_indices=nan_idx,
+            inf_indices=inf_idx,
+            zero_indices=zero_idx,
+            negative_indices=neg_idx,
+            none_indices=none_idx,
         )
-    else:
-        overall_speedup = None
 
-    return (
-        PerformanceResult(
+    avg_fw, avg_impl, avg_fw_mem, avg_impl_mem, fw_ops, impl_ops, n = _aggregate_perf(passed)
+    overall_speedup = _geomean_speedup(valid_speedups)
+
+    return OverallAggregate(
+        framework=PerformanceResult(
             avg_latency_ms=round(avg_fw, 4),
             peak_memory_mb=round(avg_fw_mem, 2),
             operators={k: round(v / n, 4) for k, v in fw_ops.items()},
         ),
-        PerformanceResult(
+        implementation=PerformanceResult(
             avg_latency_ms=round(avg_impl, 4),
             peak_memory_mb=round(avg_impl_mem, 2),
             operators={k: round(v / n, 4) for k, v in impl_ops.items()},
         ),
-        overall_speedup,
-        nan_indices,
-        inf_indices,
-        zero_indices,
-        negative_indices,
-        none_indices,
+        speedup_vs_torch=overall_speedup,
+        nan_indices=nan_idx,
+        inf_indices=inf_idx,
+        zero_indices=zero_idx,
+        negative_indices=neg_idx,
+        none_indices=none_idx,
     )
+
+
+def _load_benchmark_modules(config: BenchmarkConfig):
+    """导入 framework / impl 模块；返回三元组 (FrameworkModel, ModelNew, get_init_inputs)。"""
+    sys.path.insert(0, config.verify_dir)
+    torch_module = importlib.import_module(f"{config.op_name}_torch")
+    impl_module = importlib.import_module(f"{config.op_name}_{config.triton_impl_name}")
+    return torch_module.Model, impl_module.ModelNew, torch_module.get_init_inputs
+
+
+def _instantiate_bench_models(framework_cls, impl_cls, get_init_inputs, device):
+    """同种子分别实例化 framework 与 impl 模型。"""
+    import torch
+    init_params = get_init_inputs()
+    torch.manual_seed(0)
+    torch.npu.manual_seed(0)
+    framework_model = framework_cls(*init_params).to(device)
+    torch.manual_seed(0)
+    torch.npu.manual_seed(0)
+    impl_model = impl_cls(*init_params).to(device)
+    return framework_model, impl_model
+
+
+def _safe_del_model(name, model_ref):
+    """记录模型是否未创建；仅作为调试提示。"""
+    if model_ref is None:
+        # 例外：try 体内早期失败时变量未定义/为 None，删除无意义；仅记录调试信息
+        logger.debug("%s 未创建，无需删除", name)
+
+
+def _run_shape_case(config, framework_cls, impl_cls, get_init_inputs,
+                    inputs, device, case_ctx: CaseContext) -> SingleShapeResult:
+    """执行单个 shape 的 benchmark；失败时返回 status=fail 的结果。"""
+    case_idx = case_ctx.case_idx
+    total_cases = case_ctx.total_cases
+    input_desc = describe_input(inputs)
+    framework_model = None
+    impl_model = None
+    try:
+        framework_model, impl_model = _instantiate_bench_models(
+            framework_cls, impl_cls, get_init_inputs, device,
+        )
+        fw_perf, impl_perf, speedup = run_single_benchmark(
+            framework_model, impl_model, inputs, config, device, case_ctx,
+        )
+        return SingleShapeResult(
+            case_idx=case_idx,
+            input_desc=input_desc,
+            status="pass",
+            framework=fw_perf,
+            implementation=impl_perf,
+            speedup_vs_torch=speedup,
+        )
+    except Exception as e:
+        err_detail = traceback.format_exc()
+        logger.error(
+            "  [用例 %d/%d] 失败: %s: %s",
+            case_idx, total_cases, type(e).__name__, e,
+        )
+        return SingleShapeResult(
+            case_idx=case_idx,
+            input_desc=input_desc,
+            status="fail",
+            error_type=type(e).__name__,
+            error_msg=truncate_error(err_detail),
+        )
+    finally:
+        _safe_del_model("framework_model", framework_model)
+        _safe_del_model("impl_model", impl_model)
+        framework_model = None
+        impl_model = None
+        cleanup_npu_memory()
 
 
 def benchmark_implementations(config: BenchmarkConfig) -> BenchmarkResult:
@@ -568,82 +778,36 @@ def benchmark_implementations(config: BenchmarkConfig) -> BenchmarkResult:
     input_groups = resolve_inputs(config.op_name, config.verify_dir)
     total_cases = len(input_groups)
 
-    sys.path.insert(0, config.verify_dir)
-    torch_module = __import__(f"{config.op_name}_torch")
-    impl_module = __import__(f"{config.op_name}_{config.triton_impl_name}")
+    framework_cls, impl_cls, get_init_inputs = _load_benchmark_modules(config)
 
-    FrameworkModel = torch_module.Model
-    ModelNew = impl_module.ModelNew
-    get_init_inputs = torch_module.get_init_inputs
-
-    per_shape_results: List[SingleShapeResult] = []
-
-    for case_idx, inputs in enumerate(input_groups, start=1):
-        input_desc = describe_input(inputs)
-        try:
-            init_params = get_init_inputs()
-            torch.manual_seed(0)
-            torch.npu.manual_seed(0)
-            framework_model = FrameworkModel(*init_params).to(device)
-
-            torch.manual_seed(0)
-            torch.npu.manual_seed(0)
-            impl_model = ModelNew(*init_params).to(device)
-
-            fw_perf, impl_perf, speedup = run_single_benchmark(
-                framework_model, impl_model, inputs, config, device, case_idx, total_cases
-            )
-            per_shape_results.append(SingleShapeResult(
-                case_idx=case_idx,
-                input_desc=input_desc,
-                status="pass",
-                framework=fw_perf,
-                implementation=impl_perf,
-                speedup_vs_torch=speedup,
-            ))
-        except Exception as e:
-            err_detail = traceback.format_exc()
-            print(f"  [用例 {case_idx}/{total_cases}] 失败: {type(e).__name__}: {e}", file=sys.stderr)
-            per_shape_results.append(SingleShapeResult(
-                case_idx=case_idx,
-                input_desc=input_desc,
-                status="fail",
-                error_type=type(e).__name__,
-                error_msg=truncate_error(err_detail),
-            ))
-        finally:
-            # 清理显存，避免连锁 OOM
-            try:
-                del framework_model  # noqa: F821
-            except Exception:
-                pass
-            try:
-                del impl_model  # noqa: F821
-            except Exception:
-                pass
-            cleanup_npu_memory()
+    per_shape_results: List[SingleShapeResult] = [
+        _run_shape_case(
+            config, framework_cls, impl_cls, get_init_inputs,
+            inputs, device, CaseContext(case_idx=case_idx, total_cases=total_cases),
+        )
+        for case_idx, inputs in enumerate(input_groups, start=1)
+    ]
 
     passed_cases = sum(1 for r in per_shape_results if r.status == "pass")
     failed_cases = total_cases - passed_cases
 
-    overall_fw, overall_impl, overall_speedup, \
-        nan_idxs, inf_idxs, zero_idxs, neg_idxs, none_idxs = compute_overall(per_shape_results)
+    overall = compute_overall(per_shape_results)
 
     return BenchmarkResult(
         op_name=config.op_name,
         warmup=config.warmup,
         repeats=config.repeats,
-        framework=overall_fw,
-        implementation=overall_impl,
-        speedup_vs_torch=overall_speedup,
+        framework=overall.framework,
+        implementation=overall.implementation,
+        speedup_vs_torch=overall.speedup_vs_torch,
         total_cases=total_cases,
         passed_cases=passed_cases,
         failed_cases=failed_cases,
-        nan_indices=nan_idxs,
-        inf_indices=inf_idxs,
-        zero_indices=zero_idxs,
-        negative_indices=neg_idxs,
-        none_indices=none_idxs,
+        nan_indices=overall.nan_indices,
+        inf_indices=overall.inf_indices,
+        zero_indices=overall.zero_indices,
+        negative_indices=overall.negative_indices,
+        none_indices=overall.none_indices,
         per_shape_results=per_shape_results,
     )
 
@@ -716,6 +880,15 @@ def result_to_dict(result: BenchmarkResult) -> Dict[str, Any]:
 # ============================================================================
 
 VERIFY_GATE_FAILURES_TO_PRINT = 5
+VERIFY_GATE_EXIT_CODE = 2
+
+
+class VerifyGateError(Exception):
+    """L1 闸门未通过时抛出，由 main() 统一捕获并退出，避免在内部函数中调用 sys.exit。"""
+
+    def __init__(self, message: str = "", exit_code: int = VERIFY_GATE_EXIT_CODE):
+        super().__init__(message)
+        self.exit_code = exit_code
 
 
 def resolve_verify_json_name(triton_impl_name: str) -> str:
@@ -733,75 +906,93 @@ def resolve_verify_json_name(triton_impl_name: str) -> str:
     return f"verify_result_{suffix}.json"
 
 
+def _load_verify_json(verify_json_path, triton_impl_name):
+    """读取 verify_result.json；缺失或读取失败抛出 VerifyGateError 由 main 处理。"""
+    if not os.path.isfile(verify_json_path):
+        logger.error(
+            "[L1 闸门] 拒绝执行 benchmark：未找到 verify_result 文件\n"
+            "  expected: %s\n"
+            "  triton_impl_name: %s\n"
+            "  请先运行 verify.py，或在确实不需要精度校验的场景下传 --verify_not_required",
+            verify_json_path,
+            triton_impl_name,
+        )
+        raise VerifyGateError("verify_result 文件不存在")
+
+    try:
+        with open(verify_json_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:
+        logger.error(
+            "[L1 闸门] 拒绝执行 benchmark：verify_result 文件读取失败\n"
+            "  path: %s\n"
+            "  error: %s: %s",
+            verify_json_path,
+            type(e).__name__,
+            e,
+        )
+        raise VerifyGateError("verify_result 文件读取失败") from e
+
+
+def _emit_gate_failures(failures):
+    """打印 verify failures 摘要。"""
+    if not failures:
+        return
+    logger.error(
+        "  前 %d 条 failures（共 %d 条）：",
+        min(VERIFY_GATE_FAILURES_TO_PRINT, len(failures)),
+        len(failures),
+    )
+    for f_item in failures[:VERIFY_GATE_FAILURES_TO_PRINT]:
+        logger.error(
+            "    - case_idx=%s error_type=%s input_desc=%s",
+            f_item.get("case_idx"),
+            f_item.get("error_type"),
+            f_item.get("input_desc"),
+        )
+
+
 def check_verify_gate(verify_dir: str, triton_impl_name: str) -> None:
     """L1 闸门：benchmark 启动前必须确认对应 verify_result 全过。
 
-    不通过时直接 exit 2，stderr 打印路径 / 计数 / failures 摘要，
-    便于上游 agent 把错误等价映射到 verify 失败处理路径。
+    不通过时抛出 VerifyGateError（由 main 捕获并以非零码退出），
+    stderr 打印路径 / 计数 / failures 摘要，便于上游 agent 把错误等价映射到
+    verify 失败处理路径。
     """
     verify_json_name = resolve_verify_json_name(triton_impl_name)
     verify_json_path = os.path.join(verify_dir, verify_json_name)
 
-    if not os.path.isfile(verify_json_path):
-        print(
-            f"[L1 闸门] 拒绝执行 benchmark：未找到 verify_result 文件\n"
-            f"  expected: {verify_json_path}\n"
-            f"  triton_impl_name: {triton_impl_name}\n"
-            f"  请先运行 verify.py，或在确实不需要精度校验的场景下传 --verify_not_required",
-            file=sys.stderr,
-        )
-        sys.exit(2)
-
-    try:
-        with open(verify_json_path, "r", encoding="utf-8") as f:
-            verify_data = json.load(f)
-    except Exception as e:
-        print(
-            f"[L1 闸门] 拒绝执行 benchmark：verify_result 文件读取失败\n"
-            f"  path: {verify_json_path}\n"
-            f"  error: {type(e).__name__}: {e}",
-            file=sys.stderr,
-        )
-        sys.exit(2)
+    verify_data = _load_verify_json(verify_json_path, triton_impl_name)
 
     total = verify_data.get("total_cases", 0)
     passed = verify_data.get("passed_cases", 0)
     failures = verify_data.get("failures", []) or []
 
     if total == 0:
-        print(
-            f"[L1 闸门] 拒绝执行 benchmark：verify_result 中 total_cases=0\n"
-            f"  path: {verify_json_path}\n"
-            f"  说明 verify.py 未实际跑任何 shape，benchmark 无意义",
-            file=sys.stderr,
+        logger.error(
+            "[L1 闸门] 拒绝执行 benchmark：verify_result 中 total_cases=0\n"
+            "  path: %s\n"
+            "  说明 verify.py 未实际跑任何 shape，benchmark 无意义",
+            verify_json_path,
         )
-        sys.exit(2)
+        raise VerifyGateError("verify_result total_cases=0")
 
     if passed != total:
-        print(
-            f"[L1 闸门] 拒绝执行 benchmark：精度校验未全通过\n"
-            f"  path: {verify_json_path}\n"
-            f"  passed_cases: {passed}/{total}\n"
-            f"  triton_impl_name: {triton_impl_name}",
-            file=sys.stderr,
+        logger.error(
+            "[L1 闸门] 拒绝执行 benchmark：精度校验未全通过\n"
+            "  path: %s\n"
+            "  passed_cases: %d/%d\n"
+            "  triton_impl_name: %s",
+            verify_json_path,
+            passed,
+            total,
+            triton_impl_name,
         )
-        if failures:
-            print(
-                f"  前 {min(VERIFY_GATE_FAILURES_TO_PRINT, len(failures))} "
-                f"条 failures（共 {len(failures)} 条）：",
-                file=sys.stderr,
-            )
-            for f_item in failures[:VERIFY_GATE_FAILURES_TO_PRINT]:
-                print(
-                    f"    - case_idx={f_item.get('case_idx')} "
-                    f"error_type={f_item.get('error_type')} "
-                    f"input_desc={f_item.get('input_desc')}",
-                    file=sys.stderr,
-                )
-        sys.exit(2)
+        _emit_gate_failures(failures)
+        raise VerifyGateError("verify_result 未全部通过")
 
 
-def main():
+def _build_argparser():
     parser = argparse.ArgumentParser(description="性能测试脚本")
     parser.add_argument("--op_name", required=True, help="算子名称")
     parser.add_argument("--verify_dir", default=".", help="验证目录路径（默认当前目录）")
@@ -816,23 +1007,48 @@ def main():
                        help="预设的 framework 参考延迟（毫秒），用于计算 speedup")
     parser.add_argument("--verify_not_required", action="store_true",
                        help="跳过 L1 verify 闸门（默认强制要求 verify_result 全过）")
-    args = parser.parse_args()
+    return parser
 
-    verify_dir = os.path.abspath(args.verify_dir)
-    if not os.path.isdir(verify_dir):
-        print(f"错误: 验证目录不存在: {verify_dir}", file=sys.stderr)
-        sys.exit(1)
 
-    if args.verify_not_required:
-        print(
-            f"[L1 闸门] 已通过 --verify_not_required 跳过 verify 闸门检查 "
-            f"(triton_impl_name={args.triton_impl_name})",
-            file=sys.stderr,
-        )
+def _emit_summary(result_dict):
+    logger.info("\n性能测试结果:")
+    logger.info("  通过率: %s/%s", result_dict["passed_cases"], result_dict["total_cases"])
+    if result_dict["speedup_vs_torch"] is not None:
+        logger.info("  框架实现 - 平均延迟: %.4f ms", result_dict["framework"]["avg_latency_ms"])
+        logger.info("  生成实现 - 平均延迟: %.4f ms", result_dict["implementation"]["avg_latency_ms"])
+        logger.info("  加速比 (几何平均): %.4fx", result_dict["speedup_vs_torch"])
     else:
-        check_verify_gate(verify_dir, args.triton_impl_name)
+        logger.info("  无可用加速比数据（全部 shape 失败或 speedup 异常）")
 
-    config = BenchmarkConfig(
+    excluded_total = (
+        len(result_dict["nan_indices"]) + len(result_dict["inf_indices"])
+        + len(result_dict["zero_indices"]) + len(result_dict["negative_indices"])
+        + len(result_dict["none_indices"])
+    )
+    if excluded_total > 0:
+        logger.info(
+            "  异常 shape (不计入几何平均): "
+            "nan=%s, inf=%s, zero=%s, neg=%s, none=%s",
+            result_dict["nan_indices"],
+            result_dict["inf_indices"],
+            result_dict["zero_indices"],
+            result_dict["negative_indices"],
+            result_dict["none_indices"],
+        )
+
+
+def _save_or_print_result(result_dict, output_path):
+    if output_path:
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(result_dict, f, indent=2, ensure_ascii=False)
+        logger.info("\n结果已保存到: %s", output_path)
+    else:
+        logger.info("\n结果:")
+        logger.info("%s", json.dumps(result_dict, indent=2, ensure_ascii=False))
+
+
+def _build_config(args, verify_dir):
+    return BenchmarkConfig(
         op_name=args.op_name,
         verify_dir=verify_dir,
         triton_impl_name=args.triton_impl_name,
@@ -842,48 +1058,40 @@ def main():
         framework_latency_ms=args.framework_latency_ms,
     )
 
+
+def main():
+    _setup_logger()
+    args = _build_argparser().parse_args()
+
+    verify_dir = os.path.abspath(args.verify_dir)
+    if not os.path.isdir(verify_dir):
+        logger.error("错误: 验证目录不存在: %s", verify_dir)
+        sys.exit(1)
+
+    if args.verify_not_required:
+        logger.warning(
+            "[L1 闸门] 已通过 --verify_not_required 跳过 verify 闸门检查 "
+            "(triton_impl_name=%s)",
+            args.triton_impl_name,
+        )
+    else:
+        try:
+            check_verify_gate(verify_dir, args.triton_impl_name)
+        except VerifyGateError as e:
+            sys.exit(e.exit_code)
+
+    config = _build_config(args, verify_dir)
+
     try:
         result = benchmark_implementations(config)
         result_dict = result_to_dict(result)
-
-        print("\n性能测试结果:")
-        print(f"  通过率: {result_dict['passed_cases']}/{result_dict['total_cases']}")
-        if result_dict["speedup_vs_torch"] is not None:
-            print(f"  框架实现 - 平均延迟: {result_dict['framework']['avg_latency_ms']:.4f} ms")
-            print(f"  生成实现 - 平均延迟: {result_dict['implementation']['avg_latency_ms']:.4f} ms")
-            print(f"  加速比 (几何平均): {result_dict['speedup_vs_torch']:.4f}x")
-        else:
-            print("  无可用加速比数据（全部 shape 失败或 speedup 异常）")
-
-        excluded_total = (
-            len(result_dict["nan_indices"]) + len(result_dict["inf_indices"])
-            + len(result_dict["zero_indices"]) + len(result_dict["negative_indices"])
-            + len(result_dict["none_indices"])
-        )
-        if excluded_total > 0:
-            print(
-                f"  异常 shape (不计入几何平均): "
-                f"nan={result_dict['nan_indices']}, "
-                f"inf={result_dict['inf_indices']}, "
-                f"zero={result_dict['zero_indices']}, "
-                f"neg={result_dict['negative_indices']}, "
-                f"none={result_dict['none_indices']}"
-            )
-
-        if args.output:
-            with open(args.output, "w", encoding="utf-8") as f:
-                json.dump(result_dict, f, indent=2, ensure_ascii=False)
-            print(f"\n结果已保存到: {args.output}")
-        else:
-            print("\n结果:")
-            print(json.dumps(result_dict, indent=2, ensure_ascii=False))
-
+        _emit_summary(result_dict)
+        _save_or_print_result(result_dict, args.output)
         # 只要脚本正常跑完就 exit 0（由 Agent 读 JSON 判断）
         sys.exit(0)
-
     except Exception as e:
-        print(f"性能测试失败: {e}", file=sys.stderr)
-        traceback.print_exc()
+        logger.error("性能测试失败: %s", e)
+        logger.error("%s", traceback.format_exc())
         sys.exit(1)
 
 
