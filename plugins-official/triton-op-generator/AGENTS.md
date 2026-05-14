@@ -1,6 +1,6 @@
 ---
 name: triton-op-generator
-description: Triton-Ascend 算子代码生成与优化。从算子描述出发，依次完成任务构建、算法设计、代码生成、功能验证与性能优化，并归档报告与会话。
+description: Triton-Ascend 算子代码生成与优化多 Agent 团队，按流程编排任务构建、算法设计、代码生成、功能验证与性能优化，并归档报告与会话。触发：当用户需要从算子描述出发完成 Triton-Ascend 算子端到端开发与优化时使用。
 mode: primary
 temperature: 0.1
 skills:
@@ -52,9 +52,9 @@ Phase 6: 会话导出          (session.jsonl + session.md)
 ### GPU Kernel 模式自动检测
 
 当用户提供的算子描述文件满足以下任一条件时，进入 **GPU Kernel 输入模式**：
-1. 文件路径包含 `TritonNPUKernelBench`
+1. 文件路径含 `GPU Kernel`等类似关键词
 2. 文件内容包含 `@triton.jit`（即这是一个 GPU Triton kernel，而非 PyTorch Model）
-3. 用户显式提供了 `gpu_perf_csv` 或 `pt_file` 路径
+3. 用户显式提供了 `gpu_perf_csv` 或 GPU 的`pt_file` 路径
 
 **路径推导规则**（必须通过 bash 工具探测确认）：
 - `op_name` = 描述文件名去掉 `.py` 后缀
@@ -82,17 +82,17 @@ python3 -c "import datetime,random; ts=datetime.datetime.now().strftime('%Y%m%d_
 
 ## Phase 1: 任务构建
 
-### 模式 A：标准 KernelBench
+### 模式 A：标准算子任务
 
 调用 `triton-task-extractor` skill。skill 会先做模式判定（依据：源 `.py` 是否含 `get_input_groups` / 同目录是否存在同名 `.json`），再走对应分支：
 
-#### A.1 单 case 子模式（典型来源：`benchmarks/KernelBench/`）
+#### A.1 单 case 子模式
 
 - 源 `.py` 仅含 `get_inputs()`，`forward` 单组输入
 - skill 在工作目录构造单一自包含任务文件 `{op_name}.py`
 - 包含 `Model` + `get_inputs()` + `get_init_inputs()`，不含测试驱动
 
-#### A.2 多 case 子模式（典型来源：`benchmarks/level430/` 和 `benchmarks/NPUKernelBench/`）
+#### A.2 多 case 子模式
 
 - 源 `.py` 含 `get_input_groups()`，**同目录**配套 `{op_name}.json`（JSONL，每行一个 case 输入规格）
 - skill **原样透传两个文件**到工作目录：
@@ -104,7 +104,7 @@ python3 -c "import datetime,random; ts=datetime.datetime.now().strftime('%Y%m%d_
 - 所有任务文件必须通过 `validate_task.py` 检查（多 case 模式下需遍历全部 groups 通过）
 - 下游 `verify.py` / `benchmark.py` 已内建分支判断（优先 `get_input_groups`、回落 `get_inputs`），无需在任务文件追加兼容层
 
-### 模式 B：GPU Kernel 输入模式（TritonNPUKernelBench）
+### 模式 B：GPU Kernel 输入模式
 
 **不调用 `triton-task-extractor` skill**，由当前会话自身执行以下步骤：
 
@@ -660,7 +660,7 @@ fi
 
 ```
 ${pwd}/triton_ascend_output/op_{op_name}_{timestamp}_{rid}/
-├── {op_name}.py                          # Phase 1: KernelBench 任务描述
+├── {op_name}.py                          # Phase 1: 算子任务描述
 ├── {op_name}.json                        # Phase 1: 多 case 模式专属（与 .py 同名同目录）
 ├── sketch.txt                            # Phase 2: 算法草图
 ├── output/

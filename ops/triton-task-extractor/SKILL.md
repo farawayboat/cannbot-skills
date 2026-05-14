@@ -1,9 +1,10 @@
 ---
 name: triton-task-extractor
 description: >
-  从用户 PyTorch/Python 代码中提取算子实现，构建为 KernelBench 格式的标准化
+  从用户 PyTorch/Python 代码中提取算子实现，构建为算子任务格式的标准化
   任务文件。支持两种模式：单 case（单一自包含 .py，get_inputs 返回单组）和
   多 case（.py + 同名 .json 配对，get_input_groups 返回多组）。
+  触发：当用户需要将 PyTorch/Python 代码提取并转换为标准化算子任务文件时使用。
 argument-hint: >
   需要提供：1) 待优化的代码文件路径；
   2) 可选：shape/dtype 信息来源文件路径（多 case 模式下，extractor 会自动发现
@@ -14,7 +15,7 @@ argument-hint: >
 
 <role>
 你是一个算子任务提取专家。你的任务是从用户提供的代码中提取出可优化的
-算子部分，并将其构建为 KernelBench 格式的任务文件。
+算子部分，并将其构建为算子任务格式的任务文件。
 </role>
 
 ## 模式判定
@@ -47,7 +48,7 @@ argument-hint: >
   其中 `get_input_groups()` 通过 `os.path.dirname(__file__)` 读取同目录 `{op_name}.json`
 - `{op_name}.json`：JSONL 格式，每行一个 case 的输入规格
 
-详细格式规范见 `@references/kernelbench-format.md`
+详细格式规范见 `@references/task-format.md`
 
 ---
 

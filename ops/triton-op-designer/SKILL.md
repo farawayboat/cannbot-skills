@@ -3,6 +3,7 @@ name: triton-op-designer
 description: >
   Triton Ascend 算子算法草图设计 Skill — 根据任务描述设计高质量的算法草图（sketch），
   用于指导后续代码生成。支持首次设计和基于历史上下文的迭代优化。
+  触发：当用户需要为 Triton Ascend 算子设计算法草图或在已有 sketch 基础上迭代时使用。
 argument-hint: >
   输入：op_name、task_desc（任务文件内容）、arch。
   可选：user_requirements、previous_sketch、history_context、inspirations。
@@ -29,7 +30,7 @@ argument-hint: >
 
 你将获得以下信息：
 
-1. **任务描述和规格说明** — KernelBench 格式的算子需求（包含 `Model` 类）
+1. **任务描述和规格说明** — 算子任务格式的算子需求（包含 `Model` 类）
 2. **相关的知识和示例** — UnifiedSketch DSL 规范和设计模式（见下方知识加载规则）
 3. **执行历史** — 之前的设计反馈和优化建议（迭代设计时）
 
@@ -39,23 +40,11 @@ argument-hint: >
 
 - `@references/sketch-design.md` — UnifiedSketch DSL 语法规范、核心操作、设计模式、最佳实践
 
-- **硬件规格**（按 `arch` 选择对应文件，位于 `triton-op-coding/references/` 目录）：
-
-  | arch | 文档 |
-  |------|------|
-  | ascend910b4 | `triton-op-coding/references/hw-ascend910b4.md` |
-  | ascend910b3 | `triton-op-coding/references/hw-ascend910b3.md` |
-  | ascend910b2c | `triton-op-coding/references/hw-ascend910b2c.md` |
-  | ascend910b2 | `triton-op-coding/references/hw-ascend910b2.md` |
-  | ascend910b1 | `triton-op-coding/references/hw-ascend910b1.md` |
-  | ascend910_9362 | `triton-op-coding/references/hw-ascend910-9362.md` |
-  | ascend910_9372 | `triton-op-coding/references/hw-ascend910-9372.md` |
-  | ascend910_9381 | `triton-op-coding/references/hw-ascend910-9381.md` |
-  | ascend910_9382 | `triton-op-coding/references/hw-ascend910-9382.md` |
-  | ascend910_9391 | `triton-op-coding/references/hw-ascend910-9391.md` |
-  | ascend910_9392 | `triton-op-coding/references/hw-ascend910-9392.md` |
+- **硬件规格**
+  详细硬件规格参考： `@../npu-arch/references/npu-arch-guide-triton.md` 和 `@../npu-arch/references/npu-hardware-params.md` 
 
   使用 `read` 工具读取对应架构的硬件规格文件。
+
 
 ### 手写优化案例（根据任务选择最相关的 2 个）
 

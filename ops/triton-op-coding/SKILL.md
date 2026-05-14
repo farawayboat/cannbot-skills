@@ -1,8 +1,9 @@
 ---
 name: triton-op-coding
 description: >
-  Triton Ascend 算子代码生成 Skill — 根据 KernelBench 格式任务描述生成高性能
+  Triton Ascend 算子代码生成 Skill — 根据算子任务格式任务描述生成高性能
   Triton Ascend 内核代码。支持首次生成和基于错误反馈的迭代优化。
+  触发：当用户需要根据任务描述生成或迭代修复 Triton Ascend 内核代码时使用。
 argument-hint: >
   输入：op_name、task_desc（任务文件内容）、arch。
   可选：sketch（算法草图）、previous_code、verifier_error、conductor_suggestion、user_requirements。
@@ -96,7 +97,7 @@ class ModelNew(nn.Module):
 
 你将获得以下信息：
 
-1. **任务描述和规格说明** — KernelBench 格式的算子需求（包含 `Model` 类）
+1. **任务描述和规格说明** — 算子任务格式的算子需求（包含 `Model` 类）
 2. **算法设计草图**（`sketch`） — kernel-designer 生成的算法草图（首次生成时由 workflow 传入）
 3. **相关的知识和示例** — Triton Ascend 编程知识（见下方知识加载规则）
 4. **执行历史** — 之前的错误信息和修复建议（迭代生成时）
@@ -105,12 +106,9 @@ class ModelNew(nn.Module):
 
 ### 必选知识（每次生成都加载）
 
-- **硬件规格**（按 `arch` 选择对应文件）：
+- **硬件规格**（每次生成都必须加载）：
+ `@../npu-arch/references/npu-arch-guide-triton.md` 和 `@../npu-arch/references/npu-hardware-params.md` 
 
-  | arch 系列 | 文档 |
-  |----------|------|
-  | ascend910b* | `@references/hw-ascend910b.md` |
-  | ascend910_93* | `@references/hw-ascend910-93.md` |
 
 - `@references/triton-ascend-fundamentals.md` — API 参考、编程基础、Grid 配置、内存优化、性能优化、调试清单
 - `@references/triton-ascend-examples.md` — PyTorch + Triton Ascend 完整示例代码

@@ -4,6 +4,7 @@ description: >
   算子代码验证 Skill — 按照标准验证流程验证生成的内核代码。
   创建验证项目文件，调用 scripts/verify.py 运行验证，验证通过后
   调用 scripts/benchmark.py 进行性能测试并收集结果。
+  触发：当用户需要验证 Triton 算子代码功能正确性或采集其性能数据时使用。
 argument-hint: >
   输入：generated-code-path、task-file-path、op-name、warmup、repeats。
   输出：验证结果（成功/失败）、错误信息、性能数据。
