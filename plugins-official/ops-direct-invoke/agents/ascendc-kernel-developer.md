@@ -4,6 +4,7 @@ description: Ascend C 算子开发实现专家。根据设计方案实现算子�
 mode: subagent
 skills:
   - ascendc-env-check
+  - ascendc-tiling-design
   - ascendc-api-best-practices
   - ascendc-docs-search
   - ascendc-precision-debug
@@ -52,6 +53,8 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 - 猜测 API 用法，必须查阅文档和示例
 - 写死硬件参数（blockDim/blockIdx/UB 大小）
 - 随意降低精度标准
+- **擅自改变 DESIGN.md 中确定的 kernel 架构**（kernel 类型、编程模型、流水线结构、kernel 数量）。架构变更必须先退回 Step 2，由 Architect 重新评估
+- **跳过参考示例验证直接写自定义 kernel**。必须先在目标环境编译运行 asc-devkit 中同 kernel 类型的参考示例，确认基础模式可用。各族的推荐参考示例见对应 methodology「开发起点」章节
 
 ### 输入边界
 
@@ -105,6 +108,14 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 #### 阶段 2：算子实现（渐进式开发）
 
 **目标**：基于模板搭建工程骨架，逐步添加算子逻辑，每步编译通过后再进入下一步。
+
+**强制前置步骤：参考示例基线验证**
+
+在开始编写自定义代码之前，**必须**完成以下基线验证（具体参考示例路径见对应算子族 methodology「开发起点」章节）：
+
+1. 根据 DESIGN.md 确定的 kernel 类型和编程模型，在 asc-devkit/examples/ 中找到同类型的参考示例
+2. 编译并运行该参考示例，确认在当前 CANN 版本下可用
+3. 如参考示例运行失败，先排查环境/ACL 初始化/API 版本问题，**禁止**直接判定 kernel 类型不可用而更换架构
 
 **渐进式开发策略**（每步必须编译通过后再进入下一步）：
 
