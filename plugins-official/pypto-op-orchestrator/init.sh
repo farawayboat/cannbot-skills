@@ -73,9 +73,9 @@ Examples:
   init.sh project cursor /path/to/proj    # Project-level, Cursor, custom path
 
 Installation paths (CANNBot brand):
-  OpenCode: .opencode/{skills,agents}/  (auto-discovered)
-  Claude:   .claude/{skills,agents}/    (per-skill symlinks auto-created)
-  Cursor:   .cursor/{skills,agents}/    (auto-discovered)
+  OpenCode: .opencode/{skills,agents}/     + AGENTS.md in project root
+  Claude:   .claude/{skills,agents}/ + AGENTS.md in project root + CLAUDE.md symlink
+  Cursor:   .cursor/{skills,agents}/   + AGENTS.md in project root
 
 After installation, launch directly:
   OpenCode: opencode
@@ -230,11 +230,15 @@ if [ "$TOOL" = "opencode" ]; then
     fi
     echo -e "    ${DIM}目标路径: $config_target${NC}"
 else
-    rules_target="$CONFIG_ROOT/rules/AGENTS.md"
-    if [ -e "$rules_target" ] || [ -L "$rules_target" ]; then
-        echo -e "  ${YELLOW}rules/AGENTS.md${NC} (将被替换)"
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        echo -e "  ${GREEN}rules/AGENTS.md${NC} (将创建)"
+        config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ -e "$config_target" ] || [ -L "$config_target" ]; then
+        echo -e "  ${YELLOW}AGENTS.md${NC} (将被替换)"
+    else
+        echo -e "  ${GREEN}AGENTS.md${NC} (将创建)"
     fi
 fi
 
@@ -299,7 +303,7 @@ if [ "$TOOL" = "opencode" ]; then
     ok "Linked: $step1_summary"
 else
     # Claude/Cursor: create directories (per-item symlinks handled in Step 3)
-    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents" "$CONFIG_ROOT/rules"
+    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
     ok "Prepared: skills/, agents/, rules/"
 fi
 [ -n "$step1_warns" ] && echo -e "$step1_warns"
@@ -340,27 +344,40 @@ if [ "$TOOL" = "opencode" ]; then
         fi
     fi
 else
-    # Claude/Cursor: use rules/AGENTS.md
-    mkdir -p "$CONFIG_ROOT/rules"
-    rules_target="$CONFIG_ROOT/rules/AGENTS.md"
-    if [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
-        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
+    # Claude/Cursor: AGENTS.md in project root (same as OpenCode)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
+    else
+        config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$config_src" = "$config_target" ]; then
+        info "$(basename "$config_target") already at target location"
+    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
         ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
         sed \
           -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
           -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
           -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
-          "$config_src" > "$rules_target"
+          "$config_src" > "$config_target"
         if [ "$LEVEL" = "global" ]; then
-            ok "AGENTS.md → rules/ (absolute paths for global mode)"
+            ok "AGENTS.md (absolute paths for global mode)"
         else
-            ok "AGENTS.md → rules/ (absolute paths for project mode)"
+            ok "AGENTS.md (absolute paths for project mode)"
         fi
     else
-        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
-        ln -sf "$config_src" "$rules_target"
-        ok "AGENTS.md → rules/"
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        ln -sf "$config_src" "$config_target"
+        ok "AGENTS.md"
+    fi
+
+    # Claude: also create CLAUDE.md symlink for native discovery
+    if [ "$TOOL" = "claude" ]; then
+        claude_target="$CONFIG_ROOT/CLAUDE.md"
+        [ -e "$claude_target" ] || [ -L "$claude_target" ] && rm -f "$claude_target"
+        ln -sfn "$config_target" "$claude_target"
+        ok "CLAUDE.md → AGENTS.md"
     fi
 fi
 echo ""
@@ -516,7 +533,11 @@ if [ "$TOOL" = "opencode" ]; then
         [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
     fi
 else
-    [ -f "$CONFIG_ROOT/rules/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in rules/"; health_ok=false; }
+    if [ "$LEVEL" = "project" ]; then
+        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
+    else
+        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+    fi
 fi
 
 # Generate brand manifest

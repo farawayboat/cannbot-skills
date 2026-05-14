@@ -87,10 +87,10 @@ Examples:
   init.sh project trae /path/to/proj      # Project-level, Trae, custom path
 
 Installation paths:
-  OpenCode: .opencode/{skills,agents}/  (auto-discovered)
-  Claude:   .claude/{skills,agents}/    (per-skill symlinks auto-created)
-  Trae:     .trae/{skills,agents}/      (symlinks, project-level only)
-  Cursor:   .cursor/{skills,agents}/    (auto-discovered)
+  OpenCode: .opencode/{skills,agents}/     + AGENTS.md in project root
+  Claude:   .claude/{skills,agents}/ + AGENTS.md in project root + CLAUDE.md symlink
+  Trae:     .trae/{skills,agents}/     + AGENTS.md in project root
+  Cursor:   .cursor/{skills,agents}/   + AGENTS.md in project root
 
 After installation, launch directly:
   OpenCode: opencode
@@ -358,7 +358,7 @@ if [ "$TOOL" = "opencode" ]; then
     ok "Agents: $agent_count linked"
 else
     # Trae/Claude/Cursor: create directories (per-item symlinks handled in Step 5)
-    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents" "$CONFIG_ROOT/rules"
+    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
     ok "Prepared: skills/, agents/, rules/"
 fi
 echo ""
@@ -407,11 +407,16 @@ if [ "$TOOL" = "opencode" ]; then
         ok "AGENTS.md"
     fi
 else
-    # Claude/Trae/Cursor: use rules/AGENTS.md
-    mkdir -p "$CONFIG_ROOT/rules"
-    rules_target="$CONFIG_ROOT/rules/AGENTS.md"
-    if [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
-        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
+    # Claude/Trae/Cursor: AGENTS.md in project root (same as OpenCode)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
+    else
+        config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$config_src" = "$config_target" ]; then
+        info "$(basename "$config_target") already at target location"
+    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         PLUGIN_ROOT_ABS="$(realpath "$SCRIPT_DIR")"
         ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
         sed \
@@ -420,16 +425,24 @@ else
           -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
           -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
           -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
-          "$config_src" > "$rules_target"
+          "$config_src" > "$config_target"
         if [ "$LEVEL" = "global" ]; then
-            ok "AGENTS.md → rules/ (absolute paths for global mode)"
+            ok "AGENTS.md (absolute paths for global mode)"
         else
-            ok "AGENTS.md → rules/ (absolute paths for project mode)"
+            ok "AGENTS.md (absolute paths for project mode)"
         fi
     else
-        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
-        ln -sf "$config_src" "$rules_target"
-        ok "AGENTS.md → rules/"
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        ln -sf "$config_src" "$config_target"
+        ok "AGENTS.md"
+    fi
+
+    # Claude: also create CLAUDE.md symlink for native discovery
+    if [ "$TOOL" = "claude" ]; then
+        claude_target="$CONFIG_ROOT/CLAUDE.md"
+        [ -e "$claude_target" ] || [ -L "$claude_target" ] && rm -f "$claude_target"
+        ln -sfn "$config_target" "$claude_target"
+        ok "CLAUDE.md → AGENTS.md"
     fi
 fi
 
@@ -564,7 +577,11 @@ if [ "$TOOL" = "opencode" ]; then
         [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
     fi
 else
-    [ -f "$CONFIG_ROOT/rules/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in rules/"; health_ok=false; }
+    if [ "$LEVEL" = "project" ]; then
+        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
+    else
+        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+    fi
 fi
 
 [ -f "$MANIFEST" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} Manifest generation failed"; health_ok=false; }

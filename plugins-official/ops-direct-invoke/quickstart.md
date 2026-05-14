@@ -96,11 +96,13 @@ opencode agent list
 
 # Trae
 ls .trae/
-# 应看到 skills/ agents/ rules/ cannbot-manifest.json
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 
 # Cursor
 ls .cursor/
-# 应看到 skills/ agents/ rules/ cannbot-manifest.json
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 ```
 
 ## 二、快速上手
