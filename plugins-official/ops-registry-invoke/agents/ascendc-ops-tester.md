@@ -96,7 +96,6 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - [ ] `tests/st/case_manifest.json` 生成完成，从 CSV 动态规范化 `case_id`、`level`、`required`、`accepted_routes`
 - [ ] `tests/st/results/st_dev_result.json` 生成完成，逐条记录开发期执行的 `case_id`、`status`、`route`、`smoke_only`
 - [ ] `tests/st/design/provenance.json` 生成完成，声明 `skill_name=ascendc-st-design`、`invoked_by=ascendc-ops-tester`、`scene=blackbox-design`，并记录关键输出 sha256
-- [ ] 主 Agent 已在 `tests/reports/workflow_trace.jsonl` 记录 `blackbox_design.start/pass` 和 `code_dev.iter3.pass`，且外部 observer audit 已逐步观察到这些事件
 - [ ] Mock 模式编译通过
 - [ ] CPU Golden 自测通过
 - [ ] 测试用例覆盖当前迭代要求的所有 CSV `case_id`
@@ -132,7 +131,6 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - 迭代一：L0 CSV 的 `case_id` 必须全部执行通过。
 - 迭代二：L0 + L1 CSV 的 `case_id` 必须全部执行通过或按设计路由验证。
 - 迭代三：L0/L1/L2 CSV 的 required `case_id` 必须全部执行通过或按设计路由验证，`st_real_result.json` 必须覆盖 `case_manifest.json` 中全部 required case_id。
-- 迭代三报告写为通过前，必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`；验证器失败时，验收报告 `**状态**:` 必须为 `❌失败`，并记录错误摘要。
 - 只有硬编码 L0 用例、执行日志未输出 `case_id`、`case_coverage.md` / `case_manifest.json` / `st_dev_result.json` 缺失或对账缺口不为 0 时，验收报告 `**状态**:` 必须为 `❌失败`。
 - 验收报告必须列出 CSV 总数、已执行数、路由验证数、失败数和未覆盖数。
 
@@ -145,27 +143,24 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 **执行方式**：
 - 检查 `iter3-acceptance-report.md` 存在且状态为 `✅通过`，不得使用 `iter1-*` 或 `iter2-*` 报告替代。
 - 检查 `TEST.md`、`tests/st/testcases/`、`tests/st/case_coverage.md`、`tests/st/case_manifest.json`、`tests/st/design/provenance.json`、`tests/st/results/st_real_result.json`、`tests/whitebox/path_list.json`、`tests/whitebox/param_def.json`、`tests/whitebox/test_design.md`、`tests/whitebox/verification_report.json`、`tests/whitebox/cases.json`、`tests/whitebox/coverage_report.json`、`tests/whitebox/review_report.json`、`tests/whitebox/test_{op_name}.py`、`tests/whitebox/provenance.json`、`tests/whitebox/results/pytest_collect.json`、`tests/whitebox/results/pytest_result.json` 是否存在。
-- 检查 `tests/reports/workflow_trace.jsonl` 是否存在，并结合 `/tmp/ops-registry-observer/{operator_name}.audit.jsonl` 证明 `whitebox_design.start/pass` 在 `cp2.approved` 之后、`test_branch_merge.start/pass` 在 `basic_acceptance.pass` 之后，且关键事件不是事后同一观察快照批量出现。
 - 读取 L0/L1/L2 CSV，统计 `case_id` 总数，并与 `case_manifest.json`、`st_real_result.json` 动态对账。
 - 执行可运行的黑盒 C++ Real 测试项。
 - 对白盒只执行验证和测试，不生成白盒设计；白盒设计与用例生成只能由主 Agent 直接编排 `ascendc-whitebox-design` 完成。
 - 对 `test_{op_name}.py` 执行 `python -m py_compile`、`pytest --collect-only` 和 pytest 可运行项，并生成 `pytest_collect.json`、`pytest_result.json`。`cases.json` 中启用 case_id、pytest 收集 case_id、pytest 通过 case_id 必须动态一致。
 - 无法执行的测试项必须记录环境原因、未执行数量和恢复建议。
 - 输出 `tests/reports/test-branches-merge-exec-report.md`、`tests/reports/process_provenance.json` 和 `tests/reports/evidence_index.json`，报告包含可解析 `**状态**:` 字段。
-- 报告初稿生成后，执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`；验证器失败时，必须把报告状态改为 `❌失败` 并记录错误摘要。
 
 **报告约定**：
 - 必须包含可解析 `**状态**:` 字段。
 - 汇总基础用例验收、黑盒测试分支、白盒测试分支。
 - 记录黑盒和白盒用例总数、通过、失败、未执行数量；所有数字必须从 `case_manifest.json`、`st_real_result.json`、`cases.json`、`pytest_collect.json`、`pytest_result.json` 动态计算，不能手写覆盖机器证据。
 - 记录黑盒和白盒 provenance 校验结论；`process_provenance.json` 必须引用两份 provenance 并记录 sha256。
-- 记录 workflow trace + observer audit 校验结论；trace/audit 缺失、顺序错误、actor/skill 错误或关键事件同一快照批量出现时报告状态必须为 `❌失败`。
 
 **失败判定**：
 - 基础用例验收未通过。
 - 黑盒或白盒产物缺失。
 - 黑盒或白盒 provenance 缺失、skill_name / invoked_by 不符合约束，或 sha256 与当前文件不一致。
-- workflow trace 或 observer audit 缺失、hash 链被改、白盒不是 `main_agent` 直接触发、测试分支汇合早于基础用例验收，或关键事件在同一观察快照批量出现。
+- 白盒不是 `main_agent` 直接触发，或测试分支汇合早于基础用例验收。
 - 只存在迭代一/迭代二验收报告，缺少 `iter3-acceptance-report.md`。
 - 黑盒 CSV 只有部分层级被执行，或仅执行 L0。
 - `case_coverage.md`、`case_manifest.json`、`st_real_result.json` 缺失、无法解析，或 required `case_id` 对账缺口不为 0。

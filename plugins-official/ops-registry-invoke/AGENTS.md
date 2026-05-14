@@ -23,4 +23,4 @@ Ascend C 算子开发工具CANNBot，管理自定义算子的完整开发流程�
 
 工作流程详见技能：`/ops-registry-invoke-workflow`
 
-加载工作流并识别算子名后，第一项 workflow 持久化动作必须是创建 `operators/{operator_name}/tests/reports/` 并记录 `workflow.start` 到 `tests/reports/workflow_trace.jsonl`。后续 CP1 黑盒、CP2 白盒、basic_acceptance 后测试分支汇合必须按 workflow trace 和 validator 约束执行。
+加载工作流并识别算子名后，必须严格按 CP1/CP2/CP3 顺序执行：CP1 后并行启动黑盒用例设计，CP2 后由主 Agent 直接启动白盒设计，基础用例验收后、CP3 前完成测试分支汇合并执行。

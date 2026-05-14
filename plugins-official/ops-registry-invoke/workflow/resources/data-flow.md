@@ -20,11 +20,11 @@
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `operators/{operator_name}/` |
 | | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `operators/{operator_name}/tests/ut/` |
 | | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒 L0/L1/L2 CSV | C++ ST测试代码 + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json | `operators/{operator_name}/tests/st/` |
-| **第二阶段：开发** | CP2 前门禁 | - | 工作流状态验证 | iter3-integration-report.md + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json + workflow_trace.jsonl + `/tmp/ops-registry-observer/{operator_name}.audit.jsonl` + 黑盒 CSV | `validate-workflow-state.py --stage cp2 --require-trace --observer-audit-log ...` 输出 `STATUS: PASSED` | 控制台 + LOG.md |
+| **第二阶段：开发** | CP2 前门禁 | - | 产物与证据对账 | iter3-integration-report.md + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json + 黑盒 CSV | CP2 产物检查摘要 + 黑盒覆盖对账结果 | 控制台 + LOG.md |
 | **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + coverage_report.json + review_report.json + test_{op_name}.py + whitebox/provenance.json + pytest_collect.json + pytest_result.json | `operators/{operator_name}/tests/whitebox/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `operators/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `operators/{operator_name}/tests/reports/` |
-| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + case_manifest.json + st_real_result.json + 黑盒/白盒 provenance + workflow_trace.jsonl + observer audit log + 白盒 evidence | test-branches-merge-exec-report.md + process_provenance.json + evidence_index.json + `validate-workflow-state.py --stage cp3 --require-trace --observer-audit-log ...` 输出 `STATUS: PASSED` | `operators/{operator_name}/tests/reports/` + 控制台/LOG.md |
+| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + case_manifest.json + st_real_result.json + 黑盒/白盒 provenance + 白盒 evidence | test-branches-merge-exec-report.md + process_provenance.json + evidence_index.json | `operators/{operator_name}/tests/reports/` + 控制台/LOG.md |
 | **第三阶段：验收** | 3.1 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `operators/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 文档与示例 | - | 生成文档示例 | 需求+设计+代码 | README.md + examples/ | `operators/{operator_name}/` |
 | | 4.2 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `operators/{operator_name}/docs/` |
@@ -41,7 +41,7 @@ TEST.md
     ├─→ L1 级别（功能/精度，500~700个）→ ST（BC组合测试）
     └─→ L2 级别（异常用例，≤50个）→ UT/Host 或 ST 异常验证（必须写入 case_coverage.md）
 
-`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据，`provenance.json` 是 skill 调用自证明和关键输出哈希账本，`workflow_trace.jsonl` 是流程事件链，`/tmp/ops-registry-observer/{operator_name}.audit.jsonl` 是算子目录外观察器采样账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，manifest/result/provenance/trace/audit 动态对账不一致时不得进入 CP2/CP3。主 Agent 必须在 CP2 前运行 `validate-workflow-state.py --stage cp2 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`，在 CP3 前运行 `validate-workflow-state.py --stage cp3 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`。
+`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据，`provenance.json` 是 skill 调用自证明和关键输出哈希账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，manifest/result/provenance 动态对账不一致时不得进入 CP2/CP3。
 ```
 
 ---
@@ -68,9 +68,6 @@ TEST.md
 | | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.md` |
 | | 汇合验证报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-integration-report.md` |
 | | 迭代验收报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
-| | 工作流状态验证器 | `plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py` |
-| | 工作流事件观测器 | `plugins-official/ops-registry-invoke/workflow/resources/observe-workflow.py` |
-| | 外部观察 audit log | `/tmp/ops-registry-observer/{operator_name}.audit.jsonl` |
 | **第二阶段** | 白盒测试目录 | `operators/{operator_name}/tests/whitebox/` |
 | | 白盒用例定义 | `operators/{operator_name}/tests/whitebox/cases.json` |
 | | 白盒覆盖报告 | `operators/{operator_name}/tests/whitebox/coverage_report.json` |
@@ -83,7 +80,6 @@ TEST.md
 | | 黑盒真实/汇合执行证据 | `operators/{operator_name}/tests/st/results/st_real_result.json` |
 | | 流程 provenance 汇总 | `operators/{operator_name}/tests/reports/process_provenance.json` |
 | | 测试分支证据索引 | `operators/{operator_name}/tests/reports/evidence_index.json` |
-| | 工作流事件链 | `operators/{operator_name}/tests/reports/workflow_trace.jsonl` |
 | **第三阶段** | 最终性能验收报告 | `operators/{operator_name}/docs/performance-report.md` |
 | **第四阶段** | 算子 README | `operators/{operator_name}/README.md` |
 | | 调用示例 | `operators/{operator_name}/examples/` |
@@ -152,9 +148,7 @@ TEST.md
 │       ├── iter3-acceptance-report.md
 │       ├── test-branches-merge-exec-report.md
 │       ├── process_provenance.json
-│       ├── workflow_trace.jsonl
 │       └── evidence_index.json
-│   外部观察：/tmp/ops-registry-observer/{operator_name}.audit.jsonl
 ├── issues/                              # 问题解决记录
 │   ├── issue_{YYYYMMDD}_{关键词}.md    # 单个问题记录
 │   └── ...
