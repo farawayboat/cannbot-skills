@@ -1,6 +1,6 @@
 ---
 name: ascendc-tiling-design
-description: Ascend C 算子 Tiling 设计指南。提供算子分类体系和 Tiling 核心要素（多核切分、UB切分、Buffer规划、分支覆盖）的详细设计方法。触发：算子设计阶段、设计 Tiling 策略（多核切分/UB切分）、规划 Buffer 分配、查阅某类算子的 Tiling 方法论时。
+description: Ascend C 算子 Tiling 设计与实现方法论。提供算子分类体系（Reduction / Elementwise / Broadcast / Conversion / MatMul / FlashAttention 等）和 Tiling 核心要素（多核切分、UB切分、Buffer规划、分支覆盖）的详细设计方法；承载各算子族的方法论文档（FA / GQA / MHA / MLA / FlashDecoding 的 K1-K36 约束、模板、反模式索引、Cube wiring 等）。触发：算子设计阶段、设计 Tiling 策略（多核切分/UB切分）、规划 Buffer 分配、查阅某类算子（含 FlashAttention 类）的 Tiling 与实现方法论时。
 ---
 
 # Ascend C 算子 Tiling 设计指南
@@ -16,7 +16,8 @@ description: Ascend C 算子 Tiling 设计指南。提供算子分类体系和 T
 | Random 随机类 | 生成随机数，需种子管理 | RandomUniform, Dropout | 📋 规划中 |
 | MatMul 矩阵乘类 | 矩阵乘法，高计算密度，用Cube单元 | MatMul, BatchMatMul | ✅ [场景路由](references/matmul/patterns.md)（mxfp8 + eltwise 融合；其它 matmul 形态规划中） |
 | Convolution 卷积类 | 空间卷积，滑动窗口计算 | Conv2D, DepthwiseConv | 📋 规划中 |
-| NN 神经网络类 | 神经网络专用，多种操作组合 | FlashAttention, GroupNorm | 📋 规划中 |
+| **FlashAttention 类** | 注意力计算（含 GQA/MHA/MLA/FlashDecoding 子族），AIC+AIV mix kernel | FlashAttention, GQA, MHA, MLA, FlashDecoding | ✅ [Tiling 设计模式](references/flashattention/patterns.md)（含 §10 子族扩展）→ 实现细节见 [`/ascendc-direct-invoke-template`](../ascendc-direct-invoke-template/) C 分支 |
+| NN 神经网络类（其它）| 神经网络专用，多种操作组合 | GroupNorm 等非 attention | 📋 规划中 |
 
 ## 通用设计要素（所有类别必须）
 
@@ -41,7 +42,7 @@ description: Ascend C 算子 Tiling 设计指南。提供算子分类体系和 T
 **核心问题**：单次能处理多少数据？
 
 **设计要点**：
-- UB 容量限制（DAV_2201: 192KB, DAV_3510: 248KB）
+- UB 容量由 `PlatformAscendC::GetCoreMemSize(CoreMemType::UB, size)` 运行时查询，禁止硬编码
 - 单次处理数据量
 - 是否需要分 chunk 处理
 

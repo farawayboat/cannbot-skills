@@ -186,6 +186,20 @@ Step 7: 完成汇报
 **调用模板**：[Step 3](workflows/task-prompts.md#step-3开发) — 读取此链接的完整内容作为 prompt
 **完成判定**：Developer 返回开发概要，代码文件存在于 `operators/{operator_name}/`
 
+**MVP 先行门禁**（算子无关通用门禁，CANNBot 必须在 Developer 首次 Step 3 返回后检查）：
+
+1. **MVP 范围**：Developer 首次提交必须是 MVP（最小 dtype + 最小分支 + blockNum=1 + 最小维度参数），不允许一步到位全量实现。MVP 的具体定义由对应算子族 methodology 给出（见 workflows/development-guide.md §8）。
+2. **MVP 验收条件**：编译通过、运行不崩/不死锁、输出非全零、精度按算子族 methodology 的精度门禁达标。
+3. **UB/L1/L0 预算**：必须按对应算子族 methodology 给出的预算公式逐项验算，总和 ≤ 通过 `PlatformAscendC` 查询到的硬件容量。
+4. **架构合规检查**（CANNBot 必须执行）：
+   - 读取 DESIGN.md 中确定的 kernel 架构（kernel 类型、编程模型、流水线结构、kernel 数量）
+   - 对比 Developer 代码：若发现架构偏离 → **立即标记为架构偏离，禁止继续**，要求 Developer 解释偏离原因
+   - 偏离无充分理由（参见 workflows/development-guide.md §9.2 "架构变更的唯二合理理由"）→ 必须退回 Step 2 重新评估架构
+   - Developer 自行变更架构是最高风险行为之一：kernel 运行时错误（查找失败、hang、输出全零）的根因绝大多数是 ACL 初始化/同步原语/API 版本问题，而非架构不兼容
+5. **架构基本盘清单**：CANNBot 必须按对应算子族 methodology 中列出的「架构基本盘」/「关键配置」清单逐项验证；任何一项未落实 → 禁止进入 Step 4。算子无关层不维护该清单的具体条目。
+6. 任意 MVP 条件未满足 → **禁止进入 Step 4 审查**，要求 Developer 先完成 MVP 再扩展。
+7. MVP 通过后按 methodology 中规定的扩展顺序逐维度打开，每打开一维必须重跑回归。
+
 #### Step 4：审查
 
 **触发条件**：Developer 完成开发
@@ -227,10 +241,11 @@ Step 7: 完成汇报
 4. 根据裁决决定是否需要修复或重新审查
 
 **裁决原则（优先级从高到低）**：
-1. 官方文档和示例
-2. 精度问题参考 `/ascendc-precision-debug`
-3. 性能争议参考 `/ops-profiling`（独立采集数据为准）
-4. 实际可行性
+1. **API 文档约束**（`asc-devkit/docs/api/context/{API}.md`）— API 文档明确列出的数据通路、参数限制、类型约束是唯一权威来源。当文档与"已验证模板"注释矛盾时，以 API 文档为准。
+2. 官方文档和示例
+3. 精度问题参考 `/ascendc-precision-debug`
+4. 性能争议参考 `/ops-profiling`（独立采集数据为准）
+5. 实际可行性
 
 ---
 

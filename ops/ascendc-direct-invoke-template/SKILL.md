@@ -16,9 +16,9 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 | **Vector**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
 | **Matmul / Cube**（B 分支） | `references/matmul_custom/` | 仅适用dav-3510平台；依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
 | **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube + Vector 融合的专用变种。该指南独立自洽，进入后不必再回本页 |
+| **FlashAttention 类 / `__mix__` AIC+AIV 协同**（C 分支）| 沿用 A/B 分支模板的工程骨架；FA 专用设计与实现知识在 `/ascendc-tiling-design` 下 | Cube + Vector 三级流水的 attention 类算子（FA / GQA / MHA / MLA / FlashDecoding）。FA 类**没有独立工程模板**，工程骨架沿用 A 分支（`add_custom/`）或 B 分支（`matmul_custom/`）目录布局；所有 FA 专用知识（子族选型、K1-K36 约束、模板 0-7、Cube wiring、反模式索引）见 [`/ascendc-tiling-design`](../ascendc-tiling-design/) 的 `references/flashattention/` |
 
-
-**不支持的场景**：Cube + Vector 混合（如 matmul+softmax、matmul+layernorm 等非 mxfp8 融合）不在本 skill 覆盖范围，请改用其他方案。
+**不支持的场景**：Cube + Vector 混合的非 FA 类（如 matmul+softmax、matmul+layernorm 等非 mxfp8 融合且非 attention 派生）不在本 skill 覆盖范围，请改用其他方案。
 
 ## 使用方法
 
@@ -75,6 +75,16 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
    bash run.sh 256 256 256 false false   # 指定 transA transB
    bash run.sh --skip-build 256 256 256  # 跳过编译
    ```
+
+### C. FlashAttention 类（FA 分支）
+
+Attention 类算子（含 GQA / MHA / MLA / FlashDecoding 子族）**没有独立工程模板**，所有 FA 专用知识由 `/ascendc-tiling-design` skill 的 `references/flashattention/` 目录承载，路由如下：
+
+1. **工程骨架**：沿用本 skill A 分支（`references/add_custom/`，纯 Vector）或 B 分支（`references/matmul_custom/`，Cube 工程结构）的目录布局——CMakeLists、run.sh、scripts/、PyTorch 接入层文件结构通用，无需为 FA 重新设计
+2. **Tiling 设计阶段**：到 [`/ascendc-tiling-design`](../ascendc-tiling-design/) → `references/flashattention/patterns.md`（决策表 + 子族选型 + UB/L1 规划）
+3. **开发实现阶段**：到 [`/ascendc-tiling-design`](../ascendc-tiling-design/) → `references/flashattention/`：`skeleton_guide.md`（FA 文件布局 + 子族 service 类划分）→ `methodology.md`（K1-K36 约束 + §模板 0-7 + §5 反模式索引）→ `cube_matmul_pattern.md`（Cube wiring + LoadData2D 参数公式 + Buffer init）
+
+进入 `/ascendc-tiling-design` 的 `references/flashattention/` 后，本 SKILL.md 不再需要回看。
 
 ## 文件结构（Add 分支）
 
