@@ -28,7 +28,7 @@ description: 完整自定义算子工程模板。通过提供标准工程结构�
 | 算子调用示例 | `references/example-guide.md` + `references/add_example/examples/` |
 | 查阅完整代码/手写AscendC | `references/add_example/` |
 | atvoss 算子开发（DAV_3510） | `references/atvoss_add_example/` |
-| 多芯片/SOC 适配 | `references/npu-arch-adapt.md` |
+| 多芯片开发 | `references/npu-arch-adapt.md` |
 
 #### ACLNN 接口开发指南
 
@@ -142,13 +142,12 @@ ST 测试开发指南，包含：
 
 ### references/npu-arch-adapt.md
 
-新 SOC 芯片适配指南，以交付件为维度，包含：
-- 算子交付件总览（8 类交付件清单、仓库差异对比）
-- SOC 适配排查清单（9 项逐一检查）
-- 各交付件适配方法（_def.cpp、config/、CMakeLists.txt、Tiling、Infershape、op_api、ascendc_config.json、枚举/基础设施层、build.sh）
-- 不需要修改的文件说明
+多芯片开发指南，以文件为维度，包含：
+- 各文件的多芯片关注点（9 个文件逐一说明）
+- 各文件的多芯片支持方法（_def.cpp、config/、CMakeLists.txt、Tiling、Infershape、op_api、ascendc_config.json、枚举/基础设施层、build.sh）
+- 无需关注芯片差异的文件说明
 - 仓库关系与排查范围
-- 芯片参数速查表、排查命令汇总、常见陷阱速查
+- 芯片相关代码搜索命令、常见陷阱速查
 
 ## 快速参考
 
