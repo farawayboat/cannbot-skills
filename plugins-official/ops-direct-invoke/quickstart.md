@@ -71,20 +71,17 @@ bash init.sh global cursor      # 全局级
 
 安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
 
-### 跨项目安装（指定项目路径）
+### 在其他目录执行
 
-在任意位置执行 `init.sh`，第三个参数指定目标项目路径即可：
+`init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
 
 ```bash
-bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project trae your_project_path
+# 安装到当前目录
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude
+
+# 安装到指定项目
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude /path/to/your_project_path
 ```
-
-> 仅 `project` 级别支持第三个参数。`global` 级别安装路径固定，不受此参数影响。
-
-| AI 工具 | 资源目录 | 配置文件 |
-|--------|---------|---------|
-| **OpenCode** | `your_project_path/.opencode/` | `your_project_path/AGENTS.md` |
-| **Claude/Trae/Cursor** | `your_project_path/.tool/` | `your_project_path/.tool/rules/AGENTS.md` |
 
 ### 验证安装
 

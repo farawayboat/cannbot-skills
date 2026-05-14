@@ -71,20 +71,17 @@ init.sh 脚本会完成以下操作：
 | Agents 子代理 | `.cursor/agents/ascendc-ops-reviewer.md` | `~/.cursor/agents/ascendc-ops-reviewer.md` |
 | 配置文件 | `.cursor/rules/AGENTS.md` | `~/.cursor/rules/AGENTS.md` |
 
-### 跨项目安装（指定项目路径）
+### 在其他目录执行
 
-在任意位置执行 `init.sh`，第三个参数指定目标项目路径即可：
+`init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
 
 ```bash
-bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project trae your_project_path
+# 安装到当前目录
+bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project claude
+
+# 安装到指定项目
+bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project claude /path/to/your_project_path
 ```
-
-> 仅 `project` 级别支持第三个参数。`global` 级别安装路径固定，不受此参数影响。
-
-| AI 工具 | 资源目录 | 配置文件 |
-|--------|---------|---------|
-| **OpenCode** | `your_project_path/.opencode/` | `your_project_path/AGENTS.md` |
-| **Claude/Trae/Cursor** | `your_project_path/.tool/` | `your_project_path/.tool/rules/AGENTS.md` |
 
 ### 环境校验
 
