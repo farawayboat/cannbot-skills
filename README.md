@@ -15,6 +15,7 @@
 - 希望贡献 Skills / Agents 的社区贡献者
 
 ## 🔥 最新动态
+- **2026-05-14** — ops-direct-invoke 新增 Ascend C RegBase best practice skill，提供 DAV_3510 RegBase API 约束、实现模式和参考算子索引。
 - **2026-05-11** — 新增支持 Cursor IDE 安装。
 - **2026-05-07** — 新增kernel直调工程接入ACLNN/GEIR接口skill（ascendc-direct-invoke-to-registry-invoke），支持kernel直调形式改造成自定义算子工程。
 - **2026-05-06** — 新增算子注册调用的开发工作流（ops-registry-invoke），支持 ACLNN 和 GEIR 两种接入方式，覆盖需求分析到代码检视全流程。
@@ -328,4 +329,3 @@ cannbot-skills/
    
 ### 联系我们
 [【微信交流群】](https://gitcode.com/cann/cannbot-skills/discussions/2)
-
