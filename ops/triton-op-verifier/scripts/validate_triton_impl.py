@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 """Triton 实现退化检测脚本 — 通过 AST 静态分析检查生成代码是否退化为 PyTorch 原生实现。
 
 检测三种退化类型：
@@ -14,7 +24,35 @@
 import ast
 import argparse
 import json
+import logging
 import sys
+
+
+# ---------------------------------------------------------------------------
+# 日志配置
+# ---------------------------------------------------------------------------
+
+logger = logging.getLogger("triton_op_verifier.validate_triton_impl")
+
+
+def _setup_logger() -> None:
+    """配置 logger：INFO/DEBUG → stdout，WARNING+ → stderr，保留原有输出语义。"""
+    if logger.handlers:
+        return
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    fmt = logging.Formatter("%(message)s")
+
+    stdout_handler = logging.StreamHandler(sys.stdout)
+    stdout_handler.setLevel(logging.DEBUG)
+    stdout_handler.addFilter(lambda record: record.levelno < logging.WARNING)
+    stdout_handler.setFormatter(fmt)
+    logger.addHandler(stdout_handler)
+
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setLevel(logging.WARNING)
+    stderr_handler.setFormatter(fmt)
+    logger.addHandler(stderr_handler)
 
 
 # ---------------------------------------------------------------------------
@@ -64,6 +102,10 @@ FORBIDDEN_TENSOR_METHODS = {
     "norm", "layer_norm", "batch_norm", "group_norm",
     "conv1d", "conv2d", "conv3d", "conv_transpose2d", "linear",
     "dropout", "softplus", "hardtanh", "hardswish",
+}
+
+FUNCTIONAL_QUALIFIERS = {
+    "F", "functional", "torch.nn.functional", "nn.functional",
 }
 
 # forward() 中禁止的 Python 控制流和结构
@@ -152,31 +194,59 @@ def _get_subscript_value_name(node):
 # 核心检查
 # ---------------------------------------------------------------------------
 
+def _kernel_uses_tl_api(func_node) -> bool:
+    """判断 kernel 函数体内是否出现 tl.* 属性访问。"""
+    for child in ast.walk(func_node):
+        if isinstance(child, ast.Attribute):
+            if isinstance(child.value, ast.Name) and child.value.id == "tl":
+                return True
+    return False
+
+
 def find_triton_kernels(tree):
     """查找所有 @triton.jit 装饰的函数名，及其是否使用了 tl.* API。"""
     kernels = {}  # name -> {"has_tl_usage": bool, "line": int}
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and _has_triton_decorator(node):
-            # 检查函数体中是否使用 tl.* API
-            has_tl = False
-            for child in ast.walk(node):
-                if isinstance(child, ast.Attribute):
-                    if isinstance(child.value, ast.Name) and child.value.id == "tl":
-                        has_tl = True
-                        break
-            kernels[node.name] = {"has_tl_usage": has_tl, "line": node.lineno}
+            kernels[node.name] = {
+                "has_tl_usage": _kernel_uses_tl_api(node),
+                "line": node.lineno,
+            }
     return kernels
+
+
+def _find_forward_in_class(class_node):
+    """从 ModelNew 类节点中找到 forward 方法。"""
+    for item in class_node.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "forward":
+            return item
+    return None
 
 
 def find_model_new_forward(tree):
     """找到 ModelNew 类的 forward 方法节点。"""
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef) and node.name == "ModelNew":
-            for item in node.body:
-                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    if item.name == "forward":
-                        return item
+            forward = _find_forward_in_class(node)
+            if forward is not None:
+                return forward
     return None
+
+
+def _call_invokes_kernel(call_node, kernel_names) -> bool:
+    """判断单个 Call 节点是否启动了 triton kernel（直接或通过 Subscript）。"""
+    if isinstance(call_node.func, ast.Subscript):
+        return _get_subscript_value_name(call_node.func) in kernel_names
+    resolved = _resolve_call_name(call_node)
+    return bool(resolved and resolved[0] is None and resolved[1] in kernel_names)
+
+
+def _func_calls_kernel(func_node, kernel_names) -> bool:
+    """判断函数体内是否存在 kernel 启动调用。"""
+    for child in ast.walk(func_node):
+        if isinstance(child, ast.Call) and _call_invokes_kernel(child, kernel_names):
+            return True
+    return False
 
 
 def find_wrapper_functions(tree, kernel_names):
@@ -187,18 +257,28 @@ def find_wrapper_functions(tree, kernel_names):
     wrappers = set()
     for node in ast.iter_child_nodes(tree):
         if isinstance(node, ast.FunctionDef) and node.name not in kernel_names:
-            for child in ast.walk(node):
-                if isinstance(child, ast.Call) and isinstance(child.func, ast.Subscript):
-                    name = _get_subscript_value_name(child.func)
-                    if name in kernel_names:
-                        wrappers.add(node.name)
-                        break
-                if isinstance(child, ast.Call):
-                    resolved = _resolve_call_name(child)
-                    if resolved and resolved[0] is None and resolved[1] in kernel_names:
-                        wrappers.add(node.name)
-                        break
+            if _func_calls_kernel(node, kernel_names):
+                wrappers.add(node.name)
     return wrappers
+
+
+def _called_from_call_node(call_node, kernel_names, wrapper_names):
+    """从单个 Call 节点中提取被调用的 kernel/wrapper 名称，找不到返回 None。"""
+    if isinstance(call_node.func, ast.Subscript):
+        name = _get_subscript_value_name(call_node.func)
+        if name in kernel_names:
+            return name
+    resolved = _resolve_call_name(call_node)
+    if not resolved:
+        return None
+    qual, attr = resolved
+    if qual is None and attr in kernel_names:
+        return attr
+    if qual is None and attr in wrapper_names:
+        return attr
+    if qual == "self" and attr in wrapper_names:
+        return attr
+    return None
 
 
 def check_kernel_calls_in_forward(forward_node, kernel_names, wrapper_names):
@@ -210,23 +290,10 @@ def check_kernel_calls_in_forward(forward_node, kernel_names, wrapper_names):
     if forward_node is None:
         return called
     for node in ast.walk(forward_node):
-        # kernel[grid](...) 形式
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Subscript):
-            name = _get_subscript_value_name(node.func)
-            if name in kernel_names:
-                called.add(name)
-        # 直接调用 kernel_name(...) — 虽然不标准但以防万一
         if isinstance(node, ast.Call):
-            resolved = _resolve_call_name(node)
-            if resolved:
-                qual, attr = resolved
-                if qual is None and attr in kernel_names:
-                    called.add(attr)
-                if qual is None and attr in wrapper_names:
-                    called.add(attr)
-                # self.wrapper_name(...)
-                if qual == "self" and attr in wrapper_names:
-                    called.add(attr)
+            name = _called_from_call_node(node, kernel_names, wrapper_names)
+            if name is not None:
+                called.add(name)
     return called
 
 
@@ -241,6 +308,149 @@ def _count_kernel_launches_in_forward(forward_node):
     return count
 
 
+# --- check_forbidden_torch_ops 拆分出的辅助规则 ---
+
+def _violation_for_loop(node):
+    """循环禁用规则：返回违规字典或 None。"""
+    if isinstance(node, ast.For):
+        return {
+            "line": node.lineno,
+            "call": "for 循环",
+            "reason": "forward() 中禁止 Python for 循环，核心计算必须在单个 Triton kernel 内完成",
+        }
+    if isinstance(node, ast.While):
+        return {
+            "line": node.lineno,
+            "call": "while 循环",
+            "reason": (
+                "forward() 中禁止 Python while 循环，"
+                "核心计算必须在单个 Triton kernel 内完成"
+            ),
+        }
+    return None
+
+
+def _violation_matmul_op(node):
+    """检测 @ 运算符。"""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.MatMult):
+        return {
+            "line": node.lineno,
+            "call": "@",
+            "reason": "矩阵乘法 @ 运算符必须在 Triton kernel 中实现",
+        }
+    return None
+
+
+def _violation_list_append(node):
+    """检测 list.append 形式调用。"""
+    if not isinstance(node, ast.Call):
+        return None
+    resolved = _resolve_call_name(node)
+    if not resolved:
+        return None
+    qual, attr = resolved
+    if attr == "append" and qual is not None:
+        return {
+            "line": node.lineno,
+            "call": f"{qual}.append(...)",
+            "reason": (
+                "forward() 中禁止 list.append，"
+                "动态状态维护必须在 Triton kernel 内完成"
+            ),
+        }
+    return None
+
+
+def _violation_for_torch_qual(node, qual, attr):
+    """处理 qual == 'torch' 的调用。"""
+    if attr in ALLOWED_TORCH_FUNCS:
+        return None
+    return {
+        "line": node.lineno,
+        "call": f"torch.{attr}",
+        "reason": f"torch.{attr} 是计算操作，必须在 Triton kernel 中实现",
+    }
+
+
+def _violation_for_functional_qual(node, qual, attr):
+    """处理 F./functional. 形式调用。"""
+    return {
+        "line": node.lineno,
+        "call": f"{qual}.{attr}",
+        "reason": f"{qual}.{attr} 是 PyTorch 计算操作，必须在 Triton kernel 中实现",
+    }
+
+
+def _violation_for_tensor_method(node, qual, attr):
+    """处理被禁止的 tensor 方法调用。"""
+    if attr not in FORBIDDEN_TENSOR_METHODS:
+        return None
+    # 排除已知安全的 qual（torch/F/triton 已在上面处理）
+    skip_quals = {"torch", "F", "triton"} | FUNCTIONAL_QUALIFIERS
+    if qual in skip_quals:
+        return None
+    return {
+        "line": node.lineno,
+        "call": f"{qual}.{attr}()" if qual else f"{attr}()",
+        "reason": f"{attr} 是计算操作，必须在 Triton kernel 中实现",
+    }
+
+
+def _violation_for_self_call(node, qual, attr):
+    """处理 self.xxx(...) 形式调用。"""
+    if qual != "self" or attr == "forward":
+        return None
+    return {
+        "line": node.lineno,
+        "call": f"self.{attr}(...)",
+        "reason": (
+            f"self.{attr}() 疑似 nn.Module 前向调用，"
+            "核心计算必须在 Triton kernel 中实现"
+        ),
+    }
+
+
+def _violation_for_call(node):
+    """对 Call 节点应用所有调用相关规则，返回首个命中或 None。"""
+    v = _violation_list_append(node)
+    if v is not None:
+        return v
+
+    # --- kernel launch: kernel[grid](...) —— 允许 ---
+    if isinstance(node.func, ast.Subscript):
+        return None
+
+    resolved = _resolve_call_name(node)
+    if resolved is None:
+        return None
+
+    qual, attr = resolved
+    if qual == "torch":
+        return _violation_for_torch_qual(node, qual, attr)
+    if qual in FUNCTIONAL_QUALIFIERS:
+        return _violation_for_functional_qual(node, qual, attr)
+    # --- triton.cdiv 等 —— 允许 ---
+    if qual == "triton" and attr in ALLOWED_TRITON_ATTRS:
+        return None
+    v = _violation_for_tensor_method(node, qual, attr)
+    if v is not None:
+        return v
+    return _violation_for_self_call(node, qual, attr)
+
+
+def _violation_for_node(node):
+    """对任意 AST 节点应用所有规则，返回首个命中或 None。"""
+    v = _violation_for_loop(node)
+    if v is not None:
+        return v
+    v = _violation_matmul_op(node)
+    if v is not None:
+        return v
+    if isinstance(node, ast.Call):
+        return _violation_for_call(node)
+    return None
+
+
 def check_forbidden_torch_ops(forward_node):
     """检查 forward 中是否使用了禁止的 torch 计算操作或 Python 控制流。
 
@@ -250,114 +460,21 @@ def check_forbidden_torch_ops(forward_node):
     if forward_node is None:
         return violations
 
-    # --- 规则 A: forward() 中禁止 Python 循环（for/while）---
-    # 例外：如果 forward() 中只有一个 kernel 启动，允许简单的固定次数循环
-    #      （如 for _ in range(1) 这种无意义循环仍会被检测）
-    kernel_launch_count = _count_kernel_launches_in_forward(forward_node)
-
     for node in ast.walk(forward_node):
-        if isinstance(node, ast.For):
-            violations.append({
-                "line": node.lineno,
-                "call": "for 循环",
-                "reason": "forward() 中禁止 Python for 循环，核心计算必须在单个 Triton kernel 内完成",
-            })
-            continue
-        if isinstance(node, ast.While):
-            violations.append({
-                "line": node.lineno,
-                "call": "while 循环",
-                "reason": "forward() 中禁止 Python while 循环，核心计算必须在单个 Triton kernel 内完成",
-            })
-            continue
-
-        # --- 检测 @ 运算符（矩阵乘法）---
-        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.MatMult):
-            violations.append({
-                "line": node.lineno,
-                "call": "@",
-                "reason": "矩阵乘法 @ 运算符必须在 Triton kernel 中实现",
-            })
-            continue
-
-        # --- 检测 list.append — 表明在 host 端维护动态状态 ---
-        if isinstance(node, ast.Call):
-            resolved = _resolve_call_name(node)
-            if resolved:
-                qual, attr = resolved
-                if attr == "append" and qual is not None:
-                    violations.append({
-                        "line": node.lineno,
-                        "call": f"{qual}.append(...)",
-                        "reason": "forward() 中禁止 list.append，动态状态维护必须在 Triton kernel 内完成",
-                    })
-                    continue
-
-        if not isinstance(node, ast.Call):
-            continue
-
-        # --- kernel launch: kernel[grid](...) —— 允许 ---
-        if isinstance(node.func, ast.Subscript):
-            continue
-
-        resolved = _resolve_call_name(node)
-        if resolved is None:
-            continue
-
-        qual, attr = resolved
-
-        # --- torch.xxx(...) ---
-        if qual == "torch":
-            if attr not in ALLOWED_TORCH_FUNCS:
-                violations.append({
-                    "line": node.lineno,
-                    "call": f"torch.{attr}",
-                    "reason": f"torch.{attr} 是计算操作，必须在 Triton kernel 中实现",
-                })
-            continue
-
-        # --- F.xxx(...) / functional.xxx(...) ---
-        if qual in ("F", "functional", "torch.nn.functional", "nn.functional"):
-            violations.append({
-                "line": node.lineno,
-                "call": f"{qual}.{attr}",
-                "reason": f"{qual}.{attr} 是 PyTorch 计算操作，必须在 Triton kernel 中实现",
-            })
-            continue
-
-        # --- triton.cdiv 等 —— 允许 ---
-        if qual == "triton" and attr in ALLOWED_TRITON_ATTRS:
-            continue
-
-        # --- tensor 方法计算操作 ---
-        if attr in FORBIDDEN_TENSOR_METHODS:
-            # 排除已知安全的 qual（torch/F/triton 已在上面处理）
-            if qual not in ("torch", "F", "triton", "functional", "torch.nn.functional", "nn.functional"):
-                violations.append({
-                    "line": node.lineno,
-                    "call": f"{qual}.{attr}()" if qual else f"{attr}()",
-                    "reason": f"{attr} 是计算操作，必须在 Triton kernel 中实现",
-                })
-            continue
-
-        # --- self.layer_name(x) —— 禁止 nn.Module 调用 ---
-        if qual == "self":
-            # 允许 self.forward() 递归，以及属性访问不在这里（ast.Attribute 不是 Call）
-            # self.xxx(...) 形式视为 nn.Module 前向调用
-            if attr not in ("forward",):
-                violations.append({
-                    "line": node.lineno,
-                    "call": f"self.{attr}(...)",
-                    "reason": f"self.{attr}() 疑似 nn.Module 前向调用，核心计算必须在 Triton kernel 中实现",
-                })
-            continue
+        v = _violation_for_node(node)
+        if v is not None:
+            violations.append(v)
 
     # --- 规则 B: 如果 forward() 中 kernel 启动次数 > 1，视为 Type3 退化 ---
+    kernel_launch_count = _count_kernel_launches_in_forward(forward_node)
     if kernel_launch_count > 1:
         violations.append({
             "line": forward_node.lineno,
             "call": f"kernel 启动 {kernel_launch_count} 次",
-            "reason": "forward() 中只能启动一次 Triton kernel，多次启动表明核心计算在 host 端循环中完成",
+            "reason": (
+                "forward() 中只能启动一次 Triton kernel，"
+                "多次启动表明核心计算在 host 端循环中完成"
+            ),
         })
 
     return violations
@@ -367,12 +484,8 @@ def check_forbidden_torch_ops(forward_node):
 # 主验证逻辑
 # ---------------------------------------------------------------------------
 
-def validate(code, filepath="<unknown>"):
-    """对生成代码执行完整的退化检查。
-
-    返回结构化结果 dict。
-    """
-    result = {
+def _empty_result(filepath):
+    return {
         "valid": False,
         "filepath": filepath,
         "checks": {
@@ -384,16 +497,9 @@ def validate(code, filepath="<unknown>"):
         "suggestion": "",
     }
 
-    # --- 解析 ---
-    try:
-        tree = ast.parse(code)
-    except SyntaxError as e:
-        result["checks"]["triton_kernel_exists"]["error"] = f"SyntaxError: {e}"
-        result["regression_type"] = 1
-        result["suggestion"] = "代码存在语法错误，无法解析。"
-        return result
 
-    # --- Check 1: kernel 存在性 ---
+def _check_kernel_exists(result, tree):
+    """填充 triton_kernel_exists 检查；返回 (passed, kernel_names)。"""
     kernels = find_triton_kernels(tree)
     kernel_names = set(kernels.keys())
     result["checks"]["triton_kernel_exists"]["kernels"] = [
@@ -408,9 +514,8 @@ def validate(code, filepath="<unknown>"):
             "代码中没有 Triton kernel。必须创建至少一个 @triton.jit 装饰的函数，"
             "在其中使用 tl.load/tl.store 实现核心计算逻辑。"
         )
-        return result
+        return False, kernel_names
 
-    # 检查 kernel 是否使用了 tl API
     kernels_without_tl = [k for k, v in kernels.items() if not v["has_tl_usage"]]
     if len(kernels_without_tl) == len(kernels):
         result["checks"]["triton_kernel_exists"]["error"] = (
@@ -422,11 +527,14 @@ def validate(code, filepath="<unknown>"):
             "虽然存在 @triton.jit 装饰的函数，但没有使用 triton.language (tl) API。"
             "kernel 必须使用 tl.load/tl.store 等进行显式内存操作和计算。"
         )
-        return result
+        return False, kernel_names
 
     result["checks"]["triton_kernel_exists"]["passed"] = True
+    return True, kernel_names
 
-    # --- Check 2: forward 是否调用 kernel ---
+
+def _check_forward_calls_kernel(result, tree, kernel_names):
+    """填充 kernel_called_from_forward 检查；返回 (passed, forward_node)。"""
     forward_node = find_model_new_forward(tree)
     if forward_node is None:
         result["checks"]["kernel_called_from_forward"]["error"] = (
@@ -434,7 +542,7 @@ def validate(code, filepath="<unknown>"):
         )
         result["regression_type"] = 2
         result["suggestion"] = "代码缺少 ModelNew 类或 forward 方法。"
-        return result
+        return False, None
 
     wrapper_names = find_wrapper_functions(tree, kernel_names)
     called = check_kernel_calls_in_forward(forward_node, kernel_names, wrapper_names)
@@ -445,38 +553,72 @@ def validate(code, filepath="<unknown>"):
             f"@triton.jit kernel {list(kernel_names)} 已定义但 forward() 未调用任何 kernel"
         )
         result["regression_type"] = 2
+        wrapper_hint = (
+            f"也存在 wrapper 函数 {list(wrapper_names)} 但 forward 也未调用它们。"
+            if wrapper_names else ""
+        )
         result["suggestion"] = (
             f"已定义 kernel {list(kernel_names)} 但 ModelNew.forward() 中未调用。"
             "forward() 必须通过 kernel_name[grid](...) 形式启动 kernel。"
-            f"{'也存在 wrapper 函数 ' + str(list(wrapper_names)) + ' 但 forward 也未调用它们。' if wrapper_names else ''}"
+            f"{wrapper_hint}"
         )
-        return result
+        return False, forward_node
 
     result["checks"]["kernel_called_from_forward"]["passed"] = True
+    return True, forward_node
 
-    # --- Check 3: 禁止的 torch 操作 ---
+
+def _check_no_forbidden_ops(result, forward_node):
+    """填充 no_forbidden_torch_ops 检查；返回 passed。"""
     violations = check_forbidden_torch_ops(forward_node)
     result["checks"]["no_forbidden_torch_ops"]["violations"] = violations
 
-    if violations:
-        result["checks"]["no_forbidden_torch_ops"]["error"] = (
-            f"forward() 中发现 {len(violations)} 处禁止的 PyTorch 计算操作"
-        )
-        violation_details = "; ".join(
-            f"第{v['line']}行 {v['call']}" for v in violations[:5]
-        )
-        result["regression_type"] = 3
-        result["suggestion"] = (
-            f"forward() 调用了 Triton kernel 但仍使用 PyTorch 进行部分计算: "
-            f"{violation_details}。"
-            "所有核心计算必须在 @triton.jit kernel 中完成，"
-            "forward() 中只允许 buffer 分配（torch.empty 等）和形状操作（.view/.reshape 等）。"
-        )
+    if not violations:
+        result["checks"]["no_forbidden_torch_ops"]["passed"] = True
+        return True
+
+    result["checks"]["no_forbidden_torch_ops"]["error"] = (
+        f"forward() 中发现 {len(violations)} 处禁止的 PyTorch 计算操作"
+    )
+    violation_details = "; ".join(
+        f"第{v['line']}行 {v['call']}" for v in violations[:5]
+    )
+    result["regression_type"] = 3
+    result["suggestion"] = (
+        f"forward() 调用了 Triton kernel 但仍使用 PyTorch 进行部分计算: "
+        f"{violation_details}。"
+        "所有核心计算必须在 @triton.jit kernel 中完成，"
+        "forward() 中只允许 buffer 分配（torch.empty 等）和形状操作（.view/.reshape 等）。"
+    )
+    return False
+
+
+def validate(code, filepath="<unknown>"):
+    """对生成代码执行完整的退化检查。
+
+    返回结构化结果 dict。
+    """
+    result = _empty_result(filepath)
+
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        result["checks"]["triton_kernel_exists"]["error"] = f"SyntaxError: {e}"
+        result["regression_type"] = 1
+        result["suggestion"] = "代码存在语法错误，无法解析。"
         return result
 
-    result["checks"]["no_forbidden_torch_ops"]["passed"] = True
+    ok, kernel_names = _check_kernel_exists(result, tree)
+    if not ok:
+        return result
 
-    # --- 全部通过 ---
+    ok, forward_node = _check_forward_calls_kernel(result, tree, kernel_names)
+    if not ok:
+        return result
+
+    if not _check_no_forbidden_ops(result, forward_node):
+        return result
+
     result["valid"] = True
     return result
 
@@ -485,7 +627,57 @@ def validate(code, filepath="<unknown>"):
 # CLI
 # ---------------------------------------------------------------------------
 
+def _load_code(path, want_json):
+    """读取代码文件；失败时退出。"""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        if want_json:
+            logger.info("%s", json.dumps({"valid": False, "error": f"文件不存在: {path}"}))
+        else:
+            logger.error("[ERROR] 文件不存在: %s", path)
+        sys.exit(1)
+
+
+def _emit_pass(result):
+    kernels = result["checks"]["triton_kernel_exists"]["kernels"]
+    called = result["checks"]["kernel_called_from_forward"]["called"]
+    logger.info("[PASS] Triton 实现验证通过")
+    logger.info(
+        "  - 发现 %d 个 @triton.jit kernel: %s",
+        len(kernels),
+        ", ".join(k["name"] for k in kernels),
+    )
+    logger.info("  - forward() 调用: %s", ", ".join(called))
+    logger.info("  - forward() 中无禁止的 PyTorch 计算操作")
+
+
+def _emit_fail(result):
+    rtype = result["regression_type"]
+    type_desc = {
+        1: "完全无 Triton kernel（纯 PyTorch）",
+        2: "有 Triton kernel 但 forward() 未调用",
+        3: "部分计算使用 PyTorch（需全部移入 Triton kernel）",
+    }
+    logger.info("[FAIL] 检测到 PyTorch 退化 — Type %s: %s", rtype, type_desc.get(rtype, "未知"))
+
+    for check_name, check_result in result["checks"].items():
+        status = "PASS" if check_result["passed"] else "FAIL"
+        logger.info("  [%s] %s", status, check_name)
+        if check_result["error"]:
+            logger.info("         %s", check_result["error"])
+
+    if result["checks"]["no_forbidden_torch_ops"]["violations"]:
+        logger.info("  违规详情:")
+        for v in result["checks"]["no_forbidden_torch_ops"]["violations"]:
+            logger.info("    第 %s 行: %s — %s", v["line"], v["call"], v["reason"])
+
+    logger.info("\n  修复建议: %s", result["suggestion"])
+
+
 def main():
+    _setup_logger()
     parser = argparse.ArgumentParser(
         description="检查生成代码是否退化为 PyTorch 原生实现（AST 静态分析）"
     )
@@ -493,50 +685,15 @@ def main():
     parser.add_argument("--json", action="store_true", help="JSON 格式输出")
     args = parser.parse_args()
 
-    try:
-        with open(args.file, "r", encoding="utf-8") as f:
-            code = f.read()
-    except FileNotFoundError:
-        if args.json:
-            print(json.dumps({"valid": False, "error": f"文件不存在: {args.file}"}))
-        else:
-            print(f"[ERROR] 文件不存在: {args.file}")
-        sys.exit(1)
-
+    code = _load_code(args.file, args.json)
     result = validate(code, filepath=args.file)
 
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        logger.info("%s", json.dumps(result, ensure_ascii=False, indent=2))
+    elif result["valid"]:
+        _emit_pass(result)
     else:
-        if result["valid"]:
-            kernels = result["checks"]["triton_kernel_exists"]["kernels"]
-            called = result["checks"]["kernel_called_from_forward"]["called"]
-            print("[PASS] Triton 实现验证通过")
-            print(f"  - 发现 {len(kernels)} 个 @triton.jit kernel: {', '.join(k['name'] for k in kernels)}")
-            print(f"  - forward() 调用: {', '.join(called)}")
-            print("  - forward() 中无禁止的 PyTorch 计算操作")
-        else:
-            rtype = result["regression_type"]
-            type_desc = {
-                1: "完全无 Triton kernel（纯 PyTorch）",
-                2: "有 Triton kernel 但 forward() 未调用",
-                3: "部分计算使用 PyTorch（需全部移入 Triton kernel）",
-            }
-            print(f"[FAIL] 检测到 PyTorch 退化 — Type {rtype}: {type_desc.get(rtype, '未知')}")
-
-            # 显示具体检查结果
-            for check_name, check_result in result["checks"].items():
-                status = "PASS" if check_result["passed"] else "FAIL"
-                print(f"  [{status}] {check_name}")
-                if check_result["error"]:
-                    print(f"         {check_result['error']}")
-
-            if result["checks"]["no_forbidden_torch_ops"]["violations"]:
-                print("  违规详情:")
-                for v in result["checks"]["no_forbidden_torch_ops"]["violations"]:
-                    print(f"    第 {v['line']} 行: {v['call']} — {v['reason']}")
-
-            print(f"\n  修复建议: {result['suggestion']}")
+        _emit_fail(result)
 
     sys.exit(0 if result["valid"] else 1)
 

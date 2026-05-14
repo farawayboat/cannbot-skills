@@ -1,7 +1,7 @@
 ---
 name: triton-op-coding
 description: >
-  Triton Ascend 算子代码生成 Skill — 根据 KernelBench 格式任务描述生成高性能
+  Triton Ascend 算子代码生成 Skill — 根据算子任务格式任务描述生成高性能
   Triton Ascend 内核代码。支持首次生成和基于错误反馈的迭代优化。
 argument-hint: >
   输入：op_name、task_desc（任务文件内容）、arch。
@@ -96,7 +96,7 @@ class ModelNew(nn.Module):
 
 你将获得以下信息：
 
-1. **任务描述和规格说明** — KernelBench 格式的算子需求（包含 `Model` 类）
+1. **任务描述和规格说明** — 算子任务格式的算子需求（包含 `Model` 类）
 2. **算法设计草图**（`sketch`） — kernel-designer 生成的算法草图（首次生成时由 workflow 传入）
 3. **相关的知识和示例** — Triton Ascend 编程知识（见下方知识加载规则）
 4. **执行历史** — 之前的错误信息和修复建议（迭代生成时）

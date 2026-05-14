@@ -1,6 +1,6 @@
-# KernelBench 任务格式规范
+# 算子任务格式规范
 
-KernelBench 任务文件支持两种模式：
+算子任务文件支持两种模式：
 
 - **单 case 模式**：`.py` 自包含，`get_inputs()` 返回单组输入
 - **多 case 模式**：`.py` + 同名 `.json` 配对，`get_input_groups()` 在运行时读取 `.json` 构造多组输入
