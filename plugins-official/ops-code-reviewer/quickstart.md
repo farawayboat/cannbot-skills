@@ -61,7 +61,7 @@ init.sh 脚本会完成以下操作：
 |------|----------------|---------------|---------------|-------------|------------|
 | Skills 技能模块 | `.opencode/skills/ascendc-code-review/` | `~/.config/opencode/skills/ascendc-code-review/` | `.claude/skills/ascendc-code-review/` | `~/.claude/skills/ascendc-code-review/` | `.trae/skills/ascendc-code-review/` |
 | Agents 子代理 | `.opencode/agents/ascendc-ops-reviewer.md` | `~/.config/opencode/agents/ascendc-ops-reviewer.md` | `.claude/agents/ascendc-ops-reviewer.md` | `~/.claude/agents/ascendc-ops-reviewer.md` | `.trae/agents/ascendc-ops-reviewer.md` |
-| AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` | `.claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | `.trae/AGENTS.md` |
+| 配置文件 | 项目根目录 `AGENTS.md` | `~/.config/opencode/AGENTS.md` | `.claude/rules/AGENTS.md` | `~/.claude/rules/AGENTS.md` | `.trae/rules/AGENTS.md` |
 
 #### Cursor 安装路径
 
@@ -69,7 +69,7 @@ init.sh 脚本会完成以下操作：
 |------|--------------|--------------|
 | Skills 技能模块 | `.cursor/skills/ascendc-code-review/` | `~/.cursor/skills/ascendc-code-review/` |
 | Agents 子代理 | `.cursor/agents/ascendc-ops-reviewer.md` | `~/.cursor/agents/ascendc-ops-reviewer.md` |
-| AGENTS.md | `.cursor/AGENTS.md` | `~/.cursor/AGENTS.md` |
+| 配置文件 | `.cursor/rules/AGENTS.md` | `~/.cursor/rules/AGENTS.md` |
 
 ### 从任意项目目录安装
 
@@ -79,7 +79,9 @@ init.sh 脚本会完成以下操作：
 bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project trae /path/to/proj_test
 ```
 
-> **说明**：`install_path` 参数仅影响 project-level 安装路径。若不指定，skills/agents 和 AGENTS.md/CLAUDE.md 均默认安装到当前工作目录（`$PWD`）。
+> **说明**：`install_path` 参数仅影响 project-level 安装路径。
+> - **OpenCode**：skills/agents 安装到 `.opencode/`，`AGENTS.md` 安装到项目根目录
+> - **Claude/Trae/Cursor**：skills/agents/rules 安装到 `.tool/`，配置 `rules/AGENTS.md`
 
 ### 环境校验
 
@@ -88,12 +90,12 @@ bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project 
 **项目级安装**：
 ```
 cannbot-skills/plugins-official/ops-code-reviewer/
+├── AGENTS.md                       # OpenCode 配置文件
 ├── .opencode/
 │   ├── skills/                    # 技能模块
 │   │   └── ascendc-code-review/   # 代码检视技能
 │   ├── agents/                    # 子代理
 │   │   └── ascendc-ops-reviewer.md
-│   ├── AGENTS.md                  # Team 配置
 │   └── cannbot-manifest.json      # 安装清单
 ├── init.sh                        # 初始化脚本
 └── quickstart.md                  # 本文档
@@ -117,7 +119,8 @@ cannbot-skills/plugins-official/ops-code-reviewer/
 │   └── ascendc-code-review/       # 代码检视技能
 ├── agents/                        # 子代理
 │   └── ascendc-ops-reviewer.md
-├── CLAUDE.md                      # Team 配置
+├── rules/
+│   └── AGENTS.md                  # Team 配置
 └── cannbot-manifest.json          # 安装清单
 ```
 
@@ -129,7 +132,8 @@ cannbot-skills/plugins-official/ops-code-reviewer/
 │   │   └── ascendc-code-review/   # 代码检视技能
 │   ├── agents/                    # 子代理
 │   │   └── ascendc-ops-reviewer.md
-│   ├── AGENTS.md                  # Team 配置
+│   ├── rules/
+│   │   └── AGENTS.md              # Team 配置
 │   └── cannbot-manifest.json      # 安装清单
 ├── init.sh                        # 初始化脚本
 └── quickstart.md                  # 本文档
@@ -143,7 +147,8 @@ cannbot-skills/plugins-official/ops-code-reviewer/
 │   │   └── ascendc-code-review/   # 代码检视技能
 │   ├── agents/                    # 子代理
 │   │   └── ascendc-ops-reviewer.md
-│   ├── AGENTS.md                  # Team 配置
+│   ├── rules/
+│   │   └── AGENTS.md              # Team 配置
 │   └── cannbot-manifest.json      # 安装清单
 ├── init.sh                        # 初始化脚本
 └── quickstart.md                  # 本文档

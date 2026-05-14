@@ -358,8 +358,8 @@ if [ "$TOOL" = "opencode" ]; then
     ok "Agents: $agent_count linked"
 else
     # Trae/Claude/Cursor: create directories (per-item symlinks handled in Step 5)
-    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
-    ok "Prepared: skills/, agents/"
+    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents" "$CONFIG_ROOT/rules"
+    ok "Prepared: skills/, agents/, rules/"
 fi
 echo ""
 
@@ -375,34 +375,62 @@ link_workflow_skill() {
     fi
 }
 
-if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in the project root
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$INSTALL_BASE/AGENTS.md"
-    else
-        config_target="$INSTALL_BASE/CLAUDE.md"
-    fi
-else
-    # Global-level: config file in CONFIG_ROOT
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$CONFIG_ROOT/AGENTS.md"
-    else
-        config_target="$CONFIG_ROOT/CLAUDE.md"
-    fi
-fi
 config_src="$SCRIPT_DIR/AGENTS.md"
 
-# Skip only when source file is already at target location
-if [ "$config_src" = "$config_target" ]; then
-    info "$(basename "$config_target") already at target location"
+if [ "$TOOL" = "opencode" ]; then
+    # OpenCode: AGENTS.md in project root (or CONFIG_ROOT for global)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
+    else
+        config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$config_src" = "$config_target" ]; then
+        info "$(basename "$config_target") already at target location"
+    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        PLUGIN_ROOT_ABS="$(realpath "$SCRIPT_DIR")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
+          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
+          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
+          "$config_src" > "$config_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "AGENTS.md (absolute paths for global mode)"
+        else
+            ok "AGENTS.md (absolute paths for project mode)"
+        fi
+    else
+        ln -sf "$config_src" "$config_target"
+        ok "AGENTS.md"
+    fi
 else
-    ln -sf "$config_src" "$config_target"
-    ok "$(basename "$config_target")"
-fi
-
-# Also ensure CONFIG_ROOT has the config file (for consistency with other init.sh)
-if [ "$LEVEL" = "project" ] && [ "$config_target" != "$CONFIG_ROOT/$(basename "$config_target")" ]; then
-    ln -sf "$config_src" "$CONFIG_ROOT/$(basename "$config_target")"
+    # Claude/Trae/Cursor: use rules/AGENTS.md
+    mkdir -p "$CONFIG_ROOT/rules"
+    rules_target="$CONFIG_ROOT/rules/AGENTS.md"
+    if [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
+        PLUGIN_ROOT_ABS="$(realpath "$SCRIPT_DIR")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
+          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
+          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
+          "$config_src" > "$rules_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "AGENTS.md → rules/ (absolute paths for global mode)"
+        else
+            ok "AGENTS.md → rules/ (absolute paths for project mode)"
+        fi
+    else
+        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
+        ln -sf "$config_src" "$rules_target"
+        ok "AGENTS.md → rules/"
+    fi
 fi
 
 link_workflow_skill
@@ -528,10 +556,15 @@ if [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ] && [ ! -d "$
   health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit symlink missing in $INSTALL_BASE"
 fi
 
-if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-  [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+# Check config file
+if [ "$TOOL" = "opencode" ]; then
+    if [ "$LEVEL" = "project" ]; then
+        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
+    else
+        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+    fi
 else
-  [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
+    [ -f "$CONFIG_ROOT/rules/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in rules/"; health_ok=false; }
 fi
 
 [ -f "$MANIFEST" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} Manifest generation failed"; health_ok=false; }

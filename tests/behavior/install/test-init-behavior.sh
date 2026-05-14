@@ -380,17 +380,8 @@ verify_opencode_discovery() {
         PASS_COUNT=$((PASS_COUNT + 1))
     fi
 
-    # OpenCode reads AGENTS.md (only if init.sh places it in CONFIG_ROOT)
-    if grep -q 'AGENTS.md → \.opencode/' "$INIT_SCRIPT" 2>/dev/null; then
-        local agents_md="$config_root/AGENTS.md"
-        if [ -f "$agents_md" ] && [ -s "$agents_md" ]; then
-            print_pass "OpenCode scan: AGENTS.md is present and non-empty"
-            PASS_COUNT=$((PASS_COUNT + 1))
-        else
-            print_fail "OpenCode scan: AGENTS.md missing or empty"
-            FAIL_COUNT=$((FAIL_COUNT + 1))
-        fi
-    fi
+    # OpenCode reads AGENTS.md from project root (upward traversal)
+    # No need to check CONFIG_ROOT/AGENTS.md since opencode does not use rules/
 }
 
 # =============================================================================
@@ -423,18 +414,13 @@ verify_claude_discovery() {
         PASS_COUNT=$((PASS_COUNT + 1))
     fi
 
-    # Claude reads CLAUDE.md (project→PWD, global→CONFIG_ROOT)
-    local claude_md
-    if [ "$level" = "project" ]; then
-        claude_md="$tmp_pwd/CLAUDE.md"
-    else
-        claude_md="$config_root/CLAUDE.md"
-    fi
-    if [ -f "$claude_md" ] && [ -s "$claude_md" ]; then
-        print_pass "Claude scan: CLAUDE.md is present and non-empty"
+    # Claude reads rules/AGENTS.md
+    local rules_md="$config_root/rules/AGENTS.md"
+    if [ -f "$rules_md" ] && [ -s "$rules_md" ]; then
+        print_pass "Claude scan: rules/AGENTS.md is present and non-empty"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "Claude scan: CLAUDE.md missing or empty"
+        print_fail "Claude scan: rules/AGENTS.md missing or empty"
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 }
@@ -471,7 +457,7 @@ scenario_project_opencode() {
     local config_root="$tmp_pwd/.opencode"
     check_common_artifacts "$config_root" "opencode"
 
-    # Project OpenCode specific: AGENTS.md in PWD and in .opencode/
+    # Project OpenCode specific: AGENTS.md in PWD (discovered by upward traversal)
     # When install_path differs from plugin dir, AGENTS.md is a copy with absolute paths
     if [ -e "$tmp_pwd/AGENTS.md" ]; then
         print_pass "PWD/AGENTS.md exists"
@@ -486,16 +472,6 @@ scenario_project_opencode() {
     elif [ -L "$tmp_pwd/AGENTS.md" ]; then
         print_pass "PWD/AGENTS.md is a symlink (plugin dir = PWD)"
         PASS_COUNT=$((PASS_COUNT + 1))
-    fi
-
-    if grep -q 'AGENTS.md → \.opencode/' "$INIT_SCRIPT" 2>/dev/null; then
-        if [ -L "$config_root/AGENTS.md" ]; then
-            print_pass ".opencode/AGENTS.md is a symlink"
-            PASS_COUNT=$((PASS_COUNT + 1))
-        else
-            print_fail ".opencode/AGENTS.md is not a symlink (or missing)"
-            FAIL_COUNT=$((FAIL_COUNT + 1))
-        fi
     fi
 
     # Repos should NOT be symlinked into CONFIG_ROOT in project mode
@@ -626,20 +602,21 @@ scenario_project_claude() {
     local config_root="$tmp_pwd/.claude"
     check_common_artifacts "$config_root" "claude"
 
-    # Project Claude specific: CLAUDE.md in PWD
-    # When install_path differs from plugin dir, CLAUDE.md is a copy with absolute paths
-    if [ -e "$tmp_pwd/CLAUDE.md" ]; then
-        print_pass "PWD/CLAUDE.md exists"
+    # Project Claude specific: rules/AGENTS.md in .claude/
+    # When install_path differs from plugin dir, rules/AGENTS.md is a copy with absolute paths
+    local rules_md="$config_root/rules/AGENTS.md"
+    if [ -e "$rules_md" ]; then
+        print_pass ".claude/rules/AGENTS.md exists"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "PWD/CLAUDE.md is missing"
+        print_fail ".claude/rules/AGENTS.md is missing"
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
-    if [ -f "$tmp_pwd/CLAUDE.md" ] && [ ! -L "$tmp_pwd/CLAUDE.md" ] && grep -q "$TEAM_DIR" "$tmp_pwd/CLAUDE.md" 2>/dev/null; then
-        print_pass "PWD/CLAUDE.md contains absolute paths (project mode rewrite)"
+    if [ -f "$rules_md" ] && [ ! -L "$rules_md" ] && grep -q "$TEAM_DIR" "$rules_md" 2>/dev/null; then
+        print_pass ".claude/rules/AGENTS.md contains absolute paths (project mode rewrite)"
         PASS_COUNT=$((PASS_COUNT + 1))
-    elif [ -L "$tmp_pwd/CLAUDE.md" ]; then
-        print_pass "PWD/CLAUDE.md is a symlink (plugin dir = PWD)"
+    elif [ -L "$rules_md" ]; then
+        print_pass ".claude/rules/AGENTS.md is a symlink (plugin dir = PWD)"
         PASS_COUNT=$((PASS_COUNT + 1))
     fi
 
@@ -694,23 +671,23 @@ scenario_global_claude() {
     local config_root="$tmp_home/.claude"
     check_common_artifacts "$config_root" "claude"
 
-    # Global Claude specific: CLAUDE.md is a copy with absolute paths
+    # Global Claude specific: rules/AGENTS.md is a copy with absolute paths
     # (only if init.sh performs sed rewrite)
     if grep -q 'ESCAPED_ROOT' "$INIT_SCRIPT" 2>/dev/null; then
-        local config_file="$config_root/CLAUDE.md"
+        local config_file="$config_root/rules/AGENTS.md"
         if [ -f "$config_file" ] && [ ! -L "$config_file" ]; then
-            print_pass "CLAUDE.md is a regular file (global mode copy, not symlink)"
+            print_pass "rules/AGENTS.md is a regular file (global mode copy, not symlink)"
             PASS_COUNT=$((PASS_COUNT + 1))
         else
-            print_fail "CLAUDE.md is missing or is a symlink (expected regular file in global mode)"
+            print_fail "rules/AGENTS.md is missing or is a symlink (expected regular file in global mode)"
             FAIL_COUNT=$((FAIL_COUNT + 1))
         fi
 
         if grep -q "$TEAM_DIR" "$config_file" 2>/dev/null; then
-            print_pass "CLAUDE.md contains absolute paths (global mode rewrite detected)"
+            print_pass "rules/AGENTS.md contains absolute paths (global mode rewrite detected)"
             PASS_COUNT=$((PASS_COUNT + 1))
         else
-            print_warn "CLAUDE.md does not contain absolute paths (may be OK if no relative refs)"
+            print_warn "rules/AGENTS.md does not contain absolute paths (may be OK if no relative refs)"
             WARN_COUNT=$((WARN_COUNT + 1))
         fi
     fi

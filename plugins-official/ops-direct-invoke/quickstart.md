@@ -79,7 +79,9 @@ bash init.sh global cursor      # 全局级
 bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project trae /path/to/proj_test
 ```
 
-> **说明**：`install_path` 参数仅影响 project-level 安装路径。若不指定，skills/agents 和 AGENTS.md/CLAUDE.md 均默认安装到当前工作目录（`$PWD`）。
+> **说明**：`install_path` 参数仅影响 project-level 安装路径。
+> - **OpenCode**：skills/agents 安装到 `.opencode/`，`AGENTS.md` 安装到项目根目录
+> - **Claude/Trae/Cursor**：skills/agents/rules 安装到 `.tool/`，配置 `rules/AGENTS.md`
 
 ### 验证安装
 
@@ -94,11 +96,11 @@ opencode agent list
 
 # Trae
 ls .trae/
-# 应看到 skills/ agents/ AGENTS.md cannbot-manifest.json
+# 应看到 skills/ agents/ rules/ cannbot-manifest.json
 
 # Cursor
 ls .cursor/
-# 应看到 skills/ agents/ AGENTS.md cannbot-manifest.json
+# 应看到 skills/ agents/ rules/ cannbot-manifest.json
 ```
 
 ## 二、快速上手

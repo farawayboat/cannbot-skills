@@ -222,33 +222,29 @@ done
 
 echo ""
 echo -e "${CYAN}配置文件：${NC}"
-if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in the project root
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
+config_src="$PLUGIN_ROOT/AGENTS.md"
+if [ "$TOOL" = "opencode" ]; then
+    if [ "$LEVEL" = "project" ]; then
         config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$INSTALL_BASE/CLAUDE.md"
-    fi
-else
-    # Global-level: config file in CONFIG_ROOT
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
+        echo -e "  ${GREEN}AGENTS.md${NC} → 已存在于项目目录，无需创建软链接"
+    elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
+        echo -e "  ${YELLOW}AGENTS.md${NC} → 将被替换为软连接到 ${config_src}"
     else
-        config_target="$CONFIG_ROOT/CLAUDE.md"
+        echo -e "  ${GREEN}AGENTS.md${NC} → 将创建软连接到 ${config_src}"
+    fi
+    echo -e "    ${DIM}目标路径: $config_target${NC}"
+else
+    rules_target="$CONFIG_ROOT/rules/AGENTS.md"
+    if [ -e "$rules_target" ] || [ -L "$rules_target" ]; then
+        echo -e "  ${YELLOW}rules/AGENTS.md${NC} (将被替换)"
+    else
+        echo -e "  ${GREEN}rules/AGENTS.md${NC} (将创建)"
     fi
 fi
-config_src="$PLUGIN_ROOT/AGENTS.md"
-# Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode/Trae project-level when PLUGIN_ROOT = INSTALL_BASE (AGENTS.md → AGENTS.md)
-# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
-if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
-    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 已存在于项目目录，无需创建软链接"
-elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
-    echo -e "  ${YELLOW}$(basename "$config_target")${NC} → 将被替换为软连接到 ${config_src}"
-else
-    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 将创建软连接到 ${config_src}"
-fi
-echo -e "    ${DIM}目标路径: $config_target${NC}"
 
 echo ""
 echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
@@ -321,8 +317,8 @@ if [ "$TOOL" = "opencode" ]; then
     ok "Linked: $step1_summary"
 else
     # Trae/Claude/Cursor: create directories (per-item symlinks handled in Step 3)
-    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
-    ok "Prepared: skills/, agents/"
+    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents" "$CONFIG_ROOT/rules"
+    ok "Prepared: skills/, agents/, rules/"
 fi
 [ -n "$step1_warns" ] && echo -e "$step1_warns"
 echo ""
@@ -330,34 +326,62 @@ echo ""
 # --- Step 2: Install config file (AGENTS.md / CLAUDE.md) ---
 step "[2/4] Installing configuration..."
 
-# Determine target path for config file
-if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in the project root
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$INSTALL_BASE/AGENTS.md"
-    else
-        config_target="$INSTALL_BASE/CLAUDE.md"
-    fi
-else
-    # Global-level: config file in CONFIG_ROOT
-    mkdir -p "$CONFIG_ROOT"
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$CONFIG_ROOT/AGENTS.md"
-    else
-        config_target="$CONFIG_ROOT/CLAUDE.md"
-    fi
-fi
-
 config_src="$PLUGIN_ROOT/AGENTS.md"
 
-# Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode/Trae/Cursor project-level when PLUGIN_ROOT = INSTALL_BASE (AGENTS.md → AGENTS.md)
-# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
-if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
-    ok "$(basename "$config_target") already in project directory"
+if [ "$TOOL" = "opencode" ]; then
+    # OpenCode: AGENTS.md in project root (or CONFIG_ROOT for global)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
+    else
+        config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
+        ok "AGENTS.md already in project directory"
+    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
+          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
+          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
+          "$config_src" > "$config_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "AGENTS.md (absolute paths for global mode)"
+        else
+            ok "AGENTS.md (absolute paths for project mode)"
+        fi
+    else
+        ln -sf "$config_src" "$config_target"
+        ok "AGENTS.md"
+    fi
 else
-    ln -sf "$config_src" "$config_target"
-    ok "$(basename "$config_target")"
+    # Claude/Trae/Cursor: use rules/AGENTS.md
+    mkdir -p "$CONFIG_ROOT/rules"
+    rules_target="$CONFIG_ROOT/rules/AGENTS.md"
+    if [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
+        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
+          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
+          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
+          "$config_src" > "$rules_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "AGENTS.md → rules/ (absolute paths for global mode)"
+        else
+            ok "AGENTS.md → rules/ (absolute paths for project mode)"
+        fi
+    else
+        [ -e "$rules_target" ] || [ -L "$rules_target" ] && rm -f "$rules_target"
+        ln -sf "$config_src" "$rules_target"
+        ok "AGENTS.md → rules/"
+    fi
 fi
 echo ""
 
@@ -453,20 +477,14 @@ for sub in skills agents; do
 done
 
 # Check config file
-if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file is in the project root
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
+if [ "$TOOL" = "opencode" ]; then
+    if [ "$LEVEL" = "project" ]; then
         [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
     else
-        [ -f "$INSTALL_BASE/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in project directory"; health_ok=false; }
+        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
     fi
 else
-    # Global-level: config file in CONFIG_ROOT
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
-        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
-    else
-        [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
-    fi
+    [ -f "$CONFIG_ROOT/rules/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in rules/"; health_ok=false; }
 fi
 
 # Generate brand manifest
