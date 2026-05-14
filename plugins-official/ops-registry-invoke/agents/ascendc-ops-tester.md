@@ -32,6 +32,8 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 
 **触发条件**：用户提供算子文档、需求分析文档或设计文档，需要生成黑盒测试用例
 
+**强制调度链**：黑盒设计场景必须由 `ascendc-ops-tester` 调用 `ascendc-st-design`。如果任务上下文显示主 Agent 已直接调用 `ascendc-st-design`，或 `tests/st/design/provenance.json` 的 `invoked_by` 不是 `ascendc-ops-tester`，本场景必须报告失败并要求从 CP1 后黑盒步骤重跑，不能只手改 provenance。
+
 **精度标准来源**：从需求分析文档（`REQUIREMENTS.md`）"精度要求"章节读取
 - 默认使用社区标准（降低开发门槛）
 - 如需求文档明确要求商用标准，则使用商用标准

@@ -218,6 +218,10 @@ def validate_trace(operator_dir: Path, stage: str) -> list[str]:
     if not events:
         return [f"{TRACE_REL_PATH}: no events recorded"]
 
+    first_event_name = str(events[0].get("event", "")).strip()
+    if first_event_name != "workflow.start":
+        errors.append(f"{TRACE_REL_PATH}: workflow.start must be the first trace event")
+
     previous_hash = ""
     first_index_by_event: dict[str, int] = {}
     for index, event in enumerate(events, start=1):

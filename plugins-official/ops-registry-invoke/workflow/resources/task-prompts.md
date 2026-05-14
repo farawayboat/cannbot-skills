@@ -70,6 +70,13 @@
 
 主 Agent 必须用 `observe-workflow.py` 记录关键事件链，供另一个终端实时观测流程是否跳步或顺序错误。trace 文件为 `operators/{operator_name}/tests/reports/workflow_trace.jsonl`。外部观察终端必须同时写入算子目录外的 audit log，默认路径为 `/tmp/ops-registry-observer/{operator_name}.audit.jsonl`。
 
+启动哨兵：主 Agent 确定 `{operator_name}` 后，第一项持久化 workflow 动作必须是创建 `operators/{operator_name}/tests/reports/` 并记录 `workflow.start`。`workflow.start` 必须是 trace 第 1 条事件；如果 trace 不存在或第一条不是 `workflow.start`，必须从干净算子目录重启 workflow，不得补写报告绕过。
+
+调度链约束：
+- CP1 通过后先记录 `cp1.approved`，再记录 `blackbox_design.start`，然后调用 `ascendc-ops-tester` 的 `scene: blackbox-design`；主 Agent 不得直接调用 `ascendc-st-design`。
+- CP2 通过后先记录 `cp2.approved`，然后主 Agent 直接编排 `ascendc-whitebox-design`；不得通过 `ascendc-ops-tester` 间接转派白盒。
+- 基础用例验收通过后先记录 `basic_acceptance.pass`，随后必须记录并执行 `test_branch_merge.start/pass`，再进入 CP3 验证。
+
 外部观测命令：
 
 ```bash
@@ -94,6 +101,56 @@ python3 plugins-official/ops-registry-invoke/workflow/resources/observe-workflow
 ```
 
 CP2 前必须执行 `validate-workflow-state.py operators/{operator_name} --stage cp2 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`；CP3 前必须执行 `validate-workflow-state.py operators/{operator_name} --stage cp3 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl`。trace 缺失、audit log 缺失或位于算子目录内、hash 链被改、黑盒/白盒 actor 或 skill 错误、白盒早于 CP2、测试分支汇合早于基础验收、关键事件在同一观察快照中批量出现时，不得进入对应确认点。
+
+黑盒 `provenance.json` 必须使用结构化 schema。禁止使用旧格式的字符串数组 `required_steps` 或字典 `outputs`。最小结构如下，`sha256` 必须来自当前文件内容：
+
+```json
+{
+  "schema_version": 1,
+  "status": "passed",
+  "skill_name": "ascendc-st-design",
+  "skill_source": "ops/ascendc-st-design/SKILL.md",
+  "skill_sha256": "<sha256>",
+  "invoked_by": "ascendc-ops-tester",
+  "scene": "blackbox-design",
+  "required_steps": [
+    {"name": "requirements_read", "status": "passed"},
+    {"name": "case_generation", "status": "passed"},
+    {"name": "coverage_review", "status": "passed"}
+  ],
+  "output_paths": [
+    {"path": "tests/st/case_manifest.json", "sha256": "<sha256>"},
+    {"path": "tests/st/results/st_dev_result.json", "sha256": "<sha256>"}
+  ]
+}
+```
+
+白盒 `provenance.json` 必须使用结构化 schema。`invoked_by` 固定为 `main_agent`，不得写 `ascendc-ops-tester`：
+
+```json
+{
+  "schema_version": 1,
+  "status": "passed",
+  "skill_name": "ascendc-whitebox-design",
+  "skill_source": "ops/ascendc-whitebox-design/SKILL.md",
+  "skill_sha256": "<sha256>",
+  "invoked_by": "main_agent",
+  "scene": "whitebox-design",
+  "required_steps": [
+    {"name": "path_analysis", "status": "passed"},
+    {"name": "param_definition", "status": "passed"},
+    {"name": "test_design", "status": "passed"},
+    {"name": "case_generation", "status": "passed"},
+    {"name": "pytest_generation", "status": "passed"},
+    {"name": "pytest_execution", "status": "passed"}
+  ],
+  "output_paths": [
+    {"path": "tests/whitebox/cases.json", "sha256": "<sha256>"},
+    {"path": "tests/whitebox/results/pytest_collect.json", "sha256": "<sha256>"},
+    {"path": "tests/whitebox/results/pytest_result.json", "sha256": "<sha256>"}
+  ]
+}
+```
 
 **拒绝恢复流程**：
 1. 主 Agent 检查 Subagent 【日志摘要】中的问题链接
@@ -268,12 +325,14 @@ scene: blackbox-design
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
 - 黑盒用例：operators/{operator_name}/tests/st/testcases/
 - 覆盖报告：operators/{operator_name}/tests/st/design/
+- 黑盒 provenance：operators/{operator_name}/tests/st/design/provenance.json（结构化 schema，`invoked_by=ascendc-ops-tester`）
 - 日志摘要：输出到响应末尾（格式见\"Subagent 日志摘要输出要求\"）
 
 【验收标准】
 - L0/L1/L2 黑盒用例已生成
 - 正常、边界、异常场景均有覆盖
 - 精度标准已从 REQUIREMENTS.md 读取并写入 TEST.md
+- provenance.json 已按结构化 schema 写入 status、skill_source、skill_sha256、scene、required_steps 对象列表和 output_paths 哈希列表
 - 日志摘要已输出
   "
 }
@@ -360,7 +419,7 @@ scene: test-development
   - case_coverage.md（记录 CSV `case_id` 到 C++ 用例/UT 路由的覆盖关系）
   - case_manifest.json（从 L0/L1/L2 CSV 规范化生成，记录 required、level、accepted_routes）
   - results/st_dev_result.json（开发期执行证据，逐条记录 case_id、status、route、smoke_only）
-  - design/provenance.json（记录 `ascendc-st-design` 调用来源、required_steps、关键输出 sha256）
+  - design/provenance.json（结构化 schema，记录 `ascendc-st-design` 调用来源、required_steps 对象列表、output_paths 哈希列表）
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
@@ -369,7 +428,7 @@ scene: test-development
 - 迭代三：L0/L1/L2 CSV 全量用例已执行或路由验证，case_manifest.json 与全量 CSV case_id 一致，st_dev_result.json 覆盖全量 required case_id，case_coverage.md 中全量未覆盖数 = 0
 - L2 异常用例如不适合在 ST 中直接执行，必须路由到 UT/Host 参数校验，并在 case_coverage.md 写明证据报告路径
 - Mock 结果如果没有调用待测 registry 工程实现，必须在 result JSON 中标记 `smoke_only: true`，不得计入有效通过数
-- provenance.json 必须声明 `skill_name=ascendc-st-design`、`invoked_by=ascendc-ops-tester`、`scene=blackbox-design`，并为 `case_manifest.json` 与 `st_dev_result.json` 记录 sha256；哈希不一致时不得输出通过结论
+- provenance.json 必须声明 `status=passed`、`skill_name=ascendc-st-design`、`skill_source=ops/ascendc-st-design/SKILL.md`、`skill_sha256`、`invoked_by=ascendc-ops-tester`、`scene=blackbox-design`，并用对象列表 `required_steps` 和 `output_paths` 为 `case_manifest.json` 与 `st_dev_result.json` 记录 sha256；哈希不一致时不得输出通过结论
 - 日志摘要已输出
 
 ⚠️ **注意**：不得只硬编码少量 L0 用例后声明 B 轨道完成。所有 C++ 测试用例名称或日志必须包含来源 `case_id`，便于验收阶段比对 CSV 与实际执行结果。
@@ -410,7 +469,7 @@ skill: ascendc-whitebox-design
 【验收标准】
 - verification_report.json 存在且状态通过，未列出阻塞 fail
 - cases.json、coverage_report.json、review_report.json 已生成，medium 档位下 cases.json 用例数不得少于 50
-- provenance.json 必须声明 `skill_name=ascendc-whitebox-design`、`invoked_by=main_agent`、`scene=whitebox-design`，并为 `cases.json`、`pytest_collect.json`、`pytest_result.json` 记录 sha256；不得由 `ascendc-ops-tester` 间接转派生成
+- provenance.json 必须声明 `status=passed`、`skill_name=ascendc-whitebox-design`、`skill_source=ops/ascendc-whitebox-design/SKILL.md`、`skill_sha256`、`invoked_by=main_agent`、`scene=whitebox-design`，并用对象列表 `required_steps` 和 `output_paths` 为 `cases.json`、`pytest_collect.json`、`pytest_result.json` 记录 sha256；不得由 `ascendc-ops-tester` 间接转派生成
 - coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，review_report.json 中 blocking_issues 必须为 0
 - python -m py_compile test_{op_name}.py 通过
 - pytest --collect-only test_{op_name}.py 通过，并生成 pytest_collect.json；收集到的 case_id 必须与 cases.json 中启用 case_id 动态一致

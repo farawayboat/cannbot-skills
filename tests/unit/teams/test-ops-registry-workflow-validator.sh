@@ -513,4 +513,26 @@ write_blackbox_provenance "$operator_dir_from_names"
 
 assert_passes python3 "$VALIDATOR" "$operator_dir_from_names" --stage cp2
 
+workflow_skill="$ROOT_DIR/plugins-official/ops-registry-invoke/workflow/SKILL.md"
+task_prompts="$ROOT_DIR/plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md"
+agent_file="$ROOT_DIR/plugins-official/ops-registry-invoke/agents/ascendc-ops-tester.md"
+
+require_contract_text() {
+    local path="$1"
+    local expected="$2"
+    if ! grep -Fq "$expected" "$path"; then
+        echo "Missing workflow remediation contract text in $path:" >&2
+        echo "$expected" >&2
+        exit 1
+    fi
+}
+
+require_contract_text "$workflow_skill" 'workflow.start 必须是 `workflow_trace.jsonl` 的第 1 条事件'
+require_contract_text "$workflow_skill" 'CP1 通过后，主 Agent 禁止直接调用 `ascendc-st-design`'
+require_contract_text "$workflow_skill" 'CP2 通过后，主 Agent 必须直接编排 `ascendc-whitebox-design`'
+require_contract_text "$workflow_skill" 'basic_acceptance.pass 之后、CP3 之前必须执行 `test_branch_merge.start/pass`'
+require_contract_text "$task_prompts" '黑盒 `provenance.json` 必须使用结构化 schema'
+require_contract_text "$task_prompts" '白盒 `provenance.json` 必须使用结构化 schema'
+require_contract_text "$agent_file" '黑盒设计场景必须由 `ascendc-ops-tester` 调用 `ascendc-st-design`'
+
 echo "STATUS: PASSED"

@@ -83,6 +83,10 @@ graph LR
 - CP5：上库前最终确认
 
 **流程状态硬门禁**：
+- 新人 worker 启动工作流后必须先创建 `operators/{operator_name}/tests/reports/` 并立即执行 `observe-workflow.py emit ... workflow.start --actor main_agent --status passed`。workflow.start 必须是 `workflow_trace.jsonl` 的第 1 条事件；没有这条事件时禁止创建 CP 报告、禁止写“已完成”摘要、禁止进入任何 CP。
+- CP1 通过后，主 Agent 禁止直接调用 `ascendc-st-design`；必须先记录 `cp1.approved`，再调用 `ascendc-ops-tester` 的 `scene: blackbox-design`，由该 tester 调用 `ascendc-st-design` 生成黑盒 TEST/CSV/provenance，并由主 Agent 围绕该动作记录 `blackbox_design.start/pass`。
+- CP2 通过后，主 Agent 必须直接编排 `ascendc-whitebox-design`，禁止通过 `ascendc-ops-tester` 间接转派白盒；白盒 start/pass trace 的 actor 必须是 `main_agent`，skill_name 必须是 `ascendc-whitebox-design`。
+- basic_acceptance.pass 之后、CP3 之前必须执行 `test_branch_merge.start/pass`；缺少测试分支汇合执行报告、`process_provenance.json` 或 `evidence_index.json` 时禁止询问 CP3。
 - `LOG.md` 中的当前阶段、当前任务和文字摘要只作为恢复线索，不能作为 CP2/CP3 放行依据。
 - CP2 前主 Agent 必须检查迭代三产物：`iter3-integration-report.md` 状态为 `✅通过`，A1-Main/A2/B 全部完成，且 B 轨道已给出黑盒 CSV `case_id` 覆盖清单、`tests/st/case_manifest.json`、`tests/st/results/st_dev_result.json`、`tests/st/design/provenance.json` 和 `tests/reports/workflow_trace.jsonl`；同时必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2 --require-trace --observer-audit-log /tmp/ops-registry-observer/{operator_name}.audit.jsonl` 并得到 `STATUS: PASSED`。
 - CP2 不得由迭代一或迭代二报告替代；如果只存在 `iter1-*` 或 `iter2-*` 报告，必须继续阶段二开发，禁止询问 CP2。
@@ -233,6 +237,12 @@ graph TB
 **CP1 反馈**：用户提出修改意见时，调用对应 Subagent 修订文档并追加修订记录，修订后重新确认。
 
 **Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 方案设计完成" && git tag operators/{operator_name}/design-approved`
+
+**CP1 通过后即时动作**：
+1. 主 Agent 立即执行 `observe-workflow.py emit operators/{operator_name} cp1.approved --actor user --status passed`。
+2. 主 Agent 立即执行 `observe-workflow.py emit operators/{operator_name} blackbox_design.start --actor ascendc-ops-tester --skill-name ascendc-st-design --status started`。
+3. 主 Agent 调用 `ascendc-ops-tester`，任务参数必须包含 `scene: blackbox-design`，让 tester 调用 `ascendc-st-design` 生成黑盒证据。
+4. 黑盒证据通过 schema 自检后，主 Agent 执行 `observe-workflow.py emit operators/{operator_name} blackbox_design.pass --actor ascendc-ops-tester --skill-name ascendc-st-design --status passed`。
 
 ## 黑盒用例设计
 

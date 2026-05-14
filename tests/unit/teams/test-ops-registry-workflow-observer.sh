@@ -71,6 +71,19 @@ emit "$operator_dir" code_dev.iter3.pass --actor main_agent --status passed
 
 assert_passes python3 "$OBSERVER" validate "$operator_dir" --stage cp2
 
+operator_dir="$tmpdir/operators/generic_trace_late_start"
+mkdir -p "$operator_dir/tests/reports"
+
+emit "$operator_dir" preflight.note --actor main_agent --status passed
+emit "$operator_dir" workflow.start --actor main_agent --status passed
+emit "$operator_dir" cp1.approved --actor user --status passed
+emit "$operator_dir" blackbox_design.start --actor ascendc-ops-tester --skill-name ascendc-st-design --status started
+emit "$operator_dir" blackbox_design.pass --actor ascendc-ops-tester --skill-name ascendc-st-design --status passed
+emit "$operator_dir" code_dev.iter3.pass --actor main_agent --status passed
+
+assert_fails "workflow.start must be the first trace event" \
+    python3 "$OBSERVER" validate "$operator_dir" --stage cp2
+
 emit "$operator_dir" cp2.approved --actor user --status passed
 emit "$operator_dir" whitebox_design.start --actor ascendc-ops-tester --skill-name ascendc-whitebox-design --status started
 emit "$operator_dir" whitebox_design.pass --actor ascendc-ops-tester --skill-name ascendc-whitebox-design --status passed
