@@ -255,9 +255,10 @@ cannbot-skills/
 
 ### NPU 模型推理优化
 
+端到端优化流程由 `plugins-official/model-infer-optimize/workflows/optimize-workflow.md` 承载（plugin-local 普通 md 文档），由 primary agent 自动加载。下表列出 11 个可独立调用的原子 Skill：
+
 | Skill | 功能 |
 |-------|------|
-| **model-infer-optimize** | 端到端优化编排入口，阶段 0-5 全流程 |
 | **model-infer-migrator** | 框架适配与部署基线建立 |
 | **model-infer-parallel-analysis** | 并行策略分析（TP/EP/DP） |
 | **model-infer-parallel-impl** | 并行切分实施 |

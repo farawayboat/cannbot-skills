@@ -26,13 +26,12 @@ step() { echo -e "${DIM}$*${NC}"; }
 BRAND="cannbot"
 VERSION="1.0.0"
 
-INCLUDED_SKILLS="model-infer-migrator model-infer-parallel-analysis model-infer-parallel-impl model-infer-kvcache model-infer-fusion model-infer-graph-mode model-infer-precision-debug model-infer-runtime-debug model-infer-multi-stream model-infer-prefetch model-infer-superkernel model-infer-optimize"
+INCLUDED_SKILLS="model-infer-migrator model-infer-parallel-analysis model-infer-parallel-impl model-infer-kvcache model-infer-fusion model-infer-graph-mode model-infer-precision-debug model-infer-runtime-debug model-infer-multi-stream model-infer-prefetch model-infer-superkernel"
 INCLUDED_AGENT_PATTERN="model-infer-*"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$SCRIPT_DIR"
 LOCAL_AGENT_ROOT="$PLUGIN_ROOT/agents"
-LOCAL_SKILL_ROOT="$PLUGIN_ROOT/skills"
 MODEL_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../model/skills" && pwd)"
 
 show_help() {
@@ -121,8 +120,6 @@ resolve_skill_src() {
     local skill="$1"
     if [ -d "$MODEL_SKILL_ROOT/$skill" ]; then
         echo "$MODEL_SKILL_ROOT/$skill"
-    elif [ -d "$LOCAL_SKILL_ROOT/$skill" ]; then
-        echo "$LOCAL_SKILL_ROOT/$skill"
     else
         echo ""
     fi
@@ -190,6 +187,14 @@ install_config() {
 
     if [ "$LEVEL" = "project" ] && [ "$config_target" != "$CONFIG_ROOT/$(basename "$config_target")" ]; then
         ln -sf "$config_src" "$CONFIG_ROOT/$(basename "$config_target")"
+    fi
+}
+
+install_workflows() {
+    if [ -d "$PLUGIN_ROOT/workflows" ]; then
+        mkdir -p "$CONFIG_ROOT"
+        ln -sfn "$(realpath "$PLUGIN_ROOT/workflows")" "$CONFIG_ROOT/workflows"
+        ok "workflows"
     fi
 }
 
@@ -275,6 +280,7 @@ echo ""
 
 step "[2/5] Installing configuration..."
 install_config
+install_workflows
 echo ""
 
 step "[3/5] Installing hooks..."

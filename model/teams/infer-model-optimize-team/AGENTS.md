@@ -2,8 +2,7 @@
 name: infer-model-optimize-team
 description: 已迁移到 plugins-official/model-infer-optimize 的兼容入口。
 mode: primary
-skills:
-  - model-infer-optimize
+skills: []
 permission:
   external_directory: allow
 ---
