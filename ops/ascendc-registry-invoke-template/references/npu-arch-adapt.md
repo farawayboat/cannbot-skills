@@ -1,314 +1,225 @@
-# 新 SOC 芯片适配指南
+# 多芯片开发指南
 
-以**交付件为维度**，列出新增 SOC（芯片）时的逐项适配排查清单与修改方法。
+以**文件为维度**，说明开发支持多芯片的算子时，各文件需要关注的芯片相关要点与写法。
 
-**核心原则：新芯片在运行时必须和基准芯片走完全相同的代码路径。**
+**核心原则：同架构芯片在运行时必须走完全相同的代码路径。**
 
-> 算子目录结构与交付件清单参见 `ascendc-registry-invoke-template` 技能（SKILL.md §关键交付件）；芯片架构参数（NpuArch、SocVersion 映射表）参见 `ascendc-npu-arch` 技能。
-
----
-
-## 一、新增 SOC 适配排查清单
-
-新增 SOC 时，按以下清单逐项检查。每个交付件标注了**是否必查**、**容易遗漏程度**和**判定标准**。
-
-| 序号 | 交付件                |  必查  | 遗漏风险 | 文件位置                                           | 排查命令                                                                          | 判定标准                                                      |
-| :--: | --------------------- | :-----: | :------: | -------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-|  1  | `_def.cpp`            | **是** |    低    | `op_host/{op}_def.cpp`                             | `grep -n 'AddConfig.*<BASE>' {op}/op_host/*_def.cpp`                              | 基准芯片有 AddConfig → 目标芯片需追加                        |
-|  2  | `config/`             | **是** |    低    | `op_host/config/{BASE}/`                           | `ls {op}/op_host/config/`                                                         | 基准芯片 config 目录存在 → 需复制                            |
-|  3  | `CMakeLists.txt`      | **是** |    中    | 算子根目录或 `op_host/CMakeLists.txt`               | `grep -rn '<BASE>\|SUPPORT_COMPUTE_UNIT\|ASCEND_COMPUTE_UNIT' {op}/`              | 基准芯片出现在编译配置中 → 需追加                            |
-|  4  | Tiling 代码           | **是** |    中    | `op_host/*tiling*`                                 | `grep -rn '<BASE_SV>\|<BASE_NPUARCH>\|IsRegbase' {op}/op_host/*tiling*`           | 有 SocVersion/NpuArch 判断 → 需扩展                          |
-|  5  | Infershape 代码       |   否   |    低    | `op_host/*infershape*`                             | `grep -n '<BASE_SV_LABEL>' {op}/op_host/*infershape*`                             | 有芯片字符串判断 → 需追加                                    |
-|  6  | op_api 运行时分发     | **是** |  **高**  | `op_api/` 和 `op_host/op_api/`（两种路径）         | `grep -rn '<BASE_SV>\|<BASE_NPUARCH>\|IsRegbase' {op}/op_api/ {op}/op_host/op_api/` | 有 SocVersion/NpuArch 判断 → 需扩展                          |
-|  7  | `ascendc_config.json` | **是*** |  **高**  | `scripts/kernel/binary_config/ascendc_config.json` | `grep -n '{OpName}' {repo}/scripts/kernel/binary_config/ascendc_config.json`      | compute_units 含基准芯片 → 需追加。*部分仓库无此文件 |
-|  8  | 枚举/基础设施层       | 视情况 |    中    | `platform_ascendc.h`、`platform.h`、公共函数       | `grep -rn '<TARGET_NPUARCH>' common/`                                             | 目标芯片枚举不存在 → 需先添加                                |
-|  9  | `build.sh`            | **是** |    中    | 各仓库根目录 `build.sh`                             | `grep -n '<BASE>' build.sh \| grep -v '<TARGET>'`                        | 有 `<BASE>` 引用 → 需追加 `<TARGET>`                          |
-
-> **遗漏风险说明：** op_api（序号6）和 ascendc_config.json（序号7）是最容易遗漏的两个交付件，务必重点排查。build.sh（序号9）为编译入口脚本，遗漏将导致 CI/编译系统无法识别新芯片。
+> 算子目录结构参见 `ascendc-registry-invoke-template` 技能（SKILL.md §关键交付件）；芯片架构参数（NpuArch、SocVersion 映射表）参见 `ascendc-npu-arch` 技能。
 
 ---
 
-## 二、各交付件适配方法
+## 一、各文件的多芯片关注点
+
+开发多芯片算子时，以下文件需要关注芯片差异。标注了**关注程度**和**关注原因**。
+
+| 序号 | 文件 | 关注程度 | 易漏程度 | 关注点 |
+| :--: | ---- | :-----: | :------: | ------ |
+|  1  | `_def.cpp` | **高** | 低 | 每个芯片需单独 `AddConfig` 注册 |
+|  2  | `config/` | **高** | 低 | 每个芯片需独立配置目录 |
+|  3  | `CMakeLists.txt` | **高** | 中 | 编译配置中需列出所有支持的芯片 |
+|  4  | Tiling 代码 | **高** | 中 | 芯片相关的 tiling 分支判断 |
+|  5  | Infershape 代码 | 低 | 低 | 偶有芯片相关字符串判断 |
+|  6  | op_api 运行时分发 | **高** | **高** | 运行时按芯片分发逻辑，最易遗漏 |
+|  7  | `ascendc_config.json` | **高*** | **高** | 每个芯片需在 compute_units 中列出。*部分仓库无此文件 |
+|  8  | 枚举/基础设施层 | 视情况 | 中 | 芯片枚举和公共判断函数 |
+|  9  | `build.sh` | **高** | 中 | 编译入口，需声明支持的芯片列表 |
+
+> **易漏说明：** op_api（序号6）和 ascendc_config.json（序号7）是最容易遗漏的两个文件。build.sh（序号9）遗漏将导致 CI/编译系统无法识别芯片。
+
+---
+
+## 二、各文件的多芯片支持方法
 
 > **架构概念速查**（完整映射表见 `ascendc-npu-arch` 技能）：
 > - **Tiling 目录**：arch35（ascend950 / ascend350 / mc62cm12a / ascend910_96）、arch32（ascend910b / ascend910_93 / ascend310p）
 > - **同构芯片** = NpuArch 相同 → 仅追加 SocVersion 等值判断，NpuArch 自动覆盖
 > - **异构芯片** = NpuArch 不同但 AICore 相同 → 需同时追加 SocVersion 和 NpuArch 判断
 
-### 3.1 交付件 1：算子注册文件 `_def.cpp`
+### 3.1 文件 1：算子注册 `_def.cpp`
 
-**功能说明：** 注册算子对不同芯片的配置（dtype 支持列表、参数格式等）。
+**作用：** 为每个芯片注册算子配置（dtype 支持列表、参数格式等）。
 
 **文件位置：** `op_host/{op}_def.cpp`
 
-**判断是否需要修改：** 搜索基准芯片名是否出现在 `AddConfig` 中。如果基准芯片有注册，目标芯片必须追加注册。
-
-**修改方法：** 在基准芯片的 `AddConfig` 之后追加，使用**同一个 config 对象**。
+**多芯片写法：** 每个支持的芯片需要一条 `AddConfig`，同架构芯片共用同一个 config 对象。
 
 ```cpp
-// 基准芯片已有：
-this->AICore().AddConfig("<BASE>", <BASE_CONFIG_OBJ>);  // 基准芯片配置
-
-// 目标芯片追加（使用同一个 config 对象）：
-this->AICore().AddConfig("<TARGET>", <BASE_CONFIG_OBJ>);  // 目标芯片配置
-
-// 如果基准芯片使用默认 config（无参数）：
-this->AICore().AddConfig("<BASE>");
-this->AICore().AddConfig("<TARGET>");
+this->AICore().AddConfig("<芯片1>", configObj);
+this->AICore().AddConfig("<芯片2>", configObj);  // 同架构芯片共用 configObj
 ```
 
-**验证要点：**
-
-- [X]  目标芯片的 `AddConfig` 已追加
-- [X]  使用与基准芯片**同一个 config 对象**（不新建 config）
-- [X]  注释中的芯片名已更新为目标芯片名称
-
-**真实示例：**
+**示例：**
 
 ```cpp
-// 基准芯片 ascend950 已有注册，新增 mc62cm12a 时追加：
 this->AICore().AddConfig("ascend950", aicoreConfig);
-this->AICore().AddConfig("mc62cm12a", aicoreConfig);  // 同一个 aicoreConfig
+this->AICore().AddConfig("mc62cm12a", aicoreConfig);  // 同架构，共用 aicoreConfig
 ```
 
----
+### 3.2 文件 2：芯片配置目录 `config/`
 
-### 3.2 交付件 2：配置目录 `config/`
+**作用：** 存放每个芯片独立的 tiling 配置和内核二进制注册信息。
 
-**功能说明：** 存放算子针对特定芯片的 tiling 配置和内核二进制注册信息。
-
-**文件位置：** `op_host/config/{芯片名}/`，每个芯片一个目录，包含两个文件：
+**文件位置：** `op_host/config/{芯片名}/`，每个芯片一个目录，包含：
 
 - `{op}_binary.json` — 内核二进制注册（dtype→bin_filename 映射）
 - `{op}_simplified_key.ini` — simplified_key 编译模式（通常 `default=0`）
 
-**判定是否需要修改：** 如果 `op_host/config/{BASE}/` 目录存在，则需为目标芯片复制一份。
-
-**修改方法：**
+**多芯片写法：** 每个支持的芯片需要一个独立目录。新增芯片时，从已有同架构芯片的目录复制。
 
 ```bash
-cp -r op_host/config/<BASE>/ op_host/config/<TARGET>/
+cp -r op_host/config/<已有芯片>/ op_host/config/<新芯片>/
 ```
 
-**验证要点：**
-
-- [X]  `op_host/config/<TARGET>/` 目录存在
-- [X]  目录内容（`{op}_binary.json`、`{op}_simplified_key.ini`）与基准芯片一致
-- [X]  如果算子在多个仓库存在，每个仓库的 config 都要复制
+> 如果算子在多个仓库存在，每个仓库的 config 目录都需要有对应芯片的配置。
 
 ---
 
-### 3.3 交付件 3：编译配置 `CMakeLists.txt`
+### 3.3 文件 3：编译配置 `CMakeLists.txt`
 
-**功能说明：** 控制算子编译时包含哪些芯片的 kernel 代码。
+**作用：** 控制编译时包含哪些芯片的 kernel 代码。
 
 **文件位置：** 算子根目录或 `op_host/` 下的 `CMakeLists.txt`
 
-**判定是否需要修改：** 搜索基准芯片名是否出现在编译配置中。如果出现，目标芯片需追加。
+**多芯片写法 — 两种常见模式：**
 
-#### 模式 A — 列表追加
+#### 模式 A — 列表声明
 
-适用于通过列表变量声明支持芯片的 CMake 写法。在列表中追加目标芯片即可。
+通过列表变量声明所有支持的芯片及其 tiling 目录，一一对应。
 
 ```cmake
-# 修改前：
-set(SUPPORT_COMPUTE_UNIT "<BASE>")
-set(SUPPORT_TILING_DIR "<BASE_TILING_DIR>")
-
-# 修改后：
-set(SUPPORT_COMPUTE_UNIT "<BASE>" "<TARGET>")
-set(SUPPORT_TILING_DIR "<BASE_TILING_DIR>" "<TARGET_TILING_DIR>")
+set(SUPPORT_COMPUTE_UNIT "<芯片1>" "<芯片2>")
+set(SUPPORT_TILING_DIR "<tiling_dir1>" "<tiling_dir2>")
 ```
 
-#### 模式 B — 条件分支追加
+> `SUPPORT_TILING_DIR` 条目数必须**严格等于** `SUPPORT_COMPUTE_UNIT` 条目数（1:1）。
 
-适用于通过 `if/elseif/else` 按芯片分发的 CMake 写法。在基准芯片的 `if` 块后插入 `elseif` 块，内容与基准芯片一致。
+#### 模式 B — 条件分支
+
+通过 `if/elseif/else` 按芯片分发编译选项。同架构芯片的 `elseif` 块内容一致。
 
 ```cmake
-# 修改前：
-if(<CHIP_CONDITION> STREQUAL "<BASE>")
-    # ...基准芯片的编译选项...
-else()
-    # ...其他芯片逻辑...
-endif()
-
-# 修改后：
-if(<CHIP_CONDITION> STREQUAL "<BASE>")
-    # ...基准芯片的编译选项...
-elseif(<CHIP_CONDITION> STREQUAL "<TARGET>")
-    # ...目标芯片的编译选项（与基准芯片一致）...
+if(<CHIP_CONDITION> STREQUAL "<芯片1>")
+    # ...芯片1 的编译选项...
+elseif(<CHIP_CONDITION> STREQUAL "<芯片2>")
+    # ...芯片2 的编译选项（与芯片1 一致）...
 else()
     # ...其他芯片逻辑...
 endif()
 ```
 
-**验证要点：**
+**条件分支模式的约束：**
 
-- [X]  模式 A：`SUPPORT_TILING_DIR` 条目数**严格等于** `SUPPORT_COMPUTE_UNIT` 条目数（1:1 对应）
-- [X]  严禁使用 `sed {p;s}` 模式修改 TILING_DIR（会导致条目数不匹配）
-
-**条件分支模式的关键约束：**
-
-1. **不可丢失原始 `else()` 分支**：若原始为 `if/else`，适配后必须为 `if/elseif/else`
-2. **if-block 与 elseif-block 内容一致**（同构芯片）：不可出现 if-block 为空但 elseif 有内容
-3. **同一 if/endif 链内芯片条件不可重复**：避免同一 STREQUAL 条件出现两次
+1. **不可丢失 `else()` 分支**：若原始为 `if/else`，扩展后必须为 `if/elseif/else`
+2. **同架构芯片块内容一致**：不可出现 if-block 为空但 elseif-block 有内容
+3. **同一 if/endif 链内芯片条件不可重复**
 
 ```cmake
-# 错误：丢失 else()，非目标芯片逻辑被丢弃
-if(<COND> STREQUAL "<BASE>")
+# 错误：丢失 else()
+if(<COND> STREQUAL "<芯片1>")
     ...
-elseif(<COND> STREQUAL "<TARGET>")
+elseif(<COND> STREQUAL "<芯片2>")
     ...
 endif()
 
-# 正确：保留原始 else()
-if(<COND> STREQUAL "<BASE>")
+# 正确：保留 else()
+if(<COND> STREQUAL "<芯片1>")
     ...
-elseif(<COND> STREQUAL "<TARGET>")
+elseif(<COND> STREQUAL "<芯片2>")
     ...
 else()
     ...原 else 逻辑...
 endif()
 ```
 
-**if/endif 平衡校验命令**：
+**if/endif 平衡校验：**
 ```bash
-# 仅计数 if（不含 elseif），应与 endif() 数量相等
-grep -cE '^\s*if\s*\(' CMakeLists.txt
+grep -cE '^\s*if\s*\(' CMakeLists.txt   # 仅计数 if（不含 elseif），应与下条相等
 grep -c 'endif()' CMakeLists.txt
 ```
 
 ---
 
-### 3.4 交付件 4：Tiling 代码
+### 3.4 文件 4：Tiling 代码
 
-**功能说明：** 算子的 tiling 策略中根据芯片版本选择不同的 tiling 实现。目标芯片必须走与基准芯片相同的 tiling 路径。
+**作用：** 根据芯片版本选择不同的 tiling 实现。同架构芯片走相同的 tiling 路径。
 
 **文件位置：** `op_host/*_tiling*.cpp`、`op_host/*_tiling_arch*.cpp`
 
-**判定是否需要修改：** 搜索 tiling 代码中是否有基准芯片的 SocVersion 或 NpuArch 判断。
+**多芯片写法（三种常见模式）：**
 
-**修改方法（三种常见模式）：**
-
-| 模式                         | 识别特征                                     | 修改方法                                                                                  |
-| ---------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **A. IsRegbase 公共函数**    | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 异构芯片：修改公共函数 NpuArch 集合，追加 `<TARGET_NPUARCH>`；同构芯片：自动覆盖，无需修改 |
-| **B. SocVersion 硬编码比较** | `!= SocVersion::<BASE_SV>`                   | 追加 `&& != SocVersion::<TARGET_SV>`                                                       |
-| **C. 布尔标志**              | `is<BASE>` 变量                              | 扩展为 `(== <BASE_SV> \|\| == <TARGET_SV>)`                                                  |
-
-**验证要点：**
-
-- [X]  目标芯片运行时走与基准芯片相同的 tiling 代码路径
-- [X]  异构芯片的 NpuArch 已追加到公共函数的集合中
+| 模式 | 识别特征 | 多芯片写法 |
+| ---- | -------- | ---------- |
+| **A. IsRegbase 公共函数** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 同构芯片自动覆盖；异构芯片修改公共函数 NpuArch 集合 |
+| **B. SocVersion 硬编码比较** | `!= SocVersion::<芯片A>` | 追加 `&& != SocVersion::<芯片B>` |
+| **C. 布尔标志** | `is<芯片A>` 变量 | 扩展为 `(== SocVersion::<芯片A> \|\| == SocVersion::<芯片B>)` |
 
 ---
 
-### 3.5 交付件 5：Infershape 代码（可选）
+### 3.5 文件 5：Infershape 代码
 
-**功能说明：** 算子的形状推导逻辑。大部分算子无芯片相关逻辑，**仅在搜索到芯片判断时才需要修改**。
+**作用：** 形状推导逻辑。大部分算子无芯片相关逻辑，**仅当存在芯片字符串判断时才需要关注**。
 
 **文件位置：** `op_host/*_infershape.cpp`
 
-**判定是否需要修改：** 搜索是否有基准芯片字符串标签判断。如果无芯片相关逻辑则不需要修改。
-
-**修改方法：**
+**多芯片写法：**
 
 ```cpp
-// 修改前：
-if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>") {
-// 修改后：
-if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
-    platform_info.str_info.short_soc_version == "<TARGET_SV_LABEL>") {
+// 已有芯片 A 的判断，增加芯片 B：
+if (platform_info.str_info.short_soc_version == "<芯片A>" ||
+    platform_info.str_info.short_soc_version == "<芯片B>") {
 ```
 
-**验证要点：**
+---
 
-- [X]  字符串比较中追加了目标芯片标签
-- [X]  set/list 初始化也追加了目标芯片字符串（如适用）
+### 3.6 文件 6：op_api 运行时分发
+
+**作用：** 运行时根据芯片版本决定调用哪个实现、返回哪些 dtype 支持列表。**最容易遗漏的文件。**
+
+**文件位置：** `op_api/*.cpp` 或 `op_host/op_api/*.cpp` — **两种路径都要覆盖。**
+
+**多芯片写法 — 按判断模式分类：**
+
+| 判断模式 | 代码特征 | 同构芯片（NpuArch 相同） | 异构芯片（NpuArch 不同） |
+| -------- | -------- | ----------------------- | ----------------------- |
+| **等值判断** | `== SocVersion::<芯片A>` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
+| **不等值判断** | `!= SocVersion::<芯片A>` | 追加 `&& != SocVersion::<芯片B>` | 追加 `&& != SocVersion::<芯片B>` 且追加 `\|\| npuArch == <芯片B_NPUARCH>` |
+| **范围判断** | `>= X && <= Y` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
+| **IsRegbase 门控** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 自动覆盖，无需修改 | 修改公共函数 NpuArch 集合 |
+| **switch/case** | `case NpuArch::<芯片A_NPUARCH>:` | 自动命中，无需修改 | 追加 `case <芯片B_NPUARCH>:` |
+
+> **注意：** 范围判断中禁止直接使用 `SocVersion::<芯片B>`（仅等值判断可用）。注意 `&&` 和 `||` 运算符优先级，必要时加括号。
 
 ---
 
-### 3.6 交付件 6：op_api 运行时分发（最容易遗漏）
+### 3.7 文件 7：ascendc_config.json
 
-**功能说明：** 运行时根据芯片版本决定调用哪个实现、返回哪些 dtype 支持列表等。**这是遗漏率最高的交付件。**
+**作用：** 编译系统的算子配置，控制 kernel 针对哪些芯片编译。
 
-**文件位置：** `op_api/*.cpp` 或 `op_host/op_api/*.cpp` — **两种路径都要检查！**
-
-> **路径差异说明：** op_api 可能位于独立目录 `op_api/`，也可能嵌套在 `op_host/op_api/`。务必两种路径都搜索。
-
-**判定是否需要修改：** 搜索基准芯片的 SocVersion、NpuArch、IsRegbase 是否出现在 op_api 代码中。只要有出现就需要适配。
-
-**修改方法 — 按判断模式分类：**
-
-| 判断模式           | 代码特征                                     | 同构芯片（NpuArch 相同）            | 异构芯片（NpuArch 不同）                                                    |
-| ------------------ | -------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
-| **等值判断**       | `== SocVersion::<BASE_SV>`                   | 追加 `\|\| == SocVersion::<TARGET_SV>` | 追加 `\|\| npuArch == <TARGET_NPUARCH>`                                      |
-| **不等值判断**     | `!= SocVersion::<BASE_SV>`                   | 追加 `&& != SocVersion::<TARGET_SV>` | 追加 `&& != SocVersion::<TARGET_SV>` 且追加 `\|\| npuArch == <TARGET_NPUARCH>` |
-| **范围判断**       | `>= X && <= Y`                               | 追加 `\|\| == SocVersion::<TARGET_SV>` | 追加 `\|\| npuArch == <TARGET_NPUARCH>`                                      |
-| **IsRegbase 门控** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 无需修改（自动覆盖）                | 修改公共函数 NpuArch 集合                                                   |
-| **switch/case**    | `case NpuArch::<BASE_NPUARCH>:`              | 无需修改（自动命中）                | 追加 `case <TARGET_NPUARCH>:`                                                |
-
-> **关键约束：**
->
-> - 禁止在范围判断中使用 `SocVersion::<TARGET_SV>`（仅等值判断可用）
-> - 注意 `&&` 和 `||` 运算符优先级，必要时加括号
-
-**验证要点：**
-
-- [X]  每处 `SocVersion::<BASE_SV>` 等值/不等值判断都已追加目标芯片
-- [X]  每处范围判断 `>= X && <= Y` 都已显式追加（**不依赖枚举排序**）
-- [X]  异构芯片的 `NpuArch::<TARGET_NPUARCH>` 已追加到所有 NpuArch 相关分支
-- [X]  IsRegbase 公共函数的 NpuArch 集合已包含异构目标芯片
-- [X]  两种 op_api 路径都已检查（`op_api/` 和 `op_host/op_api/`）
-
----
-
-### 3.7 交付件 7：ascendc_config.json
-
-**功能说明：** 编译系统的算子配置文件，控制算子 kernel 针对哪些芯片编译。
-
-> **适用条件：** 仅当仓库中存在此文件时才需适配。部分仓库无此文件（使用按算子 `op_host/config/` 替代），跳过此项。
+> 部分仓库无此文件（使用按算子 `op_host/config/` 替代），跳过即可。
 
 **文件位置：** `<repo>/scripts/kernel/binary_config/ascendc_config.json`
 
-**判定是否需要修改：** 搜索算子名，找到对应条目，检查 `compute_units` 是否包含基准芯片。
-
-**修改方法：**
+**多芯片写法：** 在 `compute_units` 中列出所有支持的芯片。如有 `compile_options` 或 `auto_sync`，每个芯片的配置需一致。
 
 ```json
-// 修改前：
-{"name":"<OpName>", "compute_units": ["<BASE>"], "auto_sync": false}
-
-// 修改后：
-{"name":"<OpName>", "compute_units": ["<BASE>", "<TARGET>"], "auto_sync": false}
+{"name":"<OpName>", "compute_units": ["<芯片1>", "<芯片2>"], "auto_sync": false}
 ```
-
-如果条目包含 `compile_options`（按芯片区分的编译选项）：
 
 ```json
-// 目标芯片的 compile_options 必须与基准芯片完全一致
-"compile_options": {"<BASE>": ["-mllvm ..."], "<TARGET>": ["-mllvm ..."]}
+// compile_options：每个芯片的值一致
+"compile_options": {"<芯片1>": ["-mllvm ..."], "<芯片2>": ["-mllvm ..."]}
+
+// auto_sync 字典：每个芯片的值一致
+"auto_sync": {"<芯片1>": false, "<芯片2>": false}
 ```
 
-如果 `auto_sync` 是按芯片区分的字典：
-
-```json
-// 目标芯片的 auto_sync 值必须与基准芯片相同
-"auto_sync": {"<BASE>": false, "<TARGET>": false}
-```
-**验证要点：**
-
-- [X]  `compute_units` 数组已包含目标芯片
-- [X]  `compile_options` 中目标芯片的值与基准芯片**完全一致**（如有）
-- [X]  `auto_sync` 字典中目标芯片的值与基准芯片相同（如适用）
-- [X]  **无裸键模式**（`"<BASE>", "<TARGET>":[...]` 是非法格式）
-- [X]  文件含非标 JSON 语法（尾逗号、注释等），禁止使用 `json.load()` 解析
+> **注意：** 文件含非标 JSON 语法（尾逗号、注释等），禁止使用 `json.load()` 解析。**无裸键模式**（`"<芯片1>", "<芯片2>":[...]` 是非法格式）。
 
 ---
 
-### 3.8 交付件 8：枚举/基础设施层
+### 3.8 文件 8：枚举/基础设施层
 
-**功能说明：** 芯片枚举定义和公共架构判断函数。**通常是前置条件——先确认这些存在，再适配具体算子。**
+**作用：** 芯片枚举定义和公共架构判断函数。添加新芯片支持时的前置条件。
 
 **涉及组件：**
 
@@ -318,66 +229,53 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 | SocVersion 枚举（op_api 层） | 芯片版本枚举，op_api 代码使用 |
 | IsRegbase / IsRegbaseSocVersion 公共函数 | NpuArch 集合判断，控制是否走 regbase 路径 |
 
-**判定是否需要修改：**
+**多芯片关注点：**
 
-- 目标芯片的 SocVersion 枚举值是否已存在于枚举定义中？如果不存在，需先添加。
-- 如果目标芯片是**异构芯片**（NpuArch 不同），公共函数的 NpuArch 集合需追加。
-
-**修改方法：**
-
-- 异构芯片追加 `NpuArch::<TARGET_NPUARCH>` 到公共函数的 NpuArch 集合中（改 1 处覆盖全部调用点）
-- 同构芯片无需修改公共函数
+- 新增芯片的 SocVersion 枚举值需存在于枚举定义中。
+- 异构芯片（NpuArch 不同）需追加 `NpuArch::<新芯片_NPUARCH>` 到公共函数的 NpuArch 集合（改 1 处覆盖全部调用点）。
+- 同构芯片（NpuArch 相同）无需修改公共函数。
 
 ---
 
-### 3.9 交付件 9：build.sh
+### 3.9 文件 9：build.sh
 
-**功能说明：** 各仓库的编译入口脚本，控制 CI 编译、打包、example 运行、simulator 等流程。
+**作用：** 仓库编译入口脚本，控制 `--soc` 参数校验、CI 编译、example 和 simulator 流程。
 
 **文件位置：** 各仓库根目录 `build.sh`
 
-**判定是否需要修改：** 搜索 `<BASE>` 是否出现在 build.sh 中。
+**多芯片关注点：**
 
-**修改方法 — 按位置分类：**
+| 位置 | 说明 | 多芯片写法 |
+|------|------|-----------|
+| `SUPPORT_COMPUTE_UNIT_SHORT` 数组 | 声明支持的芯片列表，控制 `--soc` 参数校验 | 列出所有芯片：`"<芯片1>" "<芯片2>"` |
+| usage 帮助文本 | 用户可见的 `--soc` 参数说明 | 列出所有选项：`[<芯片1> <芯片2> ...]` |
+| `$COMPUTE_UNIT == "<芯片>"` 路径 | example 的 archXX 目录查找 | 同架构芯片用 `\|\|` 归并 |
+| `get_simulator_chip_version` | simulator 芯片版本映射 | 每个芯片一个 case |
+| `SOC_HARDWARE_MAP`（如存在） | 硬件类型映射 | 每个芯片一个条目 |
+| ut 默认 soc 列表 | CI/UT 硬编码 soc | 列出所有芯片 |
 
-| 位置 | 说明 | 修改示例 |
-|------|------|---------|
-| `SUPPORT_COMPUTE_UNIT_SHORT` 数组 | 声明支持的芯片短名列表，控制 `--soc` 参数校验 | 追加 `"<TARGET>"` |
-| usage 帮助文本中的 soc 列表 | 用户可见的参数约束说明 | `[<BASE> <TARGET> ...]` |
-| `$COMPUTE_UNIT == "<BASE>"` 代码路径 | example 的 archXX 目录查找 | 改为 `== "<BASE>" \|\| == "<TARGET>"` |
-| `get_simulator_chip_version` 函数 | simulator 芯片版本映射 | 追加 `<TARGET>) echo "dav_XXXX" ;;` |
-| `SOC_HARDWARE_MAP`（如存在） | 硬件类型映射表 | 追加 `[<TARGET>]="<Target Chip>"` |
-| ut 默认 soc 列表 | CI/UT 流程中的硬编码 soc | 追加 `<TARGET>` |
-
-**验证要点：**
-
-- [X] `SUPPORT_COMPUTE_UNIT_SHORT` 数组已包含 `"<TARGET>"`
-- [X] usage 文本中的 `--soc` 参数说明已包含 `<TARGET>`
-- [X] 所有 `== "<BASE>"` 代码路径已追加 `|| == "<TARGET>"`（同构芯片用 `||`）
-- [X] simulator 版本映射已追加对应条目
-
-> **同构芯片特殊处理**：同构芯片共享 archXX 目录和 simulator 版本号，example 路径使用相同 `archXX/` 子目录。
+> **同构芯片**共享 archXX 目录和 simulator 版本号，example 路径使用相同 `archXX/` 子目录。
 
 ---
 
-## 三、SOC 适配不需要修改的文件
+## 三、无需关注芯片差异的文件
 
-以下交付件在芯片适配时**不需要修改**（共享相同 AICore 架构的芯片之间）：
+以下文件在所有芯片间共享，**不涉及芯片差异处理**：
 
-| 交付件       | 原因                                                               |
-| ------------ | ------------------------------------------------------------------ |
-| `op_kernel/` | kernel 代码在同构/异构芯片间共享（相同 AICore 架构）               |
-| `op_graph/`  | 图模式 IR 注册与芯片无关                                           |
-| `framework/` | ONNX 插件桥接与芯片无关                                            |
-| `docs/`      | API 文档无芯片相关内容                                             |
-| `examples/`  | 调用示例无芯片相关内容                                             |
-| `tests/`     | **测试层不需要适配**（测试用例与芯片无关，由构建系统选择目标芯片） |
+| 文件 | 原因 |
+| ---- | ---- |
+| `op_kernel/` | kernel 代码在同构/异构芯片间共享（相同 AICore 架构） |
+| `op_graph/` | 图模式 IR 注册与芯片无关 |
+| `framework/` | ONNX 插件桥接与芯片无关 |
+| `docs/` | API 文档无芯片相关内容 |
+| `examples/` | 调用示例无芯片相关内容 |
+| `tests/` | 测试用例与芯片无关，由构建系统选择目标芯片 |
 
 ---
 
 ## 四、仓库关系与排查范围
 
-算子代码可能分布在多个仓库。**核心原则：cann 仓和 ops 子仓只要存在相同组件，两边都要排查和适配。**
+算子代码可能分布在多个仓库。**同一算子在多个仓库存在时，每个仓库的多芯片支持要同步。**
 
 | 仓库 | 域 | ascendc_config.json |
 |------|-----|:-----------------:|
@@ -390,66 +288,65 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 **排查步骤：**
 
 1. 确定算子在哪些仓库存在（搜索算子目录名）
-2. 在所有存在的仓库中搜索基准芯片引用
-3. 对每个有引用的组件执行适配
-4. 无 `ascendc_config.json` 的仓库跳过交付件 7
+2. 在每个仓库中检查上述 9 个文件的多芯片支持
+3. 无 `ascendc_config.json` 的仓库跳过文件 7
 
 ---
 
-## 五、排查命令汇总
+## 五、芯片相关代码搜索命令
 
-将 `<BASE>`、`<BASE_SV>`、`<BASE_SV_LABEL>`、`<BASE_NPUARCH>` 替换为实际芯片参数后执行：
+将 `<芯片>`、`<芯片_SV>`、`<芯片_NPUARCH>` 替换为实际参数后执行：
 
 ```bash
 # === 1. 算子注册 _def.cpp ===
-grep -n 'AddConfig.*<BASE>' <算子目录>/op_host/*_def.cpp
+grep -n 'AddConfig.*<芯片>' <算子目录>/op_host/*_def.cpp
 
 # === 2. 配置目录 ===
 ls <算子目录>/op_host/config/
 
 # === 3. CMakeLists.txt ===
-grep -rn '<BASE>\|SUPPORT_COMPUTE_UNIT\|ASCEND_COMPUTE_UNIT' <算子目录>/
+grep -rn '<芯片>\|SUPPORT_COMPUTE_UNIT\|ASCEND_COMPUTE_UNIT' <算子目录>/
 
 # === 4. Tiling 代码 ===
-grep -rn '<BASE_SV>\|<BASE_NPUARCH>\|IsRegbase\|\bis<BASE>' <算子目录>/op_host/*tiling*
+grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|\bis<芯片>' <算子目录>/op_host/*tiling*
 
 # === 5. Infershape 代码 ===
-grep -n '<BASE_SV_LABEL>' <算子目录>/op_host/*infershape*
+grep -n '<芯片_SV_LABEL>' <算子目录>/op_host/*infershape*
 
 # === 6. op_api 运行时分发（两种路径都要搜）===
-grep -rn '<BASE_SV>\|<BASE_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
+grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
     <算子目录>/op_api/ <算子目录>/op_host/op_api/ 2>/dev/null
 
 # === 7. ascendc_config.json（如仓库无此文件则跳过）===
-grep -n '<算子名>\|<BASE>' <仓库>/scripts/kernel/binary_config/ascendc_config.json
+grep -n '<算子名>\|<芯片>' <仓库>/scripts/kernel/binary_config/ascendc_config.json
 
 # === 8. 基础设施层 ===
-grep -rn '<TARGET_NPUARCH>' common/inc/op_api/    # IsRegbase 公共函数
-grep -rn '<TARGET_NPUARCH>' common/src/           # tiling 层公共函数
+grep -rn '<芯片_NPUARCH>' common/inc/op_api/    # IsRegbase 公共函数
+grep -rn '<芯片_NPUARCH>' common/src/           # tiling 层公共函数
 
 # === 9. build.sh ===
-grep -n '<BASE>' build.sh | grep -v '<TARGET>'
+grep -n '<芯片>' build.sh
 ```
 
 ---
 
 ## 六、常见陷阱速查
 
-| 陷阱                                   | 后果                                  | 预防                                               |
-| -------------------------------------- | ------------------------------------- | -------------------------------------------------- |
-| `sed {p;s}` 修改 TILING_DIR            | 条目数与 COMPUTE_UNIT 不匹配          | 根据 COMPUTE_UNIT 列表重新生成整行                 |
-| sed 产生裸 JSON 键                     | 变成无值的裸键，JSON 解析错误         | 用精确替换，确保每个键都有独立的值                 |
-| JSON 文件用 `json.load()`              | Python 报错（尾逗号、注释等非标语法） | 用原始字符串替换，不要解析                         |
-| `_def.cpp` 注释未更新                  | 注释仍引用基准芯片名                  | 复制后修改注释中的芯片名                           |
-| `compile_options` 不一致               | 目标芯片编译选项与基准芯片不同        | 目标芯片选项必须与基准芯片**完全一致**             |
-| `&&` 和 `\|\|` 优先级错误                | 逻辑判断与预期不符                    | 添加括号确保优先级正确                             |
-| op_api 只搜了一种路径                  | 遗漏 `op_host/op_api/` 中的代码       | `op_api/` 和 `op_host/op_api/` 两种路径都搜索      |
-| 无此文件却仍搜索 ascendc_config.json | 浪费时间搜索不存在的文件              | 先确认仓库是否有此文件，无则跳过                   |
-| 同构芯片误改 NpuArch 分支              | 引入不必要的修改，可能引入 bug        | 同构芯片（NpuArch 相同）仅追加 SocVersion 等值判断 |
-| **批量脚本重复执行**                   | **所有条目加倍，JSON 格式损坏**       | **脚本执行一次后立即验证；用幂等性检查（先查目标是否已存在再写）** |
-| **CMake if/else 被改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径**       | **新增 elseif 后必须保留原始 else()；修改后用 `grep -c 'endif()'` 与 `grep -c '\bif\s*\('` 校验平衡** |
-| **CMake 空 if-body**                   | **目标芯片块内容被错误迁移**          | **if-block 与 elseif-block 内容须完全一致（同构芯片）** |
-| **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块**      | **去重：每个 STREQUAL 条件在 if/endif 链内只出现一次** |
-| **build.sh 遗漏适配**                  | **CI/编译系统不支持新芯片**           | **检查 `SUPPORT_COMPUTE_UNIT_SHORT` 数组、usage 文本、example 路径判断、simulator 判断、SOC_HARDWARE_MAP** |
-| **ascendc_config.json 裸键**           | **`"<BASE>", "<TARGET>": val` 非法 JSON** | **用 `sed -n` 抽查；compile_options/auto_sync 中每个键必须有 `: value`** |
+| 陷阱 | 后果 | 预防 |
+| ---- | ---- | ---- |
+| `sed {p;s}` 修改 TILING_DIR | 条目数与 COMPUTE_UNIT 不匹配 | 根据 COMPUTE_UNIT 列表重新生成整行 |
+| sed 产生裸 JSON 键 | JSON 解析错误 | 用精确替换，确保每个键都有独立的值 |
+| JSON 文件用 `json.load()` | Python 报错（尾逗号、注释等非标语法） | 用原始字符串替换，不要解析 |
+| `_def.cpp` 注释未更新 | 注释仍引用旧芯片名 | 复制后修改注释中的芯片名 |
+| `compile_options` 不一致 | 不同芯片编译选项不同 | 同架构芯片选项必须**完全一致** |
+| `&&` 和 `\|\|` 优先级错误 | 逻辑判断与预期不符 | 添加括号确保优先级正确 |
+| op_api 只搜了一种路径 | 遗漏 `op_host/op_api/` 中的代码 | 两种路径都搜索 |
+| 搜索不存在的 ascendc_config.json | 浪费时间 | 先确认仓库是否有此文件 |
+| 同构芯片误改 NpuArch 分支 | 引入不必要修改，可能引入 bug | 同构芯片仅追加 SocVersion 等值判断 |
+| **批量脚本重复执行** | **条目加倍，JSON 格式损坏** | **执行一次后立即验证；先查目标是否已存在再写** |
+| **CMake if/else 改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径** | **新增 elseif 后保留原 else()；用 `grep -c` 校验 if/endif 平衡** |
+| **CMake 空 if-body** | **芯片块内容被错误迁移** | **同构芯片 if-block 与 elseif-block 内容须完全一致** |
+| **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块** | **去重：每个 STREQUAL 条件只出现一次** |
+| **build.sh 遗漏芯片** | **CI/编译系统不支持该芯片** | **检查 SUPPORT_COMPUTE_UNIT_SHORT、usage、example 路径、simulator、SOC_HARDWARE_MAP** |
+| **ascendc_config.json 裸键** | **非法 JSON** | **compile_options/auto_sync 中每个键必须有 `: value`** |
 
