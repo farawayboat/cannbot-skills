@@ -61,7 +61,7 @@ init.sh 脚本会完成以下操作：
 |------|----------------|---------------|---------------|-------------|------------|
 | Skills 技能模块 | `.opencode/skills/ascendc-code-review/` | `~/.config/opencode/skills/ascendc-code-review/` | `.claude/skills/ascendc-code-review/` | `~/.claude/skills/ascendc-code-review/` | `.trae/skills/ascendc-code-review/` |
 | Agents 子代理 | `.opencode/agents/ascendc-ops-reviewer.md` | `~/.config/opencode/agents/ascendc-ops-reviewer.md` | `.claude/agents/ascendc-ops-reviewer.md` | `~/.claude/agents/ascendc-ops-reviewer.md` | `.trae/agents/ascendc-ops-reviewer.md` |
-| 配置文件 | 项目根目录 `AGENTS.md` | `~/.config/opencode/AGENTS.md` | 项目根目录 `AGENTS.md` | `~/.claude/AGENTS.md` | 项目根目录 `AGENTS.md` |
+| 配置文件 | 项目根目录 `AGENTS.md` | `~/.config/opencode/AGENTS.md` | 项目根目录 `CLAUDE.md` | `~/.claude/CLAUDE.md` | 项目根目录 `AGENTS.md` |
 
 #### Cursor 安装路径
 
@@ -119,7 +119,7 @@ cannbot-skills/plugins-official/ops-code-reviewer/
 │   └── ascendc-code-review/       # 代码检视技能
 ├── agents/                        # 子代理
 │   └── ascendc-ops-reviewer.md
-├── AGENTS.md                      # Team 配置
+├── CLAUDE.md                      # Team 配置
 └── cannbot-manifest.json          # 安装清单
 ```
 

@@ -74,7 +74,7 @@ Examples:
 
 Installation paths (CANNBot brand):
   OpenCode: .opencode/{skills,agents}/     + AGENTS.md in project root
-  Claude:   .claude/{skills,agents}/ + AGENTS.md in project root + CLAUDE.md symlink
+  Claude:   .claude/{skills,agents}/ + CLAUDE.md in project root
   Cursor:   .cursor/{skills,agents}/   + AGENTS.md in project root
 
 After installation, launch directly:
@@ -229,6 +229,17 @@ if [ "$TOOL" = "opencode" ]; then
         echo -e "  ${GREEN}AGENTS.md${NC} → 将创建软连接到 ${config_src}"
     fi
     echo -e "    ${DIM}目标路径: $config_target${NC}"
+elif [ "$TOOL" = "claude" ]; then
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/CLAUDE.md"
+    else
+        config_target="$CONFIG_ROOT/CLAUDE.md"
+    fi
+    if [ -e "$config_target" ] || [ -L "$config_target" ]; then
+        echo -e "  ${YELLOW}CLAUDE.md${NC} (将被替换)"
+    else
+        echo -e "  ${GREEN}CLAUDE.md${NC} (将创建)"
+    fi
 else
     if [ "$LEVEL" = "project" ]; then
         config_target="$INSTALL_BASE/AGENTS.md"
@@ -343,8 +354,36 @@ if [ "$TOOL" = "opencode" ]; then
             ok "AGENTS.md"
         fi
     fi
+elif [ "$TOOL" = "claude" ]; then
+    # Claude: CLAUDE.md in project root (or CONFIG_ROOT for global)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/CLAUDE.md"
+    else
+        config_target="$CONFIG_ROOT/CLAUDE.md"
+    fi
+    if [ "$config_src" = "$config_target" ]; then
+        info "$(basename "$config_target") already at target location"
+    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
+          -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
+          "$config_src" > "$config_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "CLAUDE.md (absolute paths for global mode)"
+        else
+            ok "CLAUDE.md (absolute paths for project mode)"
+        fi
+    else
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        ln -sf "$config_src" "$config_target"
+        ok "CLAUDE.md"
+    fi
 else
-    # Claude/Cursor: AGENTS.md in project root (same as OpenCode)
+    # Cursor: AGENTS.md in project root (same as OpenCode)
     if [ "$LEVEL" = "project" ]; then
         config_target="$INSTALL_BASE/AGENTS.md"
     else
@@ -370,14 +409,6 @@ else
         [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         ln -sf "$config_src" "$config_target"
         ok "AGENTS.md"
-    fi
-
-    # Claude: also create CLAUDE.md symlink for native discovery
-    if [ "$TOOL" = "claude" ]; then
-        claude_target="$CONFIG_ROOT/CLAUDE.md"
-        [ -e "$claude_target" ] || [ -L "$claude_target" ] && rm -f "$claude_target"
-        ln -sfn "$config_target" "$claude_target"
-        ok "CLAUDE.md → AGENTS.md"
     fi
 fi
 echo ""
@@ -531,6 +562,12 @@ if [ "$TOOL" = "opencode" ]; then
         [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
     else
         [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+    fi
+elif [ "$TOOL" = "claude" ]; then
+    if [ "$LEVEL" = "project" ]; then
+        [ -f "$INSTALL_BASE/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in project directory"; health_ok=false; }
+    else
+        [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
     fi
 else
     if [ "$LEVEL" = "project" ]; then

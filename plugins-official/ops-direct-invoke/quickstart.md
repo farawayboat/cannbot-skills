@@ -89,6 +89,8 @@ bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project 
 # Claude Code
 claude plugin list
 # 应看到 ops-direct-invoke@cannbot ✔ enabled
+ls .
+# 应看到 CLAUDE.md 位于项目根目录
 
 # OpenCode
 opencode agent list

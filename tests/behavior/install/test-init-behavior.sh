@@ -414,21 +414,18 @@ verify_claude_discovery() {
         PASS_COUNT=$((PASS_COUNT + 1))
     fi
 
-    # Claude reads AGENTS.md in project root + CLAUDE.md symlink
-    local agents_md="$PWD/AGENTS.md"
-    if [ -f "$agents_md" ] && [ -s "$agents_md" ]; then
-        print_pass "Claude scan: AGENTS.md in project root is present and non-empty"
-        PASS_COUNT=$((PASS_COUNT + 1))
+    # Claude reads CLAUDE.md in project root
+    local claude_md
+    if [ "$level" = "project" ]; then
+        claude_md="$tmp_pwd/CLAUDE.md"
     else
-        print_fail "Claude scan: AGENTS.md in project root missing or empty"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
+        claude_md="$config_root/CLAUDE.md"
     fi
-    local claude_md="$config_root/CLAUDE.md"
-    if [ -L "$claude_md" ]; then
-        print_pass "Claude scan: CLAUDE.md symlink exists"
+    if [ -f "$claude_md" ] && [ -s "$claude_md" ]; then
+        print_pass "Claude scan: CLAUDE.md in project root is present and non-empty"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "Claude scan: CLAUDE.md symlink missing"
+        print_fail "Claude scan: CLAUDE.md in project root missing or empty"
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 }
@@ -610,29 +607,21 @@ scenario_project_claude() {
     local config_root="$tmp_pwd/.claude"
     check_common_artifacts "$config_root" "claude"
 
-    # Project Claude specific: AGENTS.md in project root + CLAUDE.md symlink
-    local agents_md="$tmp_pwd/AGENTS.md"
-    if [ -e "$agents_md" ]; then
-        print_pass "AGENTS.md in project root exists"
+    # Project Claude specific: CLAUDE.md in project root
+    local claude_md="$tmp_pwd/CLAUDE.md"
+    if [ -e "$claude_md" ]; then
+        print_pass "CLAUDE.md in project root exists"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "AGENTS.md in project root is missing"
+        print_fail "CLAUDE.md in project root is missing"
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
-    if [ -f "$agents_md" ] && [ ! -L "$agents_md" ] && grep -q "$TEAM_DIR" "$agents_md" 2>/dev/null; then
-        print_pass "AGENTS.md contains absolute paths (project mode rewrite)"
+    if [ -f "$claude_md" ] && [ ! -L "$claude_md" ] && grep -q "$TEAM_DIR" "$claude_md" 2>/dev/null; then
+        print_pass "CLAUDE.md contains absolute paths (project mode rewrite)"
         PASS_COUNT=$((PASS_COUNT + 1))
-    elif [ -L "$agents_md" ]; then
-        print_pass "AGENTS.md is a symlink (plugin dir = PWD)"
+    elif [ -L "$claude_md" ]; then
+        print_pass "CLAUDE.md is a symlink (plugin dir = PWD)"
         PASS_COUNT=$((PASS_COUNT + 1))
-    fi
-    local claude_md="$config_root/CLAUDE.md"
-    if [ -L "$claude_md" ]; then
-        print_pass "CLAUDE.md symlink exists"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "CLAUDE.md symlink is missing"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 
     # Repos should NOT be symlinked into CONFIG_ROOT in project mode
@@ -686,33 +675,25 @@ scenario_global_claude() {
     local config_root="$tmp_home/.claude"
     check_common_artifacts "$config_root" "claude"
 
-    # Global Claude specific: AGENTS.md in CONFIG_ROOT + CLAUDE.md symlink
+    # Global Claude specific: CLAUDE.md in CONFIG_ROOT
     # (only if init.sh performs sed rewrite)
     if grep -q 'ESCAPED_ROOT' "$INIT_SCRIPT" 2>/dev/null; then
-        local config_file="$config_root/AGENTS.md"
+        local config_file="$config_root/CLAUDE.md"
         if [ -f "$config_file" ] && [ ! -L "$config_file" ]; then
-            print_pass "AGENTS.md is a regular file (global mode copy, not symlink)"
+            print_pass "CLAUDE.md is a regular file (global mode copy, not symlink)"
             PASS_COUNT=$((PASS_COUNT + 1))
         else
-            print_fail "AGENTS.md is missing or is a symlink (expected regular file in global mode)"
+            print_fail "CLAUDE.md is missing or is a symlink (expected regular file in global mode)"
             FAIL_COUNT=$((FAIL_COUNT + 1))
         fi
 
         if grep -q "$TEAM_DIR" "$config_file" 2>/dev/null; then
-            print_pass "AGENTS.md contains absolute paths (global mode rewrite detected)"
+            print_pass "CLAUDE.md contains absolute paths (global mode rewrite detected)"
             PASS_COUNT=$((PASS_COUNT + 1))
         else
-            print_warn "AGENTS.md does not contain absolute paths (may be OK if no relative refs)"
+            print_warn "CLAUDE.md does not contain absolute paths (may be OK if no relative refs)"
             WARN_COUNT=$((WARN_COUNT + 1))
         fi
-    fi
-    local claude_md="$config_root/CLAUDE.md"
-    if [ -L "$claude_md" ]; then
-        print_pass "CLAUDE.md symlink exists (global mode)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "CLAUDE.md symlink is missing (global mode)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 
     # Repos SHOULD be symlinked into CONFIG_ROOT in global mode

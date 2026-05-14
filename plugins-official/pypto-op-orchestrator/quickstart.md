@@ -80,6 +80,8 @@ bash /path/to/cannbot-skills/plugins-official/pypto-op-orchestrator/init.sh proj
 # Claude Code
 claude plugin list
 # 应看到 pypto-op-orchestrator@cannbot ✔ enabled
+ls .
+# 应看到 CLAUDE.md 位于项目根目录
 
 # OpenCode
 opencode agent list
