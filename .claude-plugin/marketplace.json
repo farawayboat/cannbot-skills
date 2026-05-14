@@ -18,6 +18,7 @@
       "category": "skills",
       "skills": [
         "./ascendc-api-best-practices",
+        "./ascendc-regbase-best-practice",
         "./ascendc-code-review",
         "./ascendc-direct-invoke-template",
         "./ascendc-docs-search",
