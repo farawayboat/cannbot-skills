@@ -409,7 +409,8 @@ analyze_changes() {
         done
 
         # Detect skill changes
-        # Patterns: skills/<name>/, ops/skills/<name>/, ops-lab/*/skills/<name>/, model/skills/<name>/
+        # Pattern: any path containing "skills/<name>/" segment.
+        # Flat roots ops/<name>/, graph/<name>/, model/<name>/ are not matched here.
         if [[ "$file" =~ (skills/([^/]+)/) ]] || \
            [[ "$file" =~ /skills/([^/]+)/SKILL\.md$ ]] || \
            [[ "$file" =~ /skills/([^/]+)/references/ ]]; then

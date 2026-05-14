@@ -47,7 +47,13 @@ FAKE_REPOS_CREATED=""
 # These are typically git-clone targets (asc-devkit, pypto, etc.).
 get_git_repo_names() {
     local init="$1"
-    grep -E 'ln -sfn.*"\$?CONFIG_ROOT/' "$init" 2>/dev/null | sed -E 's/.*CONFIG_ROOT\/([^"[:space:]]+).*/\1/' | grep -vxE 'AGENTS.md|workflows|agents|skills' | grep -v '^skills/' | sort -u
+    grep -E 'ln -sfn.*"\$?CONFIG_ROOT/' "$init" 2>/dev/null \
+        | sed -E 's/.*CONFIG_ROOT\/([^"[:space:]]+).*/\1/' \
+        | grep -vxE 'AGENTS.md|CLAUDE.md|workflows|agents|skills|hooks|settings.json|cannbot-manifest.json' \
+        | grep -v '^skills/' \
+        | grep -v '^agents/' \
+        | grep -v '^hooks/' \
+        | sort -u
 }
 
 # Create fake repo directories to avoid network clones during tests
