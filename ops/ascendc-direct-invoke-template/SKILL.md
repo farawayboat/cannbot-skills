@@ -16,9 +16,9 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 | **Vector**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
 | **Matmul / Cube**（B 分支） | `references/matmul_custom/` | 仅适用dav-3510平台；依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
 | **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube + Vector 融合的专用变种。该指南独立自洽，进入后不必再回本页 |
+| **FlashAttention 类 / `__mix__` AIC+AIV 协同**（C 分支）| `references/flashattention/` | Cube + Vector 三级流水的 attention 类算子（FA / GQA / MHA / MLA / FlashDecoding）。入口先读 [`skeleton_guide.md`](references/flashattention/skeleton_guide.md)，工程骨架、设计约束、反模式索引、Cube wiring 等细节在该子目录自洽 |
 
-
-**不支持的场景**：Cube + Vector 混合（如 matmul+softmax、matmul+layernorm 等非 mxfp8 融合）不在本 skill 覆盖范围，请改用其他方案。
+**不支持的场景**：Cube + Vector 混合的非 FA 类（如 matmul+softmax、matmul+layernorm 等非 mxfp8 融合且非 attention 派生）不在本 skill 覆盖范围，请改用其他方案。
 
 ## 使用方法
 
@@ -75,6 +75,15 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
    bash run.sh 256 256 256 false false   # 指定 transA transB
    bash run.sh --skip-build 256 256 256  # 跳过编译
    ```
+
+### C. FlashAttention 类（FA 分支）
+
+Attention 类算子（含 GQA / MHA / MLA / FlashDecoding 子族）由独立子目录承载，与 A/B 分支的目录结构、约束、模板均不同。
+
+1. **Tiling 设计阶段**：先到 [`/ascendc-tiling-design`](../ascendc-tiling-design/) → `references/flashattention/patterns.md`（决策表 + 子族选型）
+2. **开发实现阶段**：进入 [`references/flashattention/`](references/flashattention/) 子目录，从 [`skeleton_guide.md`](references/flashattention/skeleton_guide.md) 起步，子目录内的 methodology / cube_matmul_pattern 等文件链路自洽
+
+进入 FA 子目录后，本 SKILL.md 不再需要回看。
 
 ## 文件结构（Add 分支）
 
