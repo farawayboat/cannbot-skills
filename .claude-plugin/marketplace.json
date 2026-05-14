@@ -22,7 +22,7 @@
         "./ascendc-direct-invoke-template",
         "./ascendc-docs-search",
         "./ascendc-env-check",
-        "./ascendc-npu-arch",
+        "./npu-arch",
         "./ascendc-precision-debug",
         "./ascendc-runtime-debug",
         "./ascendc-crash-debug",

@@ -33,7 +33,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 
 | 技能名称 | 用途 |
 |---------|------|
-| ascendc-npu-arch | NPU 架构知识（芯片型号、架构特性） |
+| npu-arch | NPU 架构知识（芯片型号、架构特性） |
 | ascendc-tiling-design | Tiling 设计指南（多核切分、Buffer规划） |
 | ascendc-api-best-practices | API 使用最佳实践、参数限制 |
 | ascendc-docs-search | 文档搜索（本地优先、在线兜底） |
