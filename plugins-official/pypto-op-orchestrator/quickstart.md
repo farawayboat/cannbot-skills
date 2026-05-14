@@ -62,17 +62,28 @@ bash init.sh global cursor      # 全局级
 
 安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
 
-### 从任意项目目录安装
+### 跨项目安装（指定项目路径）
 
-你可以不进入插件目录，通过 `install_path` 参数指定项目路径进行初始化：
+无需先 `cd` 到目标项目根目录，在任意位置执行 `init.sh`，通过第三个参数指定要安装到的项目路径：
 
 ```bash
-bash /path/to/cannbot-skills/plugins-official/pypto-op-orchestrator/init.sh project trae /path/to/proj_test
+bash /path/to/cannbot-skills/plugins-official/pypto-op-orchestrator/init.sh project claude /path/to/proj_test
 ```
 
-> **说明**：`install_path` 参数仅影响 project-level 安装路径。
-> - **OpenCode**：skills/agents 安装到 `.opencode/`，`AGENTS.md` 安装到项目根目录
-> - **Claude/Cursor**：skills/agents/rules 安装到 `.tool/`，配置 `rules/AGENTS.md`
+| 参数位置 | 含义 | 示例 |
+|---------|------|------|
+| `$1` | 安装级别 | `project`（项目级）/ `global`（全局） |
+| `$2` | 目标 AI 工具 | `claude` / `opencode` / `cursor` |
+| `$3` | 目标项目路径 | `/path/to/proj_test`（仅 `project` 级别生效） |
+
+> **注意**：第三个参数（项目路径）仅在 `project` 级别生效。`global` 级别的安装路径固定为 `~/.config/opencode/` 或 `~/.claude/` 等，不受此参数影响。
+
+不同 AI 工具的 project-level 安装位置：
+
+| AI 工具 | 资源目录（skills / agents） | 配置文件 |
+|--------|---------------------------|---------|
+| **OpenCode** | `项目根目录/.opencode/` | 项目根目录 `AGENTS.md` |
+| **Claude/Cursor** | `项目根目录/.tool/` | `项目根目录/.tool/rules/AGENTS.md` |
 
 ### 验证安装
 
