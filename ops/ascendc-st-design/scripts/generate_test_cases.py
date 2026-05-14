@@ -1516,7 +1516,8 @@ def _process_single_ttk_case(ctx: TtkProcessContext):
             input_ranges=input_ranges,
             output_shapes=output_shapes,
             output_dtypes=output_dtypes,
-            output_indexes=output_indexes
+            output_indexes=output_indexes,
+            tensor_list_lengths=tensor_list_lengths
         )
 
         if param_type == 'aclTensor':
@@ -2173,6 +2174,7 @@ def generate_format_error_cases(param_def: Dict, unsupported_formats: List[str],
     supported_dtype = _get_supported_tensor_dtype(param_def)
     format_name = unsupported_formats[0]
     param_name = tensor_params[0]
+    case_name_str = f"{aclnn_name}_{supported_dtype}_{format_name}_{param_name}_format_exception"
 
     # 通用函数创建用例
     config = ErrorCaseConfig(

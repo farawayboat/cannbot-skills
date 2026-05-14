@@ -76,6 +76,7 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - Mock 模式：CPU golden 验证，无需 NPU
 - Real 模式：NPU 执行，精度比对
 - 每个 C++ 用例名称或日志必须包含来源 `case_id`，用于和黑盒 CSV 逐项对账
+- 黑盒 CSV 与可执行证据必须按规格上限或默认 rank 8 覆盖 max-rank 有效用例和超过 max-rank 的 L2 拒绝用例，避免只用 rank 4/5 冒充 high-rank 覆盖
 
 目录结构、代码模板、开发流程详见 `ascendc-registry-invoke-template` 技能的 `references/st-test-guide.md`。
 
@@ -113,7 +114,7 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 | `evidence` | C++ 用例名、执行日志片段或 UT/Host 报告路径 |
 | `status` | `covered` / `failed` / `not_covered` |
 
-`case_manifest.json` 是机器对账源，必须覆盖 CSV 中全部 `case_id`，并为每条用例声明是否 required 以及可接受执行路由。`st_dev_result.json` 是开发期执行证据，必须覆盖当前迭代 required case_id。`tests/st/design/provenance.json` 是黑盒流程自证明，必须记录 `ascendc-st-design` 调用来源、required_steps、`case_manifest.json` 与 `st_dev_result.json` 的 sha256。Mock 结果如果没有调用待测 registry 工程实现，必须标记 `smoke_only: true`，不得计入有效通过数。`not_covered` 数量不为 0，provenance 缺失/哈希不一致，或 manifest/result 与 CSV 动态对账不一致时，本场景不得输出通过结论。
+`case_manifest.json` 是机器对账源，必须覆盖 CSV 中全部 `case_id`，并为每条用例声明是否 required 以及可接受执行路由。`st_dev_result.json` 是开发期执行证据，必须覆盖当前迭代 required case_id。`tests/st/design/provenance.json` 是黑盒流程自证明，必须记录 `ascendc-st-design` 调用来源、required_steps、`case_manifest.json` 与 `st_dev_result.json` 的 sha256。Mock 结果如果没有调用待测 registry 工程实现，必须标记 `smoke_only: true`，不得计入有效通过数。非 `smoke_only` 的 ST 路由必须在 ST 源码、runner 或日志中保留调用实现的机器证据，例如 `aclnn{Op}GetWorkspaceSize` / `aclnn{Op}` 调用、安装/加载 `custom_opp` 或 `libcust*.so`、引用 `op_host` / `op_kernel` 构建产物，或 `IMPLEMENTATION_UNDER_TEST` 记录实际命令和产物路径。`not_covered` 数量不为 0，provenance 缺失/哈希不一致，或 manifest/result 与 CSV 动态对账不一致时，本场景不得输出通过结论。
 
 ---
 

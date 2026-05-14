@@ -260,6 +260,12 @@ class FactorValueGenerator:
             target = constraint.get('target', '')
             if target == factor_name:
                 matched_constraints.append(constraint)
+                continue
+            targets = constraint.get('targets', [])
+            if factor_name in targets:
+                normalized_constraint = copy.deepcopy(constraint)
+                normalized_constraint['target'] = factor_name
+                matched_constraints.append(normalized_constraint)
         
         return matched_constraints
     
@@ -507,20 +513,29 @@ class FactorValueGenerator:
         target = constraint.get('target', '')
         source_index = constraint.get('source_index')
         target_index = constraint.get('target_index')
+
+        if not sources:
+            return []
         
         source_shape = context.get(sources[0])
+        if source_shape is None:
+            return []
+
+        if source_index is None and target_index is None:
+            return [copy.deepcopy(source_shape)]
+
         target_shape = context.get(target)
-        if source_shape is None or not isinstance(source_shape, list):
+        if not isinstance(source_shape, list) or not isinstance(target_shape, list):
             return []
-        
-        if source_index is None or source_index >= len(source_shape):
+
+        if source_index is None or target_index is None:
             return []
-        
-        if target_shape is None or target_index >= len(target_shape):
+
+        if source_index >= len(source_shape) or target_index >= len(target_shape):
             return []
-        
+
         source_dim = source_shape[source_index]
-        
+
         return [target_shape[:target_index] + [source_dim] + target_shape[target_index + 1:]]
  
     
@@ -990,7 +1005,13 @@ class FactorValueGenerator:
         
         for combo in combinations:
             if factor in combo:
-                new_combinations.append(combo)
+                result = self.solve_all_constraints_for_factor(factor, combo)
+                if result is not None:
+                    new_combo = dict(combo)
+                    new_combo[factor] = result
+                    new_combinations.append(new_combo)
+                else:
+                    new_combinations.append(combo)
                 continue
             
             result = self.solve_all_constraints_for_factor(factor, combo)
@@ -1107,7 +1128,70 @@ class FactorValueGenerator:
             for factor in level_factors:
                 combinations = self._derive_single_factor(combinations, factor)
         
-        return combinations
+        return self.enforce_match_targets(combinations)
+
+    def enforce_match_targets(self, combinations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """对 match 约束做最终回填，处理 target 先于 source 推导的情况。"""
+        match_constraints = [
+            constraint for constraint in self.constraints
+            if constraint.get('type') == 'match' and constraint.get('sources')
+        ]
+        if not match_constraints:
+            return combinations
+
+        normalized_combinations = []
+        for combo in combinations:
+            normalized = dict(combo)
+            for _ in range(max(1, len(match_constraints))):
+                changed = False
+                for constraint in match_constraints:
+                    changed = self._enforce_single_match_constraint(normalized, constraint) or changed
+                if not changed:
+                    break
+            normalized_combinations.append(normalized)
+        return normalized_combinations
+
+    def _enforce_single_match_constraint(self, combo: Dict[str, Any], constraint: Dict[str, Any]) -> bool:
+        sources = constraint.get('sources', [])
+        if not sources:
+            return False
+
+        source_value = combo.get(sources[0])
+        if source_value is None:
+            return False
+
+        target_names = []
+        if constraint.get('target'):
+            target_names.append(constraint['target'])
+        target_names.extend(constraint.get('targets', []))
+
+        source_index = constraint.get('source_index')
+        target_index = constraint.get('target_index')
+        changed = False
+        for target_name in target_names:
+            if target_name == sources[0]:
+                continue
+
+            if source_index is None and target_index is None:
+                new_value = copy.deepcopy(source_value)
+            else:
+                target_value = combo.get(target_name)
+                if (
+                    not isinstance(source_value, list)
+                    or not isinstance(target_value, list)
+                    or source_index is None
+                    or target_index is None
+                    or source_index >= len(source_value)
+                    or target_index >= len(target_value)
+                ):
+                    continue
+                new_value = copy.deepcopy(target_value)
+                new_value[target_index] = source_value[source_index]
+
+            if combo.get(target_name) != new_value:
+                combo[target_name] = new_value
+                changed = True
+        return changed
 
     def adjust_shape_dimensions_order(self, level_factors: list[str]) -> list[str]:
         """

@@ -18,9 +18,9 @@
 | **第一阶段：设计** | CP1 后并行 | **黑盒用例设计** | 黑盒用例设计 | REQUIREMENTS.md + aclnn{OperatorName}.md + DESIGN.md | TEST.md + 黑盒用例 + 覆盖报告 | `operators/{operator_name}/docs/` + `operators/{operator_name}/tests/st/` |
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `operators/{operator_name}/` |
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `operators/{operator_name}/` |
-| | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `operators/{operator_name}/tests/ut/` |
+| | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 + test-report.json | `operators/{operator_name}/tests/ut/` |
 | | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒 L0/L1/L2 CSV | C++ ST测试代码 + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json | `operators/{operator_name}/tests/st/` |
-| **第二阶段：开发** | CP2 前门禁 | - | 产物与证据对账 | iter3-integration-report.md + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json + 黑盒 CSV | CP2 产物检查摘要 + 黑盒覆盖对账结果 | 控制台 + LOG.md |
+| **第二阶段：开发** | CP2 前门禁 | - | 产物与证据对账 | iter3-integration-report.md + tests/ut/test-report.json + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json + 黑盒 CSV | CP2 产物检查摘要 + UT/黑盒覆盖对账结果 | 控制台 + LOG.md |
 | **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + coverage_report.json + review_report.json + test_{op_name}.py + whitebox/provenance.json + pytest_collect.json + pytest_result.json | `operators/{operator_name}/tests/whitebox/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `operators/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `operators/{operator_name}/tests/reports/` |
@@ -41,7 +41,7 @@ TEST.md
     ├─→ L1 级别（功能/精度，500~700个）→ ST（BC组合测试）
     └─→ L2 级别（异常用例，≤50个）→ UT/Host 或 ST 异常验证（必须写入 case_coverage.md）
 
-`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据，`provenance.json` 是 skill 调用自证明和关键输出哈希账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，manifest/result/provenance 动态对账不一致时不得进入 CP2/CP3。
+`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据，`provenance.json` 是 skill 调用自证明和关键输出哈希账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，并在 ST/UT 源码、runner 脚本或执行日志中保留可执行 case_id 证据；manifest/result/provenance 动态对账不一致或只有自洽 JSON 时不得进入 CP2/CP3。黑盒语义覆盖同样是机器门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，并覆盖 high-rank、nan/inf/-inf、dtype/format/rank/shape 异常类，以及规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界。
 ```
 
 ---
@@ -65,7 +65,7 @@ TEST.md
 | | 黑盒流程 provenance | `operators/{operator_name}/tests/st/design/provenance.json` |
 | | 图模式定义 | `operators/{operator_name}/op_graph/{operator_name}_proto.h` |
 | | 问题记录 | `operators/{operator_name}/issues/issue_{YYYYMMDD}_{关键词}.md` |
-| | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.md` |
+| | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.json` |
 | | 汇合验证报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-integration-report.md` |
 | | 迭代验收报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
 | **第二阶段** | 白盒测试目录 | `operators/{operator_name}/tests/whitebox/` |

@@ -65,7 +65,7 @@
     | 确认点 | 前置检查 | 状态 | 证据 |
     |--------|----------|------|------|
     | CP1 | 需求、接口、设计、方案评审完成 | ⬜ 未开始 | `docs/REQUIREMENTS.md` / `docs/aclnn{OperatorName}.md` / `docs/DESIGN.md` / `docs/DESIGN_REVIEW.md` |
-    | CP2 | 迭代三开发完成，`iter3-integration-report.md` 通过，黑盒 `case_manifest.json` 与 CSV 动态一致，`st_dev_result.json` 覆盖全部 required case_id，黑盒 provenance 通过 | ⬜ 未开始 | `tests/reports/iter3-integration-report.md` / `tests/st/case_coverage.md` / `tests/st/case_manifest.json` / `tests/st/results/st_dev_result.json` / `tests/st/design/provenance.json` |
+    | CP2 | 迭代三开发完成，`iter3-integration-report.md` 通过，UT `test-report.json` 通过且源码与 ACLNN 输入名一致，黑盒 `case_manifest.json` 与 CSV 动态一致，`st_dev_result.json` 覆盖全部 required case_id，ST/UT 源码、runner 脚本或执行日志保留可执行 case_id 证据，黑盒 provenance 通过 | ⬜ 未开始 | `tests/reports/iter3-integration-report.md` / `tests/ut/test-report.json` / `tests/st/case_coverage.md` / `tests/st/case_manifest.json` / `tests/st/results/st_dev_result.json` / `tests/st/design/provenance.json` |
     | CP3 | `iter3-acceptance-report.md` 通过，黑盒真实执行证据、白盒 pytest evidence、黑盒/白盒 provenance 和测试分支汇合执行报告通过 | ⬜ 未开始 | `tests/reports/iter3-acceptance-report.md` / `tests/st/results/st_real_result.json` / `tests/whitebox/provenance.json` / `tests/whitebox/results/pytest_collect.json` / `tests/whitebox/results/pytest_result.json` / `tests/reports/process_provenance.json` / `tests/reports/evidence_index.json` |
 
     > CP2/CP3 不得只依据“当前阶段”文字判断。主 Agent 必须检查上表证据文件、报告 `**状态**:` 字段和动态对账结果；仅有 `iter1-*` 或 `iter2-*` 报告时禁止进入 CP2/CP3。
@@ -103,6 +103,7 @@
     - 黑盒真实执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/results/st_real_result.json`
     - ST测试代码：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/`
     - UT测试代码：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/ut/`
+    - UT执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/ut/test-report.json`
     - 白盒测试目录：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/`
     - 白盒用例：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/cases.json`
     - 白盒覆盖报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/coverage_report.json`

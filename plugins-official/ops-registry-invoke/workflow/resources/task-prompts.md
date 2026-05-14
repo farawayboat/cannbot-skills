@@ -74,6 +74,11 @@
 - 基础用例验收通过后必须执行测试分支汇合并执行，再进入 CP3 确认。
 - CP2/CP3 判断必须依据报告状态、黑盒/白盒 provenance、case_manifest/result/evidence_index 动态对账结果，不能只依据 LOG.md 当前阶段文字。
 
+运行时能力门禁：
+- 无法调用 `ascendc-ops-tester` 或 `ascendc-st-design` 时，黑盒用例设计必须阻塞并输出失败摘要；不得在主会话自行生成 `invoked_by=ascendc-ops-tester` 的 provenance，也不得把手写 TEST/CSV 当作 `ascendc-st-design` 产物。
+- 无法调用 `ascendc-whitebox-design` 时，白盒设计与用例生成必须阻塞并输出失败摘要；不得用主会话手写 `cases.json`、`pytest_collect.json`、`pytest_result.json` 或 `provenance.json` 冒充 skill 执行结果。
+- 运行时能力缺失属于流程阻断，不是环境警告；只有恢复真实调用能力并重新执行对应阶段后，才能生成通过状态的 provenance 和 evidence_index。
+
 黑盒 `provenance.json` 必须使用结构化 schema。禁止使用旧格式的字符串数组 `required_steps` 或字典 `outputs`。最小结构如下，`sha256` 必须来自当前文件内容：
 
 ```json
@@ -302,7 +307,10 @@ scene: blackbox-design
 
 【验收标准】
 - L0/L1/L2 黑盒用例已生成
-- 正常、边界、异常场景均有覆盖
+- L0 至少 5 条、L1 至少 20 条、L2 至少 4 条；如 `ascendc-st-design` 生成更多用例，不得裁剪到低于该门禁
+- 正常、边界、异常场景均有覆盖，边界必须包含 rank 4 及以上张量形状、tile/unaligned 或 last-dim 边界、空 tensor/单元素等适用场景
+- 默认按 CANN ND 张量 rank 1-8 建模，除非 REQUIREMENTS/DESIGN 明确声明更小上限；必须生成 max-rank 有效用例，并在 L2 生成超过 max-rank 的拒绝用例
+- float tensor 必须覆盖 `nan/inf/-inf` 特殊值；L2 必须至少覆盖 dtype、format/layout、rank/dim、shape/broadcast 异常类
 - 精度标准已从 REQUIREMENTS.md 读取并写入 TEST.md
 - provenance.json 已按结构化 schema 写入 status、skill_source、skill_sha256、scene、required_steps 对象列表和 output_paths 哈希列表
 - 日志摘要已输出
@@ -354,12 +362,16 @@ UT开发
 
 【输出】
 - UT用例：operators/{operator_name}/tests/ut/
+- UT执行证据：operators/{operator_name}/tests/ut/test-report.json
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 迭代一：核心路径UT通过
 - 迭代二：Tiling分支UT覆盖达标
 - 迭代三：UT全覆盖且无回归
+- `test-report.json` 必须是结构化 JSON，包含 `status=passed`、`summary.total`、`summary.passed`、`summary.failed=0` 和逐用例 `results`
+- UT 源码必须按当前 ACLNN/L0 接口输入命名编写；从模板复制后必须清理 `x1`/`x2`、旧 dtype、旧平台等与当前算子规格不一致的残留
+- 若 UT 因环境无法执行，必须写入失败状态和阻塞原因，不得把未执行或仅编译通过计为通过
 - 日志摘要已输出
   "
 }
@@ -397,13 +409,15 @@ scene: test-development
 【验收标准】
 - 迭代一：L0 CSV 中的标准用例已实现，Mock编译+CPU Golden自测通过，case_manifest.json 与 CSV L0 case_id 一致，st_dev_result.json 覆盖 L0 required case_id
 - 迭代二：L0 + L1 CSV 中的功能/精度用例已实现，case_manifest.json 与 CSV 累计 case_id 一致，st_dev_result.json 覆盖累计 required case_id
-- 迭代三：L0/L1/L2 CSV 全量用例已执行或路由验证，case_manifest.json 与全量 CSV case_id 一致，st_dev_result.json 覆盖全量 required case_id，case_coverage.md 中全量未覆盖数 = 0
+- 迭代三：L0/L1/L2 CSV 全量用例已执行或路由验证，case_manifest.json 与全量 CSV case_id 一致，st_dev_result.json 覆盖全量 required case_id，ST/UT 源码、runner 脚本或执行日志保留可执行 case_id 证据，case_coverage.md 中全量未覆盖数 = 0
+- 迭代三黑盒语义覆盖必须保留黑盒设计门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，并覆盖 high-rank、nan/inf/-inf、dtype/format/rank/shape 异常类；必须按规格上限或默认 rank 8 覆盖 max-rank 有效用例和超过 max-rank 的 L2 拒绝用例；不得用少量手写 CSV 替代 `ascendc-st-design` 的覆盖结果
 - L2 异常用例如不适合在 ST 中直接执行，必须路由到 UT/Host 参数校验，并在 case_coverage.md 写明证据报告路径
-- Mock 结果如果没有调用待测 registry 工程实现，必须在 result JSON 中标记 `smoke_only: true`，不得计入有效通过数
+- Mock 结果如果没有调用待测 registry 工程实现，必须在 result JSON 中标记 `smoke_only: true`，不得计入有效通过数；仅由脚本按 CSV 机械生成 `st_dev_result.json`、但测试源码/runner/日志没有对应 `case_id` 的结果必须判为失败
+- 非 `smoke_only` 的 ST 路由必须在测试源码、runner 或执行日志中保留实现调用证据，例如 `aclnn{OperatorName}GetWorkspaceSize` / `aclnn{OperatorName}` 调用、安装/加载 `custom_opp` 或 `libcust*.so`、引用 `op_host` / `op_kernel` 构建产物，或写入 `IMPLEMENTATION_UNDER_TEST` 行记录实际执行命令和产物路径；只有 CPU golden 自测而无实现调用证据时必须判为失败
 - provenance.json 必须声明 `status=passed`、`skill_name=ascendc-st-design`、`skill_source=ops/ascendc-st-design/SKILL.md`、`skill_sha256`、`invoked_by=ascendc-ops-tester`、`scene=blackbox-design`，并用对象列表 `required_steps` 和 `output_paths` 为 `case_manifest.json` 与 `st_dev_result.json` 记录 sha256；哈希不一致时不得输出通过结论
 - 日志摘要已输出
 
-⚠️ **注意**：不得只硬编码少量 L0 用例后声明 B 轨道完成。所有 C++ 测试用例名称或日志必须包含来源 `case_id`，便于验收阶段比对 CSV 与实际执行结果。
+⚠️ **注意**：不得只硬编码少量 L0 用例后声明 B 轨道完成。所有 C++ 测试用例名称、UT/Host 路由用例、runner 日志或执行日志必须包含来源 `case_id`，形成可执行 case_id 证据，便于验收阶段比对 CSV 与实际执行结果。
   "
 }
 ```
@@ -486,12 +500,12 @@ Task 调用参数：
 ```
 
 【验收标准】
-1. UT验证和ST验证通过（NPU结果与golden数据比对）
+1. UT验证和ST验证通过（NPU结果与golden数据比对），UT 结果必须来自 `tests/ut/test-report.json`
 2. 当前迭代用例通过（迭代1/2：增量用例；迭代3：全量）
 3. 前序迭代用例无回归（仅迭代2/3需要）
 4. 日志摘要已输出
 
-⚠️ **仅编译通过不等于验证通过，必须实际运行测试并确认通过率 = 100%**
+⚠️ **仅编译通过不等于验证通过，必须实际运行测试并确认通过率 = 100%。如 `tests/ut/` 源码仍保留模板输入名、旧 dtype 或旧平台残留，报告状态必须为 `❌失败`。**
   "
 }
 ```
@@ -537,6 +551,7 @@ scene: test-execution
 | ST通过率 | 通过/失败 | 通过率: X% (Y/Z) |
 | 回归测试 | 通过/失败/不适用 | 通过率: X% |
 | 黑盒CSV覆盖 | 通过/失败 | 期望: X, 执行: Y, 路由验证: Z, 缺口: N |
+| 黑盒语义覆盖 | 通过/失败 | L0/L1/L2 数量、high-rank、nan/inf、L2 异常类 |
 
 **关键指标**:
 - 总用例数: X
@@ -552,8 +567,9 @@ scene: test-execution
 【验收标准】
 - 迭代一：L0 CSV 用例覆盖完整，ST通过率 = 100%
 - 迭代二：L0 + L1 CSV 用例覆盖完整，多shape/TilingKey分支覆盖达标，累计通过率 = 100%
-- 迭代三：L0/L1/L2 CSV 全量 required case_id 均已执行或路由验证，st_real_result.json 覆盖 case_manifest.json 中全部 required case_id，累计通过率 = 100%（无回归）
-- 如果实际执行日志无法列出 case_id，或 case_manifest.json / st_dev_result.json / st_real_result.json 与 CSV 不一致，报告状态必须为 ❌失败
+- 迭代三：L0/L1/L2 CSV 全量 required case_id 均已执行或路由验证，st_real_result.json 覆盖 case_manifest.json 中全部 required case_id，ST/UT 源码、runner 脚本或执行日志保留可执行 case_id 证据，累计通过率 = 100%（无回归）
+- 黑盒语义覆盖必须满足 CP2 门禁；`validate-workflow-state.py` 报告 `blackbox semantic coverage` 或 `max-rank` 错误时，验收报告状态必须为 ❌失败
+- 如果实际执行日志无法列出 case_id，缺少可执行 case_id 证据，或 case_manifest.json / st_dev_result.json / st_real_result.json 与 CSV 不一致，报告状态必须为 ❌失败
 - 仅执行 L0 或只存在 iter1 报告时，不得声明基础用例验收通过
 - 日志摘要已输出
   "
@@ -608,7 +624,8 @@ scene: test-branch-merge-exec
 
 【验收标准】
 - 基础用例验收报告状态为 ✅通过
-- 黑盒 L0/L1/L2 CSV 均存在，CSV 总用例数 > 0，case_manifest.json 与 CSV case_id 集合一致，st_real_result.json 覆盖全部 required case_id
+- 黑盒 L0/L1/L2 CSV 均存在，CSV 总用例数 > 0，case_manifest.json 与 CSV case_id 集合一致，st_real_result.json 覆盖全部 required case_id，并保留可执行 case_id 证据
+- 黑盒语义覆盖达到 CP2 门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，覆盖 high-rank、nan/inf/-inf、L2 dtype/format/rank/shape 异常类，以及规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界
 - 白盒 path_list.json、param_def.json、test_design.md、verification_report.json、cases.json、coverage_report.json、review_report.json、test_{op_name}.py 均存在，medium 档位下 cases.json 用例数不得少于 50
 - coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，verification_report.json/review_report.json 必须为通过，blocking_issues 必须为 0
 - py_compile 与 pytest collect-only 通过；pytest_collect.json 的 case_id 必须与 cases.json 中启用 case_id 一致，pytest_result.json 的通过 case_id 必须覆盖全部启用 case_id
@@ -617,6 +634,7 @@ scene: test-branch-merge-exec
 - 如存在失败项或未覆盖项，状态必须为 ❌失败
 - 环境导致无法执行时，必须记录环境原因和未执行数量；未执行项不得计入通过数
 - evidence_index.json 必须列出 case_manifest.json、st_real_result.json、pytest_collect.json、pytest_result.json、process_provenance.json，并给出与这些证据一致的动态汇总
+- 输出通过结论前必须执行 `python3 workflow/resources/validate-workflow-state.py --stage cp3 --operator-dir operators/{operator_name}`，并把 `STATUS: PASSED` 作为 CP3 前置证据；失败输出必须保留到报告和日志摘要
 - 日志摘要已输出
   "
 }
