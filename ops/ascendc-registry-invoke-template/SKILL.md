@@ -1,6 +1,6 @@
 ---
 name: ascendc-registry-invoke-template
-description: 完整自定义算子工程模板。通过提供标准工程结构、代码模板、UT/ST 样例和多芯片架构参考，帮助快速搭建并实现 registry-invoke 方式的自定义算子工程。当需要创建完整自定义算子工程、参考标准目录结构、补齐 UT/ST、适配多芯片架构或查找工程样例时使用。
+description: 完整自定义算子工程模板与新 SOC 芯片适配指南。通过提供标准工程结构、代码模板、UT/ST 样例和多芯片架构参考，帮助快速搭建并实现 registry-invoke 方式的自定义算子工程，以及将已有算子适配到新芯片。当需要创建完整自定义算子工程、参考标准目录结构、补齐 UT/ST、适配多芯片架构、新增 SOC 适配或查找工程样例时使用。
 ---
 
 # Ascend C 自定义算子增强
@@ -28,6 +28,7 @@ description: 完整自定义算子工程模板。通过提供标准工程结构�
 | 算子调用示例 | `references/example-guide.md` + `references/add_example/examples/` |
 | 查阅完整代码/手写AscendC | `references/add_example/` |
 | atvoss 算子开发（DAV_3510） | `references/atvoss_add_example/` |
+| 多芯片/SOC 适配 | `references/npu-arch-adapt.md` |
 
 #### ACLNN 接口开发指南
 
@@ -138,6 +139,16 @@ ST 测试开发指南，包含：
 - CPU Golden 实现
 - 精度比对函数
 - 开发流程与完成标准
+
+### references/npu-arch-adapt.md
+
+新 SOC 芯片适配指南，以交付件为维度，包含：
+- 算子交付件总览（8 类交付件清单、仓库差异对比）
+- SOC 适配排查清单（9 项逐一检查）
+- 各交付件适配方法（_def.cpp、config/、CMakeLists.txt、Tiling、Infershape、op_api、ascendc_config.json、枚举/基础设施层、build.sh）
+- 不需要修改的文件说明
+- 仓库关系与排查范围
+- 芯片参数速查表、排查命令汇总、常见陷阱速查
 
 ## 快速参考
 
