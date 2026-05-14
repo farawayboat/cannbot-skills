@@ -20,7 +20,7 @@
 |  4  | Tiling 代码           | **是** |    中    | `op_host/*tiling*`                                 | `grep -rn '<BASE_SV>\|<BASE_NPUARCH>\|IsRegbase' {op}/op_host/*tiling*`           | 有 SocVersion/NpuArch 判断 → 需扩展                          |
 |  5  | Infershape 代码       |   否   |    低    | `op_host/*infershape*`                             | `grep -n '<BASE_SV_LABEL>' {op}/op_host/*infershape*`                             | 有芯片字符串判断 → 需追加                                    |
 |  6  | op_api 运行时分发     | **是** |  **高**  | `op_api/` 和 `op_host/op_api/`（两种路径）         | `grep -rn '<BASE_SV>\|<BASE_NPUARCH>\|IsRegbase' {op}/op_api/ {op}/op_host/op_api/` | 有 SocVersion/NpuArch 判断 → 需扩展                          |
-|  7  | `ascendc_config.json` | **是*** |  **高**  | `scripts/kernel/binary_config/ascendc_config.json` | `grep -n '{OpName}' {repo}/scripts/kernel/binary_config/ascendc_config.json`      | compute_units 含基准芯片 → 需追加。*ops-transformer 无此文件 |
+|  7  | `ascendc_config.json` | **是*** |  **高**  | `scripts/kernel/binary_config/ascendc_config.json` | `grep -n '{OpName}' {repo}/scripts/kernel/binary_config/ascendc_config.json`      | compute_units 含基准芯片 → 需追加。*部分仓库无此文件 |
 |  8  | 枚举/基础设施层       | 视情况 |    中    | `platform_ascendc.h`、`platform.h`、公共函数       | `grep -rn '<TARGET_NPUARCH>' common/`                                             | 目标芯片枚举不存在 → 需先添加                                |
 |  9  | `build.sh`            | **是** |    中    | 各仓库根目录 `build.sh`                             | `grep -n '<BASE>' build.sh \| grep -v '<TARGET>'`                        | 有 `<BASE>` 引用 → 需追加 `<TARGET>`                          |
 
@@ -31,7 +31,7 @@
 ## 二、各交付件适配方法
 
 > **架构概念速查**（完整映射表见 `ascendc-npu-arch` 技能）：
-> - **Tiling 目录**：arch35（ascend950/350/mc62cm12a/910_96）、arch32（ascend910b/910_93/310p）
+> - **Tiling 目录**：arch35（ascend950 / ascend350 / mc62cm12a / ascend910_96）、arch32（ascend910b / ascend910_93 / ascend310p）
 > - **同构芯片** = NpuArch 相同 → 仅追加 SocVersion 等值判断，NpuArch 自动覆盖
 > - **异构芯片** = NpuArch 不同但 AICore 相同 → 需同时追加 SocVersion 和 NpuArch 判断
 
@@ -63,7 +63,7 @@ this->AICore().AddConfig("<TARGET>");
 - [X]  使用与基准芯片**同一个 config 对象**（不新建 config）
 - [X]  注释中的芯片名已更新为目标芯片名称
 
-**真实示例（relu_def.cpp, ops-nn）：**
+**真实示例：**
 
 ```cpp
 // 基准芯片 ascend950 已有注册，新增 mc62cm12a 时追加：
@@ -94,7 +94,7 @@ cp -r op_host/config/<BASE>/ op_host/config/<TARGET>/
 
 - [X]  `op_host/config/<TARGET>/` 目录存在
 - [X]  目录内容（`{op}_binary.json`、`{op}_simplified_key.ini`）与基准芯片一致
-- [X]  如果算子在 cann 和 ops 子仓都有 config，两边都要复制
+- [X]  如果算子在多个仓库存在，每个仓库的 config 都要复制
 
 ---
 
@@ -102,55 +102,52 @@ cp -r op_host/config/<BASE>/ op_host/config/<TARGET>/
 
 **功能说明：** 控制算子编译时包含哪些芯片的 kernel 代码。
 
-**文件位置：** 算子根目录 `CMakeLists.txt`（ops-transformer 可能在 `op_host/CMakeLists.txt`）
+**文件位置：** 算子根目录或 `op_host/` 下的 `CMakeLists.txt`
 
-**判定是否需要修改：** 搜索基准芯片名是否出现在编译配置中。
+**判定是否需要修改：** 搜索基准芯片名是否出现在编译配置中。如果出现，目标芯片需追加。
 
-#### 模式 A — `SUPPORT_COMPUTE_UNIT` 列表（ops-nn、ops-math、ops-cv）
+#### 模式 A — 列表追加
+
+适用于通过列表变量声明支持芯片的 CMake 写法。在列表中追加目标芯片即可。
 
 ```cmake
-# 在 SUPPORT_COMPUTE_UNIT 和 SUPPORT_TILING_DIR 中追加目标芯片
+# 修改前：
+set(SUPPORT_COMPUTE_UNIT "<BASE>")
+set(SUPPORT_TILING_DIR "<BASE_TILING_DIR>")
+
+# 修改后：
 set(SUPPORT_COMPUTE_UNIT "<BASE>" "<TARGET>")
 set(SUPPORT_TILING_DIR "<BASE_TILING_DIR>" "<TARGET_TILING_DIR>")
 ```
 
-**真实示例（add, ops-math）：**
+#### 模式 B — 条件分支追加
+
+适用于通过 `if/elseif/else` 按芯片分发的 CMake 写法。在基准芯片的 `if` 块后插入 `elseif` 块，内容与基准芯片一致。
 
 ```cmake
-set(SUPPORT_COMPUTE_UNIT "ascend950" "mc62cm12a")
-set(SUPPORT_TILING_DIR "arch35" "arch35")
-add_all_modules_sources(OPTYPE add ACLNNTYPE aclnn_exclude
-    COMPUTE_UNIT ${SUPPORT_COMPUTE_UNIT}
-    TILING_DIR ${SUPPORT_TILING_DIR}
-    DISABLE_IN_OPP TRUE)
-```
-
-#### 模式 B — 条件编译块（ops-transformer）
-
-```cmake
-# 在基准芯片的 if 块后插入 elseif 块
-if("${ASCEND_COMPUTE_UNIT}" STREQUAL "<BASE>")
-    ...
-elseif("${ASCEND_COMPUTE_UNIT}" STREQUAL "<TARGET>")
-    add_ops_compile_options(
-        OP_NAME <OpName>
-        COMPUTE_UNIT <TARGET_CMAKE_FLAG>
-        OPTIONS -mllvm -cce-aicore-dcci-before-kernel-end=false
-    )
+# 修改前：
+if(<CHIP_CONDITION> STREQUAL "<BASE>")
+    # ...基准芯片的编译选项...
 else()
-    ...
+    # ...其他芯片逻辑...
+endif()
+
+# 修改后：
+if(<CHIP_CONDITION> STREQUAL "<BASE>")
+    # ...基准芯片的编译选项...
+elseif(<CHIP_CONDITION> STREQUAL "<TARGET>")
+    # ...目标芯片的编译选项（与基准芯片一致）...
+else()
+    # ...其他芯片逻辑...
 endif()
 ```
 
 **验证要点：**
 
 - [X]  模式 A：`SUPPORT_TILING_DIR` 条目数**严格等于** `SUPPORT_COMPUTE_UNIT` 条目数（1:1 对应）
-- [X]  模式 B：目标芯片的 `COMPUTE_UNIT` 标志正确
 - [X]  严禁使用 `sed {p;s}` 模式修改 TILING_DIR（会导致条目数不匹配）
 
-#### 模式 B 语义校验（重要）
-
-对于 ops-transformer 的条件编译模式，新增 `elseif` 块时须确保：
+**条件分支模式的关键约束：**
 
 1. **不可丢失原始 `else()` 分支**：若原始为 `if/else`，适配后必须为 `if/elseif/else`
 2. **if-block 与 elseif-block 内容一致**（同构芯片）：不可出现 if-block 为空但 elseif 有内容
@@ -158,17 +155,17 @@ endif()
 
 ```cmake
 # 错误：丢失 else()，非目标芯片逻辑被丢弃
-if("${UNIT}" STREQUAL "<BASE>")
-    ...archXX...
-elseif("${UNIT}" STREQUAL "<TARGET>")
-    ...archXX...
+if(<COND> STREQUAL "<BASE>")
+    ...
+elseif(<COND> STREQUAL "<TARGET>")
+    ...
 endif()
 
 # 正确：保留原始 else()
-if("${UNIT}" STREQUAL "<BASE>")
-    ...archXX...
-elseif("${UNIT}" STREQUAL "<TARGET>")
-    ...archXX...
+if(<COND> STREQUAL "<BASE>")
+    ...
+elseif(<COND> STREQUAL "<TARGET>")
+    ...
 else()
     ...原 else 逻辑...
 endif()
@@ -237,7 +234,7 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 
 **文件位置：** `op_api/*.cpp` 或 `op_host/op_api/*.cpp` — **两种路径都要检查！**
 
-> **路径差异说明：** ops-nn/ops-math/ops-cv 的 op_api 通常在独立目录 `op_api/`，ops-transformer 部分算子的 op_api 嵌套在 `op_host/op_api/`。务必两种路径都搜索。
+> **路径差异说明：** op_api 可能位于独立目录 `op_api/`，也可能嵌套在 `op_host/op_api/`。务必两种路径都搜索。
 
 **判定是否需要修改：** 搜索基准芯片的 SocVersion、NpuArch、IsRegbase 是否出现在 op_api 代码中。只要有出现就需要适配。
 
@@ -270,16 +267,9 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 
 **功能说明：** 编译系统的算子配置文件，控制算子 kernel 针对哪些芯片编译。
 
-> **仓库差异：** ops-nn、ops-math、ops-cv 有此文件；**ops-transformer 无此文件**（使用按算子 `op_host/config/` 替代，跳过此项）。
+> **适用条件：** 仅当仓库中存在此文件时才需适配。部分仓库无此文件（使用按算子 `op_host/config/` 替代），跳过此项。
 
-**文件位置：**
-
-| 仓库            | 文件路径                                                        |
-| --------------- | --------------------------------------------------------------- |
-| ops-nn          | `ops/ops-nn/scripts/kernel/binary_config/ascendc_config.json`   |
-| ops-math        | `ops/ops-math/scripts/kernel/binary_config/ascendc_config.json` |
-| ops-cv          | `ops/ops-cv/scripts/kernel/binary_config/ascendc_config.json`   |
-| ops-transformer | 无此文件，跳过                                                  |
+**文件位置：** `<repo>/scripts/kernel/binary_config/ascendc_config.json`
 
 **判定是否需要修改：** 搜索算子名，找到对应条目，检查 `compute_units` 是否包含基准芯片。
 
@@ -306,16 +296,6 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 // 目标芯片的 auto_sync 值必须与基准芯片相同
 "auto_sync": {"<BASE>": false, "<TARGET>": false}
 ```
-
-**真实示例（Relu, ops-nn）：**
-
-```json
-{"name":"Relu", "compute_units": ["ascend950"], "auto_sync": false,
- "compile_options": {"ascend950": ["--cce-simd-vf-fusion=true", "--cce-no-dcache-flush"]}}
-```
-
-新增 mc62cm12a 时：`compute_units` 追加 `"mc62cm12a"`，`compile_options` 追加 `"mc62cm12a"` 键（值与 ascend950 一致）。
-
 **验证要点：**
 
 - [X]  `compute_units` 数组已包含目标芯片
@@ -330,14 +310,13 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 
 **功能说明：** 芯片枚举定义和公共架构判断函数。**通常是前置条件——先确认这些存在，再适配具体算子。**
 
-**文件位置：**
+**涉及组件：**
 
-| 组件                                | 文件                                                              | 作用                                      |
-| ----------------------------------- | ----------------------------------------------------------------- | ----------------------------------------- |
-| `platform_ascendc::SocVersion` 枚举 | `asc/asc-devkit/include/utils/tiling/platform/platform_ascendc.h` | tiling 层使用的芯片版本枚举               |
-| `op::SocVersion` 枚举               | `ops-base/include/nnopbase/opdev/platform.h`                      | op_api 层使用的芯片版本枚举               |
-| `IsRegbase()` 公共函数              | `common/inc/op_api/aclnn_util.h`（ops-nn）                        | NpuArch 集合判断，控制是否走 regbase 路径 |
-| `IsRegbaseSocVersion()` 公共函数    | `common/src/tiling_base/tiling_util.cpp`（ops-transformer）       | NpuArch 集合判断，控制是否走 regbase 路径 |
+| 组件 | 作用 |
+|------|------|
+| SocVersion 枚举（tiling 层） | 芯片版本枚举，tiling 代码使用 |
+| SocVersion 枚举（op_api 层） | 芯片版本枚举，op_api 代码使用 |
+| IsRegbase / IsRegbaseSocVersion 公共函数 | NpuArch 集合判断，控制是否走 regbase 路径 |
 
 **判定是否需要修改：**
 
@@ -400,20 +379,20 @@ if (platform_info.str_info.short_soc_version == "<BASE_SV_LABEL>" ||
 
 算子代码可能分布在多个仓库。**核心原则：cann 仓和 ops 子仓只要存在相同组件，两边都要排查和适配。**
 
-| 仓库名          | 路径                            | 域                         | ascendc_config.json |
-| --------------- | ------------------------------- | -------------------------- | :-----------------: |
-| cann            | `work_code/asl/ops/cann`        | 主仓，旧版/私有算子        |         有         |
-| ops-nn          | `work_code/ops/ops-nn`          | 开源算子（nn 域）          |         有         |
-| ops-math        | `work_code/ops/ops-math`        | 开源算子（math 域）        |         有         |
-| ops-cv          | `work_code/ops/ops-cv`          | 开源算子（cv 域）          |         有         |
-| ops-transformer | `work_code/ops/ops-transformer` | 开源算子（transformer 域） |      **无**      |
+| 仓库 | 域 | ascendc_config.json |
+|------|-----|:-----------------:|
+| cann | 主仓，旧版/私有算子 | 有 |
+| ops-nn | 开源算子（nn 域） | 有 |
+| ops-math | 开源算子（math 域） | 有 |
+| ops-cv | 开源算子（cv 域） | 有 |
+| ops-transformer | 开源算子（transformer 域） | **无** |
 
 **排查步骤：**
 
 1. 确定算子在哪些仓库存在（搜索算子目录名）
 2. 在所有存在的仓库中搜索基准芯片引用
 3. 对每个有引用的组件执行适配
-4. ops-transformer 跳过交付件 7（ascendc_config.json）
+4. 无 `ascendc_config.json` 的仓库跳过交付件 7
 
 ---
 
@@ -441,12 +420,12 @@ grep -n '<BASE_SV_LABEL>' <算子目录>/op_host/*infershape*
 grep -rn '<BASE_SV>\|<BASE_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
     <算子目录>/op_api/ <算子目录>/op_host/op_api/ 2>/dev/null
 
-# === 7. ascendc_config.json（ops-transformer 跳过）===
-grep -n '<算子名>\|<BASE>' <ops仓>/scripts/kernel/binary_config/ascendc_config.json
+# === 7. ascendc_config.json（如仓库无此文件则跳过）===
+grep -n '<算子名>\|<BASE>' <仓库>/scripts/kernel/binary_config/ascendc_config.json
 
 # === 8. 基础设施层 ===
-grep -rn '<TARGET_NPUARCH>' common/inc/op_api/aclnn_util.h       # ops-nn IsRegbase
-grep -rn '<TARGET_NPUARCH>' common/src/tiling_base/tiling_util.cpp # ops-transformer
+grep -rn '<TARGET_NPUARCH>' common/inc/op_api/    # IsRegbase 公共函数
+grep -rn '<TARGET_NPUARCH>' common/src/           # tiling 层公共函数
 
 # === 9. build.sh ===
 grep -n '<BASE>' build.sh | grep -v '<TARGET>'
@@ -465,12 +444,12 @@ grep -n '<BASE>' build.sh | grep -v '<TARGET>'
 | `compile_options` 不一致               | 目标芯片编译选项与基准芯片不同        | 目标芯片选项必须与基准芯片**完全一致**             |
 | `&&` 和 `\|\|` 优先级错误                | 逻辑判断与预期不符                    | 添加括号确保优先级正确                             |
 | op_api 只搜了一种路径                  | 遗漏 `op_host/op_api/` 中的代码       | `op_api/` 和 `op_host/op_api/` 两种路径都搜索      |
-| ops-transformer 查 ascendc_config.json | 浪费时间搜索不存在的文件              | 先确认仓库类型，ops-transformer 跳过此项           |
+| 无此文件却仍搜索 ascendc_config.json | 浪费时间搜索不存在的文件              | 先确认仓库是否有此文件，无则跳过                   |
 | 同构芯片误改 NpuArch 分支              | 引入不必要的修改，可能引入 bug        | 同构芯片（NpuArch 相同）仅追加 SocVersion 等值判断 |
 | **批量脚本重复执行**                   | **所有条目加倍，JSON 格式损坏**       | **脚本执行一次后立即验证；用幂等性检查（先查目标是否已存在再写）** |
 | **CMake if/else 被改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径**       | **新增 elseif 后必须保留原始 else()；修改后用 `grep -c 'endif()'` 与 `grep -c '\bif\s*\('` 校验平衡** |
 | **CMake 空 if-body**                   | **目标芯片块内容被错误迁移**          | **if-block 与 elseif-block 内容须完全一致（同构芯片）** |
-| **op_transformer CMake 重复芯片条件**  | **同一芯片出现多个 elseif 块**        | **去重：每个 STREQUAL 条件在 if/endif 链内只出现一次** |
+| **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块**      | **去重：每个 STREQUAL 条件在 if/endif 链内只出现一次** |
 | **build.sh 遗漏适配**                  | **CI/编译系统不支持新芯片**           | **检查 `SUPPORT_COMPUTE_UNIT_SHORT` 数组、usage 文本、example 路径判断、simulator 判断、SOC_HARDWARE_MAP** |
 | **ascendc_config.json 裸键**           | **`"<BASE>", "<TARGET>": val` 非法 JSON** | **用 `sed -n` 抽查；compile_options/auto_sync 中每个键必须有 `: value`** |
 
