@@ -146,7 +146,6 @@ ST 测试开发指南，包含：
 - 各文件的多芯片关注点（9 个文件逐一说明）
 - 各文件的多芯片支持方法（_def.cpp、config/、CMakeLists.txt、Tiling、Infershape、op_api、ascendc_config.json、枚举/基础设施层、build.sh）
 - 无需关注芯片差异的文件说明
-- 仓库关系与排查范围
 - 芯片相关代码搜索命令、常见陷阱速查
 
 ## 快速参考

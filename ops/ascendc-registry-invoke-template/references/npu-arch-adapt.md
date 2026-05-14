@@ -20,7 +20,7 @@
 |  4  | Tiling 代码 | **高** | 中 | 芯片相关的 tiling 分支判断 |
 |  5  | Infershape 代码 | 低 | 低 | 偶有芯片相关字符串判断 |
 |  6  | op_api 运行时分发 | **高** | **高** | 运行时按芯片分发逻辑，最易遗漏 |
-|  7  | `ascendc_config.json` | **高*** | **高** | 每个芯片需在 compute_units 中列出。*部分仓库无此文件 |
+|  7  | `ascendc_config.json` | **高*** | **高** | 每个芯片需在 compute_units 中列出。*部分工程无此文件 |
 |  8  | 枚举/基础设施层 | 视情况 | 中 | 芯片枚举和公共判断函数 |
 |  9  | `build.sh` | **高** | 中 | 编译入口，需声明支持的芯片列表 |
 
@@ -70,7 +70,7 @@ this->AICore().AddConfig("mc62cm12a", aicoreConfig);  // 同架构，共用 aico
 cp -r op_host/config/<已有芯片>/ op_host/config/<新芯片>/
 ```
 
-> 如果算子在多个仓库存在，每个仓库的 config 目录都需要有对应芯片的配置。
+> 如果算子工程存在多个构建入口，每个入口的 config 目录都需要同步。
 
 ---
 
@@ -195,9 +195,9 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 **作用：** 编译系统的算子配置，控制 kernel 针对哪些芯片编译。
 
-> 部分仓库无此文件（使用按算子 `op_host/config/` 替代），跳过即可。
+> 部分工程无此文件，跳过即可。
 
-**文件位置：** `<repo>/scripts/kernel/binary_config/ascendc_config.json`
+**文件位置：** `scripts/kernel/binary_config/ascendc_config.json`
 
 **多芯片写法：** 在 `compute_units` 中列出所有支持的芯片。如有 `compile_options` 或 `auto_sync`，每个芯片的配置需一致。
 
@@ -239,9 +239,9 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 ### 3.9 文件 9：build.sh
 
-**作用：** 仓库编译入口脚本，控制 `--soc` 参数校验、CI 编译、example 和 simulator 流程。
+**作用：** 工程编译入口脚本，控制 `--soc` 参数校验、CI 编译、example 和 simulator 流程。
 
-**文件位置：** 各仓库根目录 `build.sh`
+**文件位置：** 工程根目录 `build.sh`
 
 **多芯片关注点：**
 
@@ -273,27 +273,7 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 ---
 
-## 四、仓库关系与排查范围
-
-算子代码可能分布在多个仓库。**同一算子在多个仓库存在时，每个仓库的多芯片支持要同步。**
-
-| 仓库 | 域 | ascendc_config.json |
-|------|-----|:-----------------:|
-| cann | 主仓，旧版/私有算子 | 有 |
-| ops-nn | 开源算子（nn 域） | 有 |
-| ops-math | 开源算子（math 域） | 有 |
-| ops-cv | 开源算子（cv 域） | 有 |
-| ops-transformer | 开源算子（transformer 域） | **无** |
-
-**排查步骤：**
-
-1. 确定算子在哪些仓库存在（搜索算子目录名）
-2. 在每个仓库中检查上述 9 个文件的多芯片支持
-3. 无 `ascendc_config.json` 的仓库跳过文件 7
-
----
-
-## 五、芯片相关代码搜索命令
+## 四、芯片相关代码搜索命令
 
 将 `<芯片>`、`<芯片_SV>`、`<芯片_NPUARCH>` 替换为实际参数后执行：
 
@@ -317,8 +297,8 @@ grep -n '<芯片_SV_LABEL>' <算子目录>/op_host/*infershape*
 grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
     <算子目录>/op_api/ <算子目录>/op_host/op_api/ 2>/dev/null
 
-# === 7. ascendc_config.json（如仓库无此文件则跳过）===
-grep -n '<算子名>\|<芯片>' <仓库>/scripts/kernel/binary_config/ascendc_config.json
+# === 7. ascendc_config.json（如工程无此文件则跳过）===
+grep -n '<算子名>\|<芯片>' scripts/kernel/binary_config/ascendc_config.json
 
 # === 8. 基础设施层 ===
 grep -rn '<芯片_NPUARCH>' common/inc/op_api/    # IsRegbase 公共函数
@@ -330,7 +310,7 @@ grep -n '<芯片>' build.sh
 
 ---
 
-## 六、常见陷阱速查
+## 五、常见陷阱速查
 
 | 陷阱 | 后果 | 预防 |
 | ---- | ---- | ---- |
@@ -341,7 +321,7 @@ grep -n '<芯片>' build.sh
 | `compile_options` 不一致 | 不同芯片编译选项不同 | 同架构芯片选项必须**完全一致** |
 | `&&` 和 `\|\|` 优先级错误 | 逻辑判断与预期不符 | 添加括号确保优先级正确 |
 | op_api 只搜了一种路径 | 遗漏 `op_host/op_api/` 中的代码 | 两种路径都搜索 |
-| 搜索不存在的 ascendc_config.json | 浪费时间 | 先确认仓库是否有此文件 |
+| 搜索不存在的 ascendc_config.json | 浪费时间 | 先确认工程是否有此文件 |
 | 同构芯片误改 NpuArch 分支 | 引入不必要修改，可能引入 bug | 同构芯片仅追加 SocVersion 等值判断 |
 | **批量脚本重复执行** | **条目加倍，JSON 格式损坏** | **执行一次后立即验证；先查目标是否已存在再写** |
 | **CMake if/else 改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径** | **新增 elseif 后保留原 else()；用 `grep -c` 校验 if/endif 平衡** |
