@@ -30,8 +30,7 @@
 
 ## 二、各文件的多芯片支持方法
 
-> **架构概念速查**（完整映射表见 `ascendc-npu-arch` 技能）：
-> - **Tiling 目录**：arch35（ascend950 / ascend350 / mc62cm12a / ascend910_96）、arch32（ascend910b / ascend910_93 / ascend310p）
+2> **架构概念速查**（芯片与架构映射详见 `ascendc-npu-arch` 技能）：
 > - **同构芯片** = NpuArch 相同 → 仅追加 SocVersion 等值判断，NpuArch 自动覆盖
 > - **异构芯片** = NpuArch 不同但 AICore 相同 → 需同时追加 SocVersion 和 NpuArch 判断
 
@@ -55,7 +54,9 @@ this->AICore().AddConfig("ascend950", aicoreConfig);
 this->AICore().AddConfig("mc62cm12a", aicoreConfig);  // 同架构，共用 aicoreConfig
 ```
 
-### 3.2 文件 2：芯片配置目录 `config/`
+### 3.2 文件 2：芯片配置目录 `config/`（可选）
+
+> **默认无需适配。** config 目录由构建系统根据 `_def.cpp` 中的算子定义自动生成。仅当算子通过 JSON 直接枚举输入/输出 dtype 组合时，为保持兼容性才需要手动适配 config 目录。
 
 **作用：** 存放每个芯片独立的 tiling 配置和内核二进制注册信息。
 
@@ -75,6 +76,8 @@ cp -r op_host/config/<已有芯片>/ op_host/config/<新芯片>/
 ---
 
 ### 3.3 文件 3：编译配置 `CMakeLists.txt`
+
+> 以下为举例说明，实际变量名和写法因工程而异，以目标仓库现有风格为准。
 
 **作用：** 控制编译时包含哪些芯片的 kernel 代码。
 
