@@ -12,7 +12,7 @@
 | 归档日期 | |
 | 负责人 | |
 | 关联分支 / Tag | |
-| 关联文档 | `Mig_report.md` / `Mig_Readme.md` / `Compare.md` / `env.md` / `Log_error.md` |
+| 关联文档 | `Mig_report.md` / `Mig_Readme.md` / `Compare.md` / `environment.md` / `Log_error.md` |
 
 ## 当前进程与适配状态（显式快照）
 
@@ -112,7 +112,7 @@
 
 ### 4.3 数据集与测试用途（摘要，与 Mig_Readme 一致）
 
-与 [`Mig_Readme.md`](Mig_Readme.md) **§3.1** 一致；下载过程见 **§3.2**；`--data-dir` 与 [`setup_ascend_env`](../scripts/setup_ascend_env.sh) 交叉引用见该脚本头部注释及 [part-08-commands.md](../skill/part-08-commands.md)。
+与 [`Mig_Readme.md`](Mig_Readme.md) **§3.1** 一致；下载过程见 **§3.2**；数据路径与环境准备目标见 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 及 [part-08-commands.md](../skill/part-08-commands.md)。
 
 | 测试类型 | 数据集（名称/版本） | 本地路径或 `DATA_ROOT` |
 |----------|---------------------|-------------------------|

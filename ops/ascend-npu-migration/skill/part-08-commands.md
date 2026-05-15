@@ -25,21 +25,15 @@ python -c "import numpy; print('numpy ok')"
 
 **注意**：在 Cursor/CI 等**沙箱或受限会话**里，`npu-smi info` 与 `atc --version` **常出现无输出、命令找不到或偶发失败**；此时**不代表**宿主机未安装驱动或 CANN。应在本机终端（**沙箱外**）重复上述命令，并与 [part-03-environment.md](part-03-environment.md) §4.0.1 **阶段 B** 一致地记录两侧结果。
 
-## 一键环境配置脚本（模板）
+## 环境准备目标（与 `environment.md` 对齐）
 
-```text
-# Linux
-bash scripts/setup_ascend_env.sh
-
-# Windows PowerShell
-powershell -ExecutionPolicy Bypass -File scripts/setup_ascend_env.ps1
-```
+> **本分册不重复** [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 中的目标条目；环境门禁与快照结构见 [part-03-environment.md](part-03-environment.md) §4.0、`mig_docs/environment.md.example`。
 
 ### 与交付文档的交叉引用
 
-- **`--data-dir` / `-DataDir`**：与目标仓库 [`mig_docs/Mig_Readme.md`](../mig_docs/Mig_Readme.md) **§3.1**「本地路径」对齐（通常为短测/冒烟所用数据根目录）；下载与解压过程写在同文件 **§3.2**。
-- **环境自检与 `env.md`**：与 **§2.4、§2.5** 及 [`mig_docs/Mig_report.md`](../mig_docs/Mig_report.md) §2.1（数据集摘要）一致。
-- **脚本实现**：[`scripts/setup_ascend_env.sh`](../scripts/setup_ascend_env.sh)、[`scripts/setup_ascend_env.ps1`](../scripts/setup_ascend_env.ps1) 头部注释与 `--data-dir` 说明。
+- **数据根目录 / 短测冒烟路径**：与目标仓库 [`mig_docs/Mig_Readme.md`](../mig_docs/Mig_Readme.md) **§3.1**「本地路径」对齐；下载与解压过程写在同文件 **§3.2**。
+- **环境快照 `environment.md`**：与 **§2.5** 及 [`mig_docs/Mig_report.md`](../mig_docs/Mig_report.md) §2.1（数据集摘要）一致。
+- **操作目标清单（无命令）**：[`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)。
 
 ## 编译：ONNX -> OM（示例模板）
 

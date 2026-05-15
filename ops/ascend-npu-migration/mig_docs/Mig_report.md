@@ -25,7 +25,7 @@
 
 须与 [`Mig_Readme.md`](Mig_Readme.md) **§3.1** 一致；此处可摘要，详细下载过程以同文件 **§3.2** 为准。
 
-**交叉引用**：一键脚本 `--data-dir` / `-DataDir` 与 [`scripts/setup_ascend_env.sh`](../scripts/setup_ascend_env.sh)、[`setup_ascend_env.ps1`](../scripts/setup_ascend_env.ps1)；命令模板见 [part-08-commands.md](../skill/part-08-commands.md)；本表数字在 [`Compare.md`](Compare.md) **§2.4** 展开。
+**交叉引用**：数据根目录与短测/冒烟路径约定见 [`Mig_Readme.md`](Mig_Readme.md) §3.1、§3.2；环境准备**操作目标**见 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)；命令模板见 [part-08-commands.md](../skill/part-08-commands.md)；本表数字在 [`Compare.md`](Compare.md) **§2.4** 展开。
 
 | 测试类型 | 数据集名称与版本 | 本地路径或约定变量 |
 |----------|------------------|---------------------|

@@ -62,7 +62,7 @@
 
 ### 2.4 数据集与测试用途（必填）
 
-与 [`Mig_Readme.md`](Mig_Readme.md) **§3.1** 对齐：写明本表精度/性能数字**分别对应哪一数据集**（短测、冒烟、全量等）；若与 `Mig_Readme` 不一致须说明原因。下载与目录约定见同文件 **§3.2**；环境脚本 `--data-dir` 见 [`scripts/setup_ascend_env.sh`](../scripts/setup_ascend_env.sh) / [`setup_ascend_env.ps1`](../scripts/setup_ascend_env.ps1) 头部说明。
+与 [`Mig_Readme.md`](Mig_Readme.md) **§3.1** 对齐：写明本表精度/性能数字**分别对应哪一数据集**（短测、冒烟、全量等）；若与 `Mig_Readme` 不一致须说明原因。下载与目录约定见同文件 **§3.2**；环境准备操作目标见 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)。
 
 **填写顺序**：先完成 **昇腾 NPU** 行；**基线 CPU / 基线 GPU** 行待用户按 **§2.6** 自测后回填（可与 NPU 行不同步完成）。
 

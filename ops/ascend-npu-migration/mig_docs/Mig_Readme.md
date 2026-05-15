@@ -29,41 +29,28 @@
 
 ### 2.3 设备检查
 
-在 **IDE/沙箱** 内执行时，`npu-smi info` 与 `atc --version` **可能检测不到设备或版本**（无输出、命令不存在、偶发失败）；**须在本机终端（沙箱外）用同一命令复检**后再认定环境是否就绪，并写入 `mig_docs/env.md`（与 skill **part-03** §4.0.1 阶段 B 一致）。
+在 **IDE/沙箱** 内执行时，`npu-smi info` 与 `atc --version` **可能检测不到设备或版本**（无输出、命令不存在、偶发失败）；**须在本机终端（沙箱外）用同一命令复检**后再认定环境是否就绪，并写入 `mig_docs/environment.md`（与 skill **part-03** §4.0.1 阶段 B 一致）。
 
 ```bash
 npu-smi info
 # atc --version   # 仅编译机需要
 ```
 
-### 2.4 一键环境配置脚本（建议）
+### 2.4 环境准备目标清单（与 `environment.md`）
 
-```bash
-# Linux（示例，按实际路径调整）
-# bash scripts/setup_ascend_env.sh \
-#   --cann-env /usr/local/Ascend/ascend-toolkit/set_env.sh \
-#   --requirements requirements.txt \
-#   --data-dir /path/to/data \
-#   --venv-dir .venv
+> 本仓库不再附带可执行的「一键环境配置」脚本；**只约定目标**，详见 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)（与 skill **part-03** §4.0、§4.2 一致）。
 
-# Windows PowerShell（示例，按实际路径调整）
-# powershell -ExecutionPolicy Bypass -File scripts/setup_ascend_env.ps1 `
-#   -CannEnv "C:\Ascend\ascend-toolkit\set_env.ps1" `
-#   -Requirements "requirements.txt" `
-#   -DataDir "D:\path\to\data" `
-#   -VenvPath ".venv"
-```
+**交叉引用**：
 
-> 建议在脚本中包含：虚拟环境创建与依赖安装、CANN 环境加载、`npu-smi`/`atc --version`/Python 依赖自检，并输出通过/失败（PASS/FAIL）。
+- **数据根目录 / 短测·冒烟路径**：须与 **§3.1** 数据集对照表中对应行的**本地路径**一致（或写明团队约定的映射关系）；下载与目录约定见 **§3.2**。
+- **环境快照**：见 **§2.5** `mig_docs/environment.md`；命令级自检示例（若需要）见 skill [part-08-commands.md](../skill/part-08-commands.md)。
 
-**交叉引用**：`--data-dir` / `-DataDir` 应指向 **§3.1 数据集对照表**中与「短测 / 冒烟 / 数据就绪自检」对应行的**本地路径**（或经团队约定的上级目录，并在 §3.1 注明映射关系）。脚本说明见仓库 [`scripts/setup_ascend_env.sh`](../scripts/setup_ascend_env.sh) / [`setup_ascend_env.ps1`](../scripts/setup_ascend_env.ps1) 头部注释；命令模板见 skill 分册 [part-08-commands.md](../skill/part-08-commands.md)。
+### 2.5 环境快照 `environment.md`（推荐）
 
-### 2.5 环境快照 `env.md`（推荐）
-
-- **路径**：固定为 **`mig_docs/env.md`**。迁移开始时应已存在 **`mig_docs/`** 与 **`Log_docs/`**（无则创建；一键脚本运行时会自动创建）。
-- **维护**：由 `scripts/setup_ascend_env.ps1` / `setup_ascend_env.sh` 或 agent 按模板维护；迁移过程中应**随环境变化持续更新**（无文件或 `-RefreshEnvMd` / `--refresh-env-md` 时写入）。
-- **历史 `Log_docs/env.md`**：若存在旧快照，应合并入 `mig_docs/env.md` 后避免双份并存。
-- **已有快照文件**：脚本会先**读取预览**，默认不覆盖；需刷新时使用 `-RefreshEnvMd` / `--refresh-env-md`。
+- **路径**：固定为 **`mig_docs/environment.md`**。迁移开始时应已存在 **`mig_docs/`** 与 **`Log_docs/`**（无则创建）。
+- **维护**：由 agent 或维护者按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 与 [`environment.md.example`](environment.md.example) 维护；迁移过程中应**随环境变化持续更新**。
+- **历史快照**：若存在旧版 **`mig_docs/env.md`**、**`Log_docs/env.md`** 或误命名的 **`env.md.exe`**，将有效内容合并入 **`mig_docs/environment.md`** 后删除旧文件，避免双份并存或二进制合规问题。
+- **已有快照文件**：若需刷新内容，应重新执行 **part-03** 门禁与 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 所列检测目标，并**覆盖更新** `environment.md`（避免与过期事实混用）。
 
 ### 2.6 基线侧 GPU / CPU 训练与推理调用接口（在 NPU 短测与性能数据就绪后补齐）
 
@@ -84,7 +71,7 @@ npu-smi info
 
 **交叉引用**：
 
-- 一键脚本中的 `--data-dir` / `-DataDir`：见上文 **§2.4 一键环境配置脚本**；须与本章 **§3.1** 表中「本地路径」对齐（或写明相对关系）。  
+- **数据根目录自检**（见 **§2.4**）：须与本章 **§3.1** 表中「本地路径」对齐（或写明相对关系）。  
 - **基线 GPU/CPU 调用**：见 **§2.6**（在 NPU 短测/性能数据就绪后补齐；由用户自行执行）。
 - 迁移报告中的数据集摘要：见 [`Mig_report.md`](Mig_report.md) §2.1。
 - 精度/性能表中的数据集列：见 [`Compare.md`](Compare.md) §2.4。
@@ -127,7 +114,7 @@ npu-smi info
 - **校验**：（可选但强烈建议）`sha256sum` / `certutil -hashfile` 等与官方公布校验值比对
 - **解压与目录结构**：（解压命令、期望得到的顶层目录名）
 - **与代码/脚本的对接**：环境变量名或配置文件键（如 `DATA_ROOT=`）；若推理/训练命令使用 `--input` 或数据根目录，须与 **§3.1** 一致。
-- **与一键脚本 `setup_ascend_env`**：`--data-dir` / `-DataDir` 仅做**目录存在性**自检；取值应与 **§3.1** 中用于环境自检或冒烟的数据路径一致（见脚本头部注释：[setup_ascend_env.sh](../scripts/setup_ascend_env.sh)、[setup_ascend_env.ps1](../scripts/setup_ascend_env.ps1)）。
+- **与数据路径自检**：环境准备目标清单中的「数据路径核对」仅做**存在性/可读性**类结论；取值须与 **§3.1** 中用于环境自检或冒烟的数据路径一致，并在 `environment.md` 或 `Mig_report` 中互链。
 - **脱敏说明**：若不能提交真实路径，写占位规则与团队内约定路径
 
 ## 4. 推理（部署后）
@@ -193,7 +180,7 @@ npu-smi info
 ## 7. 可选测试策略（由本机检测结果决定）
 
 - **可直接执行**：NPU/ATC/依赖/数据均已就绪，按第 4～5 节直接跑推理或训练 smoke。
-- **暂不执行**：任一前置条件缺失，先运行一键环境脚本并补齐缺口，再执行测试。
+- **暂不执行**：任一前置条件缺失，先按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 与 **part-03** 补齐环境并更新 `environment.md`，再执行测试。
 - **建议记录**：在 `Mig_report.md` 中附上检测结果表（检测项、通过/失败、补齐动作）。
 
 ## 8. 相关文档
