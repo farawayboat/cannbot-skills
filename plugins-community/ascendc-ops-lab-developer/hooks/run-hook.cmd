@@ -7,8 +7,8 @@ HOOK_NAME="$1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 case "$HOOK_NAME" in
-  session-start-ascendc-ops-developer)
-    source "$SCRIPT_DIR/session-start-ascendc-ops-developer"
+  session-start-ascendc-ops-lab-developer)
+    source "$SCRIPT_DIR/session-start-ascendc-ops-lab-developer"
     ;;
   *)
     echo "Unknown hook: $HOOK_NAME"

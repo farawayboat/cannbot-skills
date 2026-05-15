@@ -1,5 +1,5 @@
 ---
-name: ascendc-ops-developer
+name: ascendc-ops-lab-developer
 description: Ascend C 算子自动生成工具 CANNBot，通过 TileLang 设计表达和 AscendC 转译实现算子端到端自动开发。
 mode: primary
 skills:

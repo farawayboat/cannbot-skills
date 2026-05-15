@@ -1,4 +1,4 @@
-# ascendc-ops-developer Task Prompts
+# ascendc-ops-lab-developer Task Prompts
 
 调用 Subagent 前必须读取对应 Phase 的完整 prompt 模板。
 

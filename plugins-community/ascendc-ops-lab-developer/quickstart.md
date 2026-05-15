@@ -23,14 +23,14 @@ Phase 0: 参数确认 → Phase 1: 环境准备 → Phase 2: Case 精简
 /plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
 
 # 安装插件
-/plugin install ascendc-ops-developer@cannbot
+/plugin install ascendc-ops-lab-developer@cannbot
 ```
 
 **备选：init.sh 脚本**
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/ascendc-ops-developer
+cd skills/plugins-community/ascendc-ops-lab-developer
 bash init.sh project claude     # 项目级
 bash init.sh global claude      # 全局级
 ```
@@ -39,7 +39,7 @@ bash init.sh global claude      # 全局级
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/ascendc-ops-developer
+cd skills/plugins-community/ascendc-ops-lab-developer
 bash init.sh project opencode   # 项目级（默认）
 bash init.sh global opencode    # 全局级
 ```
@@ -50,7 +50,7 @@ bash init.sh global opencode    # 全局级
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/ascendc-ops-developer
+cd skills/plugins-community/ascendc-ops-lab-developer
 bash init.sh project trae
 ```
 
@@ -80,7 +80,7 @@ CANNBot 会自动调度 ascend-kernel-developer 按 7 Phase 流程执行：
 
 **操作步骤**：
 
-1. 进入 plugins-official/ascendc-ops-developer 目录，执行批量调度脚本：
+1. 进入 plugins-community/ascendc-ops-lab-developer 目录，执行批量调度脚本：
 
 **单 NPU 串行模式**：
 ```bash

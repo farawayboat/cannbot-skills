@@ -94,8 +94,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$SCRIPT_DIR"
 # Agents: use local agents/ directory (migrated with plugin)
 LOCAL_AGENT_ROOT="$PLUGIN_ROOT/agents"
-# Skills: reference shared ops directory
+# Skills: reference shared ops and ops-lab directories
 SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../ops" && pwd)"
+SHARED_SKILL_ROOT_OPS_LAB="$(cd "$PLUGIN_ROOT/../../ops-lab" && pwd)"
 
 for arg in "$@"; do
     case "$arg" in
@@ -147,10 +148,10 @@ echo ""
 # --- Step 0: Confirmation before installation ---
 step "[0/5] Checking items to be installed..."
 
-# Collect skills to install (from shared ops)
+# Collect skills to install (from shared ops and ops-lab)
 SKILLS_TO_INSTALL=""
 SKILL_COUNT=0
-for skill_dir in "$SHARED_SKILL_ROOT"/*/; do
+for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
     [ -d "$skill_dir" ] || continue
     name=$(basename "$skill_dir")
     echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
@@ -241,7 +242,7 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: per-item symlinks for skills (from shared ops, whitelist filtered)
     mkdir -p "$CANNBOT_DIR/skills"
     # Pre-clean existing skill symlinks (only whitelist items)
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
@@ -249,7 +250,7 @@ if [ "$TOOL" = "opencode" ]; then
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
     skill_count=0
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
@@ -354,7 +355,7 @@ else
     # Trae/Claude: create per-skill discovery symlinks (with filter, from shared ops)
     DISCOVERY="$CONFIG_ROOT/skills"
 
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
@@ -363,7 +364,7 @@ else
     done
 
     link_count=0
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
@@ -514,7 +515,7 @@ fi
 
 # --- Summary & Quick Start ---
 echo ""
-echo -e "  ${GREEN}${BOLD}✓ CANNBot ascendc-ops-developer installed successfully!${NC}"
+echo -e "  ${GREEN}${BOLD}✓ CANNBot ascendc-ops-lab-developer installed successfully!${NC}"
 echo ""
 echo -e "  ${BOLD}Quick Start:${NC}"
 if [ "$TOOL" = "opencode" ]; then
