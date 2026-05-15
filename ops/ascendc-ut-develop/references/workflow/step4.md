@@ -36,11 +36,11 @@ lcov --list ops.info_filtered | head -50
 
 ### Step 4.4: 分析未覆盖代码
 
-根据 `interactive_mode` 选择不同的分析方式：
+根据 `${interactive_mode}` 选择不同的分析方式：
 
 #### 4.4a 交互模式
 
-当 `interactive_mode == "interactive"` 时：
+当 `${interactive_mode} == "interactive"` 时：
 
 > **⚠️ 强制交互步骤 — 必须向用户询问，禁止跳过**
 >
@@ -87,7 +87,7 @@ lcov --list ops.info_filtered | head -50
 
 #### 4.4b 自动模式
 
-当 `interactive_mode == "auto"` 时：
+当 `${interactive_mode} == "auto"` 时：
 
 1. **获取未覆盖代码清单**
    ```bash
