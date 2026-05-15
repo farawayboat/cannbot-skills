@@ -4,6 +4,7 @@ description: >
   从用户 PyTorch/Python 代码中提取算子实现，构建为算子任务格式的标准化
   任务文件。支持两种模式：单 case（单一自包含 .py，get_inputs 返回单组）和
   多 case（.py + 同名 .json 配对，get_input_groups 返回多组）。
+  触发：当用户需要将 PyTorch/Python 代码提取并转换为标准化算子任务文件时使用。
 argument-hint: >
   需要提供：1) 待优化的代码文件路径；
   2) 可选：shape/dtype 信息来源文件路径（多 case 模式下，extractor 会自动发现

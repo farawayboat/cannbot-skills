@@ -3,6 +3,7 @@ name: triton-op-coding
 description: >
   Triton Ascend 算子代码生成 Skill — 根据算子任务格式任务描述生成高性能
   Triton Ascend 内核代码。支持首次生成和基于错误反馈的迭代优化。
+  触发：当用户需要根据任务描述生成或迭代修复 Triton Ascend 内核代码时使用。
 argument-hint: >
   输入：op_name、task_desc（任务文件内容）、arch。
   可选：sketch（算法草图）、previous_code、verifier_error、conductor_suggestion、user_requirements。

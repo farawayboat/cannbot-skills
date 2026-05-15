@@ -25,6 +25,7 @@ import ast
 import argparse
 import json
 import logging
+import os
 import sys
 
 
@@ -32,27 +33,16 @@ import sys
 # 日志配置
 # ---------------------------------------------------------------------------
 
+# 确保同目录下的 _log_utils 可被导入（脚本可能从其他工作目录调用）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _log_utils import setup_logger as _setup_logger_shared  # noqa: E402
+
 logger = logging.getLogger("triton_op_verifier.validate_triton_impl")
 
 
 def _setup_logger() -> None:
-    """配置 logger：INFO/DEBUG → stdout，WARNING+ → stderr，保留原有输出语义。"""
-    if logger.handlers:
-        return
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    fmt = logging.Formatter("%(message)s")
-
-    stdout_handler = logging.StreamHandler(sys.stdout)
-    stdout_handler.setLevel(logging.DEBUG)
-    stdout_handler.addFilter(lambda record: record.levelno < logging.WARNING)
-    stdout_handler.setFormatter(fmt)
-    logger.addHandler(stdout_handler)
-
-    stderr_handler = logging.StreamHandler(sys.stderr)
-    stderr_handler.setLevel(logging.WARNING)
-    stderr_handler.setFormatter(fmt)
-    logger.addHandler(stderr_handler)
+    """配置 logger：复用 _log_utils.setup_logger。"""
+    _setup_logger_shared(logger)
 
 
 # ---------------------------------------------------------------------------
@@ -628,7 +618,7 @@ def validate(code, filepath="<unknown>"):
 # ---------------------------------------------------------------------------
 
 def _load_code(path, want_json):
-    """读取代码文件；失败时退出。"""
+    """读取代码文件；失败时返回 None，由调用方决定退出。"""
     try:
         with open(path, "r", encoding="utf-8") as f:
             return f.read()
@@ -637,7 +627,7 @@ def _load_code(path, want_json):
             logger.info("%s", json.dumps({"valid": False, "error": f"文件不存在: {path}"}))
         else:
             logger.error("[ERROR] 文件不存在: %s", path)
-        sys.exit(1)
+        return None
 
 
 def _emit_pass(result):
@@ -686,6 +676,8 @@ def main():
     args = parser.parse_args()
 
     code = _load_code(args.file, args.json)
+    if code is None:
+        sys.exit(1)
     result = validate(code, filepath=args.file)
 
     if args.json:

@@ -30,6 +30,7 @@
     [INVALID] 代码不符合格式 + 原因 + 修复建议
 """
 import ast
+import os
 import sys
 import argparse
 import json
@@ -40,27 +41,16 @@ import logging
 # 日志配置
 # ---------------------------------------------------------------------------
 
+# 确保同目录下的 _log_utils 可被导入（脚本可能从其他工作目录调用）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _log_utils import setup_logger as _setup_logger_shared  # noqa: E402
+
 logger = logging.getLogger("triton_task_extractor.validate_task")
 
 
 def _setup_logger() -> None:
-    """配置 logger：INFO/DEBUG → stdout，WARNING+ → stderr，保留原有输出语义。"""
-    if logger.handlers:
-        return
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    fmt = logging.Formatter("%(message)s")
-
-    stdout_handler = logging.StreamHandler(sys.stdout)
-    stdout_handler.setLevel(logging.DEBUG)
-    stdout_handler.addFilter(lambda record: record.levelno < logging.WARNING)
-    stdout_handler.setFormatter(fmt)
-    logger.addHandler(stdout_handler)
-
-    stderr_handler = logging.StreamHandler(sys.stderr)
-    stderr_handler.setLevel(logging.WARNING)
-    stderr_handler.setFormatter(fmt)
-    logger.addHandler(stderr_handler)
+    """配置 logger：复用 _log_utils.setup_logger。"""
+    _setup_logger_shared(logger)
 
 
 # ---------------------------------------------------------------------------
@@ -384,7 +374,7 @@ def check_runtime(code: str, file_path: str = None) -> dict:
 # ---------------------------------------------------------------------------
 
 def _load_code(path: str, want_json: bool):
-    """读取代码文件；失败时直接退出。"""
+    """读取代码文件；失败时返回 None，由调用方决定退出。"""
     try:
         with open(path, "r", encoding="utf-8") as f:
             return f.read()
@@ -393,7 +383,7 @@ def _load_code(path: str, want_json: bool):
             logger.info("%s", json.dumps({"valid": False, "error": f"File not found: {path}"}))
         else:
             logger.error("[ERROR] 文件不存在: %s", path)
-        sys.exit(1)
+        return None
 
 
 def _emit_static_failure(result: dict, want_json: bool) -> None:
@@ -456,6 +446,8 @@ def main():
     args = parser.parse_args()
 
     code = _load_code(args.file, args.json)
+    if code is None:
+        sys.exit(1)
 
     static_result = check_static(code)
     result = {

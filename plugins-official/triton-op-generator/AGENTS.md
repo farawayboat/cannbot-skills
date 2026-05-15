@@ -1,6 +1,6 @@
 ---
 name: triton-op-generator
-description: Triton-Ascend 算子代码生成与优化。从算子描述出发，依次完成任务构建、算法设计、代码生成、功能验证与性能优化，并归档报告与会话。
+description: Triton-Ascend 算子代码生成与优化多 Agent 团队，按流程编排任务构建、算法设计、代码生成、功能验证与性能优化，并归档报告与会话。触发：当用户需要从算子描述出发完成 Triton-Ascend 算子端到端开发与优化时使用。
 mode: primary
 temperature: 0.1
 skills:

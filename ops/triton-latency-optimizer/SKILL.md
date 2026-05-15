@@ -5,6 +5,7 @@ description: >
   按照严格的顺序逐步优化 Triton 代码，每次只尝试一个优化点，
   确保优化前后功能一致、精度一致。
   ⚠️ 只能使用本 skill 规定的优化方式，禁止使用任何超出本 skill 之外的优化方式。
+  触发：当用户需要对 Ascend NPU 上的 Triton 算子代码进行性能优化、降低时延、提升吞吐时使用。
 argument-hint: >
   输入：code-file-path（代码文件路径）、output-path（输出路径）。
   输出：优化后的 Triton 代码（写入 output-path）、优化说明、功能一致性说明、精度一致性说明。

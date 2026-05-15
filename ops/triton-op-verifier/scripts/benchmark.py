@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 # 确保同目录下的 _log_utils 可被导入（脚本可能从其他工作目录调用）
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _log_utils import setup_logger as _setup_logger_shared  # noqa: E402
+from _common_utils import describe_input as _describe_input_shared  # noqa: E402
 
 logger = logging.getLogger("triton_op_verifier.benchmark")
 
@@ -84,6 +85,52 @@ class MeasureContext:
     repeats: int
     profile_name: str
     device: Any
+
+
+@dataclass
+class Measurement:
+    """单次 profiling 测量结果三元组：算子分项耗时 / 平均时延 / 峰值显存。"""
+    operators: Dict[str, float]
+    latency_ms: Optional[float]
+    peak_memory: float
+
+
+@dataclass
+class ModelPair:
+    """framework / impl 模型成对。"""
+    framework: Any
+    impl: Any
+
+
+@dataclass
+class BenchmarkModelSpec:
+    """单 shape benchmark 所需的模型工厂三元组。"""
+    framework_cls: Any
+    impl_cls: Any
+    get_init_inputs: Any
+
+
+@dataclass
+class SpeedupBuckets:
+    """按 classify_speedup 把通过的 shape 分桶后的结果。"""
+    valid_speedups: List[float] = field(default_factory=list)
+    nan_indices: List[int] = field(default_factory=list)
+    inf_indices: List[int] = field(default_factory=list)
+    zero_indices: List[int] = field(default_factory=list)
+    negative_indices: List[int] = field(default_factory=list)
+    none_indices: List[int] = field(default_factory=list)
+
+
+@dataclass
+class PerfAggregate:
+    """跨 shape 的 latency / memory / 算子分项耗时聚合结果。"""
+    avg_fw: float
+    avg_impl: float
+    avg_fw_mem: float
+    avg_impl_mem: float
+    fw_ops: Dict[str, float]
+    impl_ops: Dict[str, float]
+    n: int
 
 
 @dataclass
@@ -171,26 +218,7 @@ def describe_input(inputs: List[Any]) -> List[Dict[str, Any]]:
     - torch.Tensor → {"type": "tensor", "shape": [...], "dtype": "..."}
     - 其他标量/对象 → {"type": "scalar", "value": repr(x)}
     """
-    try:
-        import torch
-    except Exception:
-        torch = None
-
-    descs: List[Dict[str, Any]] = []
-    for x in inputs:
-        if torch is not None and isinstance(x, torch.Tensor):
-            descs.append({
-                "type": "tensor",
-                "shape": list(x.shape),
-                "dtype": str(x.dtype),
-            })
-        else:
-            try:
-                val = x if isinstance(x, (int, float, bool, str)) else repr(x)
-            except Exception:
-                val = "<unrepr>"
-            descs.append({"type": "scalar", "value": val})
-    return descs
+    return _describe_input_shared(inputs)
 
 
 def cleanup_npu_memory() -> None:
@@ -503,31 +531,26 @@ def _compute_speedup(framework_latency_ms: float, impl_latency_ms: float) -> flo
 
 
 def _build_perf_pair(
-    framework_operators: Dict[str, float],
-    framework_latency_ms: float,
-    framework_peak_memory: float,
-    impl_operators: Dict[str, float],
-    impl_latency_ms: float,
-    impl_peak_memory: float,
+    framework: Measurement,
+    impl: Measurement,
 ) -> Tuple[PerformanceResult, PerformanceResult]:
     """把 framework / impl 的三元测量结果打包成两份 PerformanceResult。"""
     return (
         PerformanceResult(
-            avg_latency_ms=round(framework_latency_ms, 4),
-            peak_memory_mb=round(framework_peak_memory, 2),
-            operators=framework_operators,
+            avg_latency_ms=round(framework.latency_ms, 4),
+            peak_memory_mb=round(framework.peak_memory, 2),
+            operators=framework.operators,
         ),
         PerformanceResult(
-            avg_latency_ms=round(impl_latency_ms, 4),
-            peak_memory_mb=round(impl_peak_memory, 2),
-            operators=impl_operators,
+            avg_latency_ms=round(impl.latency_ms, 4),
+            peak_memory_mb=round(impl.peak_memory, 2),
+            operators=impl.operators,
         ),
     )
 
 
 def run_single_benchmark(
-    framework_model: Any,
-    impl_model: Any,
+    models: ModelPair,
     inputs: List[Any],
     config: BenchmarkConfig,
     device: Any,
@@ -545,10 +568,10 @@ def run_single_benchmark(
     inputs_impl = _move_inputs_to_device(inputs, device)
 
     framework_operators, framework_latency_ms, framework_peak_memory = _measure_framework(
-        framework_model, inputs, config, device, case_idx,
+        models.framework, inputs, config, device, case_idx,
     )
     impl_operators, impl_latency_ms, impl_peak_memory = _measure_impl(
-        impl_model, inputs_impl, config, device, case_idx,
+        models.impl, inputs_impl, config, device, case_idx,
     )
 
     if (not config.skip_framework and framework_latency_ms is None) or impl_latency_ms is None:
@@ -558,8 +581,8 @@ def run_single_benchmark(
 
     speedup = _compute_speedup(framework_latency_ms, impl_latency_ms)
     fw_perf, impl_perf = _build_perf_pair(
-        framework_operators, framework_latency_ms, framework_peak_memory,
-        impl_operators, impl_latency_ms, impl_peak_memory,
+        Measurement(framework_operators, framework_latency_ms, framework_peak_memory),
+        Measurement(impl_operators, impl_latency_ms, impl_peak_memory),
     )
     return fw_perf, impl_perf, round(speedup, 4)
 
@@ -587,40 +610,28 @@ def classify_speedup(s: Any) -> str:
     return "valid"
 
 
-def _classify_passed_results(passed):
-    """按 classify_speedup 把通过的 shape 分桶。
-
-    返回 (valid_speedups, nan_indices, inf_indices, zero_indices,
-          negative_indices, none_indices)。
-    """
-    valid_speedups: List[float] = []
-    nan_indices: List[int] = []
-    inf_indices: List[int] = []
-    zero_indices: List[int] = []
-    negative_indices: List[int] = []
-    none_indices: List[int] = []
+def _classify_passed_results(passed) -> SpeedupBuckets:
+    """按 classify_speedup 把通过的 shape 分桶。"""
+    buckets = SpeedupBuckets()
     for r in passed:
         category = classify_speedup(r.speedup_vs_torch)
         if category == "valid":
-            valid_speedups.append(r.speedup_vs_torch)
+            buckets.valid_speedups.append(r.speedup_vs_torch)
         elif category == "nan":
-            nan_indices.append(r.case_idx)
+            buckets.nan_indices.append(r.case_idx)
         elif category == "inf":
-            inf_indices.append(r.case_idx)
+            buckets.inf_indices.append(r.case_idx)
         elif category == "negative":
-            negative_indices.append(r.case_idx)
+            buckets.negative_indices.append(r.case_idx)
         elif category == "zero":
-            zero_indices.append(r.case_idx)
+            buckets.zero_indices.append(r.case_idx)
         else:  # "none"
-            none_indices.append(r.case_idx)
-    return valid_speedups, nan_indices, inf_indices, zero_indices, negative_indices, none_indices
+            buckets.none_indices.append(r.case_idx)
+    return buckets
 
 
-def _aggregate_perf(passed):
-    """聚合通过的 shape 的平均延时 / 显存 / 算子分项耗时。
-
-    返回 (avg_fw, avg_impl, avg_fw_mem, avg_impl_mem, fw_ops, impl_ops, n)。
-    """
+def _aggregate_perf(passed) -> PerfAggregate:
+    """聚合通过的 shape 的平均延时 / 显存 / 算子分项耗时。"""
     n = len(passed)
     avg_fw = sum(r.framework.avg_latency_ms for r in passed) / n
     avg_impl = sum(r.implementation.avg_latency_ms for r in passed) / n
@@ -634,7 +645,7 @@ def _aggregate_perf(passed):
             fw_ops[op] = fw_ops.get(op, 0) + t
         for op, t in r.implementation.operators.items():
             impl_ops[op] = impl_ops.get(op, 0) + t
-    return avg_fw, avg_impl, avg_fw_mem, avg_impl_mem, fw_ops, impl_ops, n
+    return PerfAggregate(avg_fw, avg_impl, avg_fw_mem, avg_impl_mem, fw_ops, impl_ops, n)
 
 
 def _geomean_speedup(valid_speedups):
@@ -659,40 +670,40 @@ def compute_overall(results: List[SingleShapeResult]) -> OverallAggregate:
         索引列表为空。
     """
     passed = [r for r in results if r.status == "pass" and r.framework and r.implementation]
-    valid_speedups, nan_idx, inf_idx, zero_idx, neg_idx, none_idx = _classify_passed_results(passed)
+    buckets = _classify_passed_results(passed)
 
     if not passed:
         return OverallAggregate(
             framework=None,
             implementation=None,
             speedup_vs_torch=None,
-            nan_indices=nan_idx,
-            inf_indices=inf_idx,
-            zero_indices=zero_idx,
-            negative_indices=neg_idx,
-            none_indices=none_idx,
+            nan_indices=buckets.nan_indices,
+            inf_indices=buckets.inf_indices,
+            zero_indices=buckets.zero_indices,
+            negative_indices=buckets.negative_indices,
+            none_indices=buckets.none_indices,
         )
 
-    avg_fw, avg_impl, avg_fw_mem, avg_impl_mem, fw_ops, impl_ops, n = _aggregate_perf(passed)
-    overall_speedup = _geomean_speedup(valid_speedups)
+    agg = _aggregate_perf(passed)
+    overall_speedup = _geomean_speedup(buckets.valid_speedups)
 
     return OverallAggregate(
         framework=PerformanceResult(
-            avg_latency_ms=round(avg_fw, 4),
-            peak_memory_mb=round(avg_fw_mem, 2),
-            operators={k: round(v / n, 4) for k, v in fw_ops.items()},
+            avg_latency_ms=round(agg.avg_fw, 4),
+            peak_memory_mb=round(agg.avg_fw_mem, 2),
+            operators={k: round(v / agg.n, 4) for k, v in agg.fw_ops.items()},
         ),
         implementation=PerformanceResult(
-            avg_latency_ms=round(avg_impl, 4),
-            peak_memory_mb=round(avg_impl_mem, 2),
-            operators={k: round(v / n, 4) for k, v in impl_ops.items()},
+            avg_latency_ms=round(agg.avg_impl, 4),
+            peak_memory_mb=round(agg.avg_impl_mem, 2),
+            operators={k: round(v / agg.n, 4) for k, v in agg.impl_ops.items()},
         ),
         speedup_vs_torch=overall_speedup,
-        nan_indices=nan_idx,
-        inf_indices=inf_idx,
-        zero_indices=zero_idx,
-        negative_indices=neg_idx,
-        none_indices=none_idx,
+        nan_indices=buckets.nan_indices,
+        inf_indices=buckets.inf_indices,
+        zero_indices=buckets.zero_indices,
+        negative_indices=buckets.negative_indices,
+        none_indices=buckets.none_indices,
     )
 
 
@@ -724,7 +735,7 @@ def _safe_del_model(name, model_ref):
         logger.debug("%s 未创建，无需删除", name)
 
 
-def _run_shape_case(config, framework_cls, impl_cls, get_init_inputs,
+def _run_shape_case(config, model_spec: BenchmarkModelSpec,
                     inputs, device, case_ctx: CaseContext) -> SingleShapeResult:
     """执行单个 shape 的 benchmark；失败时返回 status=fail 的结果。"""
     case_idx = case_ctx.case_idx
@@ -734,10 +745,10 @@ def _run_shape_case(config, framework_cls, impl_cls, get_init_inputs,
     impl_model = None
     try:
         framework_model, impl_model = _instantiate_bench_models(
-            framework_cls, impl_cls, get_init_inputs, device,
+            model_spec.framework_cls, model_spec.impl_cls, model_spec.get_init_inputs, device,
         )
         fw_perf, impl_perf, speedup = run_single_benchmark(
-            framework_model, impl_model, inputs, config, device, case_ctx,
+            ModelPair(framework_model, impl_model), inputs, config, device, case_ctx,
         )
         return SingleShapeResult(
             case_idx=case_idx,
@@ -779,10 +790,11 @@ def benchmark_implementations(config: BenchmarkConfig) -> BenchmarkResult:
     total_cases = len(input_groups)
 
     framework_cls, impl_cls, get_init_inputs = _load_benchmark_modules(config)
+    model_spec = BenchmarkModelSpec(framework_cls, impl_cls, get_init_inputs)
 
     per_shape_results: List[SingleShapeResult] = [
         _run_shape_case(
-            config, framework_cls, impl_cls, get_init_inputs,
+            config, model_spec,
             inputs, device, CaseContext(case_idx=case_idx, total_cases=total_cases),
         )
         for case_idx, inputs in enumerate(input_groups, start=1)
