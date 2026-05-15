@@ -1,6 +1,6 @@
 ---
 name: ascendc-ut-develop
-description: Ascend C 算子 UT 开发与覆盖率增强技能。当用户提及 UT、单元测试、覆盖率、补测、未覆盖代码、CSV 整改/格式/化、UT 框架重构、新增/完善 UT 时使用，不适用于 ST 测试。
+description: Ascend C 算子 UT 开发与覆盖率增强技能。当用户提及 UT、单元测试、覆盖率、补测、未覆盖代码、CSV 整改、框架重构时使用，不适用于 ST 测试。
 ---
 
 # AscendC 算子 UT 开发
