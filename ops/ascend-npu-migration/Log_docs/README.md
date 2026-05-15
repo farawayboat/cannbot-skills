@@ -33,6 +33,7 @@
 |------|------|
 | 端到端工作流（**主线 / 文档线 / 经验线**） | [WorkFlow.md](../WorkFlow.md) |
 | 交付文档模板（文档线） | [mig_docs/README.md](../mig_docs/README.md) |
+| 环境快照与门禁目标（与 `Log_error` 中环境类条目互链） | [part-03-environment.md](../skill/part-03-environment.md)、[`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)、[`mig_docs/environment.md`](../mig_docs/environment.md) |
 | 技能总入口 | [SKILL.md](../SKILL.md) |
 | 经验仓与同步规范 | [experience/README.md](../skill/experience/README.md)、[part-11](../skill/part-11-experience-repository.md) |
 

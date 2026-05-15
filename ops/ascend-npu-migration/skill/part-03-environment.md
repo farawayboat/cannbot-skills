@@ -35,7 +35,7 @@
   - **`mig_docs/environment.md`**：环境快照**固定写入此路径**（与 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 所列目标一致）。若已存在则**先读取**作为事实来源；迁移过程中应**持续更新** `Mig_report.md`、`Mig_Readme.md`、`Compare.md` 与 `environment.md`；需刷新快照时重新检测并**覆盖更新**。
   - **`Log_docs/`**：用于过程性记录（如 **`Log_docs/Log_error.md`** 等）；与 `mig_docs/` 分工明确，避免混放。
   - 若历史遗留 **`Log_docs/env.md`**、**`mig_docs/env.md`** 或错误命名的 **`env.md.exe`** 等：将有效内容**合并入** `mig_docs/environment.md`（去重后）并注明迁移日期，**删除**旧文件与误用扩展名；避免两套快照并存或触发二进制合规扫描。
-- **推荐操作**：将本 skill 的 [../scripts/environment-setup-objectives.md](../scripts/environment-setup-objectives.md) **并入目标工程的迁移说明或内部 Runbook**，由 agent / 维护者按其中**操作目标**逐项落实，并把证据写入 **`mig_docs/environment.md`**（结构见 [../mig_docs/environment.md.example](../mig_docs/environment.md.example)）。**不**在本分册规定具体 shell / PowerShell 命令；若需命令级参考，见 [part-08-commands.md](part-08-commands.md) 与官方 CANN 文档。
+- **推荐操作**：将本 skill 的 [../scripts/environment-setup-objectives.md](../scripts/environment-setup-objectives.md) **并入目标工程的迁移说明或内部 Runbook**，由 agent / 维护者按其中**操作目标**逐项落实，并把证据写入 **`mig_docs/environment.md`**（结构见 [../mig_docs/environment.md](../mig_docs/environment.md) 占位骨架）。**不**在本分册规定具体 shell / PowerShell 命令；若需命令级参考，见 [part-08-commands.md](part-08-commands.md) 与官方 CANN 文档。
 
 **落盘摘要**：环境快照**始终**使用 **`mig_docs/environment.md`**；与 **`Log_docs/`** 分工不变。
 
@@ -59,7 +59,7 @@
 | **MANUAL_STOP** | 任一成立：文档/官方要求与当前机上的 **CANN 主版本**、**驱动**、**Ascend Toolkit 安装包**不一致且需**重新下载/离线安装**；目标 **SoC/芯片** 与当前 `atc`/工具链目标不匹配需换套件；操作系统或 glibc 等**不满足文档硬门槛**；README 要求使用**仅官方容器/特定镜像**且当前无法复现 | **停止自动化配置**：不要执行 `atc` 或大规模 pip 强行覆盖系统栈。输出**「手动需求清单」**（逐项：需下载的安装包名称或文档链接、目标版本号、芯片型号、驱动与 CANN 对应关系、建议安装顺序），并明确「待用户完成后再从 4.0.1 重新刷新 `environment.md` 继续」。 |
 | **UNKNOWN** | 关键信息缺失（例如未写明 CANN 版本、多份 README 冲突） | **先提问或标注假设**；在假设未确认前，默认按 **MANUAL_STOP** 处理与 CANN/驱动相关的危险操作（不擅自替用户升级系统级 Ascend 套件）。 |
 
-**须写入记录**：在 `environment.md` 末尾追加「## 依赖与 README/requirements 适配判定」（可参考 [../mig_docs/environment.md.example](../mig_docs/environment.md.example)），包含：摘录要点、上表判定（AUTO / MANUAL_STOP / UNKNOWN）、若为 MANUAL_STOP 则完整「手动需求清单」。
+**须写入记录**：在 `environment.md` 末尾追加「## 依赖与 README/requirements 适配判定」（可参考 [../mig_docs/environment.md](../mig_docs/environment.md) 占位骨架），包含：摘录要点、上表判定（AUTO / MANUAL_STOP / UNKNOWN）、若为 MANUAL_STOP 则完整「手动需求清单」。
 
 ### 4.0.4 仅当判定为 AUTO 时
 

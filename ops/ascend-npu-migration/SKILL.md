@@ -13,7 +13,7 @@ argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 - **分册索引（必读顺序）**：见下表 [技能分册](#技能分册)。
 - 端到端流程：[WorkFlow.md](WorkFlow.md)（主线 / 文档线 / 经验线、分册 part-01～11 顺序表、Mermaid 图与节点对照）。
 - 交付文档模板：[mig_docs/](mig_docs/README.md)（`Mig_report.md`、`Mig_Readme.md`、`Compare.md`、`Summary.md` 等）。
-- 环境准备**操作目标**（无可执行脚本，不规定具体命令）：[scripts/environment-setup-objectives.md](scripts/environment-setup-objectives.md)、[scripts/README.md](scripts/README.md)。
+- 环境准备目标清单（无仓库内一键脚本）：[scripts/environment-setup-objectives.md](scripts/environment-setup-objectives.md)、[scripts/README.md](scripts/README.md)；环境快照占位骨架 [mig_docs/environment.md](mig_docs/environment.md)。
 - 错误修复文档模板：[Log_docs/](Log_docs/README.md)（`Log_error.md`）。
 - **经验仓**（`Log_error` 闭环后同步脱敏摘要）：[skill/experience/](skill/experience/README.md)。
 - **文档与流程关联总览**（交付物 ↔ 分册 ↔ `Log_docs` ↔ 经验仓）：[mig_docs/README.md](mig_docs/README.md)。
@@ -32,7 +32,7 @@ argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 |:----:|------|------|
 | 1 | [skill/part-01-scope-and-baseline.md](skill/part-01-scope-and-baseline.md) | 总述、§1 信息收集、快速开始、§2 成功标准与基线 |
 | 2 | [skill/part-02-feasibility.md](skill/part-02-feasibility.md) | §3 可编译性预判（含 **§3.4** 训练短测可行性收口） |
-| 3 | [skill/part-03-environment.md](skill/part-03-environment.md) | §4 环境准备与验证（含 **4.0 门禁**） |
+| 3 | [skill/part-03-environment.md](skill/part-03-environment.md) | §4 环境准备与验证（含 **4.0 门禁**；快照 **`mig_docs/environment.md`**；目标 [`scripts/environment-setup-objectives.md`](scripts/environment-setup-objectives.md)） |
 | 4 | [skill/part-04-compile-om.md](skill/part-04-compile-om.md) | §5 导出/编译 OM |
 | 5 | [skill/part-05-int8.md](skill/part-05-int8.md) | §6 INT8 校准与量化 |
 | 6 | [skill/part-06-performance-accuracy.md](skill/part-06-performance-accuracy.md) | §7 性能评估、§8 精度对比 |

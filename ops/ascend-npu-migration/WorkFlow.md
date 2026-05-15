@@ -6,7 +6,7 @@
 
 | 线 | 内容 | 落盘位置 |
 |----|------|----------|
-| **主线** | 信息 → 基线 → 可行性 → 门禁与环境（[`environment-setup-objectives.md`](scripts/environment-setup-objectives.md) 目标清单 + `environment.md` 落盘）→ 导出/编译 OM →（可选 INT8）→ **先完成 NPU 侧训练与推理指标**，再按 [`Compare.md`](mig_docs/Compare.md) 口径对比；CPU/GPU 基线仅提供接口由用户自测 → 文档同步与归档 → 通过则交付检查 | `mig_docs/` 中报告、对比、readme |
+| **主线** | 信息 → 基线 → 可行性 → 门禁与环境（[`environment-setup-objectives.md`](scripts/environment-setup-objectives.md) 目标清单 + `environment.md` 落盘）→ 导出/编译 OM →（可选 INT8）→ 部署与精度/性能评测 → 通过则交付检查 | `mig_docs/` 中报告、对比、readme |
 | **文档线** | 与主线并行：**自迁移开始**维护 `mig_docs/`（含 `environment.md`）；环境准备**只约定目标**（[`scripts/environment-setup-objectives.md`](scripts/environment-setup-objectives.md)）；异常写 `Log_docs/Log_error.md` | `mig_docs/`、`Log_docs/`、[`scripts/README.md`](scripts/README.md) |
 | **经验线** | `Log_error` **单条闭环并验证通过后**，脱敏同步经验仓 | [skill/experience/](skill/experience/README.md)，规范见 [part-11](skill/part-11-experience-repository.md) |
 
@@ -32,14 +32,14 @@
 | [part-03](skill/part-03-environment.md) | §4 **4.0 门禁** → 4.1～4.2 环境 | `Log_docs/` + `mig_docs/`、[`environment-setup-objectives.md`](scripts/environment-setup-objectives.md)、`environment.md`、沙箱内/外、4.0.3 AUTO / MANUAL_STOP |
 | [part-04](skill/part-04-compile-om.md) | §5 导出 / 编译 OM | OM、完整 `atc`、编译后最小验证 |
 | [part-05](skill/part-05-int8.md) | §6 INT8（**条件**：非 INT8 可跳过） | 校准集与量化配置可复现 |
-| [part-06](skill/part-06-performance-accuracy.md) | §7.0～§7 部署与性能；§8 Golden / 全量精度 | **须先完成**：昇腾 **NPU** 侧**推理**及（若适用）**训练**与本表口径一致的指标落盘（[`Compare.md`](mig_docs/Compare.md) **测量责任划分**、§2.0）；再在 `Mig_Readme` **§2.6** 提供 **CPU/GPU** 调用接口——**由用户自行测试**，agent 不代跑；**baseline** 权威仍按 `Compare.md` §2.1/§4 |
-| [part-09](skill/part-09-checklist-deliverables-output.md) | Checklist、`mig_docs`/`Log_docs`、**归档与清理** | **在 part-06 性能/精度完成后**执行 [`part-09`](skill/part-09-checklist-deliverables-output.md)：统一回填 `Mig_report` / `Mig_Readme` / **`Compare`（NPU 列与用户回填的基线列一致）** / `Summary`；随后归档 **`Summary.md` + `Mig_report.md` §9.0**（**baseline CPU/GPU**、**选用原因**、环境、数据集） |
+| [part-06](skill/part-06-performance-accuracy.md) | §7.0～§7 部署与性能；§8 Golden / 全量精度 | **顺序**：先 NPU 短测/性能落数，再 `Mig_Readme` §2.6 提供 GPU/CPU 接口（用户自测）；**baseline** 权威仍按 `Compare.md` §2.1/§4 |
+| [part-09](skill/part-09-checklist-deliverables-output.md) | Checklist、`mig_docs`/`Log_docs`、**归档与清理** | **在性能评估与精度对比完成后**先做一次已完成文档数据同步更新；随后再归档 `Summary.md` + `Mig_report.md` **§9.0**（**baseline CPU/GPU**、**选用原因**、环境、数据集） |
 | [part-07](skill/part-07-risk-rollback.md) | §9 风险与回滚 | 作为后置风险复核与未闭环问题处理；未通过时按图虚线回流 |
 | [part-08](skill/part-08-commands.md) | 命令模板 | 后置命令沉淀与复用模板（按需引用） |
 | [part-10](skill/part-10-examples-troubleshooting.md) | 示例与排查 | 与 part-07、回流节点配合 |
 | [part-11](skill/part-11-experience-repository.md) | 经验仓 | **Log_error 闭环并验证通过后**同步 `skill/experience/` |
 
-> **归档时机**：`mig_docs` 可阶段性更新；**part-06 结束后**须按 [part-09](skill/part-09-checklist-deliverables-output.md) 做一次**文档数据同步**（含 `Compare.md`）；**训练/推理测试与对比结论收口后**再执行归档总结（`Summary.md` 与 `Mig_report.md` §9.0 对齐）与结构清理。
+> **归档时机**：`mig_docs` 在迁移中**持续更新**；**训练/推理测试完成后**执行归档总结（`Summary.md` 与 `Mig_report.md` §9.0 对齐），再做结构清理（见 [part-09](skill/part-09-checklist-deliverables-output.md)）。
 
 ---
 
@@ -83,18 +83,18 @@ flowchart TD
 
   subgraph L4["阶段 6 · part-05 条件"]
     HV --> I{目标 INT8?}
-    I -->|否| J[part-06：先 NPU 训练+推理<br/>指标落 Compare NPU 列<br/>§2.6 仅提供 CPU/GPU 接口<br/>用户自测回填基线列]
+    I -->|否| J[7 部署与性能评测<br/>先 NPU 短测/性能落数<br/>Mig_Readme §2.6 提供 GPU/CPU 接口（用户自测）<br/>Compare §2.0～2.1/§4]
     I -->|是| K[6 校准集与预处理对齐]
     K --> L[INT8 校准与量化配置]
     L --> J
   end
 
   subgraph L5["阶段 7～8 · part-06"]
-    J --> GD[Golden 可选<br/>NPU 先跑通<br/>基线侧用户按 §2.6 自测]
+    J --> GD[Golden 可选<br/>基线 vs NPU 数值一致性]
     GD --> M[8 全量精度与性能结论<br/>对照 Compare 口径]
   end
 
-  M --> SYNC[part-09：文档数据同步<br/>回填 Mig_report/Readme<br/>Compare/Summary 与 NPU 结果一致<br/>基线列待用户则标 N/A]
+  M --> SYNC[part-09 数据同步更新<br/>性能/精度结果回填已完成文档]
   SYNC --> N{是否通过?}
   N -->|是| O[交付物检查<br/>OM / 配置 / atc 命令 / 复现路径]
   O --> MD[mig_docs 四件套 + environment.md<br/>与当前状态一致]
@@ -129,16 +129,15 @@ flowchart TD
 | `J` | [part-06](skill/part-06-performance-accuracy.md) §7 |
 | L5：`GD` `M` | [part-06](skill/part-06-performance-accuracy.md) §8 |
 | `P` | [part-07](skill/part-07-risk-rollback.md) §9；排查细节 [part-10](skill/part-10-examples-troubleshooting.md) |
-| `SYNC` | [part-09](skill/part-09-checklist-deliverables-output.md)（性能/精度完成后**统一文档数据同步**，含 [`Compare.md`](mig_docs/Compare.md)） |
-| `MD` `ARC` `CLN` | [part-09](skill/part-09-checklist-deliverables-output.md)（交付检查、归档 §9.0、清理收口） |
+| `MD` `ARC` `CLN` | [part-09](skill/part-09-checklist-deliverables-output.md)（`mig_docs` 持续维护、归档 §9.0、清理收口） |
 | `ERR` `ERR2` | [Log_docs](Log_docs/README.md)（`Log_error.md`）；闭环后 [part-11](skill/part-11-experience-repository.md) / [experience](skill/experience/README.md) |
 
 ---
 
 ## 版本与口径说明
 
+- **环境准备**：以 [`scripts/environment-setup-objectives.md`](scripts/environment-setup-objectives.md) 为操作目标约定；快照落盘 **`mig_docs/environment.md`**；本仓库**不提供**可执行的 `setup_ascend_env` 类一键脚本。
 - **FP16 / INT8**：以目标为准；可先 FP16 打通再在节点 `I` 进入 INT8。
-- **`atc` 参数**：随 CANN 版本变化，以安装文档与宿主侧 `atc --version`（或等价自检结论）为准；命令片段见 [part-08](skill/part-08-commands.md)。
-- **环境准备**：昇腾环境自检与 `environment.md` 的**操作目标**见 [`scripts/environment-setup-objectives.md`](scripts/environment-setup-objectives.md)（**无** `setup_ascend_env.sh` / `.ps1` 等仓库内一键脚本，不规定具体 shell）；命令级示例见 [part-08](skill/part-08-commands.md)。
-- **Compare.md 与 baseline**：须先完成 **NPU** 侧训练与推理相关指标（见 [`Compare.md`](mig_docs/Compare.md) 文首责任划分）；**CPU/GPU** 基线列由用户按 [`Mig_Readme.md`](mig_docs/Mig_Readme.md) **§2.6** 自测回填，未回填标 **N/A**。对照结论须写明 **baseline 介质**与**选用原因**（原生首选 CPU 或 GPU；无 GPU 回退 CPU），并与归档 **`Summary.md` / `Mig_report.md` §9.0** 一致。
+- **`atc` 参数**：随 CANN 版本变化，以安装文档与 `atc --version` 为准；模板见 [part-08](skill/part-08-commands.md)。
+- **性能 baseline**：原生首选 CPU 或 GPU；无可用 GPU 时回退 CPU，须在 `Compare.md` 与归档 **§9.0 显式快照**中一致写明**实际采用介质**与**选用原因**（与原生一致或环境限制）。
 - **经验仓**：仅针对已闭环且验证通过的 `Log_error` 条目脱敏同步，见 [part-11](skill/part-11-experience-repository.md)。

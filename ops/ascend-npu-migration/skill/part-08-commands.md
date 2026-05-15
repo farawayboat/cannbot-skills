@@ -27,7 +27,7 @@ python -c "import numpy; print('numpy ok')"
 
 ## 环境准备目标（与 `environment.md` 对齐）
 
-> **本分册不重复** [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 中的目标条目；环境门禁与快照结构见 [part-03-environment.md](part-03-environment.md) §4.0、`mig_docs/environment.md.example`。
+> **本分册不重复** [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 中的目标条目；环境门禁与快照结构见 [part-03-environment.md](part-03-environment.md) §4.0、[mig_docs/environment.md](../mig_docs/environment.md)。
 
 ### 与交付文档的交叉引用
 

@@ -33,3 +33,4 @@
 - 项目侧错误记录：[Log_docs/Log_error.md](../../Log_docs/Log_error.md)、[Log_docs/README.md](../../Log_docs/README.md)
 - 使用规范：[part-11-experience-repository.md](../part-11-experience-repository.md)
 - 交付物模板：[mig_docs/README.md](../../mig_docs/README.md)
+- 环境快照与门禁目标（`ENV` 类案例常互链）：[`mig_docs/environment.md`](../../mig_docs/environment.md)、[part-03-environment.md](../part-03-environment.md)、[`scripts/environment-setup-objectives.md`](../../scripts/environment-setup-objectives.md)

@@ -41,6 +41,8 @@
 
 ## 3. 环境快照（编译与运行）
 
+> **权威落盘**：完整机器事实、沙箱内/外检测与 4.0.3 判定见 **`mig_docs/environment.md`**（占位骨架见 [`environment.md`](environment.md)；操作目标 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)）。下表为报告摘要，须与 `environment.md` 互链且保持一致。
+
 | 项 | 值 |
 |----|-----|
 | `npu-smi` 关键信息（驱动/设备） | |
@@ -168,6 +170,7 @@
 
 ### 9.2 迁移环境总结
 
+- 环境快照路径与刷新状态：**`mig_docs/environment.md`**（与 §3 摘要一致）
 - 最终采信环境（沙箱内 / 沙箱外 / 容器）：
 - 硬件、驱动、CANN、`atc` 版本摘要：
 - 与基线环境的关键差异：

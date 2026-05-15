@@ -64,7 +64,7 @@
 
 - [ ] 同步更新 `mig_docs/Mig_report.md`
 - [ ] 同步更新 `mig_docs/Compare.md`（若涉及精度/性能）
-- [ ] 更新工程内脚本、Runbook 或文档说明，避免重复问题
+- [ ] 更新相关文档或 Runbook（含 `mig_docs/environment.md` 与 `scripts/environment-setup-objectives.md` 约定），避免重复问题
 - [ ] **已同步 skill 经验仓**：在 `skill/experience/cases/` 新增脱敏摘要条目，并更新 `skill/experience/README.md` 索引（见 [part-11-experience-repository.md](../skill/part-11-experience-repository.md)）
 - [ ] 其他：
 

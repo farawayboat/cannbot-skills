@@ -24,7 +24,7 @@
 
 ```bash
 # source <CANN_INSTALL_PATH>/set_env.sh
-# 或项目内自定义 env 脚本路径：
+# 或项目内自定义 CANN 激活脚本路径（非本 skill 的 environment 快照文件）：
 ```
 
 ### 2.3 设备检查
@@ -48,7 +48,7 @@ npu-smi info
 ### 2.5 环境快照 `environment.md`（推荐）
 
 - **路径**：固定为 **`mig_docs/environment.md`**。迁移开始时应已存在 **`mig_docs/`** 与 **`Log_docs/`**（无则创建）。
-- **维护**：由 agent 或维护者按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 与 [`environment.md.example`](environment.md.example) 维护；迁移过程中应**随环境变化持续更新**。
+- **维护**：由 agent 或维护者按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 与 [`environment.md`](environment.md)（占位骨架）维护；迁移过程中应**随环境变化持续更新**。
 - **历史快照**：若存在旧版 **`mig_docs/env.md`**、**`Log_docs/env.md`** 或误命名的 **`env.md.exe`**，将有效内容合并入 **`mig_docs/environment.md`** 后删除旧文件，避免双份并存或二进制合规问题。
 - **已有快照文件**：若需刷新内容，应重新执行 **part-03** 门禁与 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 所列检测目标，并**覆盖更新** `environment.md`（避免与过期事实混用）。
 
@@ -119,7 +119,7 @@ npu-smi info
 
 ## 4. 推理（部署后）
 
-### 4.1 一键命令
+### 4.1 推理命令示例
 
 ```bash
 # 示例：替换为实际命令
@@ -188,6 +188,8 @@ npu-smi info
 - [Mig_report.md](Mig_report.md) — 迁移变更与产物
 - [Compare.md](Compare.md) — 精度与性能对比
 - [Summary.md](Summary.md) — 测试完成后归档总结
+- [`environment.md`](environment.md) — 环境快照（本 skill 内为占位骨架，复制到目标工程后覆盖填写）
+- [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)、[`scripts/README.md`](../scripts/README.md) — 环境准备操作目标（无仓库内一键脚本）
 
 ## 9. 测试后归档指引（交接必读）
 

@@ -4,14 +4,14 @@
 
 | 线 | 含义 | 与本目录 / 相关路径 |
 |----|------|---------------------|
-| **主线** | 信息 → 基线 → 可行性 → 门禁与环境 → 编译 OM →（可选 INT8）→ 部署与精度/性能评测 → 交付检查 | 主线产出与结论写入 **`mig_docs/`** 各模板（报告、readme、对比、归档） |
-| **文档线** | 自迁移开始并行维护交付与过程记录 | **`mig_docs/`**（本目录）+ **`Log_docs/`**（如 `Log_error.md`）；**测试完成后**补齐归档（`Summary.md`、`Mig_report.md` §9.0） |
+| **主线** | 信息 → 基线 → 可行性 → 门禁与环境（[`environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) + **`environment.md`**）→ 编译 OM →（可选 INT8）→ 部署与精度/性能评测 → 交付检查 | 主线产出与结论写入 **`mig_docs/`** 各模板（报告、readme、对比、归档、环境快照） |
+| **文档线** | 自迁移开始并行维护交付与过程记录；环境准备**只约定目标**（objectives），快照落盘 **`mig_docs/environment.md`** | **`mig_docs/`**（本目录）+ **`Log_docs/`**（如 `Log_error.md`）+ 可选复制 [`scripts/`](../scripts/README.md)；**测试完成后**补齐归档（`Summary.md`、`Mig_report.md` §9.0） |
 | **经验线** | `Log_error` **单条闭环并验证通过后**脱敏同步 | [skill/experience/](../skill/experience/README.md)，规范见 [part-11](../skill/part-11-experience-repository.md) |
 
 执行迁移时建议：
 
 1. **开始适配时**（文档线起点）：在目标仓库根目录确保 **`Log_docs/`** 与 **`mig_docs/`** 已存在（无则按团队习惯创建空目录）。
-2. **复制**整个 `mig_docs/`（或至少四份核心文档 + `README.md` + `environment.md.example`）到目标仓库根目录（或 `docs/mig_docs/`），与代码一并版本管理；**建议同时**将本 skill 的 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)（及 [`scripts/README.md`](../scripts/README.md)）复制到目标仓库 **`scripts/`**，作为环境门禁的操作目标说明（无可执行脚本）。
+2. **复制**整个 `mig_docs/`（或至少四份核心文档 + `README.md` + `environment.md`）到目标仓库根目录（或 `docs/mig_docs/`），与代码一并版本管理；**建议同时**将本 skill 的 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)（及 [`scripts/README.md`](../scripts/README.md)）复制到目标仓库 **`scripts/`**，作为环境门禁的操作目标说明（无可执行脚本）。
 3. 按模板填写文档（文件名保持统一，便于检索）：
 
 | 文件 | 用途 |
@@ -20,8 +20,7 @@
 | [Mig_Readme.md](Mig_Readme.md) | 迁移后 **NPU** **训练（若适用）与推理**（§4～§5，含 **§5.3** 训练迭代与 >500 步无效时的代码/网络排查）；**§2.6** 基线侧 **GPU/CPU** 训练与推理调用接口（推荐在 NPU 短测/性能数据就绪后补齐，**由用户自行测试**）；**数据集与下载**（§3） |
 | [Compare.md](Compare.md) | **精度与性能**对比（基线 vs 昇腾，含测量口径） |
 | [Summary.md](Summary.md) | **测试完成后归档总结**（含**显式快照**：**baseline 为 CPU 或 GPU**、**选用原因**〔与原生一致 / 环境限制〕；迁移操作、环境、可行性、训练/推理效果、结论与计划） |
-| `environment.md`（由 agent 按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 或手工按模板填写） | **本机环境快照** + **README/requirements 适配判定**；路径固定为 **`mig_docs/environment.md`**。过程性错误日志等放在 **`Log_docs/`**（如 `Log_docs/Log_error.md`） |
-| [environment.md.example](environment.md.example) | **结构参考**：机器快照各节 + 「依赖与 README/requirements 适配判定」；复制到项目时勿提交真实密钥与内网路径 |
+| [environment.md](environment.md)（本仓库为占位骨架；复制到目标工程后按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 补全） | **本机环境快照** + **README/requirements 适配判定**；落盘 **`mig_docs/environment.md`**；勿提交敏感信息。过程性错误日志等放在 **`Log_docs/`**（如 `Log_docs/Log_error.md`） |
 
 4. **训练/推理测试完成后执行归档总结**（文档线收口）：建议新增 `mig_docs/Summary.md`（或在 `Mig_report.md` 末尾追加“归档总结”章节），至少覆盖：
    - **当前进程与适配状态（显式快照）**：成功时**明确 baseline 测试为 CPU 还是 GPU**，并说明**选用原因**（与原生推理栈一致，或因机器/环境限制如无可 GPU 而回退等）；测试环境；在何数据集上完成性能/精度结论；失败时勾选算子缺失、NPU 依赖缺失、编译/加载失败等并写阻塞说明（与 `Summary.md` 独立章节、`Mig_report.md` §9.0 对齐）
@@ -46,7 +45,7 @@
 |------|------|
 | 技能总入口与分册索引 | [SKILL.md](../SKILL.md) |
 | 端到端工作流（**主线 / 文档线 / 经验线**、分册顺序表、Mermaid、节点对照） | [WorkFlow.md](../WorkFlow.md) |
-| 环境门禁与目标清单 | [part-03](../skill/part-03-environment.md)、[`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) |
+| 环境门禁与目标清单 | [part-03](../skill/part-03-environment.md)、[`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)、[`scripts/README.md`](../scripts/README.md)、[environment.md](environment.md) |
 | 命令模板 | [part-08](../skill/part-08-commands.md) |
 | 过程性错误 | [Log_docs/README.md](../Log_docs/README.md)、`Log_error.md` |
 | 已闭环问题经验（skill 内） | [experience/README.md](../skill/experience/README.md)、[part-11](../skill/part-11-experience-repository.md) |

@@ -44,6 +44,8 @@
 
 ### 2.2 迁移后环境（昇腾）
 
+> CANN/`atc`/设备可见性等细节以 **[`mig_docs/environment.md`](environment.md)** 为准；本节填测量当时摘要即可。
+
 | 字段 | 值 |
 |------|-----|
 | Ascend 型号 | |

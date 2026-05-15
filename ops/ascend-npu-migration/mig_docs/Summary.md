@@ -12,7 +12,7 @@
 | 归档日期 | |
 | 负责人 | |
 | 关联分支 / Tag | |
-| 关联文档 | `Mig_report.md` / `Mig_Readme.md` / `Compare.md` / `environment.md` / `Log_error.md` |
+| 关联文档 | `Mig_report.md` / `Mig_Readme.md` / `Compare.md` / **`mig_docs/environment.md`** / `Log_docs/Log_error.md` |
 
 ## 当前进程与适配状态（显式快照）
 
@@ -77,6 +77,8 @@
 | | | |
 
 ## 3. 迁移环境总结
+
+> 机器事实与 4.0.3 判定以 **[`mig_docs/environment.md`](environment.md)** 为准；落实目标见 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)。本节为归档摘要，须与快照一致。
 
 | 项 | 值 | 备注 |
 |---|---|---|
