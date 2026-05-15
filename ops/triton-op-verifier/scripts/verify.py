@@ -46,6 +46,7 @@ class CaseContext:
 # 确保同目录下的 _log_utils 可被导入（脚本可能从其他工作目录调用）
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _log_utils import setup_logger as _setup_logger_shared  # noqa: E402
+from _common_utils import describe_input as _describe_input_shared  # noqa: E402
 
 logger = logging.getLogger("triton_op_verifier.verify")
 
@@ -66,25 +67,7 @@ def truncate_error(msg: str, limit: int = ERROR_MSG_LIMIT) -> str:
 
 def describe_input(inputs):
     """输入列表的结构化描述（用于 JSON）。"""
-    try:
-        import torch
-    except Exception:
-        torch = None
-    descs = []
-    for x in inputs:
-        if torch is not None and isinstance(x, torch.Tensor):
-            descs.append({
-                "type": "tensor",
-                "shape": list(x.shape),
-                "dtype": str(x.dtype),
-            })
-        else:
-            try:
-                val = x if isinstance(x, (int, float, bool, str)) else repr(x)
-            except Exception:
-                val = "<unrepr>"
-            descs.append({"type": "scalar", "value": val})
-    return descs
+    return _describe_input_shared(inputs)
 
 
 def cleanup_npu_memory():

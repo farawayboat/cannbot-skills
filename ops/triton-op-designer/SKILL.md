@@ -3,6 +3,7 @@ name: triton-op-designer
 description: >
   Triton Ascend 算子算法草图设计 Skill — 根据任务描述设计高质量的算法草图（sketch），
   用于指导后续代码生成。支持首次设计和基于历史上下文的迭代优化。
+  触发：当用户需要为 Triton Ascend 算子设计算法草图或在已有 sketch 基础上迭代时使用。
 argument-hint: >
   输入：op_name、task_desc（任务文件内容）、arch。
   可选：user_requirements、previous_sketch、history_context、inspirations。
