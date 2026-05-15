@@ -159,7 +159,7 @@ UB[c_ub] --后处理--> UB[c_ub] --T.copy--> GM[C]
 
 ---
 
-## 5. Tiling 策略
+## 5. Tiling 策略（Block-Level 设计）
 
 ### 5.1 计算类型
 
@@ -169,25 +169,85 @@ UB[c_ub] --后处理--> UB[c_ub] --T.copy--> GM[C]
 
 ### 5.2 Block 划分
 
+**任务划分原则**：
+- 优先选择 block 间无写冲突、无额外同步的切分
+- 若这种切分明显损失并行度或数据访问效率，可引入可控的跨 block 归并
+- 原始 layout 不利于分工时，可做轴合并、拆分或重排
+
 ```python
 block_M = {值}  # {选择理由}
 block_N = {值}  # {选择理由}
 block_num = (M // block_M) * (N // block_N)
 ```
 
-### 5.3 约束分析
+**每个 block 负责区域**:
+```python
+C[bx * block_M:(bx + 1) * block_M, by * block_N:(by + 1) * block_N]
+```
+
+### 5.3 C/V 分工
+
+| 单元 | 职责 | 本算子中的分工 |
+|------|------|---------------|
+| Cube (C) | 矩阵类计算 | {如: 无 Cube 计算} |
+| Vector (V) | 逐元素、归约、激活 | {如: 全部计算由 Vector 处理} |
+
+### 5.4 流水设计
+
+**阶段分解**:
+- {C1 / V1 / C2 / V2 ...}：{各阶段职责}
+
+**执行排布**（是否需要交错流水）:
+```text
+# 直接串行（简单算子）
+t=0: C1(0) -> V1(0) -> C2(0) -> V2(0)
+
+# 或交错流水（复杂融合算子）
+t=0: C: C1(0)    V: V1(0)
+t=1: C: C1(1)    V: V1(1)
+t=2: C: C1(2)+C2(0)  V: V1(2)+V2(0)
+```
+
+### 5.5 多 prim_func 模板（如适用）
+
+当不同 shape 需要不同块级组织方式时，设计多个候选 `T.prim_func`：
+
+```python
+@tilelang.jit(out_idx=[...], pass_configs=pass_configs)
+def op(shape0, shape1, ..., dtype="float32"):
+    # 根据 shape 计算 block 组织参数
+    ...
+
+    @T.prim_func
+    def fast_path(...):
+        with T.Kernel(block_num_fast, is_npu=True) as (cid, vid):
+            ...
+
+    @T.prim_func
+    def fallback_path(...):
+        with T.Kernel(block_num_fallback, is_npu=True) as (cid, vid):
+            ...
+
+    if some_shape_condition:
+        return fast_path
+    return fallback_path
+```
+
+### 5.6 约束分析
 
 - **对齐约束**: {如: block_N=128, fp16 尾轴 128 > 16 ✓}
 - **UB 容量**: {如: 总 buffer = 64KB < 128KB ✓}
 - **L0 容量**: {如: 无 Cube 计算，不适用}
 
-### 5.4 注意事项
+### 5.7 注意事项
 
 {非整除情况的处理策略、边界块的特殊逻辑等}
 
 ---
 
-## 6. 循环与调度结构
+## 6. 循环与调度结构（Tile-Level 设计）
+
+Tile-Level 设计以 Block-Level 骨架为基础，补全具体计算细节。
 
 ### 6.1 循环结构总结
 
@@ -197,19 +257,35 @@ block_num = (M // block_M) * (N // block_N)
 | {K 方向} | {迭代} | {T.serial(K // block_K)} | {K 维分块迭代累加} |
 | {元素级} | {向量化} | {T.Parallel(block_M, block_N)} | {block 内逐元素并行} |
 
-### 6.2 循环伪代码
+### 6.2 Tile-Level 伪代码
 
 ```python
 # Block 级并行（隐式，由 T.Kernel 管理）
 with T.Kernel(block_num, is_npu=True) as (cid, vid):
-    {block 内循环结构}
+    coreIdx = cid
+    for localIdx in T.serial(tasksPerCore):
+        bx = coreIdx * tasksPerCore + localIdx
+        
+        # TODO(tile-level): 补全具体计算
+        # 1. 分配 buffer (T.alloc_L1 / T.alloc_ub / T.alloc_L0A/L0B/L0C)
+        # 2. 数据搬入 (T.copy)
+        # 3. 核心计算 (T.mma / T.tile.* / T.reduce_*)
+        # 4. 数据搬出 (T.copy)
 ```
 
-### 6.3 流水线优化
+### 6.3 内存分配细节
+
+| Buffer | 分配 API | Shape | dtype | 用途 |
+|--------|---------|-------|-------|------|
+| {a_l1} | T.alloc_L1 | {(block_M, block_K)} | {float16} | {Cube 输入 staging} |
+| {a_ub} | T.alloc_ub | {(block_M, block_N)} | {float16} | {Vector 工作缓冲} |
+| {c_l0c} | T.alloc_L0C | {(block_M, block_N)} | {float32} | {累加缓冲} |
+
+### 6.4 流水线优化
 
 {是否使用 T.Pipelined？如使用，说明 num_stages 设计和 buffer 管理策略}
 
-### 6.4 尾块处理
+### 6.5 尾块处理
 
 {当输入 shape 不能被 block size 整除时的处理策略}
 

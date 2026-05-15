@@ -43,6 +43,7 @@ design.md 可能很长，**只提取以下字段，忽略其余内容**：
 
 - **API 用法**：查阅 [tilelang-api-best-practices SKILL.md](../tilelang-api-best-practices/SKILL.md) 及其 references 目录
 - **编程模式和 pass_configs**：查阅 [tilelang-programming-model-guide SKILL.md](../tilelang-programming-model-guide/SKILL.md) 及其 references 目录
+- **Block-Level / Tile-Level 设计方法论**：查阅 [BlockLevelDesign.md](references/BlockLevelDesign.md)
 
 ### 2.2 同类算子示例
 
@@ -75,9 +76,36 @@ design.md 可能很长，**只提取以下字段，忽略其余内容**：
 
 在 `examples/` 中找到最相似的算子实现，**完整阅读其代码**。
 
-### 步骤 3：生成实现代码
+### 步骤 3：Block-Level 设计
 
-基于 design.md 的 API 映射 + 参考示例的代码风格，生成 `example_{op}.py`。
+基于 design.md §5 Tiling 策略，确定 kernel 的块级组织方式。
+
+**参考文档**：[BlockLevelDesign.md](references/BlockLevelDesign.md)
+
+**设计要点**：
+- 确定每个 block 负责输出张量中的哪一段区域
+- 确定 block 内需要遍历哪些数据
+- 确定 `C` 和 `V` 如何分工，以及如何交错执行
+- 当不同 shape 需要不同块级组织方式时，设计多个 `T.prim_func` 模版并在 trace-time 选择
+
+**编码规范**：
+- 必须将核心计算融合成单个算子实现，不要拆分成多个独立算子
+- 尽可能避免标量逐元素写法，优先使用 `T.copy`、`T.tile.*`、矩阵/向量原语等块级或向量化操作
+- 只有在确实无法避免时才使用标量逻辑
+
+### 步骤 4：Tile-Level 设计
+
+基于 design.md §6 循环与调度结构，在 block-level 骨架基础上补全具体计算细节。
+
+**实现要点**：
+- 基于 block-level 的骨架补全具体计算细节
+- 使用 `T.tile.*` API 完成向量化计算
+- 合理分配 L1/UB/L0 内存
+- 正确处理同步和 Scope 切换
+
+### 步骤 5：生成实现代码
+
+基于 block-level + tile-level 设计，生成 `example_{op}.py`。
 
 文件结构：
 ```python
@@ -122,7 +150,7 @@ if __name__ == "__main__":
     print("All tests passed!")
 ```
 
-### 步骤 4：运行验证
+### 步骤 6：运行验证
 
 ```bash
 python examples/{op}/example_{op}.py
@@ -132,6 +160,19 @@ python examples/{op}/example_{op}.py
 1. **编译错误** → 检查 buffer 大小、API 参数、对齐
 2. **运行错误** → 检查索引越界、同步缺失
 3. **精度错误** → 检查计算公式、数据类型、容差设置
+
+### 步骤 7：退化检测
+
+生成 `example_{op}.py` 后，检查是否存在以下退化：
+
+- **退化 1**: 无 TileLang kernel 定义（纯 PyTorch 实现）
+  - 检查文件中是否包含 `@tilelang.jit` 或 `@T.prim_func`
+- **退化 2**: 核心计算仍使用 PyTorch 接口
+  - 检查 kernel 定义中是否混用了 `torch.*` 计算操作
+- **退化 3**: 存在逐元素 Python for 循环（标量写法）
+  - 检查 kernel 内是否对 tensor 维度使用 `for i in range(...)` 逐元素处理
+
+若检测到退化，必须修复后再交付。
 
 ---
 
