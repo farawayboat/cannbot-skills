@@ -1,6 +1,6 @@
 ---
 name: ascendc-ut-develop
-description: Ascend C 算子 UT 开发与覆盖率增强技能。支持 UT 框架检查/重构、CSV 格式整改（ops-transformer）、用例补全、覆盖率分析与报告生成。覆盖 op_host / op_api / op_kernel 三种测试模块，覆盖 ops-math / ops-nn / ops-transformer / ops-cv 四类仓库及 ascend310p / ascend910b / ascend910_93 / ascend950 四种芯片架构。提供交互和自动两种模式。触发词：UT、单元测试、覆盖率、补测、未覆盖代码、CSV 整改/格式/化、UT 框架重构。不适用于 ST 测试。
+description: Ascend C 算子 UT 开发与覆盖率增强技能。当用户提及 UT、单元测试、覆盖率、补测、未覆盖代码、CSV 整改/格式/化、UT 框架重构、新增/完善 UT 时使用，不适用于 ST 测试。
 ---
 
 # AscendC 算子 UT 开发
