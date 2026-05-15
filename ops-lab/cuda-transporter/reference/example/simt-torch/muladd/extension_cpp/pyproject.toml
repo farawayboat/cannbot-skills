@@ -1,0 +1,7 @@
+[build-system]
+requires = [
+    "setuptools",
+    "torch",
+    "torch_npu",
+]
+build-backend = "setuptools.build_meta"
