@@ -47,31 +47,9 @@ this->AICore().AddConfig("<芯片1>", configObj);
 this->AICore().AddConfig("<芯片2>", configObj);  // 同架构芯片共用 configObj
 ```
 
-**示例：**
-
-```cpp
-this->AICore().AddConfig("ascend950", aicoreConfig);
-this->AICore().AddConfig("mc62cm12a", aicoreConfig);  // 同架构，共用 aicoreConfig
-```
-
 ### 3.2 文件 2：芯片配置目录 `config/`（可选）
 
 > **默认无需适配。** config 目录由构建系统根据 `_def.cpp` 中的算子定义自动生成。仅当算子通过 JSON 直接枚举输入/输出 dtype 组合时，为保持兼容性才需要手动适配 config 目录。
-
-**作用：** 存放每个芯片独立的 tiling 配置和内核二进制注册信息。
-
-**文件位置：** `op_host/config/{芯片名}/`，每个芯片一个目录，包含：
-
-- `{op}_binary.json` — 内核二进制注册（dtype→bin_filename 映射）
-- `{op}_simplified_key.ini` — simplified_key 编译模式（通常 `default=0`）
-
-**多芯片写法：** 每个支持的芯片需要一个独立目录。新增芯片时，从已有同架构芯片的目录复制。
-
-```bash
-cp -r op_host/config/<已有芯片>/ op_host/config/<新芯片>/
-```
-
-> 如果算子工程存在多个构建入口，每个入口的 config 目录都需要同步。
 
 ---
 
@@ -140,6 +118,8 @@ grep -cE '^\s*if\s*\(' CMakeLists.txt   # 仅计数 if（不含 elseif），应�
 grep -c 'endif()' CMakeLists.txt
 ```
 
+> **格式规范：** 修改后确保缩进、对齐与文件原有风格一致；`SUPPORT_COMPUTE_UNIT` 与 `SUPPORT_TILING_DIR` 条目一一对应、顺序一致，避免引入多余空行或参差不齐的空白。
+
 ---
 
 ### 3.4 文件 4：Tiling 代码
@@ -196,27 +176,11 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 ### 3.7 文件 7：ascendc_config.json
 
-**作用：** 编译系统的算子配置，控制 kernel 针对哪些芯片编译。
+**作用：** 编译系统按芯片分组编译 kernel 的配置入口。
+
+> kernel 编译选项应优先在 `CMakeLists.txt` 中通过 `add_ops_compile_options` 直接传递给编译器，避免依赖此中心化 JSON 文件。
 
 > 部分工程无此文件，跳过即可。
-
-**文件位置：** `scripts/kernel/binary_config/ascendc_config.json`
-
-**多芯片写法：** 在 `compute_units` 中列出所有支持的芯片。如有 `compile_options` 或 `auto_sync`，每个芯片的配置需一致。
-
-```json
-{"name":"<OpName>", "compute_units": ["<芯片1>", "<芯片2>"], "auto_sync": false}
-```
-
-```json
-// compile_options：每个芯片的值一致
-"compile_options": {"<芯片1>": ["-mllvm ..."], "<芯片2>": ["-mllvm ..."]}
-
-// auto_sync 字典：每个芯片的值一致
-"auto_sync": {"<芯片1>": false, "<芯片2>": false}
-```
-
-> **注意：** 文件含非标 JSON 语法（尾逗号、注释等），禁止使用 `json.load()` 解析。**无裸键模式**（`"<芯片1>", "<芯片2>":[...]` 是非法格式）。
 
 ---
 
