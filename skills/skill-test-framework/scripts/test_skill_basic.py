@@ -3,8 +3,8 @@ import json
 import pytest
 
 from conftest import (
-    SKILLS_DIR,
     get_all_skills,
+    get_skill_path,
     get_skills_with_evals,
     load_evals_json
 )
@@ -15,12 +15,18 @@ class TestEvalsJsonStructure:
 
     @pytest.mark.parametrize("skill_name", get_skills_with_evals(), indirect=False)
     def test_evals_json_exists(self, skill_name):
-        evals_path = SKILLS_DIR / skill_name / "evals" / "evals.json"
+        skill_path = get_skill_path(skill_name)
+        if not skill_path:
+            pytest.skip(f"Skill directory not found: {skill_name}")
+        evals_path = skill_path / "evals" / "evals.json"
         assert evals_path.exists(), f"evals.json not found for skill: {skill_name}"
 
     @pytest.mark.parametrize("skill_name", get_skills_with_evals(), indirect=False)
     def test_evals_json_valid(self, skill_name):
-        evals_path = SKILLS_DIR / skill_name / "evals" / "evals.json"
+        skill_path = get_skill_path(skill_name)
+        if not skill_path:
+            pytest.skip(f"Skill directory not found: {skill_name}")
+        evals_path = skill_path / "evals" / "evals.json"
         try:
             with open(evals_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
@@ -136,12 +142,18 @@ class TestSkillDirectory:
 
     @pytest.mark.parametrize("skill_name", get_all_skills(), indirect=False)
     def test_skill_has_skill_md(self, skill_name):
-        skill_md_path = SKILLS_DIR / skill_name / "SKILL.md"
+        skill_path = get_skill_path(skill_name)
+        if not skill_path:
+            pytest.skip(f"Skill directory not found: {skill_name}")
+        skill_md_path = skill_path / "SKILL.md"
         assert skill_md_path.exists(), f"SKILL.md not found for skill: {skill_name}"
 
     @pytest.mark.parametrize("skill_name", get_all_skills(), indirect=False)
     def test_skill_md_has_frontmatter(self, skill_name):
-        skill_md_path = SKILLS_DIR / skill_name / "SKILL.md"
+        skill_path = get_skill_path(skill_name)
+        if not skill_path:
+            pytest.skip(f"Skill directory not found: {skill_name}")
+        skill_md_path = skill_path / "SKILL.md"
         if not skill_md_path.exists():
             pytest.skip(f"SKILL.md not found for skill: {skill_name}")
 
@@ -157,7 +169,10 @@ class TestSkillDirectory:
 
     @pytest.mark.parametrize("skill_name", get_all_skills(), indirect=False)
     def test_skill_md_has_required_fields(self, skill_name):
-        skill_md_path = SKILLS_DIR / skill_name / "SKILL.md"
+        skill_path = get_skill_path(skill_name)
+        if not skill_path:
+            pytest.skip(f"Skill directory not found: {skill_name}")
+        skill_md_path = skill_path / "SKILL.md"
         if not skill_md_path.exists():
             pytest.skip(f"SKILL.md not found for skill: {skill_name}")
 

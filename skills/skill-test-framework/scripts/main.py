@@ -1,7 +1,6 @@
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import zipfile
@@ -9,6 +8,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional
+
+import yaml
 
 
 @dataclass
@@ -36,11 +37,25 @@ class GateChecker:
     def __init__(self, repo_root: str, changed_files: List[str]):
         self.repo_root = Path(repo_root).resolve()
         self.changed_files = changed_files
-        self.skills_dir = self.repo_root / "skills"
         self.test_skill_name = "skill-test-framework"
         self.test_skill_dir = self.repo_root / "skills" / self.test_skill_name
-        self.results_dir = self.repo_root / "skills" / self.test_skill_name / "results"
+        self.results_dir = self.test_skill_dir / "results"
+        self.config = self._load_config()
         self.results: List[EvalResult] = []
+
+    def _load_config(self) -> Dict[str, Any]:
+        config_path = self.test_skill_dir / "config" / "skill-test.config"
+        if config_path.exists():
+            with open(config_path, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        return {"skill_dirs": ["skills"]}
+
+    def get_skill_dir(self, skill_name: str) -> Optional[Path]:
+        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
+            candidate = self.repo_root / skill_dir_rel / skill_name
+            if candidate.exists() and candidate.is_dir():
+                return candidate
+        return None
 
     def run_basic_validation(self, skills: List[str]) -> bool:
         """
@@ -99,7 +114,11 @@ class GateChecker:
         skill 级别的验证，批量验证
         """
 
-        skill_dir = self.skills_dir / skill_name
+        skill_dir = self.get_skill_dir(skill_name)
+        if not skill_dir:
+            result = EvalResult(eval_id=0, passed=False, prompt="", expected_output="")
+            result.error = f"Skill directory not found: {skill_name}"
+            return result
         skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
         # 复用单用例结果
         result = EvalResult(eval_id=0, passed=False, prompt="", expected_output="")
@@ -150,7 +169,11 @@ class GateChecker:
             expectations=expectations
         )
 
-        skill_dir = self.skills_dir / skill_name
+        skill_dir = self.get_skill_dir(skill_name)
+        if not skill_dir:
+            result = EvalResult(eval_id=eval_id, passed=False, prompt=prompt, expected_output=expected_output, expectations=expectations)
+            result.error = f"Skill directory not found: {skill_name}"
+            return result
         skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
 
         if skill_test_script.exists():
@@ -207,18 +230,23 @@ class GateChecker:
                 rel_path = abs_path.relative_to(self.repo_root)
                 parts = rel_path.parts
 
-                if len(parts) >= 2 and parts[0] == "skills":
-                    skill_name = parts[1]
-                    skill_dir = self.skills_dir / skill_name
-                    if skill_dir.exists() and skill_dir.is_dir():
-                        changed_skills.add(skill_name)
+                for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
+                    dir_parts = Path(skill_dir_rel).parts
+                    if len(parts) > len(dir_parts) and parts[:len(dir_parts)] == dir_parts:
+                        skill_name = parts[len(dir_parts)]
+                        skill_dir = self.repo_root / skill_dir_rel / skill_name
+                        if skill_dir.exists() and skill_dir.is_dir():
+                            changed_skills.add(skill_name)
             except ValueError:
                 continue
 
         return sorted(list(changed_skills))
 
     def load_evals(self, skill_name: str) -> Optional[Dict[str, Any]]:
-        evals_path = self.skills_dir / skill_name / "evals" / "evals.json"
+        skill_dir = self.get_skill_dir(skill_name)
+        if not skill_dir:
+            return None
+        evals_path = skill_dir / "evals" / "evals.json"
 
         if not evals_path.exists():
             return None

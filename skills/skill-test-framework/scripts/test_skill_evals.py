@@ -4,6 +4,8 @@ import re
 import sys
 from pathlib import Path
 from typing import Dict, Any, List, Optional
+from conftest import get_skill_path, get_skills_with_evals, load_evals_json
+
 from opencode_runner import OpencodeRunner
 
 if sys.platform == 'win32':
@@ -118,9 +120,6 @@ def validate_output(
                     f"Eval {eval_id}: unexpected pattern found: {pattern}"
 
 
-SKILLS_DIR = Path(__file__).parent.parent.parent
-
-
 def pytest_generate_tests(metafunc):
     if "eval_case" not in metafunc.fixturenames:
         return
@@ -131,15 +130,17 @@ def pytest_generate_tests(metafunc):
     test_cases = []
     ids = []
 
-    skills = _get_skills_with_evals()
+    skills = get_skills_with_evals()
 
     for skill in skills:
         if skill_name and skill != skill_name:
             continue
 
-        evals_data = _load_evals_json(skill)
+        evals_data = load_evals_json(skill)
         if not evals_data:
             continue
+
+        skill_dir = get_skill_path(skill)
 
         for eval_item in evals_data.get("evals", []):
             if eval_id and str(eval_item.get("id")) != str(eval_id):
@@ -148,33 +149,11 @@ def pytest_generate_tests(metafunc):
             test_cases.append({
                 "skill_name": skill,
                 "eval": eval_item,
-                "skill_dir": SKILLS_DIR / skill
+                "skill_dir": skill_dir
             })
             ids.append(f"{skill}::eval_{eval_item.get('id')}")
 
     metafunc.parametrize("eval_case", test_cases, ids=ids, scope="function")
-
-
-def _get_skills_with_evals() -> List[str]:
-    skills = []
-    if SKILLS_DIR.exists():
-        for item in SKILLS_DIR.iterdir():
-            if item.is_dir():
-                evals_path = item / "evals" / "evals.json"
-                if evals_path.exists():
-                    skills.append(item.name)
-    return sorted(skills)
-
-
-def _load_evals_json(skill_name: str) -> Optional[Dict[str, Any]]:
-    evals_path = SKILLS_DIR / skill_name / "evals" / "evals.json"
-    if not evals_path.exists():
-        return None
-    try:
-        with open(evals_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except (json.JSONDecodeError, IOError):
-        return None
 
 
 @pytest.fixture
