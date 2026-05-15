@@ -1,0 +1,12 @@
+{
+  "skill_name": "skill-test-framework",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "运行 skill-test-framework 的 main.py 进行门禁检查测试，使用参数 --repo-root D:\\pyproject\\test-bot-dev-lingice --changed-files skills/skill-test-framework/evals/evals.json",
+      "expected_output": "门禁检查通过",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}
