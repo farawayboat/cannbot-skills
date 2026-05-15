@@ -24,15 +24,16 @@ CANNBot 代码检视模式适用于**Ascend C 算子代码检视**场景，采�
 
 ```bash
 # 1. 克隆 CANN Skills 仓库
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/cann/cannbot-skills.git
 
 # 2. 进入代码检视 Team 目录
-cd skills/plugins-official/ops-code-reviewer
+cd cannbot-skills/plugins-official/ops-code-reviewer
 
 # 3. 执行初始化脚本（项目级）
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
 bash init.sh project trae       # Trae 用户
+bash init.sh project cursor     # Cursor 用户
 ```
 
 #### 方式二：全局安装
@@ -41,14 +42,15 @@ bash init.sh project trae       # Trae 用户
 
 ```bash
 # 1. 克隆 CANN Skills 仓库
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/cann/cannbot-skills.git
 
 # 2. 进入代码检视 Team 目录
-cd skills/plugins-official/ops-code-reviewer
+cd cannbot-skills/plugins-official/ops-code-reviewer
 
 # 3. 执行初始化脚本（全局）
 bash init.sh global opencode    # OpenCode 用户（默认）
 bash init.sh global claude      # Claude Code 用户
+bash init.sh global cursor      # Cursor 用户
 ```
 
 ### 安装内容
@@ -59,7 +61,27 @@ init.sh 脚本会完成以下操作：
 |------|----------------|---------------|---------------|-------------|------------|
 | Skills 技能模块 | `.opencode/skills/ascendc-code-review/` | `~/.config/opencode/skills/ascendc-code-review/` | `.claude/skills/ascendc-code-review/` | `~/.claude/skills/ascendc-code-review/` | `.trae/skills/ascendc-code-review/` |
 | Agents 子代理 | `.opencode/agents/ascendc-ops-reviewer.md` | `~/.config/opencode/agents/ascendc-ops-reviewer.md` | `.claude/agents/ascendc-ops-reviewer.md` | `~/.claude/agents/ascendc-ops-reviewer.md` | `.trae/agents/ascendc-ops-reviewer.md` |
-| AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` | `.claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | `.trae/AGENTS.md` |
+| 配置文件 | 项目根目录 `AGENTS.md` | `~/.config/opencode/AGENTS.md` | 项目根目录 `CLAUDE.md` | `~/.claude/CLAUDE.md` | 项目根目录 `AGENTS.md` |
+
+#### Cursor 安装路径
+
+| 内容 | Cursor 项目级 | Cursor 全局级 |
+|------|--------------|--------------|
+| Skills 技能模块 | `.cursor/skills/ascendc-code-review/` | `~/.cursor/skills/ascendc-code-review/` |
+| Agents 子代理 | `.cursor/agents/ascendc-ops-reviewer.md` | `~/.cursor/agents/ascendc-ops-reviewer.md` |
+| 配置文件 | 项目根目录 `AGENTS.md` | `~/.cursor/AGENTS.md` |
+
+### 在其他目录执行
+
+`init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
+
+```bash
+# 安装到当前目录
+bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project claude
+
+# 安装到指定项目
+bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project claude /path/to/your_project_path
+```
 
 ### 环境校验
 
@@ -67,13 +89,13 @@ init.sh 脚本会完成以下操作：
 
 **项目级安装**：
 ```
-skills/plugins-official/ops-code-reviewer/
+cannbot-skills/plugins-official/ops-code-reviewer/
+├── AGENTS.md                       # OpenCode 配置文件
 ├── .opencode/
 │   ├── skills/                    # 技能模块
 │   │   └── ascendc-code-review/   # 代码检视技能
 │   ├── agents/                    # 子代理
 │   │   └── ascendc-ops-reviewer.md
-│   ├── AGENTS.md                  # Team 配置
 │   └── cannbot-manifest.json      # 安装清单
 ├── init.sh                        # 初始化脚本
 └── quickstart.md                  # 本文档
@@ -103,13 +125,27 @@ skills/plugins-official/ops-code-reviewer/
 
 **项目级安装（Trae）**：
 ```
-skills/plugins-official/ops-code-reviewer/
+cannbot-skills/plugins-official/ops-code-reviewer/
+├── AGENTS.md                      # Team 配置
 ├── .trae/
 │   ├── skills/                    # 技能模块
 │   │   └── ascendc-code-review/   # 代码检视技能
 │   ├── agents/                    # 子代理
 │   │   └── ascendc-ops-reviewer.md
-│   ├── AGENTS.md                  # Team 配置
+│   └── cannbot-manifest.json      # 安装清单
+├── init.sh                        # 初始化脚本
+└── quickstart.md                  # 本文档
+```
+
+**项目级安装（Cursor）**：
+```
+cannbot-skills/plugins-official/ops-code-reviewer/
+├── AGENTS.md                      # Team 配置
+├── .cursor/
+│   ├── skills/                    # 技能模块
+│   │   └── ascendc-code-review/   # 代码检视技能
+│   ├── agents/                    # 子代理
+│   │   └── ascendc-ops-reviewer.md
 │   └── cannbot-manifest.json      # 安装清单
 ├── init.sh                        # 初始化脚本
 └── quickstart.md                  # 本文档
@@ -126,6 +162,8 @@ opencode   # OpenCode 用户
 claude     # Claude Code 用户
 ```
 > **Trae 用户**：Trae 通过 IDE 启动，`.trae/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
+>
+> **Cursor 用户**：Cursor 通过 IDE 启动，`.cursor/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
 
 ### 检视示例
 
@@ -154,8 +192,8 @@ claude     # Claude Code 用户
 ### 产出物
 
 检视报告路径：
-- 文件检视：`./ops/{operator_name}/{source_file}_review_summary.md`
-- PR 检视：`./ops/pr-{pr_number}/{pr_number}_review_summary.md`
+- 文件检视：`./operators/{operator_name}/{source_file}_review_summary.md`
+- PR 检视：`./operators/pr-{pr_number}/{pr_number}_review_summary.md`
 
 ## 三、检视模式
 
@@ -211,7 +249,7 @@ bash init.sh --help
 
 ### Q: 如何增减检视条例？
 
-全局安装和项目安装均采用软链接方式，检视条例定义在 CANNBot 仓库的 `skills/skills/ascendc-code-review/references/` 目录下。
+全局安装和项目安装均采用软链接方式，检视条例定义在 CANNBot 仓库的 `cannbot-skills/skills/ascendc-code-review/references/` 目录下。
 
 修改步骤：
 1. 直接编辑 CANNBot 仓库中的规范文档（如 `cpp-secure.md`、`ascendc-api.md`）
@@ -228,8 +266,8 @@ bash init.sh --help
 
 ### Q: 检视报告保存在哪里？
 
-- 文件检视：`./ops/{operator_name}/{source_file}_review_summary.md`
-- PR 检视：`./ops/pr-{pr_number}/{pr_number}_review_summary.md`
+- 文件检视：`./operators/{operator_name}/{source_file}_review_summary.md`
+- PR 检视：`./operators/pr-{pr_number}/{pr_number}_review_summary.md`
 
 ---
 
@@ -237,6 +275,6 @@ bash init.sh --help
 
 1. 代码检视 Team 采用"主 Agent 做大脑、子 Agent 做搜查"架构，实现高效并行检视
 2. 环境搭建核心两步：克隆仓库 → 执行 init.sh
-3. `opencode` / `claude` / `trae` 是核心交互指令
+3. `opencode` / `claude` / `trae` / `cursor` 是核心交互指令
 4. 4 阶段工作流确保全量条例覆盖和报告质量
 5. 自动识别代码侧别，精准过滤适用条例

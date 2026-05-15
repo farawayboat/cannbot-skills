@@ -22,7 +22,7 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 
 ```bash
 # 注册 marketplace（首次，GitCode 仓库需完整 URL）
-/plugin marketplace add https://gitcode.com/cann/skills.git
+/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
 
 # 安装插件
 /plugin install ops-direct-invoke@cannbot
@@ -31,8 +31,8 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 **备选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/plugins-official/ops-direct-invoke
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/ops-direct-invoke
 bash init.sh project claude     # 项目级
 bash init.sh global claude      # 全局级
 ```
@@ -42,8 +42,8 @@ bash init.sh global claude      # 全局级
 **首选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/plugins-official/ops-direct-invoke
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/ops-direct-invoke
 bash init.sh project opencode   # 项目级（默认）
 bash init.sh global opencode    # 全局级
 ```
@@ -53,12 +53,35 @@ bash init.sh global opencode    # 全局级
 仅支持项目级安装。
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/plugins-official/ops-direct-invoke
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/ops-direct-invoke
 bash init.sh project trae
 ```
 
 安装后在项目根目录生成 `.trae/` 目录，结构与 Claude/OpenCode 基本一致。
+
+### Cursor
+
+```bash
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/ops-direct-invoke
+bash init.sh project cursor     # 项目级
+bash init.sh global cursor      # 全局级
+```
+
+安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
+
+### 在其他目录执行
+
+`init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
+
+```bash
+# 安装到当前目录
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude
+
+# 安装到指定项目
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude /path/to/your_project_path
+```
 
 ### 验证安装
 
@@ -66,6 +89,8 @@ bash init.sh project trae
 # Claude Code
 claude plugin list
 # 应看到 ops-direct-invoke@cannbot ✔ enabled
+ls .
+# 应看到 CLAUDE.md 位于项目根目录
 
 # OpenCode
 opencode agent list
@@ -73,7 +98,13 @@ opencode agent list
 
 # Trae
 ls .trae/
-# 应看到 skills/ agents/ AGENTS.md cannbot-manifest.json
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
+
+# Cursor
+ls .cursor/
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 ```
 
 ## 二、快速上手
@@ -89,6 +120,8 @@ opencode
 ```
 
 > **Trae 用户**：Trae 通过 IDE 启动，`.trae/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
+>
+> **Cursor 用户**：Cursor 通过 IDE 启动，`.cursor/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
 
 ### 开发算子示例
 
@@ -133,9 +166,10 @@ operators/add_custom/
 | `ascendc-docs-search` | 文档资源索引 | 查找 API 文档和示例 |
 | `ascendc-api-best-practices` | API 使用最佳实践 | 调用任何 AscendC API 前 |
 | `ascendc-tiling-design` | Tiling 设计 | 多核切分、UB切分、Buffer规划 |
-| `ascendc-npu-arch` | NPU 架构知识 | 查询芯片特性 |
+| `npu-arch` | NPU 架构知识 | 查询芯片特性 |
 | `ascendc-precision-debug` | 精度调试 | 算子精度问题 |
-| `ascendc-runtime-debug` | 运行时调试 | aclnn 错误、超时 |
+| `ascendc-runtime-debug` | 运行时错误调试 | 错误码 |
+| `ascendc-crash-debug` | 卡死/崩溃调试 | 挂起、超时、崩溃 |
 | `ascendc-env-check` | 环境检查 | NPU 设备查询 |
 
 ## 四、开发资源
@@ -167,10 +201,13 @@ bash init.sh --help
 /plugin update ops-direct-invoke@cannbot
 
 # OpenCode (init.sh 方式)
-cd skills/plugins-official/ops-direct-invoke && bash init.sh
+cd cannbot-skills/plugins-official/ops-direct-invoke && bash init.sh
 
 # Trae
-cd skills/plugins-official/ops-direct-invoke && bash init.sh project trae
+cd cannbot-skills/plugins-official/ops-direct-invoke && bash init.sh project trae
+
+# Cursor
+cd cannbot-skills/plugins-official/ops-direct-invoke && bash init.sh project cursor
 ```
 
 ### Q: 算子直调模式和算子仓模式如何选择？
@@ -189,6 +226,6 @@ cd skills/plugins-official/ops-direct-invoke && bash init.sh project trae
 ## 总结
 
 1. 算子直调模式适合快速验证和学习，开发周期短
-2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode/Trae 用户用 `init.sh` 脚本安装
+2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode/Trae/Cursor 用户用 `init.sh` 脚本安装
 3. 所有算子开发任务会自动加载工作流技能，按阶段执行
 4. 产出物可直接编译运行，快速验证算子功能
