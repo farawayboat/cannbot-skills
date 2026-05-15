@@ -23,10 +23,10 @@
 | §2 Cube 内存层次       | L1/L0A/L0B/L0C 容量与数据流                                             | 调 buffer / 切 dtype          | 两者               |
 | §3 BlockScheduler  | Serpentine 行遍历的工作机制                                               | 改调度策略、debug 多核负载            | 两者（A 全载 mCnt=1 退化）|
 | §4 三级 ping-pong 流水 | L1/L0/L0C 的同步事件                                                   | 加 stage、调 buffer 数          | 两者（A 全载 A 端单缓冲）  |
-| §5 LayoutA/B 运行时选择 | conditional_t 模板分派的整套链路                                           | 支持 transA / 修改 layout       | 两者               |
+| §5 LayoutA/B 运行时选择 | conditional_t 模板分派的整套链路；§5.4 B-NZ 输入变体（fp8 + 离线 NZ 重排）                | 支持 transA / 修改 layout / B-NZ 输入       | 两者               |
 | §6 `<<<>>>` 启动要点   | Params 聚合初始化的字段顺序                                                 | 调 launcher、加 tiling 字段      | 两者               |
-| §7 对齐约束            | 维度 / 地址对齐速查                                                       | shape 报错、对齐报错               | 两者               |
-| §8 编译/运行排错         | 高频 static_assert / 精度问题；§8.5 kernel hang 三连环；§8.6 多 tile 精度切片诊断   | 报错时第一站                      | 两者               |
+| §7 对齐约束            | 维度 / 地址对齐速查（含 fp8 BLOCK_CUBE=32、NZ fractal、B-NZ baseN 32 对齐）        | shape 报错、对齐报错、切 fp8/NZ      | 两者               |
+| §8 编译/运行排错         | §8.1 模板报错 / §8.2 dtype static_assert / §8.3 数值问题 / §8.5 hang 三连环 / §8.6 多 tile 切片 / **§8.7 LSP & env 假阳性** | 报错时第一站                      | 两者               |
 | §9 编译运行            | `run.sh` 用法、参数、流程                                                 | 跑用例、配置 CI                   | 两者               |
 | `matmul_basic.md`  | SWAT Tiling 算法 + 常见改造（dtype / Bias / 量化 / 多 stage）                | NO_FULL_LOAD_MODE 改算子时        | NO_FULL_LOAD_MODE |
 | `matmul_a_full_load.md` | A_FULL_LOAD_MODE 的 L1 布局 / Tiling / BlockMmad 特化 / 切换 diff / 实战陷阱     | 切换到 A 全载时                   | A_FULL_LOAD_MODE  |
@@ -188,34 +188,21 @@ tensor_api::Mmad / CopyGM2L1 / CopyL12L0A / CopyL12L0B / CopyL0C2GM
 
 ## 2. Cube 专属内存层次
 
-Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB 完全独立。容量定义见 `common/kernel_utils/common_utils.h`：
-
-```
-┌───────────────────────────────────────────────┐
-│  Global Memory (HBM)        A / B / C          │  大容量，高延迟
-├───────────────────────────────────────────────┤
-│  L1  (Cube L1)              512 KB (dav-3510)  │  GM→L1 搬运 buffer（ping-pong）
-├───────────────────────────────────────────────┤
-│  L0A / L0B                  64 KB  / 64 KB     │  MMAD 的矩阵输入（Zn/Nz 格式）
-├───────────────────────────────────────────────┤
-│  L0C                        256 KB             │  fp32 / int32 累加寄存器
-├───────────────────────────────────────────────┤
-│  BT (Bias Table)            4 KB               │  MMAD bias 累加，通过 L1→BIAS 搬运
-└───────────────────────────────────────────────┘
-```
+Matmul 使用 **L1/L0A/L0B/L0C/BT** 五级 Cube 缓存（与 vector UB 完全独立）。dav-3510 容量速记：**L1=512KB / L0A=L0B=64KB / L0C=256KB / BT=4KB**；其他架构与 `__NPU_ARCH__` 对应关系 → 详见 `/ascendc-npu-arch §架构代际`。容量常量在 `common/kernel_utils/common_utils.h` 中。
 
 数据流：
 
 ```
 GM ──CopyGM2L1──▶ L1 ──CopyL12L0A/B──▶ L0A/L0B ──Mmad──▶ L0C ──CopyL0C2GM──▶ GM
                                                   (fp32/int32 累加) (fixpipe 自动 cast)
+                              └── L1 ──CopyL12BT──▶ BT (Bias Table，可选)
 ```
 
 关键事实：
 
-- **L0C 累加 dtype 由输入决定**：fp32/bf16/fp16/fp8/fp4 → fp32 L0C；**int8 → int32 L0C**。硬件静态检查（`check_data_type_3510.h`）拒绝错误组合。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生（见 `matmul_block_mmad.h:77`）。
+- **L0C 累加 dtype 由输入决定**：fp32/bf16/fp16/fp8/fp4 → fp32 L0C；**int8 → int32 L0C**。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生（见 `matmul_block_mmad.h:77`）。非法组合由硬件 `check_data_type_3510.h` 静态检查拒绝 → 详见 `/ascendc-api-best-practices §dtype 组合约束`。
 - C 侧的 dtype 只影响 fixpipe 写回 GM 时的 `quantPre`（bf16/fp16/fp32/int32 自动选择）。
-- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。
+- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。具体改造与 fp8 落盘细节见 [`matmul_basic.md`](matmul_basic.md) §2.1。
 - **BLOCK_CUBE_L0C**（L0C cube 边长）**dav-3510 上恒为 16**，与 `L0CType` 字节宽度无关。⚠️ 不要用 `32 / sizeof(L0CType)` 自动推导（会得到 fp32/int32 时 = 8）。算错为 8 后，fixpipe 沿 N 方向把每 16 列当作 2 个 cube 写出、stride 减半，会产生「每个 tile 前 16 列正确，后续 (baseN-16) 列错」的特征性 mismatch（baseN ≥ 32 时尤为明显）。模板里硬编码 `static constexpr uint64_t BLOCK_CUBE_L0C = 16UL;` 即可。
 - **L1 半区布局**：上下两半，每半放一组 `A|B`，两组构成 `L1_BUFFER_NUM = 2` 的 ping-pong（`matmul_block_mmad.h:155-163`）。
 
@@ -230,11 +217,7 @@ Row 1 (←):  core0→b(1,5), core1→b(1,4), core2→b(1,3), core3→b(1,2), co
             ↑ rowIdx & 1 时 nTileIdx 取反，让相邻行同一核心复用 B 侧 L1
 ```
 
-**优点**：奇数行 core_x 拿到的 N 坐标与上一轮（偶数行结尾）相同，直接复用 L1 中的 B 数据，减少 GM→L1 搬运。
-
-**何时改成 row-major**：调度策略不影响正确性，只影响 cache 复用效率。把 `matmul_block_scheduler.h:196-198` 的反转段（`if (rowIdx & 1) { nTileIdx = nCnt_ - 1 - nTileIdx; }`）删掉即可退化为顺序平铺。
-
-**WINDOW_LEN 的取舍**：`WINDOW_LEN = 4` 时一行最多 4 个核同时跑相邻 N，相邻行复用率高；改大需保证 `mCnt_ ≥ WINDOW_LEN`，否则 serpentine 退化。
+**优点**：奇数行 core_x 拿到的 N 坐标与上一轮（偶数行结尾）相同，直接复用 L1 中的 B 数据，减少 GM→L1 搬运。改 row-major（删 `matmul_block_scheduler.h:196-198` 反转段）或调大 `WINDOW_LEN`（需保 `mCnt_ ≥ WINDOW_LEN`）是常见微调，不影响正确性。
 
 ## 4. BlockMmad 流水：L1/L0/L0C 三级 ping-pong
 
@@ -271,14 +254,14 @@ L0A × L0B ─Mmad(+bias 首轮)─▶ L0C[l0cBufId] ┤  L0C ping-pong (l0cDB)
 
 要点说明：
 
-- **Bias 搬运已融入流水线**：bias GM→L1 跟随首轮 BL1（iter0==0）、bias L1→BIAS 跟随首轮 BL0（iter0==0 && iter1==0），不再使用独立前置 `PipeBarrier` 阶段。详见 [`matmul_basic.md`](matmul_basic.md) §2.2.1。
+- **Bias 搬运已融入流水线**：bias GM→L1 跟随首轮 BL1（iter0==0）、bias L1→BIAS 跟随首轮 BL0（iter0==0 && iter1==0），不再使用独立前置 `PipeBarrier` 阶段。详见 [`matmul_basic.md`](matmul_basic.md) §2.2。
 - **mmad 的 unitFlag 必须与 L0C ping-pong 模式配套**：
-  - `l0cDB == 1`（不开 ping-pong）：mmad `unitFlag` 在最后一次 K 子循环 × 最后一次 K 外循环置 `FINAL_ACCUMULATION`，其余 `NON_FINAL_ACCUMULATION`；fixpipe 同样 `FINAL_ACCUMULATION`，硬件自动负责 M→FIX 串行。
-  - `l0cDB == 2`（开 ping-pong）：mmad 与 fixpipe 的 `unitFlag` 都必须置 `0`，由调用方显式管理 `M_FIX/FIX_M` 三段握手——构造函数 `SetFlag<FIX_M>(0/1)` 预置；`operator()` 起头 `WaitFlag<FIX_M>(half)` 等上一轮 fixpipe 完成；mmad 之后 `SetFlag<M_FIX>+WaitFlag<M_FIX>`；fixpipe 之后 `SetFlag<FIX_M>(half)`；析构 `WaitFlag<FIX_M>(0/1)` 收尾。
-  - **两套机制不能混用**：若 ping-pong 开了却仍用 `FINAL_ACCUMULATION`，硬件隐式 fixpipe 完成事件与显式握手冲突，多核同步死锁，host `aclrtSynchronizeStream` 永不返回，plog 反复打 `SynchronizeExecutedTask: report three minutes timeout` 但**没有** `aicore timeout subErrType 0x4`（与设备真正挂死的 plog 形态可区分，见 §8.5）。
+  - `l0cDB == 1`：mmad/fixpipe `unitFlag` 在 K 最末一拍置 `FINAL_ACCUMULATION`，其它置 `NON_FINAL_ACCUMULATION`，硬件自动负责 M→FIX 串行。
+  - `l0cDB == 2`：mmad/fixpipe `unitFlag = 0`，调用方显式 `M_FIX/FIX_M` 三段握手（构造 `SetFlag<FIX_M>(0/1)`、`operator()` 起头 `WaitFlag<FIX_M>(half)`、mmad 后 `SetFlag<M_FIX>+WaitFlag<M_FIX>`、fixpipe 后 `SetFlag<FIX_M>(half)`、析构 `WaitFlag<FIX_M>(0/1)`）。
+  - **两套机制不能混用**：开 ping-pong 但仍用 `FINAL_ACCUMULATION` → 隐式 fixpipe 完成事件与显式握手冲突 → 多核同步死锁 → `aclrtSynchronizeStream` 永不返回。诊断形态见 §8.5。
 - **mmadCmatrixInitVal**：仅在 K 循环首迭代为 `true`，后续累加必须为 `false`，否则会清掉 L0C 重新累加。
-- **L1 半区布局**：上下两半，每半放 `[A|B]` 一组，2 组构成 ping-pong（具体 offset 见 `matmul_block_mmad.h::Init`）。调到 4 stage 需要：① `dispatch_policy.h` 加 `STAGES_` 模板参；② 把 `L1_BUFFER_NUM` 改为 `DispatchPolicy::stages`；③ 重排 `l1BufferAOffset_/l1BufferBOffset_`（4 半区 interleave，不是 2 组）。
-- **L0C 半区偏移单位是字节**：`MakeMemPtr<Location::L0C, T>(offset)` 与 `MakeMemPtr<Location::L1, T>(offset)` 一致，吃**字节偏移**。`HALF_L0C_SIZE` 应等于 `L0C_SIZE / DOUBLE_BUFFER_COUNT`，**不能再除 sizeof(L0CType)**——否则 fp32 L0CType 时偏移仅为正确值的 1/4，ping-pong 两个半区在物理上重叠，第二个 tile 直接覆写第一个 tile 的 L0C 数据，多 tile 输出会有大面积 mismatch（本错误一般与单 tile 测试 PASS 但多 tile FAIL 同时出现）。
+- **L1 半区布局**：上下两半，每半放 `[A|B]` 一组，2 组构成 ping-pong（具体 offset 见 `matmul_block_mmad.h::Init`）。扩到 4 stage 见 [`matmul_basic.md`](matmul_basic.md) §2.4。
+- **L0C 半区偏移单位是字节**：`MakeMemPtr<Location::L0C, T>(offset)` 吃字节偏移，`HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT`，**不能再除 sizeof(L0CType)**——fp32 时会让两半区物理重叠，相邻 tile 互相覆写（特征：单 tile PASS、多 tile 大面积 mismatch）。同 §2 BLOCK_CUBE_L0C 的字节单位陷阱。
 
 ## 5. LayoutA / LayoutB 运行时选择
 
@@ -307,24 +290,11 @@ template <> struct TagToTrans<AscendC::Te::NDExtLayoutPtn> { static constexpr bo
 template <> struct TagToTrans<AscendC::Te::DNExtLayoutPtn> { static constexpr bool value = true;  };
 ```
 
-本模板 `matmul_custom.cpp` 默认锁死 `transA=false`（`layoutA = NDExtLayoutPtn`），仅按 `transB` 实例化两份 kernel。要打开 transA，按下面 3 步改 launcher：
+本模板 `matmul_custom.cpp` 默认锁死 `transA=false`（`layoutA = NDExtLayoutPtn`），仅按 `transB` 实例化两份 kernel。打开 transA 需 3 步：
 
-1. **签名加一个模板参数**：
-  ```cpp
-   template <class LayoutA, class LayoutB>
-   __global__ __aicore__ __cube__ void matmul_custom(
-       GM_ADDR dA, GM_ADDR dB, GM_ADDR dC, const MatmulTilingData tilingData);
-  ```
-2. **删掉 launcher 内对 transA 的 throw**（`matmul_custom.cpp` 中 [MODIFY C1] 标记处），改为 4 路 dispatch：
-  ```cpp
-   using ND = AscendC::Te::NDExtLayoutPtn;
-   using DN = AscendC::Te::DNExtLayoutPtn;
-   if      (transA && transB)   matmul_custom<DN, DN><<<...>>>(...);
-   else if (!transA && transB)  matmul_custom<ND, DN><<<...>>>(...);
-   else if (transA && !transB)  matmul_custom<DN, ND><<<...>>>(...);
-   else                         matmul_custom<ND, ND><<<...>>>(...);
-  ```
-3. **更新 gen_data.py / verify_result.py** 处理 transA 的 host 落盘方向（A 按 (K, M) 而不是 (M, K)）。
+1. **kernel 签名加 LayoutA 模板参数**：`template <class LayoutA, class LayoutB> __global__ ...`
+2. **launcher 内删 transA throw、改 4 路 dispatch**（`matmul_custom.cpp` 中 [MODIFY C1] 标记处）：`(transA, transB) ∈ {(F,F)→ND/ND, (F,T)→ND/DN, (T,F)→DN/ND, (T,T)→DN/DN}`
+3. **gen_data.py / verify_result.py** 同步处理 transA 的 host 落盘方向（A 按 (K, M) 而不是 (M, K)）
 
 > **常见错误（克隆模板改新算子时）**：把 launcher 里 `layoutA` 硬编码成 `NDExtLayoutPtn`，但 `transA=true` 又没改对应的 layout 选择。这种模板编译时不会报错，但跑出来 ≈100% mismatch（K 维和 M 维错位）。开 transA 时务必让 `layoutA` 与 `transA` 标志同步切换。
 
@@ -333,7 +303,76 @@ template <> struct TagToTrans<AscendC::Te::DNExtLayoutPtn> { static constexpr bo
 > - `transA=false` (A 行主序 ND) → AL1 = NZ；`transA=true` (A 列主序 DN) → AL1 = ZN
 > - `transB=false` (B 行主序 ND) → BL1 = NZ；`transB=true` (B 列主序 DN) → BL1 = ZN
 >
-> 必须用 `AscendC::Std::conditional_t<transA, ZN..., NZ...>` / `conditional_t<transB, ZN..., NZ...>` 二选一；任一侧硬编码（如把 `MakeLayoutBL1` 写死为 `ZN`）只在该方向 trans 标志为 true 时正确，反方向 GM 排布与 L1 layout 不匹配，CopyGM2L1 stride 错乱。**这种错误的特征是 kernel 不报编译错也不报数值错，而是直接 hang**——CopyGM2L1 等待的 MTE2 完成事件永远不到，下一 stage 的 `WaitFlag<MTE2_MTE1>` 死等。L0A/L0B 永远是 NZ/ZN（硬件 MMAD 固定要求），L1→L0 的 layout 转换由 tensor_api `CopyL12L0A/B` 自动负责。
+> 必须用 `AscendC::Std::conditional_t<transA, ZN..., NZ...>` / `conditional_t<transB, ZN..., NZ...>` 二选一；不能硬编码。
+
+### 5.4 B 矩阵 NZ 输入变体（高级用法）
+
+适用：B 已离线重排为 NZ 分形格式（如 fp8 量化场景跳过 GM→L1 ND→NZ 随路转换，节省 MTE2 带宽）。本变体仅适用 `transB=true` + 32/16 对齐的 shape，是默认 ND/DN 路径的补充而非替代。
+
+**触发的两个隐性阻塞（实战必修）**：
+
+1. **`TagToTrans<NZLayoutPtn>` 必须显式特化**。`common/kernel_utils/layout_utils.h` 的 primary template 是 `static_assert(always_false_v<T>, ...)`，未特化新 LayoutB pattern 会在 `matmul_block_mmad.h:75` 直接编译失败：
+
+   ```cpp
+   // common/kernel_utils/layout_utils.h
+   template <>
+   struct TagToTrans<AscendC::Te::NZLayoutPtn> {
+       static constexpr bool value = true;   // 与 DN 一致（N-外，K-内）
+   };
+   ```
+
+   取 `value = true` 的理由：① NZ 标准排布 N-外 K-内，与 DN 物理排布同向；② `BlockScheduler` 的 `TransB_` 仅用于类型实例化区分，不进入 serpentine 切分算法；③ L1→L0B 路由 `(noTrans=0, isB8B4Type=1) → TRANS_B8B4` 派发自洽。
+
+2. **`baseN` 必须 32 对齐（不止 16）**。fp8 NZ fractal 块宽 = C0 = 32；现有 tiling 引擎只按 `BASIC_BLOCK_SIZE_16=16` 对齐 baseN，N=48/80/112 等 shape 下会让 NZ buffer 实际占用 > `bL1OneBuffer_ = baseN * kL1 * sizeof(BType)`，撞坏 L1 ping-pong。双层保险：
+
+   - Host 端 `assert(N % 32 == 0 && K % 16 == 0)`，违反立即 throw（防御性，最容易写）
+   - Tiling 引擎新增 `BASIC_BLOCK_SIZE_32 = 32` 常量，在 b_layout=nz 路径下用它对齐 baseN（防御 tiling 内 `CalcBasicBlock / HandleLargeSingleSide` 子路径重算 baseN 的情况）
+
+   两层并存的必要性：仅 host 断言不够——tiling 的子路径可能在断言之后再次重算 baseN，不强制 32-对齐就会回退到 16。
+
+**Kernel 端模板分支**：
+
+```cpp
+// include/kernel/matmul_kernel.h：MakeLayoutB 编译期分支
+using MakeLayoutB = AscendC::Std::conditional_t<
+    AscendC::Std::is_same_v<LayoutB, AscendC::Te::NZLayoutPtn>,
+    AscendC::Te::FrameLayoutFormat<AscendC::Te::NZLayoutPtn, AscendC::Std::Int<32>>,
+    AscendC::Te::FrameLayoutFormat<LayoutB>>;
+
+// include/block/matmul_block_mmad.h：MakeLayoutBL1 编译期分支
+using MakeLayoutBL1 = AscendC::Std::conditional_t<
+    AscendC::Std::is_same_v<LayoutB, AscendC::Te::NZLayoutPtn>,
+    AscendC::Te::FrameLayoutFormat<AscendC::Te::NZLayoutPtn, AscendC::Std::Int<32>>,
+    /* 默认 ND/DN */ ...>;
+```
+
+L0B 始终是 ZN（硬件 MMAD 固定要求）。GM-NZ → L1-NZ 走 `CopyGmToCbufAlignV2NZ`，L1-NZ → L0B-ZN 走 `LoadDataL12L0BNZ2ZNB8B43510`（fp8 fractal TRANS_B8B4），均由 routing 表自动派发，调用方代码无需改。
+
+**gen_data 端 NZ 重排公式**：
+
+```python
+# B 原始 (K, N) → NZ 分形 (N_blocks, K_blocks, K0=16, N0=32)
+K0, N0 = 16, 32
+K_blocks, N_blocks = K // K0, N // N0
+b_4d = b.reshape(K_blocks, K0, N_blocks, N0)
+b_nz = b_4d.transpose(2, 0, 1, 3).copy()   # 关键：transpose 后必须 .copy() 保证物理连续
+```
+
+**(b_layout, transB) 4 行组合表**（解耦两层语义，禁止把 transB 同时当 layout 选择器）：
+
+| b_layout | transB | 实例化 LayoutB | 备注 |
+|---|---|---|---|
+| `nd` | true | `DNExtLayoutPtn` | ND 基线，B 文件存 (N, K) |
+| `nd` | false | `NDExtLayoutPtn` | ND 基线，B 文件存 (K, N) |
+| `nz` | true | `NZLayoutPtn` | B-NZ 路径，B 文件已 NZ 重排 |
+| `nz` | false | — | host 端 throw（NZ 不支持 K-外） |
+
+Launcher 推荐新增独立的第 7 个 argv `b_layout`，缺省 `nd` 保持向后兼容。
+
+**字节级 PoC 建议（首次实现必做）**：`asc-devkit/examples/` 没有 GM-NZ 张量做 K-tile slicing 的现成案例。`gmB.Slice(MakeCoord(kL1Offset, 0), MakeShape(curKL1, curN))` 在 NZ 下走 `MakeSliceLayout` 的「2-tuple SliceShape + 4-tuple OriginShape」分支，数学上 work（`local_tensor_impl.h:130` + `layout_impl.h:81-94`），但若 stride 计算意外不符合预期，错误特征是**精度全错而不报任何错**。建议先用 M=16, K=16, N=32 构造最小张量 dump 字节验证偏移正确后再扩到默认 shape。
+
+**Trait 类型隐患说明**：`MakeFrameLayout<NZLayoutPtn, Std::Int<32>>` 解为 `LayoutTraitDefault<uint16_t, 32>`，`TraitType::type` 是 `uint16_t` 而不是 fp8。Layout 仅消费 `C0_ELEMENT=32` 计算 stride，下游 routing（如 `nz2nz.h`）从 `tensor::elementType` 取数据类型，当前路径**无功能影响**，但未来扩展 trait（如量化 scale）需注意。
+
 
 ## 6. Launcher 的 `<<<>>>` 启动要点
 
@@ -382,6 +421,9 @@ struct Params {
 | ---------- | --------------------------------------------------- |
 | M / N      | baseM / baseN 通常是 16 的倍数（BLOCK_CUBE=16）；tiling 自动兜底 |
 | K          | `kL1` 是 `baseK` 的整数倍；`baseK` ≤ 256（dav-3510 L0A 限制） |
+| fp8 BLOCK_CUBE | C0 = **32**（fp8 fractal 宽度），与 bf16/fp16=16 不同；切 fp8 时 `BLOCK_CUBE` 必须改 32 |
+| B-NZ 输入路径 | baseN 必须 **32 对齐**（C0=32），双层保险（host 断言 + tiling `BASIC_BLOCK_SIZE_32`）；详见 §5.4 |
+| NZ fractal | 块尺寸 (K0=16, N0=32) for fp8；K%16==0 && N%32==0 是 B-NZ 路径的入参硬约束 |
 | A 地址       | GM 地址 1B 对齐即可                                       |
 | B 地址       | 同上                                                  |
 | C 地址       | GM 地址 1B 对齐即可                                       |
@@ -405,16 +447,19 @@ struct Params {
 
 ### 8.2 硬件 static_assert（数据类型相关）
 
+L0C dtype 必须与 A/B 输入派生关系一致，模板内通过 `L0CType = conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 在编译期固定：
 
-| 报错                                                                  | 原因                                                                                                                                        |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `static_assert ... The data type is not supported for L0C position` | L0C dtype 与 A/B dtype 不匹配。int8 输入必须 L0C=int32；bf16/fp16/fp8 输入用 L0C=fp32。改 `L0CType` 与 `MakeMemPtr<Location::L0C, L0CType>`。              |
-| `static_assert ... The data type is not supported`（fixpipe L0C2GM）  | `CType` 与 `L0CType` 组合非法（如 `__gm__ int + __cc__ float`）。同步上一条。                                                                            |
-| `static_assert ... layout pattern not supported`                    | tensor_api 不支持把 GM 直接以 `NZLayoutPtn` 视图，**GM 入口必须用 `NDExtLayoutPtn` / `DNExtLayoutPtn`**（带 `Ext`），L1/L0 才用 `NZLayoutPtn` / `ZNLayoutPtn`。 |
+| AType / BType | L0CType（强制） | CType（写回）可选 |
+|---|---|---|
+| bf16 / fp16 / fp8_e4m3fn / fp32 | **float** | bf16 / fp16 / fp32 |
+| int8 | **int32** | int32（int8 写回需额外量化 trait） |
+
+其它 routing 表细节（含 mx / quant 路径的合法组合）→ 详见 `/ascendc-api-best-practices §dtype 组合约束`。
 
 
-### 8.3 运行期数值问题
+### 8.3 运行期数值问题（matmul 专属症状）
 
+> 通用精度调试方法论（ULP/MARE、rtol/atol 选取、cast 路径分析、跨调用累积误差）→ 详见 `/ascendc-precision-debug`。本节只列 matmul 模板独有的特征性 mismatch。
 
 | 现象                                     | 原因                                                                                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -427,48 +472,21 @@ struct Params {
 
 ### 8.4 跑通后的快速自检清单
 
-代码改完编译过了之后，建议跑这套（命令格式见 §9）：
+代码改完编译过了之后，建议跑这套：
 
 1. `bash run.sh 256 256 256`：默认形状，能 pass 说明流水跑通。
 2. `bash run.sh 1024 1024 1024`：开大 K，验证 `kL1Iter > 1` 时累加正确。
-3. `bash run.sh 100 100 100`：故意非对齐，验证尾块逻辑。
-4. `bash run.sh 256 256 256 false false`：切 transB=false，验证 LayoutB 切换。
-5. **多 tile 精度切片**：256×256×256 这类跨 tile 形状如果 corner 4×4 全对，**别立刻判定 PASS**——还要看 `count(|abs_err| > tol)` 占比 + per-tile 切片，参考 §8.6。
-6. 检查 `output/output.bin` 文件大小与 `m * n * sizeof(CType)` 一致，避免改 dtype 后只改 launcher 没改 verify。
-
-### 8.5 Kernel hang 排查三连环
-
-`./your_op` 起来后 99% CPU 空转 + `aclrtSynchronizeStream` 不返回 + plog 反复打 `SynchronizeExecutedTask: report three minutes timeout`（**没有** `aicore timeout subErrType 0x4`）时，按下面三步定位：
+3. `bash run.sh 100 100 100 false false`：故意非对齐 + 切 transB，验证尾块与 LayoutB 切换。
+4. **多 tile 精度切片**：256×256×256 这类跨 tile 形状如果 corner 4×4 全对，**别立刻判定 PASS**——还要看 `count(|abs_err| > tol)` 占比 + per-tile 切片，参考 §8.6。
+5. 检查 `output/output.bin` 文件大小与 `m * n * sizeof(CType)` 一致，避免改 dtype 后只改 launcher 没改 verify。
 
 
-| 步骤                | 命令 / 检查                                                                                     | 说明                                                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| ① 排除设备故障          | `cd cann-samples/.../matmul_a16w16 && bash scripts/run.sh 128 16384 128`                    | 跑官方已知工作的 sample（不依赖本工程任何代码）。能 PASS 即设备 OK，问题在自己代码；同样 hang 才是设备真挂死，需 `npu-smi -t reset -i 0` 或重启容器。**不要用自己的代码挂死现象去推断设备状态**，那是循环论证。   |
-| ② 排除 ping-pong 同步 | 在 launcher 里强制 `tilingData.l0cDB = 1` 重跑                                                    | l0c ping-pong 必须配套 `M_FIX/FIX_M` 显式握手 + `unitFlag=0`，单边开启会死锁（详见 §4）。强制 `l0cDB=1` 能跑通就基本确认是这个问题。                                     |
-| ③ 排除 layout 不匹配   | 检查 `BlockMmad` 中 `MakeLayoutAL1`/`MakeLayoutBL1` 是否用 `conditional_t<transA/transB,...>` 二选一 | 硬编码 BL1=ZN 在 transB=false 时 hang；硬编码 AL1=NZ 在 transA=true 时 hang。GM→L1 的 stride 与 layout pattern 不匹配，CopyGM2L1 等待的事件永远不到（详见 §5 末尾）。 |
+### 8.5 多 tile 精度问题：误差网格切片诊断
 
 
-### 8.6 多 tile 精度问题：误差网格切片诊断
+完整切片诊断流程（按 baseM×baseN tile 切、按 trans 方向反查 layout、随机种子复现）→ 详见 `/ascendc-precision-debug §错误网格切片`。
 
-当 `count(|abs_err| > tol)` 占比 50–75%、但 corner 4×4 完全对时，错误几乎不会均匀分布，**别只看 max/mean**。按 (m_tile, n_tile) 切片或按 (row, col) 投影，错误分布通常有显著规律：
-
-```python
-import torch, numpy as np
-M, N = 256, 256
-G = torch.from_numpy(np.fromfile('output/cpu_output.bin', np.uint16)).view(torch.float16).reshape(M,N).float()
-P = torch.from_numpy(np.fromfile('output/output.bin',     np.uint16)).view(torch.float16).reshape(M,N).float()
-err = (G - P).abs() > 0.5
-print('Errors per column:', err.sum(0).tolist())   # N 方向 stride 类问题
-print('Errors per row   :', err.sum(1).tolist())   # M 方向 / 多核分发问题
-# 按 baseM x baseN tile 切：
-baseM, baseN = 32, 64
-for mi in range(M // baseM):
-    print([err[mi*baseM:(mi+1)*baseM, ni*baseN:(ni+1)*baseN].sum().item()
-           for ni in range(N // baseN)])
-```
-
-经验对照表（结合本模板已知 bug 历史）：
-
+**matmul 模板的错误特征对照表**（本模板已知 bug 历史）：
 
 | 错误模式                                                 | 大概率根因                                                                                      | 相关章节          |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------- |
@@ -476,11 +494,13 @@ for mi in range(M // baseM):
 | 多 tile 分布看似随机的大面积错误，**单 tile shape 反而能过**            | L0C ping-pong 半区物理上重叠（`HALF_L0C_SIZE` 错除了 `sizeof(L0CType)`，fp32 偏移仅 1/4），相邻 tile 互相覆写 L0C | §4            |
 | 仅 transA 或 transB 某个方向触发 ≈100% mismatch（编译过、不 hang）  | launcher 模板参数把 LayoutA/LayoutB 硬编码、未跟 trans 标志同步切换                                         | §5 主体         |
 | 某方向 trans 触发 hang（不到精度比对就死）                          | `MakeLayoutAL1` / `MakeLayoutBL1` 硬编码 NZ/ZN，未按 transA/transB 条件分派                          | §5 末尾 + §8.5  |
+| B-NZ 路径全错（无 hang、编译过）                                | gen_data NZ 重排公式 transpose 维度错位；或 baseN 未 32-对齐（fp8 fractal C0=32）；或 `TagToTrans<NZLayoutPtn>` 漏特化 | §5.4 |
 | 仅大 K（K > 2K）退化                                       | tiling 选了过小 `baseK`，bf16 累加误差累积                                                            | `matmul_basic.md` §1 |
 | 单核 tile（M ≤ baseM, N ≤ baseN）PASS、多核 multi-tile FAIL | 大概率是**跨 tile 的 ping-pong 同步 / L0C 半区重叠**，而不是单 tile 计算逻辑错                                   | §4 + §8.5 ②   |
 
 
 定位流程：先用单 tile shape（如 32×32×32）确认计算逻辑本身正确，再开 multi-tile（256×256×256）暴露同步 / 半区 / fixpipe stride 类问题。
+
 
 ## 9. 编译运行
 

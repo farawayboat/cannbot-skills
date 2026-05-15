@@ -39,7 +39,7 @@
 
 ## 2. 常见改造
 
-### 2.1 切换 dtype（bf16 → fp16 / fp32 / fp8 / int8）
+### 2.1 切换 dtype（bf16 → fp16 / fp32 / fp8 / int8 / fp4）
 
 
 | 位置               | 改动                                                                                      |
@@ -47,11 +47,25 @@
 | Launcher         | `AType/BType/CType`、`sizeA/B/C` 字节数                                                     |
 | gen_data.py      | 输入 dtype；golden 在高精度上算后 cast                                                            |
 | verify_result.py | 读取 dtype 与 `ERROR_TOL` 容差（int8→int32 应 bit-exact 比对）                                    |
-| BlockMmad        | `BLOCK_CUBE`（bf16/fp16=16, int8/fp8=32, fp4=64）；`L0CType` 选择（int8 in→int32 acc，否则 fp32） |
-| tiling           | `DATA_SIZE_FP16` 分支或新增常量（按"输入字节数"语义）                                                    |
+| BlockMmad        | `BLOCK_CUBE`（bf16/fp16=16, int8/fp8=**32**, fp4=64）；`L0CType` 选择（int8 in→int32 acc，否则 fp32） |
+| tiling           | `DATA_SIZE_FP16` 分支或新增常量（按"输入字节数"语义）；fp8 时设 1，与 sizeof(AType) 同                                                    |
+
+**dtype 速查表**：
+
+| dtype | C++ 类型 | sizeof | BLOCK_CUBE | L0CType | gen_data 落盘 |
+|---|---|---|---|---|---|
+| bf16 | `bfloat16_t` | 2 | 16 | float | `.numpy().tofile()` |
+| fp16 | `half` | 2 | 16 | float | `.numpy().tofile()` |
+| fp32 | `float` | 4 | 16 | float | `.numpy().tofile()` |
+| fp8_e4m3 | `fp8_e4m3fn_t` | 1 | **32** | float | `.to(torch.float8_e4m3fn).view(torch.uint8).numpy().tofile()` |
+| fp8_e8m0 | `fp8_e8m0_t` | 1 | 32 | float | scale 专用，见 mx 路径 |
+| int8 | `int8_t` | 1 | 32 | **int32** | `.astype(np.int8).tofile()` |
+| fp4 | `fp4x2_e2m1_t` | 0.5 | 64 | float | 2 元素打包，stride 减半 |
 
 
-> **L0C 累加 dtype**：硬件静态检查（`check_data_type_3510.h`）拒绝 `int8 → fp32 L0C` 与 `fp16 → int32 L0C` 等错误组合。bf16/fp16/fp8 使用 fp32 L0C；**int8 必须使用 int32 L0C**。模板中 `BlockMmad::L0CType = conditional_t<is_same_v<AType, int8_t>, int32_t, float>`。同时 `MakeMemPtr<Location::L0C, L0CType>` 与 `HALF_L0C_SIZE` 的字节单位需保持一致；新版 tensor_api 还需要 `BLOCK_CUBE_L0C = 32 / sizeof(L0CType)` 用于 `MakeFrameLayout<NZLayoutPtn, Std::Int<BLOCK_CUBE_L0C>>`。
+> **fp8 落盘的特殊性**：fp8 没有 numpy native dtype，必须先 `torch.tensor(...).to(torch.float8_e4m3fn)` 再走 `.view(torch.uint8).numpy()` 取原始 1B/elem 字节流；host 端 `aclrtMemcpy` 时 `sizeA = M * K * 1`。golden 计算建议用 `A_fp8.float() @ B_fp8.float()`（先 cast 回 fp32 再 matmul，匹配硬件 L0C fp32 累加精度），避免 fp64 golden 与 fp32 累加的 ULP 偏差被 verify 误判。完整示例见 `operators/matmul_fp8_bias/scripts/gen_data.py::float32_to_fp8_e4m3fn`。
+
+> **L0C 累加 dtype**：硬件静态检查（`check_data_type_3510.h`）拒绝 `int8 → fp32 L0C` 与 `fp16 → int32 L0C` 等错误组合。bf16/fp16/fp8 使用 fp32 L0C；**int8 必须使用 int32 L0C**。模板中 `BlockMmad::L0CType = conditional_t<is_same_v<AType, int8_t>, int32_t, float>`。同时 `MakeMemPtr<Location::L0C, L0CType>` 与 `HALF_L0C_SIZE` 的字节单位需保持一致；`BLOCK_CUBE_L0C` 在 dav-3510 上**恒为 16**，**不要**用 `32 / sizeof(L0CType)` 自动推导（详见 `matmul_pattern.md` §2）。
 
 > A 全载下 dtype 切换还要重算 `baseK = L0A_SIZE/2/sizeof(A)/baseM`（baseM 锁为 `Align(m,16)`），细节见 [`matmul_a_full_load.md`](matmul_a_full_load.md) §1.6 P1。
 
@@ -109,11 +123,38 @@
 | 条件                | 说明                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------ |
 | Bias dtype = fp32 | `using BiasType = float`，shape `(1, N)`，ND 行主序排列                                                 |
-| BIAS buffer 容量    | davinci-3510 上限 512 个 fp32 元素（2 KB），确保 `curN ≤ 512`                                              |
-| L1 staging 区预留    | `biasL1Offset_ = TOTAL_L1_SIZE - BIAS_TABLE_NUM_DEV * DATA_SIZE_FP32_DEV`（见 `matmul_constant.h`） |
+| BIAS buffer 容量    | dav-3510 BT = 4 KB；不开 L0C ping-pong 时可容 1024 fp32（单 baseN ≤ 1024）；开 ping-pong 后需切分双缓冲（见下） |
+| L1 staging 区预留    | `biasL1Offset_ = TOTAL_L1_SIZE - Align(baseN * sizeof(BiasType) + 32, 32)`（**32B 安全 margin** 防止 LOAD2D off-by-one，见下） |
 | MMAD 调用           | 带 bias 的 MMAD 仅首轮累加调用（`cmatrixInitVal=true`），后续累加调用无 bias 参数                                     |
 | 管道适用性             | MTE2 同时承载 A/B/bias 的 GM→L1；L1→BIAS 独立于 L1→L0A/L0B，无资源冲突                                          |
 | 反方向 transB        | 不影响此优化——bias 总是 `(1, N)` ND 布局，与 B 的 trans 无关                                                    |
+
+
+#### 2.2.2 BT 双缓冲与 L0C ping-pong 协同
+
+当 `l0cDB == 2`（开 L0C ping-pong）时，**BT 也必须切两半**：每个 L0C 半区在不同时刻持有不同 N-tile 的累加，对应的 bias BT 必须随 L0C ping-pong 交替。否则第二个 L0C 半区会读到第一个 tile 的 bias，跨 tile bias 错位（特征：单 tile PASS，多 tile 前 baseN 列错）。
+
+```cpp
+// dav-3510 BT=4KB ÷ 2 半 ÷ 8B(fp32 pair) = 256 元素/半
+constexpr uint64_t BIAS_HALF_ELEMENTS = 256UL;
+uint64_t biasBtOffset = (l0cPingPong_ & 1) * BIAS_HALF_ELEMENTS * sizeof(BiasType);
+auto tensorBiasBT = AscendC::Te::MakeTensor(
+    AscendC::Te::MakeMemPtr<AscendC::Te::Location::BIAS, BiasType>(biasBtOffset),
+    layoutBiasBT);
+```
+
+不开 ping-pong（`l0cDB == 1`）时 `biasBtOffset = 0` 即可。
+
+#### 2.2.3 L1 staging offset 的 32B 安全 margin
+
+bias L1 staging 必须在 L1 末尾，**不能硬编码偏移**（例如 `524284 = 512*1024 - 4`）。`524284` 仅适用 baseN ≤ 252 个 fp32 元素（≤ 1008 字节，离 L1 末尾 4B），其它 baseN 时会与 A/B ping-pong 半区重叠 → 撞坏 L1 双缓冲，运行期 hang 或精度全错。正确写法：
+
+```cpp
+biasL1Offset_ = AscendC::TOTAL_L1_SIZE
+              - AscendC::Te::Align(baseN_ * sizeof(BiasType) + 32UL, 32UL);
+```
+
+**32B safety margin** 的作用：tensor_api `LoadDataL12L0B` 在 fp8/fp16 路径下读 L1 的 stride 是 32B 颗粒，靠近 L1 末尾时可能预取超出 baseN 实际占用 16B–28B，安全 margin 防止越界写。这条规则与 ND/B-NZ 两种 LayoutB 路径无关，所有 baseN 都成立。
 
 
 **完整示例**（以 `matmul_block_mmad.h` 为参考）：
@@ -130,8 +171,11 @@ auto tensorBiasL1 = AscendC::Te::MakeTensor(
     AscendC::Te::MakeMemPtr<AscendC::Te::Location::L1, BiasType>(biasL1Offset_), layoutBiasL1);
 auto copyL12BT = AscendC::Te::MakeCopy(AscendC::Te::CopyL12BT{});
 auto layoutBiasBT = AscendC::Te::MakeFrameLayout<AscendC::Te::NDExtLayoutPtn>(1, curN);
+// BT 双缓冲偏移：跟随 L0C ping-pong
+constexpr uint64_t BIAS_HALF_ELEMENTS = 256UL;
+uint64_t biasBtOffset = (l0cPingPong_ & 1) * BIAS_HALF_ELEMENTS * sizeof(BiasType);
 auto tensorBiasBT = AscendC::Te::MakeTensor(
-    AscendC::Te::MakeMemPtr<AscendC::Te::Location::BIAS, BiasType>(0), layoutBiasBT);
+    AscendC::Te::MakeMemPtr<AscendC::Te::Location::BIAS, BiasType>(biasBtOffset), layoutBiasBT);
 
 for (uint64_t iter0 = 0; iter0 < kL1Iter_; ++iter0) {
     // ... A/B GM→L1 ...
@@ -168,6 +212,8 @@ for (uint64_t iter0 = 0; iter0 < kL1Iter_; ++iter0) {
 ```
 
 > A 全载模板的 Bias 接入逻辑相同（B 端流水未改），只在 BlockMmad 特化里跟原通用模板一样合并到 BL1/BL0 中即可。
+
+> **实战验证**：fp8 + bias + L0C ping-pong + B-NZ 输入全路径已在 `operators/matmul_fp8_bias/include/block/matmul_block_mmad.h:198-297` 落地，多 shape 精度通过（atol/rtol=1e-3）。B-NZ 输入变体本身见 [`matmul_pattern.md`](matmul_pattern.md) §5.4。
 
 ### 2.3 新增 MX/量化 Trait
 
