@@ -14,17 +14,17 @@
 
 | 序号 | 文件 | 关注程度 | 易漏程度 | 关注点 |
 | :--: | ---- | :-----: | :------: | ------ |
-|  1  | `_def.cpp` | **高** | 低 | 每个芯片需单独 `AddConfig` 注册 |
-|  2  | `config/` | **高** | 低 | 每个芯片需独立配置目录 |
-|  3  | `CMakeLists.txt` | **高** | 中 | 编译配置中需列出所有支持的芯片 |
+|  1  | op_api 运行时分发 | **高** | **高** | 运行时按芯片分发逻辑，最易遗漏 |
+|  2  | `CMakeLists.txt` | **高** | 中 | 编译配置中需列出所有支持的芯片 |
+|  3  | 分芯片kernel编译选项 | **高*** | **高** | 每个芯片需在 compute_units 中列出。*部分工程无此文件 |
 |  4  | Tiling 代码 | **高** | 中 | 芯片相关的 tiling 分支判断 |
-|  5  | Infershape 代码 | 低 | 低 | 偶有芯片相关字符串判断 |
-|  6  | op_api 运行时分发 | **高** | **高** | 运行时按芯片分发逻辑，最易遗漏 |
-|  7  | 分芯片kernel编译选项 | **高*** | **高** | 每个芯片需在 compute_units 中列出。*部分工程无此文件 |
+|  5  | `build.sh` | **高** | 中 | 编译入口，需声明支持的芯片列表 |
+|  6  | `_def.cpp` | **高** | 低 | 每个芯片需单独 `AddConfig` 注册 |
+|  7  | `config/` | **高** | 低 | 每个芯片需独立配置目录 |
 |  8  | 枚举/基础设施层 | 视情况 | 中 | 芯片枚举和公共判断函数 |
-|  9  | `build.sh` | **高** | 中 | 编译入口，需声明支持的芯片列表 |
+|  9  | Infershape 代码 | 低 | 低 | 偶有芯片相关字符串判断 |
 
-> **易漏说明：** op_api（序号6）和分芯片kernel编译选项（序号7）是最容易遗漏的两个文件。build.sh（序号9）遗漏将导致 CI/编译系统无法识别芯片。
+> **易漏说明：** op_api（序号1）和分芯片kernel编译选项（序号3）是最容易遗漏的两个文件。build.sh（序号5）遗漏将导致 CI/编译系统无法识别芯片。
 
 ---
 
@@ -34,26 +34,27 @@
 > - **同构芯片** = NpuArch 相同 → 仅追加 SocVersion 等值判断，NpuArch 自动覆盖
 > - **异构芯片** = NpuArch 不同但 AICore 相同 → 需同时追加 SocVersion 和 NpuArch 判断
 
-### 3.1 文件 1：算子注册 `_def.cpp`
+### 3.1 文件 1：op_api 运行时分发
 
-**作用：** 为每个芯片注册算子配置（dtype 支持列表、参数格式等）。
+**作用：** 运行时根据芯片版本决定调用哪个实现、返回哪些 dtype 支持列表。**最容易遗漏的文件。**
 
-**文件位置：** `op_host/{op}_def.cpp`
+**文件位置：** `op_api/*.cpp` 或 `op_host/op_api/*.cpp` — **两种路径都要覆盖。**
 
-**多芯片写法：** 每个支持的芯片需要一条 `AddConfig`，同架构芯片共用同一个 config 对象。
+**多芯片写法 — 按判断模式分类：**
 
-```cpp
-this->AICore().AddConfig("<芯片1>", configObj);
-this->AICore().AddConfig("<芯片2>", configObj);  // 同架构芯片共用 configObj
-```
+| 判断模式 | 代码特征 | 同构芯片（NpuArch 相同） | 异构芯片（NpuArch 不同） |
+| -------- | -------- | ----------------------- | ----------------------- |
+| **等值判断** | `== SocVersion::<芯片A>` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
+| **不等值判断** | `!= SocVersion::<芯片A>` | 追加 `&& != SocVersion::<芯片B>` | 追加 `&& != SocVersion::<芯片B>` 且追加 `\|\| npuArch == <芯片B_NPUARCH>` |
+| **范围判断** | `>= X && <= Y` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
+| **IsRegbase 门控** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 自动覆盖，无需修改 | 修改公共函数 NpuArch 集合 |
+| **switch/case** | `case NpuArch::<芯片A_NPUARCH>:` | 自动命中，无需修改 | 追加 `case <芯片B_NPUARCH>:` |
 
-### 3.2 文件 2：芯片配置目录 `config/`（可选）
-
-> **默认无需适配。** config 目录由构建系统根据 `_def.cpp` 中的算子定义自动生成。仅当算子通过 JSON 直接枚举输入/输出 dtype 组合时，为保持兼容性才需要手动适配 config 目录。
+> **注意：** 范围判断中禁止直接使用 `SocVersion::<芯片B>`（仅等值判断可用）。注意 `&&` 和 `||` 运算符优先级，必要时加括号。
 
 ---
 
-### 3.3 文件 3：编译配置 `CMakeLists.txt`
+### 3.2 文件 2：编译配置 `CMakeLists.txt`
 
 > 以下为举例说明，实际变量名和写法因工程而异，以目标仓库现有风格为准。
 
@@ -122,6 +123,16 @@ grep -c 'endif()' CMakeLists.txt
 
 ---
 
+### 3.3 文件 3：分芯片kernel编译选项
+
+**作用：** 编译系统按芯片分组编译 kernel 的配置入口。
+
+> 优先按 [3.2 节 模式 B](#模式-b--条件分支) 为不同芯片分发编译选项，具体选项可以参考各个算子目录下面已有的Cmake函数样例。
+
+> 部分工程无此文件，跳过即可。
+
+---
+
 ### 3.4 文件 4：Tiling 代码
 
 **作用：** 根据芯片版本选择不同的 tiling 实现。同架构芯片走相同的 tiling 路径。
@@ -138,49 +149,42 @@ grep -c 'endif()' CMakeLists.txt
 
 ---
 
-### 3.5 文件 5：Infershape 代码
+### 3.5 文件 5：build.sh
 
-**作用：** 形状推导逻辑。大部分算子无芯片相关逻辑，**仅当存在芯片字符串判断时才需要关注**。
+**作用：** 工程编译入口脚本，控制 `--soc` 参数校验、CI 编译、example 和 simulator 流程。
 
-**文件位置：** `op_host/*_infershape.cpp`
+**文件位置：** 工程根目录 `build.sh`
 
-**多芯片写法：**
+**多芯片关注点：**
+
+| 位置 | 说明 | 多芯片写法 |
+|------|------|-----------|
+| `SUPPORT_COMPUTE_UNIT_SHORT` 数组 | 声明支持的芯片列表，控制 `--soc` 参数校验 | 列出所有芯片：`"<芯片1>" "<芯片2>"` |
+| usage 帮助文本 | 用户可见的 `--soc` 参数说明 | 列出所有选项：`[<芯片1> <芯片2> ...]` |
+| `$COMPUTE_UNIT == "<芯片>"` 路径 | example 的 archXX 目录查找 | 同架构芯片用 `\|\|` 归并 |
+| `get_simulator_chip_version` | simulator 芯片版本映射 | 每个芯片一个 case |
+| `SOC_HARDWARE_MAP`（如存在） | 硬件类型映射 | 每个芯片一个条目 |
+| ut 默认 soc 列表 | CI/UT 硬编码 soc | 列出所有芯片 |
+
+> **同构芯片**共享 archXX 目录和 simulator 版本号，example 路径使用相同 `archXX/` 子目录。
+
+---
+### 3.6 文件 6：算子注册 `_def.cpp`
+
+**作用：** 为每个芯片注册算子配置（dtype 支持列表、参数格式等）。
+
+**文件位置：** `op_host/{op}_def.cpp`
+
+**多芯片写法：** 每个支持的芯片需要一条 `AddConfig`，同架构芯片共用同一个 config 对象。
 
 ```cpp
-// 已有芯片 A 的判断，增加芯片 B：
-if (platform_info.str_info.short_soc_version == "<芯片A>" ||
-    platform_info.str_info.short_soc_version == "<芯片B>") {
+this->AICore().AddConfig("<芯片1>", configObj);
+this->AICore().AddConfig("<芯片2>", configObj);  // 同架构芯片共用 configObj
 ```
 
----
+### 3.7 文件 7：芯片配置目录 `config/`（可选）
 
-### 3.6 文件 6：op_api 运行时分发
-
-**作用：** 运行时根据芯片版本决定调用哪个实现、返回哪些 dtype 支持列表。**最容易遗漏的文件。**
-
-**文件位置：** `op_api/*.cpp` 或 `op_host/op_api/*.cpp` — **两种路径都要覆盖。**
-
-**多芯片写法 — 按判断模式分类：**
-
-| 判断模式 | 代码特征 | 同构芯片（NpuArch 相同） | 异构芯片（NpuArch 不同） |
-| -------- | -------- | ----------------------- | ----------------------- |
-| **等值判断** | `== SocVersion::<芯片A>` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
-| **不等值判断** | `!= SocVersion::<芯片A>` | 追加 `&& != SocVersion::<芯片B>` | 追加 `&& != SocVersion::<芯片B>` 且追加 `\|\| npuArch == <芯片B_NPUARCH>` |
-| **范围判断** | `>= X && <= Y` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
-| **IsRegbase 门控** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 自动覆盖，无需修改 | 修改公共函数 NpuArch 集合 |
-| **switch/case** | `case NpuArch::<芯片A_NPUARCH>:` | 自动命中，无需修改 | 追加 `case <芯片B_NPUARCH>:` |
-
-> **注意：** 范围判断中禁止直接使用 `SocVersion::<芯片B>`（仅等值判断可用）。注意 `&&` 和 `||` 运算符优先级，必要时加括号。
-
----
-
-### 3.7 文件 7：分芯片kernel编译选项
-
-**作用：** 编译系统按芯片分组编译 kernel 的配置入口。
-
-> kernel 编译选项应优先在 `CMakeLists.txt` 中通过 `add_ops_compile_options` 直接传递给编译器。若工程已按 [3.3 节 模式 B](#模式-b--条件分支) 为不同芯片分发编译选项，则此文件无需额外维护，避免依赖中心化 JSON。
-
-> 部分工程无此文件，跳过即可。
+> **默认无需适配。** config 目录由构建系统根据 `_def.cpp` 中的算子定义自动生成。仅当算子通过 JSON 直接枚举输入/输出 dtype 组合时，为保持兼容性才需要手动适配 config 目录。
 
 ---
 
@@ -204,27 +208,21 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 ---
 
-### 3.9 文件 9：build.sh
+### 3.9 文件 9：Infershape 代码
 
-**作用：** 工程编译入口脚本，控制 `--soc` 参数校验、CI 编译、example 和 simulator 流程。
+**作用：** 形状推导逻辑。大部分算子无芯片相关逻辑，**仅当存在芯片字符串判断时才需要关注**。
 
-**文件位置：** 工程根目录 `build.sh`
+**文件位置：** `op_host/*_infershape.cpp`
 
-**多芯片关注点：**
+**多芯片写法：**
 
-| 位置 | 说明 | 多芯片写法 |
-|------|------|-----------|
-| `SUPPORT_COMPUTE_UNIT_SHORT` 数组 | 声明支持的芯片列表，控制 `--soc` 参数校验 | 列出所有芯片：`"<芯片1>" "<芯片2>"` |
-| usage 帮助文本 | 用户可见的 `--soc` 参数说明 | 列出所有选项：`[<芯片1> <芯片2> ...]` |
-| `$COMPUTE_UNIT == "<芯片>"` 路径 | example 的 archXX 目录查找 | 同架构芯片用 `\|\|` 归并 |
-| `get_simulator_chip_version` | simulator 芯片版本映射 | 每个芯片一个 case |
-| `SOC_HARDWARE_MAP`（如存在） | 硬件类型映射 | 每个芯片一个条目 |
-| ut 默认 soc 列表 | CI/UT 硬编码 soc | 列出所有芯片 |
-
-> **同构芯片**共享 archXX 目录和 simulator 版本号，example 路径使用相同 `archXX/` 子目录。
+```cpp
+// 已有芯片 A 的判断，增加芯片 B：
+if (platform_info.str_info.short_soc_version == "<芯片A>" ||
+    platform_info.str_info.short_soc_version == "<芯片B>") {
+```
 
 ---
-
 ## 三、无需关注芯片差异的文件
 
 以下文件在所有芯片间共享，**不涉及芯片差异处理**：
@@ -245,34 +243,34 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 将 `<芯片>`、`<芯片_SV>`、`<芯片_NPUARCH>` 替换为实际参数后执行：
 
 ```bash
-# === 1. 算子注册 _def.cpp ===
-grep -n 'AddConfig.*<芯片>' <算子目录>/op_host/*_def.cpp
+# === 1. op_api 运行时分发（两种路径都要搜）===
+grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
+    <算子目录>/op_api/ <算子目录>/op_host/op_api/ 2>/dev/null
 
-# === 2. 配置目录 ===
-ls <算子目录>/op_host/config/
-
-# === 3. CMakeLists.txt ===
+# === 2. CMakeLists.txt ===
 grep -rn '<芯片>\|SUPPORT_COMPUTE_UNIT\|ASCEND_COMPUTE_UNIT' <算子目录>/
+
+# === 3. 分芯片kernel编译选项（如工程无此文件则跳过）===
+grep -n '<算子名>\|<芯片>' scripts/kernel/binary_config/ascendc_config.json
 
 # === 4. Tiling 代码 ===
 grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|\bis<芯片>' <算子目录>/op_host/*tiling*
 
-# === 5. Infershape 代码 ===
-grep -n '<芯片_SV_LABEL>' <算子目录>/op_host/*infershape*
+# === 5. build.sh ===
+grep -n '<芯片>' build.sh
 
-# === 6. op_api 运行时分发（两种路径都要搜）===
-grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
-    <算子目录>/op_api/ <算子目录>/op_host/op_api/ 2>/dev/null
+# === 6. 算子注册 _def.cpp ===
+grep -n 'AddConfig.*<芯片>' <算子目录>/op_host/*_def.cpp
 
-# === 7. 分芯片kernel编译选项（如工程无此文件则跳过）===
-grep -n '<算子名>\|<芯片>' scripts/kernel/binary_config/ascendc_config.json
+# === 7. 配置目录 ===
+ls <算子目录>/op_host/config/
 
 # === 8. 基础设施层 ===
 grep -rn '<芯片_NPUARCH>' common/inc/op_api/    # IsRegbase 公共函数
 grep -rn '<芯片_NPUARCH>' common/src/           # tiling 层公共函数
 
-# === 9. build.sh ===
-grep -n '<芯片>' build.sh
+# === 9. Infershape 代码 ===
+grep -n '<芯片_SV_LABEL>' <算子目录>/op_host/*infershape*
 ```
 
 ---
@@ -296,4 +294,6 @@ grep -n '<芯片>' build.sh
 | **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块** | **去重：每个 STREQUAL 条件只出现一次** |
 | **build.sh 遗漏芯片** | **CI/编译系统不支持该芯片** | **检查 SUPPORT_COMPUTE_UNIT_SHORT、usage、example 路径、simulator、SOC_HARDWARE_MAP** |
 | **分芯片kernel编译选项 裸键** | **非法 JSON** | **compile_options/auto_sync 中每个键必须有 `: value`** |
+
+> **补充说明：** 部分工程可能对算子配置采取了集中管理的方式（如公共头文件、全局映射表等），适配完成后建议在算子目录外 `grep` 算子名确认是否有修改遗留，避免遗漏集中管理的配置入口。
 
