@@ -20,11 +20,11 @@
 |  4  | Tiling 代码 | **高** | 中 | 芯片相关的 tiling 分支判断 |
 |  5  | Infershape 代码 | 低 | 低 | 偶有芯片相关字符串判断 |
 |  6  | op_api 运行时分发 | **高** | **高** | 运行时按芯片分发逻辑，最易遗漏 |
-|  7  | `ascendc_config.json` | **高*** | **高** | 每个芯片需在 compute_units 中列出。*部分工程无此文件 |
+|  7  | 分芯片kernel编译选项 | **高*** | **高** | 每个芯片需在 compute_units 中列出。*部分工程无此文件 |
 |  8  | 枚举/基础设施层 | 视情况 | 中 | 芯片枚举和公共判断函数 |
 |  9  | `build.sh` | **高** | 中 | 编译入口，需声明支持的芯片列表 |
 
-> **易漏说明：** op_api（序号6）和 ascendc_config.json（序号7）是最容易遗漏的两个文件。build.sh（序号9）遗漏将导致 CI/编译系统无法识别芯片。
+> **易漏说明：** op_api（序号6）和分芯片kernel编译选项（序号7）是最容易遗漏的两个文件。build.sh（序号9）遗漏将导致 CI/编译系统无法识别芯片。
 
 ---
 
@@ -174,11 +174,11 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 ---
 
-### 3.7 文件 7：ascendc_config.json
+### 3.7 文件 7：分芯片kernel编译选项
 
 **作用：** 编译系统按芯片分组编译 kernel 的配置入口。
 
-> kernel 编译选项应优先在 `CMakeLists.txt` 中通过 `add_ops_compile_options` 直接传递给编译器，避免依赖此中心化 JSON 文件。
+> kernel 编译选项应优先在 `CMakeLists.txt` 中通过 `add_ops_compile_options` 直接传递给编译器。若工程已按 [3.3 节 模式 B](#模式-b--条件分支) 为不同芯片分发编译选项，则此文件无需额外维护，避免依赖中心化 JSON。
 
 > 部分工程无此文件，跳过即可。
 
@@ -264,7 +264,7 @@ grep -n '<芯片_SV_LABEL>' <算子目录>/op_host/*infershape*
 grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
     <算子目录>/op_api/ <算子目录>/op_host/op_api/ 2>/dev/null
 
-# === 7. ascendc_config.json（如工程无此文件则跳过）===
+# === 7. 分芯片kernel编译选项（如工程无此文件则跳过）===
 grep -n '<算子名>\|<芯片>' scripts/kernel/binary_config/ascendc_config.json
 
 # === 8. 基础设施层 ===
@@ -288,12 +288,12 @@ grep -n '<芯片>' build.sh
 | `compile_options` 不一致 | 不同芯片编译选项不同 | 同架构芯片选项必须**完全一致** |
 | `&&` 和 `\|\|` 优先级错误 | 逻辑判断与预期不符 | 添加括号确保优先级正确 |
 | op_api 只搜了一种路径 | 遗漏 `op_host/op_api/` 中的代码 | 两种路径都搜索 |
-| 搜索不存在的 ascendc_config.json | 浪费时间 | 先确认工程是否有此文件 |
+| 搜索不存在的分芯片kernel编译选项 | 浪费时间 | 先确认工程是否有此文件 |
 | 同构芯片误改 NpuArch 分支 | 引入不必要修改，可能引入 bug | 同构芯片仅追加 SocVersion 等值判断 |
 | **批量脚本重复执行** | **条目加倍，JSON 格式损坏** | **执行一次后立即验证；先查目标是否已存在再写** |
 | **CMake if/else 改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径** | **新增 elseif 后保留原 else()；用 `grep -c` 校验 if/endif 平衡** |
 | **CMake 空 if-body** | **芯片块内容被错误迁移** | **同构芯片 if-block 与 elseif-block 内容须完全一致** |
 | **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块** | **去重：每个 STREQUAL 条件只出现一次** |
 | **build.sh 遗漏芯片** | **CI/编译系统不支持该芯片** | **检查 SUPPORT_COMPUTE_UNIT_SHORT、usage、example 路径、simulator、SOC_HARDWARE_MAP** |
-| **ascendc_config.json 裸键** | **非法 JSON** | **compile_options/auto_sync 中每个键必须有 `: value`** |
+| **分芯片kernel编译选项 裸键** | **非法 JSON** | **compile_options/auto_sync 中每个键必须有 `: value`** |
 
