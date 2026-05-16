@@ -1,6 +1,6 @@
 ---
 name: ascendc-crash-debug
-description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用于处理程序无法运行完或执行异常的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 程序能跑完但结果异常（NaN/Inf/不稳定），需主动检测内存错误。触发关键词：卡死、挂起、超时、崩溃、hang、crash、deadlock、Segmentation Fault、Abort、Kernel hang、内存越界、plog、memcheck、内存检查、内存错误、NaN、非法读写。
+description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用于处理程序无法运行完或执行异常崩溃的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 偶发崩溃/结果异常（怀疑内存越界踩踏），需要主动检测内存错误。触发关键词：卡死、挂起、超时、崩溃、hang、crash、deadlock、Segmentation Fault、Abort、Kernel hang、内存越界、plog、memcheck、内存检查、内存错误、偶发崩溃、aic error、非法读写。注意：精度问题（输出数值偏差、算法实现错误）请使用 ascendc-precision-loop 或 ascendc-dumptensor skill。
 ---
 
 # Ascend C 算子卡死/崩溃调试
@@ -10,7 +10,7 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
 ## 快速诊断
 
 ```
-程序无法运行完或结果异常
+程序无法运行完或偶发崩溃
     │
     ├─ 程序崩溃（Segmentation Fault / Abort）？
     │   ├─ 启用 coredump → ulimit -c unlimited
@@ -23,13 +23,15 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
     │   ├─ 检查同步 → EnQue/DeQue 配对
     │   └─ Kernel 调试 → AscendC::PRINTF / DumpTensor / msDebug
     │
-    └─ 程序能跑完但结果异常（NaN/Inf/不稳定）？
+    └─ 偶发崩溃/怀疑内存错误导致异常？
         └─ 内存错误主动检测 → mssanitizer
             ├─ 越界读写（Illegal Read/Write）
             ├─ 多核踩踏（Multi-core Overwrite）
             ├─ 非对齐访问（Misaligned Access）
             └─ 内存泄漏（Memory Leak）
 ```
+
+**注意**：如果程序能稳定运行完但数值输出有偏差，请使用 [`ascendc-precision-loop`](skill:ascendc-precision-loop) 或 [`ascendc-dumptensor`](skill:ascendc-dumptensor) skill 进行精度调试。
 
 ## 症状-原因速查表
 
@@ -43,7 +45,6 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
 | **aic error** | 内存访问越界 / 非对齐访问 | 检查 DataCopy 长度、32B 对齐；如代码逻辑复杂 → [mssanitizer 内存检测](references/memcheck/) |
 | **AIV 卡死** | 跨核同步缺失 | 检查 CrossCoreWaitFlag 对应 SetFlag |
 | **drain 卡死** | 未发送 AIV→AIC flag | 检查 flag 发送链路 |
-| **输出结果 NaN/Inf/不稳定** | 内存越界 / 多核踩踏 / 未初始化缓冲区 | [mssanitizer 内存检测](references/memcheck/) |
 | **偶发崩溃无法复现** | 内存踩踏 / 竞争条件 | [mssanitizer 内存检测](references/memcheck/)（加 -g 编译选项定位） |
 
 ## 按场景进入详细流程
@@ -53,8 +54,7 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
 | 程序崩溃 | Segmentation Fault / Abort | [Coredump 调试](references/crash_workflow.md) |
 | 程序卡死/超时 | Kernel 无响应、挂起 | [Kernel 挂起调试](references/crash_workflow.md) |
 | Buffer 冲突/死锁 | Alloc/Free 不配对、同步缺失 | [Buffer 问题排查](references/crash_workflow.md) |
-| 内存错误主动检测 | 越界读写/多核踩踏/非对齐访问/内存泄漏 | [mssanitizer 内存检测](references/memcheck/) |
-| 输出结果异常 | NaN/Inf/不稳定 | [mssanitizer 内存检测](references/memcheck/) |
+| 内存错误主动检测 | 越界读写/多核踩踏/非对齐访问/内存泄漏/偶发崩溃 | [mssanitizer 内存检测](references/memcheck/) |
 
 ## 详细资源
 

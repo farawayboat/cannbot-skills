@@ -103,10 +103,13 @@ memcheck_output/
 
 ## 典型使用场景
 
-- 算子运行崩溃、输出 NaN/Inf
-- 怀疑存在越界读写或内存踩踏
-- 多核场景下结果不稳定
+- 算子运行崩溃、偶发崩溃无法复现
+- 怀疑存在越界读写或内存踩踏导致崩溃
+- aic error 或 coredump 堆栈不清晰
+- 多核场景下偶发崩溃
 - 代码提交前的内存安全检查
+
+**注意**：如果程序能稳定运行完但数值输出有偏差，请使用 [`ascendc-precision-loop`](skill:ascendc-precision-loop) 或 [`ascendc-dumptensor`](skill:ascendc-dumptensor) skill 进行精度调试。本工具专注于检测导致崩溃的内存错误。
 
 ## 目录结构
 

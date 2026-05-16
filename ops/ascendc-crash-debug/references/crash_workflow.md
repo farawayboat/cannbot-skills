@@ -3,7 +3,7 @@
 ## 快速决策树
 
 ```
-程序无法运行完或结果异常
+程序无法运行完或偶发崩溃
     │
     ├─ 程序崩溃？
     │   └─ Coredump 调试
@@ -13,12 +13,14 @@
     ├─ 程序卡死/超时？
     │   └─ Kernel挂起调试 → 查看plog → 定位卡死位置
     │
-    └─ 程序能跑完但结果异常？
+    └─ 偶发崩溃/怀疑内存错误导致异常？
         └─ 流程3：mssanitizer 主动检测内存错误
-            ├─ 结果 NaN/Inf/不稳定
+            ├─ 堆栈不清晰
             ├─ 偶发崩溃无法复现
             └─ aic error 代码逻辑复杂
 ```
+
+**注意**：如果程序能稳定运行完但数值输出有偏差，请使用 [`ascendc-precision-loop`](skill:ascendc-precision-loop) 或 [`ascendc-dumptensor`](skill:ascendc-dumptensor) skill 进行精度调试。
 
 ## 流程1：Kernel挂起调试
 
@@ -142,7 +144,7 @@ p variable      # 打印变量值
 
 ## 流程3：mssanitizer 内存检测
 
-**适用场景**：程序能跑完但结果异常（NaN/Inf/不稳定）、偶发崩溃无法复现、aic error 代码逻辑复杂、coredump 堆栈不清晰时主动检测内存错误。
+**适用场景**：偶发崩溃无法复现、aic error 代码逻辑复杂、coredump 堆栈不清晰、怀疑内存错误导致异常时主动检测内存错误。
 
 ### 能检测的 6 类内存异常
 
@@ -190,4 +192,4 @@ grep "====== WARNING:" <code_base>/memcheck_output/memcheck/ascendc_memcheck_rep
 | `msDebug` | 单步调试 | 复杂问题（卡死、越界） |
 | `ulimit -c unlimited` | 启用 coredump | 程序崩溃前设置 |
 | `gdb <exe> <core>` | 分析 coredump | 程序崩溃时优先使用 |
-| `mssanitizer --tool=memcheck` | 主动检测内存错误 | 结果 NaN/Inf、偶发崩溃、多核踩踏 |
+| `mssanitizer --tool=memcheck` | 主动检测内存错误 | 堆栈不清晰、偶发崩溃、多核踩踏、aic error |

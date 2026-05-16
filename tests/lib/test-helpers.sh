@@ -512,12 +512,16 @@ _is_inside_nested_git_repo() {
 get_all_skills_with_paths() {
     local tmpfile
     tmpfile=$(mktemp)
-    # Prune teams/ so nested team SKILL.md files (e.g.
-    # plugins-official/ops-registry-invoke/workflow/SKILL.md) are not mistakenly
+    # Prune teams/ and exclude nested skill/workflow directories so that
+    # nested team SKILL.md files (e.g.
+    # plugins-official/ops-registry-invoke/workflow/SKILL.md) and
+    # ops-lab sub-project skill entrypoints (e.g.
+    # ops-lab/ops-easyasc-dsl/skill/SKILL.md) are not mistakenly
     # discovered as top-level skills.
     find "$SKILLS_DIR" \
         \( -name "node_modules" -o -name ".git" -o -name "teams" \) -prune -o \
         \( -path "*/skills/*/SKILL.md" -o -path "*/ops/*/SKILL.md" -o -path "*/graph/*/SKILL.md" -o -path "*/model/*/SKILL.md" \) \
+        -not -path "*/skill/SKILL.md" -not -path "*/workflow/SKILL.md" \
         -print 2>/dev/null > "$tmpfile" || true
 
     while IFS= read -r f; do
