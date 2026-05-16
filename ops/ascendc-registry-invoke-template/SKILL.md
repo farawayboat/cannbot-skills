@@ -142,10 +142,11 @@ ST 测试开发指南，包含：
 
 ### references/npu-arch-adapt.md
 
-多芯片开发指南，以文件为维度，包含：
-- 各文件的多芯片关注点及适配方法（op_api、CMakeLists.txt、Tiling、build.sh、_def.cpp、Infershape，共 6 个文件）
-- 补充说明（集中管理配置、遗留检查等）
-- 常见陷阱速查
+多芯片开发指南，原则先行 + 适配清单对照：
+- 核心原则（同架构复用、构建系统与代码的分工、适配范围）
+- 适配清单（op_api、CMakeLists.txt、Tiling、build.sh、_def.cpp、Infershape 共 6 项）
+- 编译配置两种模式（列表声明 / 条件分支）
+- 补充说明与常见陷阱
 
 ## 快速参考
 
