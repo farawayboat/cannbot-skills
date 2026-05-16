@@ -144,9 +144,9 @@ ST 测试开发指南，包含：
 
 多芯片开发指南，原则先行 + 适配清单对照：
 - 核心原则（同架构复用、构建系统与代码的分工、适配范围）
-- 适配清单（op_api、CMakeLists.txt、Tiling、build.sh、_def.cpp、Infershape 共 6 项）
+- 适配清单（_def.cpp、CMakeLists、build.sh 等）
 - 编译配置两种模式（列表声明 / 条件分支）
-- 补充说明与常见陷阱
+- 常见陷阱与预防
 
 ## 快速参考
 
