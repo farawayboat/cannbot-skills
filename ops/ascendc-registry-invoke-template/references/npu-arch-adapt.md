@@ -222,44 +222,7 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 ---
 
-## 三、芯片相关代码搜索命令
-
-将 `<芯片>`、`<芯片_SV>`、`<芯片_NPUARCH>` 替换为实际参数后执行：
-
-```bash
-# === 1. op_api 运行时分发（两种路径都要搜）===
-grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|>=.*SocVersion' \
-    <算子目录>/op_api/ <算子目录>/op_host/op_api/ 2>/dev/null
-
-# === 2. CMakeLists.txt ===
-grep -rn '<芯片>\|SUPPORT_COMPUTE_UNIT\|ASCEND_COMPUTE_UNIT' <算子目录>/
-
-# === 3. 分芯片kernel编译选项（如工程无此文件则跳过）===
-grep -n '<算子名>\|<芯片>' scripts/kernel/binary_config/ascendc_config.json
-
-# === 4. Tiling 代码 ===
-grep -rn '<芯片_SV>\|<芯片_NPUARCH>\|IsRegbase\|\bis<芯片>' <算子目录>/op_host/*tiling*
-
-# === 5. build.sh ===
-grep -n '<芯片>' build.sh
-
-# === 6. 算子注册 _def.cpp ===
-grep -n 'AddConfig.*<芯片>' <算子目录>/op_host/*_def.cpp
-
-# === 7. 配置目录 ===
-ls <算子目录>/op_host/config/
-
-# === 8. 基础设施层 ===
-grep -rn '<芯片_NPUARCH>' common/inc/op_api/    # IsRegbase 公共函数
-grep -rn '<芯片_NPUARCH>' common/src/           # tiling 层公共函数
-
-# === 9. Infershape 代码 ===
-grep -n '<芯片_SV_LABEL>' <算子目录>/op_host/*infershape*
-```
-
----
-
-## 四、常见陷阱速查
+## 三、常见陷阱速查
 
 | 陷阱 | 后果 | 预防 |
 | ---- | ---- | ---- |
