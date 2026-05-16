@@ -143,8 +143,8 @@ ST 测试开发指南，包含：
 ### references/npu-arch-adapt.md
 
 多芯片开发指南，以文件为维度，包含：
-- 各文件的多芯片关注点（8 个文件逐一说明）
-- 各文件的多芯片支持方法（op_api、CMakeLists.txt、Tiling、build.sh、_def.cpp、config/、Infershape、补充说明）
+- 各文件的多芯片关注点及适配方法（op_api、CMakeLists.txt、Tiling、build.sh、_def.cpp、Infershape，共 6 个文件）
+- 补充说明（集中管理配置、遗留检查等）
 - 常见陷阱速查
 
 ## 快速参考
