@@ -134,18 +134,7 @@ grep -c 'endif()' CMakeLists.txt
 
 **文件位置：** 工程根目录 `build.sh`
 
-**多芯片关注点：**
-
-| 位置 | 说明 | 多芯片写法 |
-|------|------|-----------|
-| `SUPPORT_COMPUTE_UNIT_SHORT` 数组 | 声明支持的芯片列表，控制 `--soc` 参数校验 | 列出所有芯片：`"<芯片1>" "<芯片2>"` |
-| usage 帮助文本 | 用户可见的 `--soc` 参数说明 | 列出所有选项：`[<芯片1> <芯片2> ...]` |
-| `$COMPUTE_UNIT == "<芯片>"` 路径 | example 的 archXX 目录查找 | 同架构芯片用 `\|\|` 归并 |
-| `get_simulator_chip_version` | simulator 芯片版本映射 | 每个芯片一个 case |
-| `SOC_HARDWARE_MAP`（如存在） | 硬件类型映射 | 每个芯片一个条目 |
-| ut 默认 soc 列表 | CI/UT 硬编码 soc | 列出所有芯片 |
-
-> **同架构芯片**共享 archXX 目录和 simulator 版本号，example 路径使用相同 `archXX/` 子目录。
+**多芯片写法：** `grep` 基准芯片名找到所有涉及芯片判断的位置（soc 列表、case 分支、路径映射、帮助文本等），逐一判断新芯片是否需同步追加。同架构芯片共用 arch 目录和 simulator 版本号，直接用 `||` 归并即可。
 
 ---
 ### 3.5 文件 5：算子注册 `_def.cpp`
