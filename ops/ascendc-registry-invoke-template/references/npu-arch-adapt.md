@@ -27,9 +27,10 @@
 
 ## 二、各文件的多芯片支持方法
 
-2> **架构概念速查**（芯片与架构映射详见 `ascendc-npu-arch` 技能）：
-> - **同构芯片** = NpuArch 相同 → 仅追加 SocVersion 等值判断，NpuArch 自动覆盖
-> - **异构芯片** = NpuArch 不同但 AICore 相同 → 需同时追加 SocVersion 和 NpuArch 判断
+> **核心概念**（芯片与架构映射详见 `ascendc-npu-arch` 技能）：
+> - **构建系统**按芯片号（SocVersion）区分芯片，每个芯片号需单独注册
+> - **算子代码**按架构（NpuArch）分支，同架构芯片共用同一套代码路径（kernel、tiling 等）
+> - **适配原则**：不同芯片号 → 必须逐一适配（AddConfig、CMakeLists、编译选项等）；同架构芯片 → 代码逻辑直接复用，仅追加芯片号注册
 
 ### 3.1 文件 1：op_api 运行时分发
 
@@ -37,17 +38,7 @@
 
 **文件位置：** `op_api/*.cpp` 或 `op_host/op_api/*.cpp` — **两种路径都要覆盖。**
 
-**多芯片写法 — 按判断模式分类：**
-
-| 判断模式 | 代码特征 | 同构芯片（NpuArch 相同） | 异构芯片（NpuArch 不同） |
-| -------- | -------- | ----------------------- | ----------------------- |
-| **等值判断** | `== SocVersion::<芯片A>` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
-| **不等值判断** | `!= SocVersion::<芯片A>` | 追加 `&& != SocVersion::<芯片B>` | 追加 `&& != SocVersion::<芯片B>` 且追加 `\|\| npuArch == <芯片B_NPUARCH>` |
-| **范围判断** | `>= X && <= Y` | 追加 `\|\| == SocVersion::<芯片B>` | 追加 `\|\| npuArch == <芯片B_NPUARCH>` |
-| **IsRegbase 门控** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 自动覆盖，无需修改 | 修改公共函数 NpuArch 集合 |
-| **switch/case** | `case NpuArch::<芯片A_NPUARCH>:` | 自动命中，无需修改 | 追加 `case <芯片B_NPUARCH>:` |
-
-> **注意：** 范围判断中禁止直接使用 `SocVersion::<芯片B>`（仅等值判断可用）。注意 `&&` 和 `||` 运算符优先级，必要时加括号。
+**多芯片写法：** 代码中按 NpuArch 分支判断，同架构芯片自动复用；按 SocVersion 等值/不等值判断时需追加新芯片号。`IsRegbase()` 等公共函数已按 NpuArch 集合收敛，同架构芯片无需修改。
 
 ---
 
@@ -140,7 +131,7 @@ grep -c 'endif()' CMakeLists.txt
 
 | 模式 | 识别特征 | 多芯片写法 |
 | ---- | -------- | ---------- |
-| **A. IsRegbase 公共函数** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 同构芯片自动覆盖；异构芯片修改公共函数 NpuArch 集合 |
+| **A. NpuArch 公共函数** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 同架构芯片自动覆盖，无需修改 |
 | **B. SocVersion 硬编码比较** | `!= SocVersion::<芯片A>` | 追加 `&& != SocVersion::<芯片B>` |
 | **C. 布尔标志** | `is<芯片A>` 变量 | 扩展为 `(== SocVersion::<芯片A> \|\| == SocVersion::<芯片B>)` |
 
@@ -163,7 +154,7 @@ grep -c 'endif()' CMakeLists.txt
 | `SOC_HARDWARE_MAP`（如存在） | 硬件类型映射 | 每个芯片一个条目 |
 | ut 默认 soc 列表 | CI/UT 硬编码 soc | 列出所有芯片 |
 
-> **同构芯片**共享 archXX 目录和 simulator 版本号，example 路径使用相同 `archXX/` 子目录。
+> **同架构芯片**共享 archXX 目录和 simulator 版本号，example 路径使用相同 `archXX/` 子目录。
 
 ---
 ### 3.6 文件 6：算子注册 `_def.cpp`
@@ -213,10 +204,10 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 | `&&` 和 `\|\|` 优先级错误 | 逻辑判断与预期不符 | 添加括号确保优先级正确 |
 | op_api 只搜了一种路径 | 遗漏 `op_host/op_api/` 中的代码 | 两种路径都搜索 |
 | 搜索不存在的分芯片kernel编译选项 | 浪费时间 | 先确认工程是否有此文件 |
-| 同构芯片误改 NpuArch 分支 | 引入不必要修改，可能引入 bug | 同构芯片仅追加 SocVersion 等值判断 |
+| 同架构芯片误改 NpuArch 分支 | 引入不必要修改，可能引入 bug | 同架构芯片仅追加 SocVersion 等值判断 |
 | **批量脚本重复执行** | **条目加倍，JSON 格式损坏** | **执行一次后立即验证；先查目标是否已存在再写** |
 | **CMake if/else 改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径** | **新增 elseif 后保留原 else()；用 `grep -c` 校验 if/endif 平衡** |
-| **CMake 空 if-body** | **芯片块内容被错误迁移** | **同构芯片 if-block 与 elseif-block 内容须完全一致** |
+| **CMake 空 if-body** | **芯片块内容被错误迁移** | **同架构芯片 if-block 与 elseif-block 内容须完全一致** |
 | **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块** | **去重：每个 STREQUAL 条件只出现一次** |
 | **build.sh 遗漏芯片** | **CI/编译系统不支持该芯片** | **检查 SUPPORT_COMPUTE_UNIT_SHORT、usage、example 路径、simulator、SOC_HARDWARE_MAP** |
 | **分芯片kernel编译选项 裸键** | **非法 JSON** | **compile_options/auto_sync 中每个键必须有 `: value`** |
