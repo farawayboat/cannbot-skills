@@ -40,13 +40,13 @@
 CANNBot 智能体生态架构（自底向上）
 ┌─────────────────────────────────────────┐
 │        Agent Teams（应用层）              │  编排多个 Agent 协同工作
-│    {领域}/teams/ 目录下的配置示例           │
+│    plugins-official/{team}/              │
 ├─────────────────────────────────────────┤
 │        Agents（角色层）                   │  定义做什么（职责范围）
-│    {领域}/agents/ 目录下的 Agent 定义       │
+│    plugins-official/{team}/agents/       │
 ├─────────────────────────────────────────┤
 │        Skills（能力层）                   │  定义怎么做（具体实现）
-│    {领域}/skills/ 目录下的技能模块          │
+│    {领域}/ 下的平铺 Skill 目录 + references/│
 ├─────────────────────────────────────────┤
 │        References（知识层）               │  定义如何做得更好
 │    内嵌在 Skills 中的最佳实践             │
@@ -57,23 +57,36 @@ CANNBot 智能体生态架构（自底向上）
      ↑ 效果评测横向覆盖所有层级 ↑
 ```
 
-> 注：领域指业务领域目录，如 `ops/`（算子）、`model/`（模型）等
+> 注：
+> - **领域**指业务领域目录，如 `ops/`（算子）、`model/`（模型）等，只承载 Skill 模块
+> - **Agents 和 Teams** 不放在领域目录下，统一收敛到 `plugins-official/`（官方）或 `plugins-community/`（社区），按 Team 独立打包，支持按需安装
 
 ## 项目结构
 
 ```
-skills/
-├── ops/                   # 算子 Skills/Agents/Teams（正式版）
-│   ├── skills/           # 算子技能
-│   ├── agents/           # 算子 Agent 定义
-│   └── teams/            # 算子 Teams 配置
-├── ops-lab/              # 算子 Skills/Agents（实验/非正式版）
-├── model/                # 模型推理优化
-│   ├── skills/           # 推理优化技能
-│   ├── agents/           # 推理优化 Agent
-│   └── teams/            # 推理优化 Teams（含工作流 Skill 和 Hook）
-└── docs/                 # 项目规范文档
-    └── STANDARDS.md      # 开发规范总集
+cann-skills/
+├── ops/                      # 算子 Skills（正式版，平铺目录）
+│   ├── ascendc-tiling-design/     # 每个 Skill 一个目录
+│   ├── ascendc-api-best-practices/
+│   ├── npu-arch/
+│   ├── pypto-op-develop/
+│   └── ...（共 30+ 个 Skill）
+├── ops-lab/                  # 算子 Skills/Agents（实验/非正式版）
+├── model/                    # 模型推理优化 Skills（平铺目录）
+├── graph/                    # Torch 编译相关 Skills
+├── plugins-official/         # 官方 Team/Agent 编排
+│   ├── ops-direct-invoke/         # Kernel 直调开发 Pipeline
+│   │   ├── AGENTS.md              #   主 Agent（Gate Pipeline）
+│   │   └── agents/                #   子 Agent（Architect/Developer/Reviewer）
+│   ├── ops-registry-invoke/       # 注册算子开发 Pipeline
+│   ├── ops-code-reviewer/         # 代码检视（Master-Agent Fan-out）
+│   ├── pypto-op-orchestrator/     # PyPTO 算子开发（State Machine）
+│   └── torch-compile/             # Torch 编译
+├── plugins-community/        # 社区 Team 编排
+│   └── tilelang-op-orchestrator/
+├── docs/                     # 项目规范文档
+│   └── STANDARDS.md          # 开发规范总集
+└── tests/                    # 测试套件
 ```
 
 ## Skills 分类

@@ -1,5 +1,7 @@
 # CANNBot Skills 开发规范
 
+> Skills 定位与配合关系详见 [`skills-usage.md`](skills-usage.md)。
+
 ## 通用命名规范
 
 Skills、Agents 统一采用 **domain 前缀**命名方式：`{domain}-{name}`
