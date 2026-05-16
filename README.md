@@ -268,6 +268,14 @@ cannbot-skills/
 | **model-infer-prefetch** | 权重预取适配 |
 | **model-infer-superkernel** | SuperKernel 适配 |
 
+### GitCode 协作工具
+
+| Skill | 功能 | 使用样例 |
+|-------|------|---------|
+| **pr-desc-issue-gen** | 根据 GitCode PR 生成规范的标题/描述，并按需创建关联 Issue | [查看](docs/skills-usage.md#pr-desc-issue-gen) |
+| **issue-resolve** | GitCode Issue 端到端处置，按内容自动选择 PR 代码变更路径或 Comment 答复路径 | [查看](docs/skills-usage.md#issue-resolve) |
+| **gitcode-toolkit** | GitCode API/Token/URL/日志/变更展示 + Git 克隆/diff/log/remote + PR 创建工作流共享参考（内部参考，不直接触发） | — |
+
 ## 🚀 Agents 智能代理
 
 ### Ascend C 算子开发
