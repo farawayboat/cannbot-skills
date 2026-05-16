@@ -82,31 +82,7 @@ endif()
 2. **同架构芯片块内容一致**：不可出现 if-block 为空但 elseif-block 有内容
 3. **同一 if/endif 链内芯片条件不可重复**
 
-```cmake
-# 错误：丢失 else()
-if(<COND> STREQUAL "<芯片1>")
-    ...
-elseif(<COND> STREQUAL "<芯片2>")
-    ...
-endif()
-
-# 正确：保留 else()
-if(<COND> STREQUAL "<芯片1>")
-    ...
-elseif(<COND> STREQUAL "<芯片2>")
-    ...
-else()
-    ...原 else 逻辑...
-endif()
-```
-
-**if/endif 平衡校验：**
-```bash
-grep -cE '^\s*if\s*\(' CMakeLists.txt   # 仅计数 if（不含 elseif），应与下条相等
-grep -c 'endif()' CMakeLists.txt
-```
-
-> **格式规范：** 修改后确保缩进、对齐与文件原有风格一致；`SUPPORT_COMPUTE_UNIT` 与 `SUPPORT_TILING_DIR` 条目一一对应、顺序一致，避免引入多余空行或参差不齐的空白。
+> **格式规范：** 修改后确保缩进、对齐与文件原有风格一致；`SUPPORT_COMPUTE_UNIT` 与 `SUPPORT_TILING_DIR` 条目一一对应、顺序一致。
 >
 > 部分工程通过中心化 JSON 文件（`ascendc_config.json`）管理编译选项，适配时在 `compute_units` 中追加新芯片号即可。但建议优先使用上述模式 B，避免依赖此文件。
 
@@ -118,13 +94,7 @@ grep -c 'endif()' CMakeLists.txt
 
 **文件位置：** 算子目录下文件名含 `tiling` 的 `.cpp` 文件。
 
-**多芯片写法（三种常见模式）：**
-
-| 模式 | 识别特征 | 多芯片写法 |
-| ---- | -------- | ---------- |
-| **A. NpuArch 公共函数** | 调用 `IsRegbase()` 或 `IsRegbaseSocVersion()` | 同架构芯片自动覆盖，无需修改 |
-| **B. SocVersion 硬编码比较** | `!= SocVersion::<芯片A>` | 追加 `&& != SocVersion::<芯片B>` |
-| **C. 布尔标志** | `is<芯片A>` 变量 | 扩展为 `(== SocVersion::<芯片A> \|\| == SocVersion::<芯片B>)` |
+**多芯片写法：** 按 SocVersion 或 NpuArch 判断芯片分支，同架构芯片自动覆盖；硬编码 SocVersion 比较处则追加新芯片号条件。
 
 ---
 
@@ -143,12 +113,7 @@ grep -c 'endif()' CMakeLists.txt
 
 **文件位置：** 算子目录下以 `_def.cpp` 结尾的文件。
 
-**多芯片写法：** 每个支持的芯片需要一条 `AddConfig`，同架构芯片共用同一个 config 对象。
-
-```cpp
-this->AICore().AddConfig("<芯片1>", configObj);
-this->AICore().AddConfig("<芯片2>", configObj);  // 同架构芯片共用 configObj
-```
+**多芯片写法：** 每个芯片号一条 `AddConfig`，同架构芯片共用同一个 config 对象。
 
 ### 3.6 文件 6：芯片配置目录 `config/`（可选）
 
@@ -162,13 +127,7 @@ this->AICore().AddConfig("<芯片2>", configObj);  // 同架构芯片共用 conf
 
 **文件位置：** 算子目录下文件名含 `infershape` 的 `.cpp` 文件。
 
-**多芯片写法：**
-
-```cpp
-// 已有芯片 A 的判断，增加芯片 B：
-if (platform_info.str_info.short_soc_version == "<芯片A>" ||
-    platform_info.str_info.short_soc_version == "<芯片B>") {
-```
+**多芯片写法：** 存在芯片字符串判断时，用 `||` 追加新芯片号。
 
 ---
 
@@ -176,21 +135,12 @@ if (platform_info.str_info.short_soc_version == "<芯片A>" ||
 
 | 陷阱 | 后果 | 预防 |
 | ---- | ---- | ---- |
-| `sed {p;s}` 修改 TILING_DIR | 条目数与 COMPUTE_UNIT 不匹配 | 根据 COMPUTE_UNIT 列表重新生成整行 |
-| sed 产生裸 JSON 键 | JSON 解析错误 | 用精确替换，确保每个键都有独立的值 |
-| JSON 文件用 `json.load()` | Python 报错（尾逗号、注释等非标语法） | 用原始字符串替换，不要解析 |
-| `_def.cpp` 注释未更新 | 注释仍引用旧芯片名 | 复制后修改注释中的芯片名 |
-| `compile_options` 不一致 | 不同芯片编译选项不同 | 同架构芯片选项必须**完全一致** |
-| `&&` 和 `\|\|` 优先级错误 | 逻辑判断与预期不符 | 添加括号确保优先级正确 |
-| op_api 只搜了一种路径 | 遗漏 `op_api` 子树中的代码 | 算子目录下 `op_api` 子树全面搜索 |
-| 搜索不存在的分芯片kernel编译选项 | 浪费时间 | 先确认工程是否有此文件 |
-| 同架构芯片误改 NpuArch 分支 | 引入不必要修改，可能引入 bug | 同架构芯片仅追加 SocVersion 等值判断 |
-| **批量脚本重复执行** | **条目加倍，JSON 格式损坏** | **执行一次后立即验证；先查目标是否已存在再写** |
-| **CMake if/else 改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径** | **新增 elseif 后保留原 else()；用 `grep -c` 校验 if/endif 平衡** |
+| 同架构芯片误改 NpuArch 分支 | 引入不必要修改 | 同架构芯片仅追加 SocVersion 等值判断 |
+| `&&` 和 `\|\|` 优先级错误 | 逻辑判断与预期不符 | 必要时加括号 |
+| **批量脚本重复执行** | **条目加倍，格式损坏** | **执行一次后立即验证；先查目标是否已存在再写** |
+| **CMake if/else 改为 if/elseif 丢 else** | **非目标芯片失去原逻辑路径** | **新增 elseif 后保留原 else()** |
 | **CMake 空 if-body** | **芯片块内容被错误迁移** | **同架构芯片 if-block 与 elseif-block 内容须完全一致** |
-| **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块** | **去重：每个 STREQUAL 条件只出现一次** |
-| **build.sh 遗漏芯片** | **CI/编译系统不支持该芯片** | **检查 SUPPORT_COMPUTE_UNIT_SHORT、usage、example 路径、simulator、SOC_HARDWARE_MAP** |
-| **分芯片kernel编译选项 裸键** | **非法 JSON** | **compile_options/auto_sync 中每个键必须有 `: value`** |
+| **CMake 同一 if/endif 链内芯片条件重复** | **同一芯片出现多个 elseif 块** | **去重：每个条件只出现一次** |
 
-> **补充说明：** 部分工程可能对算子配置采取了集中管理的方式（如公共头文件、全局映射表等），适配完成后建议在算子目录外 `grep` 算子名确认是否有修改遗留，避免遗漏集中管理的配置入口。
+> **补充说明：** 部分工程可能对算子配置采取了集中管理的方式（如公共头文件、全局映射表等），适配完成后建议在算子目录外 `grep` 算子名确认是否有修改遗留。
 
