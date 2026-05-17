@@ -196,10 +196,11 @@ def extract_text_from_opencode_json(stdout: str) -> str:
 
 def run_simple_llm(platform: str, prompt: str, timeout: int = 120, cwd: Path = None) -> tuple:
     """Run a simple LLM call and return (success, text_output, stderr)."""
+    work_dir = cwd or SKILLS_DIR
     if platform == "claude":
         cmd = ["claude", "-p", prompt, "--print"]
     else:
-        cmd = ["opencode", "run", "--format", "json", prompt]
+        cmd = ["opencode", "run", "--format", "json", "--dir", str(work_dir), prompt]
 
     try:
         result = subprocess.run(
