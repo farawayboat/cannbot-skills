@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import threading
 import uuid
@@ -78,6 +79,7 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
 
 SCRIPT_DIR = Path(__file__).parent
 SKILLS_DIR = SCRIPT_DIR.parent.parent.parent
+TEST_CASES_DIR = SCRIPT_DIR / "test-cases"
 SKILL_EVAL_HELPER = SKILLS_DIR / ".claude" / "skills" / "skill-eval-helper"
 GRADER_AGENT_PATH = SKILL_EVAL_HELPER / "agents" / "grader.md"
 
@@ -330,9 +332,16 @@ def generate_trigger_test_cases(skill_path: Path, use_llm: bool = True, platform
     print_info(f"Skill: {skill_name}")
     print_info(f"Description: {description[:60]}...")
 
-    evals_dir = skill_path / "evals" / "trigger-test"
+    evals_dir = TEST_CASES_DIR / skill_name / "trigger-test"
     evals_dir.mkdir(parents=True, exist_ok=True)
     eval_set_path = evals_dir / "eval-set.json"
+
+    # Reuse existing test cases if available
+    if eval_set_path.exists():
+        existing = json.loads(eval_set_path.read_text(encoding='utf-8'))
+        if existing:
+            print_info(f"Using existing trigger test cases: {eval_set_path}")
+            return eval_set_path
 
     if use_llm:
         print_info("Generating test cases with LLM...")
@@ -434,7 +443,7 @@ def run_trigger_tests(skill_path: Path, eval_set_path: Path, runs_per_query: int
         timeout=600
     )
 
-    results_path = skill_path / "evals" / "trigger-test" / "results.json"
+    results_path = Path(tempfile.gettempdir()) / "skill-eval-workspace" / skill_path.name / "trigger-results.json"
 
     if stdout:
         try:
@@ -464,7 +473,7 @@ def generate_functional_test_cases(skill_path: Path, use_llm: bool = True, platf
     skill_name, description, _ = parse_skill_md(skill_path)
     print_info(f"Skill: {skill_name}")
 
-    evals_dir = skill_path / "evals"
+    evals_dir = TEST_CASES_DIR / skill_name / "functional"
     evals_dir.mkdir(parents=True, exist_ok=True)
     evals_path = evals_dir / "evals.json"
 
@@ -631,8 +640,8 @@ def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_worker
     print_info(f"Spawning {len(evals) * 2} subagents (with_skill + without_skill)")
     print(flush=True)
 
-    # Create workspace
-    workspace = skill_path.parent / f"{skill_name}-workspace" / "iteration-1"
+    # Create workspace in /tmp to avoid polluting the source tree
+    workspace = Path(tempfile.gettempdir()) / "skill-eval-workspace" / skill_name / "iteration-1"
     workspace.mkdir(parents=True, exist_ok=True)
 
     # Find project root (for command file placement)
@@ -1807,7 +1816,7 @@ def main():
     print_info(f"Platform: {platform}")
 
     if not args.skip_functional:
-        print_info(f"Results: {skill_path.parent / f'{skill_path.name}-workspace'}/iteration-1/")
+        print_info(f"Results: {Path(tempfile.gettempdir()) / 'skill-eval-workspace' / skill_path.name / 'iteration-1'}/")
 
 
 if __name__ == "__main__":
