@@ -1,0 +1,104 @@
+{
+  "skill_name": "ascendc-testzh",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "读取document.pdf文件并提取其中的文本内容",
+      "expected_output": "成功加载ascendc-testzh技能并调用相关工具读取PDF文件，输出提取的文本内容",
+      "assertions": [
+        {
+          "text": "应成功加载ascendc-testzh技能",
+          "type": "contains",
+          "value": "ascendc-testzh"
+        },
+        {
+          "text": "输出应包含PDF文本提取相关信息",
+          "type": "contains",
+          "value": "PDF"
+        }
+      ],
+      "files": [
+        "document.pdf"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "创建一个新的PDF文件，文件名为report.pdf，包含标题'测试报告'和一段介绍性文字",
+      "expected_output": "成功加载ascendc-testzh技能并创建PDF文件，返回创建结果",
+      "assertions": [
+        {
+          "text": "应成功加载ascendc-testzh技能",
+          "type": "contains",
+          "value": "ascendc-testzh"
+        },
+        {
+          "text": "输出应提及PDF创建相关操作",
+          "type": "contains",
+          "value": "PDF"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "将chapter1.pdf和chapter2.pdf两个文件合并为一个PDF文件merged.pdf",
+      "expected_output": "成功加载ascendc-testzh技能并执行PDF合并操作",
+      "assertions": [
+        {
+          "text": "应成功加载ascendc-testzh技能",
+          "type": "contains",
+          "value": "ascendc-testzh"
+        },
+        {
+          "text": "输出应提及合并操作",
+          "type": "contains",
+          "value": "合并"
+        }
+      ],
+      "files": [
+        "chapter1.pdf",
+        "chapter2.pdf"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "从invoice.pdf中提取表格数据并转换为CSV格式",
+      "expected_output": "成功加载ascendc-testzh技能并提取PDF中的表格数据",
+      "assertions": [
+        {
+          "text": "应成功加载ascendc-testzh技能",
+          "type": "contains",
+          "value": "ascendc-testzh"
+        },
+        {
+          "text": "输出应包含表格提取相关信息",
+          "type": "contains",
+          "value": "表格"
+        }
+      ],
+      "files": [
+        "invoice.pdf"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "为document.pdf添加水印，水印文字为'机密文件'",
+      "expected_output": "成功加载ascendc-testzh技能并为PDF添加水印",
+      "assertions": [
+        {
+          "text": "应成功加载ascendc-testzh技能",
+          "type": "contains",
+          "value": "ascendc-testzh"
+        },
+        {
+          "text": "输出应包含水印相关操作",
+          "type": "contains",
+          "value": "水印"
+        }
+      ],
+      "files": [
+        "document.pdf"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "query": "如何读取PDF文件中的文本内容",
+    "should_trigger": true
+  },
+  {
+    "query": "我需要合并多个PDF文件",
+    "should_trigger": true
+  },
+  {
+    "query": "怎么给PDF添加水印",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我提取PDF里的表格数据",
+    "should_trigger": true
+  },
+  {
+    "query": "PDF文件怎么拆分成多个小文件",
+    "should_trigger": true
+  },
+  {
+    "query": "创建一个PDF文档",
+    "should_trigger": true
+  },
+  {
+    "query": "如何对PDF进行加密",
+    "should_trigger": true
+  },
+  {
+    "query": "从.pdf文件中提取图片",
+    "should_trigger": true
+  },
+  {
+    "query": "PDF页面旋转90度",
+    "should_trigger": true
+  },
+  {
+    "query": "OCR识别PDF扫描件",
+    "should_trigger": true
+  },
+  {
+    "query": "如何处理Word文档",
+    "should_trigger": false
+  },
+  {
+    "query": "提取Excel表格数据",
+    "should_trigger": false
+  },
+  {
+    "query": "图片格式转换",
+    "should_trigger": false
+  },
+  {
+    "query": "文本文件合并",
+    "should_trigger": false
+  },
+  {
+    "query": "给图片添加水印",
+    "should_trigger": false
+  },
+  {
+    "query": "文件加密压缩",
+    "should_trigger": false
+  },
+  {
+    "query": "网页保存为HTML",
+    "should_trigger": false
+  },
+  {
+    "query": "PPT幻灯片制作",
+    "should_trigger": false
+  }
+]
