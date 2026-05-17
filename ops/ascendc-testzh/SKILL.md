@@ -1,7 +1,6 @@
 ---
-name: pdf
-description: Use this skill whenever the user wants to do anything with PDF files. This includes reading or extracting text/tables from PDFs, combining or merging multiple PDFs into one, splitting PDFs apart, rotating pages, adding watermarks, creating new PDFs, filling PDF forms, encrypting/decrypting PDFs, extracting images, and OCR on scanned PDFs to make them searchable. If the user mentions a .pdf file or asks to produce one, use this skill.
-license: Proprietary. LICENSE.txt has complete terms
+name: ascendc-testzh
+description: 当用户需要处理PDF文件时使用此skill，包括读取/提取PDF文本和表格、合并/拆分PDF、旋转页面、添加水印、创建PDF、填写表单、加密/解密、提取图片和OCR扫描件。当用户提到.pdf文件或要求生成PDF时触发。
 ---
 
 # PDF Processing Guide
