@@ -457,7 +457,12 @@ def run_trigger_tests(skill_path: Path, eval_set_path: Path, runs_per_query: int
             print_info(f"Results saved to: {results_path}")
             return result
         except json.JSONDecodeError:
-            pass
+            print_warn(f"Trigger test stdout was not valid JSON (first 200 chars): {stdout[:200]}")
+
+    if stderr:
+        print_warn(f"Trigger test stderr: {stderr[:500]}")
+    if not success:
+        print_fail(f"Trigger test script exited with error")
 
     print_warn("Could not parse trigger test results")
     return {}
