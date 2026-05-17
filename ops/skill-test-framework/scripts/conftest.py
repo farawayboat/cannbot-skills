@@ -1,0 +1,799 @@
+import html as html_mod
+import json
+import re
+import pytest
+import sys
+from pathlib import Path
+from typing import Dict, Any, List, Optional
+
+import yaml
+
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
+FRAMEWORK_DIR = Path(__file__).parent.parent  # skill-test-framework/
+CONFIG_PATH = FRAMEWORK_DIR / "config" / "skill-test.config"
+REPO_ROOT = FRAMEWORK_DIR.parent.parent  # 仓库根目录
+
+
+def load_config() -> Dict[str, Any]:
+    if CONFIG_PATH.exists():
+        with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
+            return yaml.safe_load(f)
+    return {"skill_dirs": ["skills"], "exclude_skills": []}
+
+
+CONFIG = load_config()
+
+
+def get_skill_path(skill_name: str) -> Optional[Path]:
+    """根据 skill 名称查找实际路径"""
+    for skill_dir_rel in CONFIG.get("skill_dirs", ["skills"]):
+        candidate = REPO_ROOT / skill_dir_rel / skill_name
+        if candidate.exists() and candidate.is_dir():
+            return candidate
+    return None
+
+
+def _patch_hydrate_data():
+    """修复 pytest-html 的 _hydrate_data 方法，使其从含有 badge <span> 的
+    结果单元格中正确提取纯文本（如 "Passed"）而非 HTML 片段。"""
+    try:
+        from pytest_html.basereport import BaseReport
+    except ImportError:
+        return
+
+    original = BaseReport._hydrate_data
+
+    def patched_hydrate(self, data, cells):
+        for index, cell in enumerate(cells):
+            if "sortable" in self._report.table_header[index]:
+                name_match = re.search(r"col-(\w+)", cell)
+                if not name_match:
+                    continue
+                col_name = name_match.group(1)
+                # 去除 HTML 标签，只保留文本内容
+                text = re.sub(r"<[^>]+>", "", cell).strip()
+                data[col_name] = text
+
+    BaseReport._hydrate_data = patched_hydrate
+
+
+def pytest_configure(config):
+    if sys.platform == 'win32':
+        try:
+            from pytest_html.html_report import HTMLReport
+            original_save_report = HTMLReport._save_report
+
+            def patched_save_report(self, report_content):
+                self.logfile.write_text(report_content, encoding='utf-8')
+
+            HTMLReport._save_report = patched_save_report
+        except ImportError:
+            pass
+
+    # Monkey-patch _hydrate_data: 从单元格 HTML 中提取纯文本内容，
+    # 兼容我们注入的 <span class="result-badge"> 标签。
+    _patch_hydrate_data()
+
+
+def pytest_addoption(parser):
+    parser.addoption("--skill", action="store", default=None, help="Run evals for specific skill")
+    parser.addoption("--eval-id", action="store", default=None, help="Run specific eval by ID")
+
+
+def get_all_skills() -> List[str]:
+    """
+    扫描所有 skill_dirs 配置的目录，返回包含 SKILL.md 的 skill 名称列表
+    """
+    skills = set()
+    exclude = set(CONFIG.get("exclude_skills", []))
+    for skill_dir_rel in CONFIG.get("skill_dirs", ["skills"]):
+        skill_dir = REPO_ROOT / skill_dir_rel
+        if not skill_dir.exists():
+            continue
+        for item in skill_dir.iterdir():
+            if item.is_dir() and item.name not in exclude:
+                if (item / "SKILL.md").exists():
+                    skills.add(item.name)
+    return sorted(skills)
+
+
+def get_skills_with_evals() -> List[str]:
+    """返回包含 evals/evals.json 的 skill 名称列表"""
+    skills = []
+    for skill_name in get_all_skills():
+        skill_path = get_skill_path(skill_name)
+        if skill_path and (skill_path / "evals" / "evals.json").exists():
+            skills.append(skill_name)
+    return sorted(skills)
+
+
+def load_evals_json(skill_name: str) -> Optional[Dict[str, Any]]:
+    skill_path = get_skill_path(skill_name)
+    if not skill_path:
+        return None
+    evals_path = skill_path / "evals" / "evals.json"
+    if not evals_path.exists():
+        return None
+    try:
+        with open(evals_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (json.JSONDecodeError, IOError):
+        return None
+
+
+@pytest.fixture(scope="session")
+def skills_dir() -> Path:
+    return REPO_ROOT
+
+
+@pytest.fixture(scope="session")
+def all_skills() -> List[str]:
+    return get_all_skills()
+
+
+@pytest.fixture(scope="session")
+def skills_with_evals() -> List[str]:
+    return get_skills_with_evals()
+
+
+@pytest.fixture
+def evals_data(request, skills_with_evals) -> Dict[str, Any]:
+    skill_name = request.param
+    data = load_evals_json(skill_name)
+    if data is None:
+        pytest.skip(f"No evals.json found for skill: {skill_name}")
+    return data
+
+
+@pytest.fixture
+def skill_dir(request, skills_dir) -> Path:
+    skill_name = request.param
+    skill_path = get_skill_path(skill_name)
+    if not skill_path:
+        pytest.skip(f"Skill directory not found: {skill_name}")
+    return skill_path
+
+
+# ═══════════════════════════════════════════════════════════════
+#  Custom CSS for HTML reports
+# ═══════════════════════════════════════════════════════════════
+
+REPORT_CSS = """
+/* === Base === */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  color: #1e293b;
+  background: #f8fafc;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 20px 24px;
+}
+h1 { font-size: 22px; color: #0f172a; margin: 0 0 4px; font-weight: 700; }
+h2 { font-size: 16px; color: #334155; font-weight: 600; }
+
+/* === Summary card === */
+#environment {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  margin-bottom: 20px;
+}
+#environment td { padding: 8px 14px; }
+#environment tr:first-child td { padding-top: 14px; }
+#environment tr:last-child td { padding-bottom: 14px; }
+
+/* === Filter bar === */
+#filter-container { margin: 16px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#filter-container input[type="checkbox"] { accent-color: #6366f1; }
+#filter-container label,
+#filter-container span {
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+#filter-container label:hover { background: #e2e8f0; }
+#filter-container .filter-header { font-weight: 600; color: #475569; cursor: default; }
+
+/* === Result badges === */
+.result-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  line-height: 1.6;
+}
+.result-badge.passed  { background: #22c55e; color: #fff; }
+.result-badge.failed  { background: #ef4444; color: #fff; }
+.result-badge.skipped,
+.result-badge.xfailed,
+.result-badge.rerun   { background: #f59e0b; color: #fff; }
+.result-badge.error,
+.result-badge.xpassed { background: #ef4444; color: #fff; }
+
+/* === Score badges === */
+.score-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.score-high { background: #dcfce7; color: #166534; }
+.score-mid  { background: #fef3c7; color: #92400e; }
+.score-low  { background: #fee2e2; color: #991b1b; }
+.score-na   { color: #94a3b8; }
+
+/* === Table === */
+#results-table {
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  width: 100%;
+  font-size: 13px;
+  background: white;
+}
+#results-table thead { background: #f1f5f9; }
+#results-table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 600;
+  color: #475569;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid #e2e8f0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+#results-table th.sortable { cursor: pointer; }
+#results-table th.sortable:hover { color: #1e293b; }
+#results-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: top;
+}
+#results-table tbody tr:hover { background: #f1f5f9; }
+#results-table tbody tr:nth-child(even) { background: #fafbfc; }
+#results-table tbody tr:nth-child(even):hover { background: #f1f5f9; }
+.col-result { width: 120px; text-align: center; }
+.col-skill  { width: 160px; font-weight: 500; color: #334155; }
+.col-description { width: 220px; color: #475569; font-size: 13px; }
+.col-score { width: 90px; text-align: center; }
+.col-testId { width: auto; font-family: "JetBrains Mono", "Fira Code", monospace; font-size: 12px; }
+.col-duration { width: 90px; text-align: right; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.col-links  { width: 40px; text-align: center; }
+
+/* === Collapse/expand === */
+.col-result.collapsed { cursor: pointer; }
+.col-result.collapsed::after {
+  content: " \\25B6";
+  font-size: 9px;
+  margin-left: 4px;
+  color: #94a3b8;
+}
+.col-result:not(.collapsed) { cursor: pointer; }
+.col-result:not(.collapsed)::after {
+  content: " \\25BC";
+  font-size: 9px;
+  margin-left: 4px;
+  color: #94a3b8;
+}
+.extras-row.hidden { display: none; }
+
+/* === Log area (terminal style) === */
+.logwrapper { margin-top: 8px; }
+.logexpander {
+  cursor: pointer;
+  padding: 6px 14px;
+  background: #f1f5f9;
+  border-radius: 6px 6px 0 0;
+  font-size: 12px;
+  color: #64748b;
+  user-select: none;
+  border: 1px solid #e2e8f0;
+  border-bottom: none;
+}
+.logexpander:hover { background: #e2e8f0; }
+.logexpander::after { content: " \\25BC \\65E5\\5FD7"; }
+.logwrapper:not(.expanded) .logexpander::after { content: " \\25B6 \\65E5\\5FD7"; }
+.log {
+  background: #f8fafc;
+  color: #334155;
+  padding: 14px;
+  border-radius: 0 0 6px 6px;
+  font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  max-height: 500px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid #e2e8f0;
+  border-top: none;
+}
+.logwrapper:not(.expanded) .log { display: none; }
+.log .error { color: #dc2626; font-weight: 600; }
+
+/* === Failure detail blocks === */
+.extra { padding: 12px !important; background: #fafbfc; }
+
+.failure-block {
+  margin: 10px 0;
+  padding: 14px 18px;
+  border-radius: 8px;
+  border-left: 4px solid #94a3b8;
+  background: white;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.failure-block + .failure-block { margin-top: 12px; }
+
+.failure-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 8px;
+}
+.failure-content {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #1e293b;
+}
+.failure-content code {
+  background: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+}
+.failure-code {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 420px;
+  overflow-y: auto;
+  background: #f8fafc;
+  padding: 12px;
+  border-radius: 6px;
+  margin: 0;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
+.failure-reviewer-reason { border-left-color: #f97316; background: #fff7ed; }
+.failure-reviewer-reason .failure-label { color: #c2410c; }
+
+.failure-ai-response { border-left-color: #6366f1; background: #eef2ff; }
+.failure-ai-response .failure-label { color: #4338ca; }
+
+.failure-pattern { border-left-color: #eab308; background: #fefce8; }
+.failure-pattern .failure-label { color: #a16207; }
+
+.failure-error { border-left-color: #ef4444; background: #fef2f2; }
+.failure-error .failure-label { color: #dc2626; }
+
+/* === Phase 2 structured log blocks === */
+.log-block {
+  margin: 10px 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border-left: 4px solid #94a3b8;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.log-block-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+.log-block-content {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #334155;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-block-content.log-block-code {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  font-size: 12px;
+  max-height: 360px;
+  overflow-y: auto;
+  background: #f8fafc;
+  padding: 10px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.log-input-prompt .log-block-label    { color: #4338ca; }
+.log-input-prompt    { border-left-color: #6366f1; background: #eef2ff; }
+.log-expected-output .log-block-label { color: #15803d; }
+.log-expected-output { border-left-color: #22c55e; background: #f0fdf4; }
+.log-ai-reasoning .log-block-label    { color: #7e22ce; }
+.log-ai-reasoning    { border-left-color: #a855f7; background: #faf5ff; }
+.log-ai-response .log-block-label     { color: #475569; }
+.log-ai-response     { border-left-color: #64748b; background: #f8fafc; }
+.log-review-pass .log-block-label     { color: #15803d; }
+.log-review-pass     { border-left-color: #22c55e; background: #f0fdf4; }
+.log-review-fail .log-block-label     { color: #dc2626; }
+.log-review-fail     { border-left-color: #ef4444; background: #fef2f2; }
+.log-review-prompt .log-block-label   { color: #0f766e; }
+.log-review-prompt   { border-left-color: #14b8a6; background: #f0fdfa; }
+
+/* === Environment toggle === */
+#environment-header h2 { cursor: pointer; }
+#environment-header.collapsed h2::after { content: " \\25B6"; font-size: 12px; }
+#environment-header:not(.collapsed) h2::after { content: " \\25BC"; font-size: 12px; }
+
+/* === Responsive === */
+@media (max-width: 768px) {
+  body { padding: 10px; font-size: 13px; }
+  #results-table { font-size: 12px; }
+  #results-table th, #results-table td { padding: 6px 8px; }
+  .col-skill { width: 100px; }
+}
+"""
+
+
+# ═══════════════════════════════════════════════════════════════
+#  Helpers for hooks
+# ═══════════════════════════════════════════════════════════════
+
+def _extract_skill_name(nodeid: str) -> str:
+    """从 pytest nodeid 提取 skill 名称"""
+    matches = re.findall(r'\[(.*?)\]', nodeid)
+    if matches:
+        param = matches[-1]
+        if '::' in param:
+            return param.split('::')[0]
+        return param
+    return "—"
+
+
+TEST_DESCRIPTIONS = {
+    # TestEvalsJsonStructure
+    "test_evals_json_exists": "evals.json 文件存在性",
+    "test_evals_json_valid": "evals.json JSON 格式合法性",
+    "test_evals_json_has_skill_name": "evals.json 包含 skill_name 字段",
+    "test_evals_json_has_evals_list": "evals.json 包含 evals 列表",
+    # TestEvalCaseStructure
+    "test_eval_cases_have_id": "评测用例具有 id 字段",
+    "test_eval_cases_have_prompt": "评测用例具有 prompt 字段",
+    "test_eval_cases_have_expected_output": "评测用例具有 expected_output 字段",
+    "test_eval_cases_have_files": "评测用例具有 files 字段",
+    "test_eval_cases_expectations_format": "expectations 字段格式合法",
+    # TestEvalCaseLogic
+    "test_eval_ids_are_unique": "用例 ID 唯一性",
+    "test_eval_ids_are_sequential": "用例 ID 连续递增",
+    "test_prompt_is_descriptive": "prompt 非空（描述性检查）",
+    "test_expected_output_matches_prompt": "expected_output 长度检查",
+    # TestSkillDirectory
+    "test_skill_has_skill_md": "SKILL.md 文件存在性",
+    "test_skill_md_has_frontmatter": "SKILL.md YAML frontmatter 格式",
+    "test_skill_md_has_required_fields": "SKILL.md frontmatter 必填字段",
+    # Phase 2: test_skill_evals.py
+    "test_eval_case": "AI 语义评测",
+}
+
+
+def _get_test_description(nodeid: str) -> str:
+    """从 nodeid 提取测试函数名，返回中文描述"""
+    m = re.search(r'::(\w+)(?:\[|$)', nodeid)
+    if m:
+        func_name = m.group(1)
+        return TEST_DESCRIPTIONS.get(func_name, func_name.replace("_", " "))
+    return nodeid
+
+
+def _parse_failure_to_html(longrepr: str) -> str:
+    """解析断言失败文本，提取结构化信息生成 HTML"""
+    if not longrepr:
+        return ""
+
+    blocks = []
+
+    eval_id = "?"
+    m = re.search(r'Eval (\d+)[,:]', longrepr)
+    if m:
+        eval_id = m.group(1)
+
+    # ── expected_output 检查失败 ──
+    if "expected_output check failed" in longrepr:
+        reason_match = re.search(
+            r'Reviewer reason:\s*(.+?)(?:\n---|\nassert|\Z)',
+            longrepr, re.DOTALL
+        )
+        reason = html_mod.escape(reason_match.group(1).strip()) if reason_match else "unknown"
+        blocks.append(
+            f'<div class="failure-block failure-reviewer-reason">\n'
+            f'  <div class="failure-label">✔ 评测判定 — Eval {eval_id}</div>\n'
+            f'  <div class="failure-content">{reason}</div>\n'
+            f'</div>'
+        )
+
+    # ── contains 模式未找到 ──
+    elif "expected pattern not found:" in longrepr:
+        pm = re.search(r"expected pattern not found:\s*'(.+?)'", longrepr)
+        pattern = html_mod.escape(pm.group(1)) if pm else "?"
+        blocks.append(
+            f'<div class="failure-block failure-pattern">\n'
+            f'  <div class="failure-label">✖ 模式匹配失败 — Eval {eval_id}</div>\n'
+            f'  <div class="failure-content">'
+            f'输出中<strong>未找到</strong>期望的模式: <code>{pattern}</code></div>\n'
+            f'</div>'
+        )
+
+    # ── not_contains 意外匹配 ──
+    elif "unexpected pattern found:" in longrepr:
+        pm = re.search(r"unexpected pattern found:\s*'(.+?)'", longrepr)
+        pattern = html_mod.escape(pm.group(1)) if pm else "?"
+        blocks.append(
+            f'<div class="failure-block failure-pattern">\n'
+            f'  <div class="failure-label">✖ 意外模式匹配 — Eval {eval_id}</div>\n'
+            f'  <div class="failure-content">'
+            f'输出中<strong>不应包含</strong>: <code>{pattern}</code></div>\n'
+            f'</div>'
+        )
+
+    # ── opencode run failed / review session error ──
+    elif "opencode run failed" in longrepr or "review session error" in longrepr:
+        msg_match = re.search(
+            r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)(?:\n---|\nassert|\Z)',
+            longrepr, re.DOTALL
+        )
+        msg = html_mod.escape(msg_match.group(1).strip()) if msg_match else "unknown error"
+        blocks.append(
+            f'<div class="failure-block failure-error">\n'
+            f'  <div class="failure-label">✖ 执行错误 — Eval {eval_id}</div>\n'
+            f'  <div class="failure-content">{msg}</div>\n'
+            f'</div>'
+        )
+
+    # ── 提取 AI 回复原文（大多数 Phase 2 失败都包含此块）──
+    ai_match = re.search(
+        r'(?:^|\n)\s*--- AI Response[^\n]*\n(.*?)\n\s*--- End AI Response',
+        longrepr, re.DOTALL
+    )
+    if ai_match:
+        ai_text = html_mod.escape(ai_match.group(1).strip())
+        blocks.append(
+            f'<div class="failure-block failure-ai-response">\n'
+            f'  <div class="failure-label">\U0001F4AC AI 回复原文</div>\n'
+            f'  <pre class="failure-code">{ai_text}</pre>\n'
+            f'</div>'
+        )
+
+    # ── 兜底：无结构化标记 → 展示关键错误行 ──
+    if not blocks:
+        lines = longrepr.strip().split('\n')
+        msg_lines = []
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if stripped.startswith('E   '):
+                clean = stripped[4:].strip()
+                if clean and not clean.startswith(' ' * 20):
+                    msg_lines.append(html_mod.escape(clean))
+            elif 'AssertionError' in stripped:
+                msg_lines.append(html_mod.escape(stripped))
+            elif 'assert' in stripped.lower() and len(stripped) < 200:
+                msg_lines.append(html_mod.escape(stripped))
+
+        if msg_lines:
+            error_text = '\n'.join(msg_lines[:15])
+        else:
+            error_text = html_mod.escape(longrepr[:800])
+
+        blocks.append(
+            f'<div class="failure-block failure-error">\n'
+            f'  <div class="failure-label">✖ 错误详情</div>\n'
+            f'  <pre class="failure-code">{error_text}</pre>\n'
+            f'</div>'
+        )
+
+    return '\n'.join(blocks)
+
+
+def _strip_markdown_fence(text: str) -> str:
+    """去除 markdown 代码块包裹 ```json ... ```"""
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.split("\n", 1)[-1] if "\n" in cleaned else cleaned[3:]
+        if cleaned.endswith("```"):
+            cleaned = cleaned[:-3].strip()
+    return cleaned
+
+
+def _get_opencode_text(data: Dict[str, Any]) -> str:
+    """从 opencode JSON 事件中提取文本内容"""
+    return data.get("part", {}).get("text", "") or data.get("text", "")
+
+
+def _build_log_block(label: str, content: str, css_class: str, is_code: bool = False) -> str:
+    """构建结构化日志 HTML 卡片"""
+    safe_content = html_mod.escape(content.strip())
+    content_cls = "log-block-content log-block-code" if is_code else "log-block-content"
+    return (
+        f'<div class="log-block {css_class}">\n'
+        f'  <div class="log-block-label">{label}</div>\n'
+        f'  <div class="log-block-content {content_cls}">{safe_content}</div>\n'
+        f'</div>'
+    )
+
+
+def _parse_phase2_log_to_html(capstdout: str) -> str:
+    """解析 Phase 2 测试日志中的结构化 marker，生成 HTML 卡片"""
+    blocks = []
+
+    # INPUT PROMPT
+    m = re.search(r'--- INPUT PROMPT ---\n(.*?)\n--- END INPUT PROMPT ---', capstdout, re.DOTALL)
+    if m and m.group(1).strip():
+        blocks.append(_build_log_block("输入 Prompt", m.group(1), "log-input-prompt"))
+
+    # EXPECTED OUTPUT
+    m = re.search(r'--- EXPECTED OUTPUT ---\n(.*?)\n--- END EXPECTED OUTPUT ---', capstdout, re.DOTALL)
+    if m and m.group(1).strip():
+        blocks.append(_build_log_block("预期要点", m.group(1), "log-expected-output"))
+
+    # AI REASONING
+    m = re.search(r'--- AI REASONING ---\n(.*?)\n--- END AI REASONING ---', capstdout, re.DOTALL)
+    if m and m.group(1).strip():
+        blocks.append(_build_log_block("AI 思考过程", m.group(1), "log-ai-reasoning"))
+
+    # AI Response
+    m = re.search(
+        r'(?:^|\n)\s*--- AI Response[^\n]*\n(.*?)\n\s*--- End AI Response',
+        capstdout, re.DOTALL
+    )
+    if m and m.group(1).strip():
+        blocks.append(_build_log_block("AI 回复", m.group(1), "log-ai-response", is_code=True))
+
+    # REVIEW PROMPT — 展示发送给评测 agent 的精简 prompt
+    m = re.search(r'--- REVIEW PROMPT ---\n(.*?)\n--- END REVIEW PROMPT ---', capstdout, re.DOTALL)
+    if m and m.group(1).strip():
+        blocks.append(_build_log_block("评测 Prompt", m.group(1), "log-review-prompt"))
+
+    # REVIEW RESULT
+    # [REVIEW RESULT] 打印的是 opencode 原始 JSON 事件，真正的
+    # {"status":"pass","reason":"..."} 嵌套在 part.text 中。
+    m = re.search(r'\[REVIEW RESULT\]\s*(.+?)(?:\n|$)', capstdout)
+    if m:
+        review_text = m.group(1).strip()
+        try:
+            outer = json.loads(review_text)
+            # 尝试从 opencode text 事件中提取嵌套的评测结果
+            inner_text = _get_opencode_text(outer)
+            if inner_text:
+                inner = json.loads(_strip_markdown_fence(inner_text))
+            else:
+                inner = outer
+            status = inner.get("status", "unknown")
+            score = inner.get("score")
+            reason = inner.get("reason", "")
+            cls = "log-review-pass" if status == "pass" else "log-review-fail"
+            label = "评测通过" if status == "pass" else "评测未通过"
+            if score is not None:
+                label += f" ({score}/100)"
+            text = reason if reason else status
+            blocks.append(_build_log_block(label, text, cls))
+        except (json.JSONDecodeError, ValueError, KeyError):
+            blocks.append(_build_log_block("评测结果", review_text, "log-review-result"))
+
+    return '\n'.join(blocks)
+
+
+def _extract_eval_score(capstdout: str) -> Optional[int]:
+    """从 Phase 2 测试的 stdout 中提取评测得分"""
+    m = re.search(r'\[REVIEW RESULT\]\s*(.+?)(?:\n|$)', capstdout)
+    if not m:
+        return None
+    try:
+        outer = json.loads(m.group(1).strip())
+        inner_text = _get_opencode_text(outer)
+        if inner_text:
+            inner = json.loads(_strip_markdown_fence(inner_text))
+        else:
+            inner = outer
+        return inner.get("score")
+    except (json.JSONDecodeError, ValueError, KeyError):
+        return None
+
+
+# ═══════════════════════════════════════════════════════════════
+#  pytest-html hooks
+# ═══════════════════════════════════════════════════════════════
+
+def pytest_html_report_title(report):
+    report.title = "Skill Test Report"
+
+
+def pytest_html_results_summary(prefix, summary, postfix, session):
+    prefix.append(f"<style>{REPORT_CSS}</style>")
+
+
+def pytest_html_results_table_header(cells):
+    cells.insert(1, '<th class="sortable" data-column-type="skill">Skill</th>')
+    cells.insert(2, '<th>描述</th>')
+    cells.insert(3, '<th>评测得分</th>')
+
+
+def pytest_html_results_table_row(report, cells):
+    # 结果徽章 — 先提取 cells[0] 中的原始结果文本
+    m = re.search(r'>([^<]+)<', cells[0])
+    if m:
+        result_text = m.group(1).strip()
+        result_class = result_text.lower()
+        cells[0] = (
+            f'<td class="col-result">'
+            f'<span class="result-badge {result_class}">'
+            f'{html_mod.escape(result_text)}</span></td>'
+        )
+
+    # Skill 列 — 插入在 Result 之后、Test 之前
+    skill_name = _extract_skill_name(report.nodeid)
+    cells.insert(1, f'<td class="col-skill">{html_mod.escape(skill_name)}</td>')
+
+    # 描述列 — 插入在 Skill 之后、Test 之前
+    desc = _get_test_description(report.nodeid)
+    cells.insert(2, f'<td class="col-description">{html_mod.escape(desc)}</td>')
+
+    # 评测得分列 — 插入在描述之后、Test 之前
+    score = getattr(report, '_eval_score', None)
+    if score is not None:
+        if score >= 80:
+            score_cls = "score-high"
+        elif score >= 60:
+            score_cls = "score-mid"
+        else:
+            score_cls = "score-low"
+        score_html = f'<span class="score-badge {score_cls}">{score}</span>'
+    else:
+        score_html = f'<span class="score-badge score-na">&mdash;</span>'
+    cells.insert(3, f'<td class="col-score">{score_html}</td>')
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_logreport(report):
+    """注入结构化的 extra HTML：失败用例解析断言信息，Phase 2 用例解析日志"""
+    if report.when != "call":
+        return
+
+    from pytest_html import extras
+
+    extra_items = list(getattr(report, 'extras', []))
+
+    if report.failed:
+        failure_html = _parse_failure_to_html(
+            getattr(report, 'longreprtext', '') or ''
+        )
+        if failure_html:
+            extra_items.append(extras.html(failure_html))
+
+    capstdout = getattr(report, 'capstdout', '') or ''
+    report._eval_score = _extract_eval_score(capstdout)
+
+    if capstdout and (
+        '--- AI Response' in capstdout or '--- INPUT PROMPT ---' in capstdout
+    ):
+        phase2_html = _parse_phase2_log_to_html(capstdout)
+        if phase2_html:
+            extra_items.append(extras.html(phase2_html))
+
+    if extra_items:
+        report.extras = extra_items

@@ -1,0 +1,67 @@
+{
+  "skill_name": "ops-precision-standard",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我有一个FP32数据类型的浮点算子Add，输入和输出都是float32，使用社区标准，请告诉我精度比对应该用什么标准？",
+      "expected_output": "浮点计算类社区标准，参考 reference/float_compute_community.md，atol 和 rtol 按社区标准设定",
+      "files": [],
+      "expectations": [
+        "contains:float_compute_community",
+        "contains:atol",
+        "contains:rtol"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "我有一个INT32数据类型的整数算子，输入输出都是int32，做逐元素加法，精度比对标准是什么？",
+      "expected_output": "整数计算类标准，参考 reference/integer_compute.md，整型计算要求完全一致（atol=0, rtol=0）",
+      "files": [],
+      "expectations": [
+        "contains:integer_compute",
+        "contains:整型",
+        "not_contains:float_compute"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "我有一个随机数生成算子Uniform，输入是seed和shape，输出是随机tensor，精度比对标准是什么？",
+      "expected_output": "随机数生成类标准，参考 reference/random_generation.md，随机数生成类算子有特殊的比较策略",
+      "files": [],
+      "expectations": [
+        "contains:random_generation",
+        "contains:随机"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "我有一个Fill算子，用给定值填充tensor，不涉及数值计算，精度比对标准是什么？",
+      "expected_output": "非计算类标准，参考 reference/non_compute.md，非计算类算子要求完全一致比对",
+      "files": [],
+      "expectations": [
+        "contains:non_compute",
+        "contains:非计算"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "我有一个INT8量化的矩阵乘法算子，输入是INT8，输出是float16，商用场景，精度比对标准是什么？",
+      "expected_output": "量化计算类标准，参考 reference/quantization.md，涉及整型到浮点的精度转换比较",
+      "files": [],
+      "expectations": [
+        "contains:quantization",
+        "contains:量化"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "我的FP16算子精度比对结果中有INF和NaN值，应该怎么处理这种特殊场景？",
+      "expected_output": "参考 reference/special_cases.md，对小值域、INF/NAN等特殊场景有专门的处理方式",
+      "files": [],
+      "expectations": [
+        "contains:special_cases",
+        "contains:INF"
+      ]
+    }
+  ]
+}

@@ -33,8 +33,9 @@ npu-smi info
 - 记录驱动版本用于后续CANN版本兼容性检查
 - 如果提示"command not found"，需要先安装昇腾驱动
 
-### 第2步：检查CANN安装依赖
-检查CANN安装依赖（Python和pip）是否已安装：
+### 第2步：检查CANN安装依赖（离线安装/非conda方式）
+如果使用 **conda 在线安装**，conda 会自动管理 Python 环境，可跳过此步。
+如果使用离线安装或其他方式，检查 Python 和 pip 是否已安装：
 ```bash
 # 检查Python
 if ! command -v python3 &> /dev/null && ! command -v python &> /dev/null; then
@@ -90,28 +91,44 @@ bash "$OPS_PACKAGE" --install --quiet
 
 #### 方法二：在线安装（conda方式）
 
-**注意：conda主要用于创建Python虚拟环境，CANN工具包仍需通过离线安装包安装。**
+**注意：** conda 方式无需预先安装 Python 和 pip，conda 会自动管理 Python 环境。**推荐使用此方式**，安装前确保 conda 已安装且目录有 755 权限。
 
-**步骤3.1：创建conda虚拟环境**
+**步骤3.1：检查 conda 是否已安装**
 ```bash
-# 创建Python环境（CANN支持Python 3.7.x - 3.13.11）
-conda create -n cann_env python
-# 激活环境
+conda --version
+```
+如果未安装，请先安装 [Miniconda](https://docs.anaconda.com/miniconda/) 或 Anaconda。
+
+**步骤3.2：配置昇腾 conda 官方源**
+```bash
+conda config --add channels https://repo.huaweicloud.com/ascend/repos/conda/
+```
+
+**步骤3.3：创建 Python 3.10 虚拟环境**
+```bash
+conda create -n cann_env python=3.10
 conda activate cann_env
 ```
 
-**步骤3.2：配置昇腾conda官方源**
+**步骤3.4：安装 CANN Toolkit**
 ```bash
-# 添加昇腾conda源
-conda config --add channels https://repo.huaweicloud.com/ascend/repos/conda
+conda install ascend::cann-toolkit
 ```
 
-**步骤3.3：安装CANN包**
+**步骤3.5：安装 CANN ops 包（根据芯片类型选择其一）**
+| 芯片系列 | 命令 |
+|---------|------|
+| Atlas A3 训练/推理 | `conda install ascend::cann-a3-ops` |
+| Atlas A2 (910B) | `conda install ascend::cann-910b-ops` |
+| Atlas 训练 (910) | `conda install ascend::cann-910-ops` |
+| Atlas 推理 (310P) | `conda install ascend::cann-310p-ops` |
+| Atlas 200I/500 A2 (310B) | `conda install ascend::cann-310b-ops` |
+
+**步骤3.6：配置环境变量**
 ```bash
-# 使用conda安装CANN工具包
-conda install ascend::cann-toolkit
-# 安装CANN ops包（根据芯片类型选择，如910、910b、310等）
-conda install ascend::cann-{芯片类型}-ops
+source $CONDA_PREFIX/Ascend/ascend-toolkit/set_env.sh
+# 写入 .bashrc 永久生效
+echo "source $CONDA_PREFIX/Ascend/ascend-toolkit/set_env.sh" >> ~/.bashrc
 ```
 
 #### 方法三：在线安装（yum方式 - CentOS/RHEL）
@@ -160,7 +177,7 @@ pip3 install protobuf==3.20.0
 1. **版本兼容性**：确保CANN版本与驱动版本匹配
 2. **安装顺序**：必须先安装Toolkit，再安装ops
 3. **环境变量**：安装后必须设置环境变量
-4. **权限问题**：某些操作可能需要root权限
+4. **权限问题**：某些操作可能需要root权限；conda 虚拟环境安装目录及其上级目录需有 **755 权限**
 5. **依赖包**：确保所有必要的依赖包已安装
 
 ## 故障排查

@@ -1,0 +1,6 @@
+# 测试运行时生成的文件
+results/
+logs/
+
+# pytest
+.pytest_cache/

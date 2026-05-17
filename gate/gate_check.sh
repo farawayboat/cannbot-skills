@@ -14,8 +14,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-SKILLS_DIR="$REPO_ROOT/skills"
-FRAMEWORK_DIR="$SKILLS_DIR/skill-test-framework"
+FRAMEWORK_DIR="$REPO_ROOT/ops/skill-test-framework"
 TEST_BOT_DEV_URL="${TEST_BOT_DEV_URL:-https://gitcode.com/cann/test-bot-dev.git}"
 TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-master}"
 
@@ -53,7 +52,7 @@ trap "rm -rf $TEMP_DIR" EXIT
 git clone --depth 1 "$TEST_BOT_DEV_URL" "$TEMP_DIR" &
 CLONE_PID=$!
 
-mkdir -p "$SKILLS_DIR"
+mkdir -p "$(dirname "$FRAMEWORK_DIR")"
 
 wait "$CLONE_PID" || {
     echo "ERROR: Failed to clone test-bot-dev from $TEST_BOT_DEV_URL"
@@ -61,7 +60,7 @@ wait "$CLONE_PID" || {
 }
 
 rm -rf "$FRAMEWORK_DIR"
-cp -r "$TEMP_DIR/skills/skill-test-framework" "$FRAMEWORK_DIR"
+cp -r "$TEMP_DIR/ops/skill-test-framework" "$FRAMEWORK_DIR"
 echo "Framework copied to: $FRAMEWORK_DIR"
 
 pip install -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet

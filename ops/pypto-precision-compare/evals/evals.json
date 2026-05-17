@@ -1,0 +1,51 @@
+{
+  "skill_name": "pypto-precision-compare",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我刚开始调试PyPTO算子的精度问题，想快速定位是哪个op导致精度异常，不想修改kernel函数签名。应该使用哪种精度对比方法？请给出具体步骤。",
+      "expected_output": "推荐使用文件保存方法（参考 reference/verify.md），使用 pypto.pass_verify_save() 保存中间结果，使用 torch.save() 保存 golden，不需要修改 kernel 函数签名，适合快速定位问题",
+      "files": [],
+      "expectations": [
+        "contains:文件保存",
+        "contains:pass_verify_save",
+        "contains:verify.md",
+        "not_contains:二分"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "我的算子有多个循环迭代（idx=0,1,2,...），需要对比所有迭代的中间结果，文件保存方法只保存idx=0不够用。应该换什么方法？",
+      "expected_output": "切换到二分对比方法（参考 reference/binary-search.md），可以保存所有循环迭代数据，在内存中直接对比，减少文件IO开销，但需要修改kernel函数签名添加检查点参数",
+      "files": [],
+      "expectations": [
+        "contains:二分",
+        "contains:binary-search.md",
+        "contains:检查点",
+        "contains:函数签名"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "使用文件保存方法时，golden和kernel的检查点命名有什么规范？",
+      "expected_output": "检查点命名必须有意义且反映计算步骤，按计算顺序添加数字前缀（如 1_after_matmul, 2_after_softmax），golden和kernel的检查点位置和顺序必须一一对应",
+      "files": [],
+      "expectations": [
+        "contains:命名",
+        "contains:数字前缀",
+        "contains:一一对应"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "我在做精度对比时发现golden和kernel的输出维度不一致导致对比失败，应该怎么处理？",
+      "expected_output": "golden和kernel的计算逻辑、切块方式、数据维度必须完全一致。如果不一致，需要改写golden函数使其与kernel保持一致",
+      "files": [],
+      "expectations": [
+        "contains:一致",
+        "contains:golden",
+        "contains:kernel"
+      ]
+    }
+  ]
+}
