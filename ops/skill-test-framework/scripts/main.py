@@ -266,41 +266,6 @@ class GateChecker:
             print(f"Error loading evals for {skill_name}: {e}")
             return None
 
-    def save_results(self, skill_name: str):
-        self.results_dir.mkdir(parents=True, exist_ok=True)
-
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        result_file = self.results_dir / f"{skill_name}_{timestamp}.json"
-
-        results_data = {
-            "skill_name": skill_name,
-            "timestamp": timestamp,
-            "repo_root": str(self.repo_root),
-            "changed_files": self.changed_files,
-            "total_evals": len(self.results),
-            "passed_evals": sum(1 for r in self.results if r.passed),
-            "failed_evals": sum(1 for r in self.results if not r.passed),
-            "results": [
-                {
-                    "eval_id": r.eval_id if r.eval_id else None,
-                    "passed": r.passed,
-                    "prompt": r.prompt,
-                    "expected_output": r.expected_output,
-                    "actual_output": r.actual_output,
-                    "error": r.error,
-                    "expectations": r.expectations,
-                    "expectations_met": r.expectations_met,
-                    "expectations_failed": r.expectations_failed
-                }
-                for r in self.results
-            ]
-        }
-
-        with open(result_file, 'w', encoding='utf-8') as f:
-            json.dump(results_data, f, indent=2, ensure_ascii=False)
-
-        print(f"Results saved to: {result_file}")
-
     def _cleanup_previous_run(self):
         """清除上次运行的 logs 和 results 目录"""
         import shutil
@@ -363,8 +328,6 @@ class GateChecker:
             result = self.run_skill_eval(skill_name)
             self.results.append(result)
             elapsed = time.time() - t_skill
-
-            self.save_results(skill_name)
 
             passed_count = sum(1 for r in self.results if r.passed)
             total_count = len(self.results)
