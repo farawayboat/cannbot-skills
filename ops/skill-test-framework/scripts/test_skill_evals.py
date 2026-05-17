@@ -106,18 +106,73 @@ def create_review_prompt(
 {{"status": "fail", "score": 35, "reason": "覆盖度(10/40): 遗漏要点...; 准确性(10/30): ...; 质量(10/20): ...; Token(5/10): ..."}}"""
 
 
+def _extract_json_from_text(text: str) -> Optional[Dict[str, Any]]:
+    """从混合文本中提取 JSON 评测结果，支持 markdown 代码块和裸 JSON"""
+    import re
+
+    # 策略1: 提取 markdown ```json ... ``` 代码块中的 JSON
+    fence_pattern = re.compile(r'```(?:json)?\s*\n?(.*?)\n?```', re.DOTALL)
+    for match in fence_pattern.finditer(text):
+        try:
+            result = json.loads(match.group(1).strip())
+            if result.get("status") in ("pass", "fail"):
+                return result
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+
+    # 策略2: 查找文本中所有 JSON 对象，匹配包含 "status" 的
+    brace_pattern = re.compile(r'\{[^{}]*"status"\s*:\s*"(?:pass|fail)"[^{}]*\}', re.DOTALL)
+    for match in brace_pattern.finditer(text):
+        try:
+            result = json.loads(match.group())
+            if result.get("status") in ("pass", "fail"):
+                return result
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+
+    # 策略3: 尝试将整个文本去 markdown 包裹后解析
+    cleaned = _strip_markdown_fence(text)
+    if cleaned != text:
+        try:
+            result = json.loads(cleaned)
+            if result.get("status") in ("pass", "fail"):
+                return result
+        except (json.JSONDecodeError, KeyError, TypeError):
+            pass
+
+    return None
+
+
 def parse_check_response(lines: List[str]) -> Dict[str, Any]:
     """从评测 session 的输出行中提取 status/reason，兼容 markdown 代码块包裹"""
+    # 第一轮：按原有方式逐行解析
     for line in reversed(lines):
         try:
             data = json.loads(line)
             text = _get_opencode_text(data)
             if text and ("pass" in text or "fail" in text):
-                result = json.loads(_strip_markdown_fence(text))
-                if result.get("status") in ("pass", "fail"):
+                result = _extract_json_from_text(text)
+                if result:
                     return result
         except (json.JSONDecodeError, KeyError, TypeError):
             continue
+
+    # 第二轮：汇总所有文本行后整体搜索 JSON
+    all_text = ""
+    for line in reversed(lines):
+        try:
+            data = json.loads(line)
+            text = _get_opencode_text(data)
+            if text:
+                all_text = text + "\n" + all_text
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+
+    if all_text:
+        result = _extract_json_from_text(all_text)
+        if result:
+            return result
+
     return {"status": "error", "reason": "无法从评测 session 输出中解析判定结果"}
 
 

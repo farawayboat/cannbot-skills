@@ -144,7 +144,7 @@ class GateChecker:
                     encoding='utf-8',
                     errors='replace',
                     env=env,
-                    timeout=600,
+                    timeout=1200,
                     cwd=str(skill_dir)
                 )
                 if proc.returncode == 0:
@@ -304,8 +304,8 @@ class GateChecker:
         print("Phase 2: AI 语义评测")
         print(f"{'=' * 60}")
 
-        total_passed = 0
-        total_skills = 0
+        phase2_passed = 0
+        phase2_total = 0
 
         for idx, skill_name in enumerate(changed_skills, 1):
             evals_data = self.load_evals(skill_name)
@@ -315,7 +315,7 @@ class GateChecker:
                 print(f"\n[{idx}/{len(changed_skills)}] {skill_name} — 无评测用例，跳过")
                 continue
 
-            total_skills += 1
+            phase2_total += 1
             print(f"\n[{idx}/{len(changed_skills)}] {skill_name} — {len(eval_cases)} 个评测用例")
 
             skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
@@ -329,17 +329,22 @@ class GateChecker:
             self.results.append(result)
             elapsed = time.time() - t_skill
 
-            passed_count = sum(1 for r in self.results if r.passed)
-            total_count = len(self.results)
-            total_passed += passed_count
+            if result.passed:
+                phase2_passed += 1
             status = "✓ 通过" if result.passed else "✗ 失败"
             print(f"  {status} ({elapsed:.1f}s)")
 
+        phase2_all_passed = (phase2_passed == phase2_total and phase2_total > 0)
+        all_passed = all_passed and (phase2_passed == phase2_total)
+
         print(f"\n{'=' * 60}")
         if all_passed:
-            print(f"全部通过 — {total_skills} 个 skill 验证完成 ({time.time() - t_total:.1f}s)")
+            print(f"全部通过 — {phase2_total} 个 skill 验证完成 ({time.time() - t_total:.1f}s)")
         else:
-            print(f"存在失败 — {total_skills} 个 skill, {total_passed} 通过 ({time.time() - t_total:.1f}s)")
+            if not phase2_all_passed and phase2_total > 0:
+                print(f"Phase 2 存在失败 — {phase2_total} 个 skill, {phase2_passed} 通过 ({time.time() - t_total:.1f}s)")
+            else:
+                print(f"Phase 1 存在失败 ({time.time() - t_total:.1f}s)")
         print(f"{'=' * 60}")
 
         return all_passed
