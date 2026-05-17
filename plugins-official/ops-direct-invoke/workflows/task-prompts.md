@@ -265,6 +265,14 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - /ascendc-precision-debug — 遇到以下症状时使用：输出全为0、输出随机错误值、核心超时/挂起、Cast后数据错误、非对齐数据失败、精度不达标
 - /ascendc-api-best-practices — review 指出 API 参数/约束错误时使用
 - /ascendc-docs-search — 查找替代方案、确认 API 用法
+- /ascendc-testcase-generation — 根据 passed / failed 情况生成或调整测试用例
+
+【测试驱动修复】
+- 修复前先参考 `/ascendc-testcase-generation` 的 `dynamic-case-difficulty.md`。
+- 先确认现有测试是否已覆盖不同难度层；难度应按算子语义和实现风险分类，size 只是其中一个因素。
+- 根据 REVIEW.md 中的通过/失败用例，判断失败边界属于基础语义、Tiling、尾核、尾块、非对齐、访存模式、shape 语义、参数组合、特殊值还是 dtype 问题。
+- 若低难度用例失败，先下降难度并修复最小可复现 case；若低难度通过但高难度失败，补充 1 到 2 个中间难度 case 缩小边界；若当前难度层全部通过，再上升到下一难度层。
+- 每轮修复后必须回归已有用例，不能只运行新增 case。
 
 【验收标准】
 - 审查报告中的所有修复项已处理

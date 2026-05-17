@@ -5,6 +5,7 @@ mode: subagent
 skills:
   - ascendc-st-design
   - ascendc-registry-invoke-template
+  - ascendc-testcase-generation
   - ops-precision-standard
 permission:
   external_directory: allow
@@ -72,6 +73,7 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 - Real 模式：NPU 执行，精度比对
 
 目录结构、代码模板、开发流程详见 `ascendc-registry-invoke-template` 技能的 `references/st-test-guide.md`。
+当需要根据算子规格、DESIGN.md、源码边界或已失败输入生成带 CPU Golden / reference 对比的高价值测试用例时，参考 `/ascendc-testcase-generation`。
 
 ### 测试工程师特有职责
 
@@ -100,4 +102,3 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 - **C++ 测试**：编译安装算子包 → 执行 `bash run.sh`（或 `bash run.sh --mock`）→ 比对结果 → 输出验收报告
 
 **验收标准来源**：测试设计文档（`operators/{operator_name}/docs/TEST.md`）的"精度验收标准"和"性能验收标准"章节。
-
