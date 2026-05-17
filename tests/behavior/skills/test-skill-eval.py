@@ -454,6 +454,7 @@ def run_trigger_tests(skill_path: Path, eval_set_path: Path, runs_per_query: int
             print(flush=True)
             print_info(f"Results: {passed}/{total} passed ({100*passed//total if total else 0}%)")
 
+            results_path.parent.mkdir(parents=True, exist_ok=True)
             results_path.write_text(json.dumps(result, ensure_ascii=False, indent=2))
             print_info(f"Results saved to: {results_path}")
             return result
