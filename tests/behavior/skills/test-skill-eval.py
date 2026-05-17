@@ -294,11 +294,23 @@ def _parse_opencode_event(event: dict, config: str, skill_name: str = None, skil
         tool_name = TOOL_NAME_MAP.get(raw_tool, raw_tool)
         state = part.get("state", {})
         tool_input = state.get("input", {})
+        tool_output = state.get("output", "")
         parsed.total_tool_calls_delta = 1
         parsed.tool_calls_delta = {tool_name: 1}
-        parsed.transcript_parts.append(
-            f"## Tool: {tool_name}\n```json\n{json.dumps(tool_input, ensure_ascii=False, indent=2)}\n```"
-        )
+        # For Write tool, include content in transcript (not just metadata)
+        if tool_name == "Write" and "content" in tool_input:
+            write_path = tool_input.get("file_path", tool_input.get("filePath", ""))
+            write_content = tool_input["content"]
+            parsed.transcript_parts.append(
+                f"## Tool: Write -> {write_path}\n{write_content}"
+            )
+        else:
+            parsed.transcript_parts.append(
+                f"## Tool: {tool_name}\n```json\n{json.dumps(tool_input, ensure_ascii=False, indent=2)}\n```"
+            )
+        # Capture tool output for context (skill content, file content, etc.)
+        if tool_output and isinstance(tool_output, str) and len(tool_output) > 50:
+            parsed.transcript_parts.append(f"## Tool Output ({tool_name})\n{tool_output[:3000]}")
         if config == "with_skill":
             # OpenCode triggers skills by reading SKILL.md or calling skill tool
             if tool_name == "Skill" and skill_name:
@@ -971,6 +983,18 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
         end_time = time.time()
         duration_ms = int((end_time - start_time) * 1000)
 
+        # Fallback: if no text output was captured, try reading files written by the agent
+        if not output_content.strip() and output_dir.exists():
+            for f in sorted(output_dir.rglob("*")):
+                if f.is_file() and f.stat().st_size > 0:
+                    try:
+                        content = f.read_text(encoding="utf-8", errors="replace")
+                        if content.strip():
+                            output_content = content
+                            break
+                    except Exception:
+                        pass
+
         # Build full transcript
         trigger_status = "YES" if skill_triggered else "NO"
         leak_status = " [SKILL LEAKED]" if skill_leaked else ""
@@ -1249,7 +1273,7 @@ Now apply the above process to grade this specific run:
 
 ## Transcript Summary
 ```
-{transcript_content[:4000]}
+{transcript_content[:8000]}
 ```
 """
 
