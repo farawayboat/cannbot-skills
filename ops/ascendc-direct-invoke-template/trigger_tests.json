@@ -1,0 +1,22 @@
+[
+  {"query": "我想创建一个Ascend C kernel直调工程，有没有现成的模板可以参考？", "should_trigger": true},
+  {"query": "如何用<<<>>>方式在Ascend NPU上直接调用kernel？", "should_trigger": true},
+  {"query": "Kernel直调项目怎么搭建？我需要一个add算子的直调样例", "should_trigger": true},
+  {"query": "学习Ascend C编程，想从最简单的vector add直调工程入手", "should_trigger": true},
+  {"query": "快速验证一个自定义算子的功能，用kernel直调的方式怎么做？", "should_trigger": true},
+  {"query": "有没有matmul的直调demo？我想看cube算子的<<<>>>内核调用写法", "should_trigger": true},
+  {"query": "Ascend C kernel direct invoke template怎么用？我需要建一个工程", "should_trigger": true},
+  {"query": "给我一个Ascend C的hello world工程，用直调方式跑起来", "should_trigger": true},
+  {"query": "直调工程中如何对接PyTorch？我的kernel想通过torch.ops调用", "should_trigger": true},
+  {"query": "在NPU上写一个自定义算子做原型验证，不想搞复杂的算子工程注册，直接用<<<>>>调kernel", "should_trigger": true},
+  {"query": "如何创建一个完整的Ascend C自定义算子工程，包含UT/ST测试和多芯片适配？", "should_trigger": false},
+  {"query": "我有一个直调工程想改成msOpGen标准自定义算子工程，怎么做？", "should_trigger": false},
+  {"query": "自定义算子工程中的kernel模板怎么改成<<<>>>直调方式？", "should_trigger": false},
+  {"query": "Ascend C算子的UT测试用例怎么写？需要参考标准工程结构", "should_trigger": false},
+  {"query": "NPU的AI Core架构是怎样的？不同芯片的Cube和Vector单元有什么区别？", "should_trigger": false},
+  {"query": "如何在PyTorch中注册一个自定义算子并实现ACLNN接口？", "should_trigger": false},
+  {"query": "Ascend C的Tiling技术详解，如何进行数据分块和流水线设计？", "should_trigger": false},
+  {"query": "msOpGen工具怎么用？生成自定义算子工程的流程是什么？", "should_trigger": false},
+  {"query": "如何在自定义算子工程中实现多架构（arch22/arch35）适配？", "should_trigger": false},
+  {"query": "Ascend C算子开发中Double Buffer和ping-pong流水怎么实现？", "should_trigger": false}
+]
