@@ -199,6 +199,7 @@ Step 7: 完成汇报
 **触发条件**：REVIEW.md 判定为 FAIL
 **调用模板**：[Step 5](workflows/task-prompts.md#step-5修复循环) — 读取此链接的完整内容作为 prompt
 **完成判定**：re-review 结果为 PASS 或 PASS WITH NOTES
+**测试策略**：修复循环中按 [测试驱动修复闭环](workflows/references/test-driven-repair-loop.md) 生成或选择用例；先按算子语义建立不同难度层，再根据 passed/failed 结果执行难度上升、下降和中间插值。
 **收敛控制**：最多 3 轮修复循环；仍未 PASS → 暂停，上报用户
 
 #### Step 6：性能验收
