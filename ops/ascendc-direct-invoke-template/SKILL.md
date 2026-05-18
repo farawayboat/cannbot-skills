@@ -1,31 +1,19 @@
 ---
 name: ascendc-direct-invoke-template
-description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的样例工程和清晰的修改指南。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"、"Blaze / CUTLASS 风格"时使用本 skill。注意：用户提到 "Blaze" 一词时含义可能存在歧义，使用前必须先读「术语对照（先看这一节）」段。
+description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的样例工程和清晰的修改指南。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"、"Blaze 风格"时使用本 skill。
 
 # Ascend C Kernel 直调工程
 
 先按算子类型路由到模板，再按 `[MODIFY]` 注释改造。
 
-## 术语对照（先看这一节）
-
-⚠️ **`Blaze` / `basic_api` / `高阶 API` 等词存在歧义，路由错误需回退重做：**
-
-| 用户说法 | 实际含义 | 路由结论 | 平台限制 |
-|---|---|---|---|
-| 「Blaze」/「CUTLASS 风格」 | ops-tensor 的四层模板 | **B 分支：`references/matmul_custom/`** | **仅 dav-3510** |
-| 「basic_api」/「低阶 API」/「直接用 Mmad/Fixpipe/LoadData」/「对标 mmad.asc」 | asc-devkit `03_basic_api/` 分类，硬件指令薄封装 | **A 分支：`references/add_custom/`** 骨架 + `basic_api` 指令 | A2 / A3 均可 |
-| 「Matmul 高阶 API」/「aclnn」/「op_api」 | 不在直调范围 | **不属于本 skill** | — |
-| 仅说「matmul」「GEMM」「BMM」未指明 API 层级 | 模糊 | **禁止猜测**，必须要求澄清 | — |
-
-**Blaze 代码来源（硬性约束）**：完整代码必须从 ops-tensor 仓拉取，禁止依赖本地镜像。API 用法必须参考 [`references/tensor_api_user_guide.md`](references/tensor_api_user_guide.md)，未覆盖时查 ops-tensor 的 `include/Blaze/` 头文件兜底。
 
 ## 场景路由
 
 | 算子类型 | 入口 | 典型算子 |
 |---|---|---|
-| **Vector**（A 分支） | `references/add_custom/` | add、mul、relu、softmax、layernorm 等逐元素/归约算子。**也用作 basic_api Cube 算子（如基于 mmad.asc 的简易 matmul）的起步骨架** |
+| **Vector**（A 分支） | `references/add_custom/` | add、mul、relu、softmax、layernorm 等逐元素/归约算子 |
 | **Matmul / Cube**（B 分支） | `references/matmul_custom/` + `references/matmul_pattern.md` | 仅 dav-3510；matmul / GEMM / BMM / 量化 matmul / matmul+bias |
-| **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube+Vector 融合专用变种，该指南独立自洽 |
+| **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_kernel/` + `references/matmul_fusion_guide.md` | Cube+Vector 融合专用变种；该指南独立自洽，进入后不必再回本页 |
 
 **不支持的场景**：Cube+Vector 混合（如 matmul+softmax）不在此覆盖范围。
 
@@ -61,7 +49,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 全部下沉到 `references/matmul_pattern.md`：
 
-1. **首次拉取 Blaze 依赖**：见 `matmul_pattern.md` §0.5.0
+1. **首次拉取 tensor_api 依赖**（Blaze 封装的底层基础）：见 `matmul_pattern.md` §0.5.0
 2. **复制模板 + 改造**：`cp -r references/matmul_custom <your_op>` 后按 `[MODIFY]` 三档（N/C/A）改造
 3. **选 mode**：默认 NO_FULL_LOAD_MODE；A 全载按 §0.5.3 的 3 行 diff 切换
 4. **共享基础**：四层抽象/Cube 内存/serpentine 调度/三级 ping-pong/Layout/启动/排错/编译运行 → `matmul_pattern.md` §1–§9
@@ -113,7 +101,7 @@ y = torch.ops.npu.add_custom(x1, x2)
 
 | 文件 | 说明 |
 |---|---|
-| `references/tensor_api_user_guide.md` | Blaze 用法手册（`MakeMemPtr`/`MakeFrameLayout`/`Mmad.with()`） |
+| `references/tensor_api_user_guide.md` | tensor_api 用法手册（Blaze 封装的底层 API：`MakeMemPtr`/`MakeFrameLayout`/`Mmad.with()`） |
 | `references/matmul_pattern.md` | **Matmul 分支入口**：模式总览 + 模板复制 + 共享基础（四层架构/Cube 内存/流水/Layout/排错） |
 | `references/matmul_basic.md` | NO_FULL_LOAD_MODE 深度：SWAT Tiling + dtype/Bias/量化/stage 改造 |
 | `references/matmul_a_full_load.md` | A_FULL_LOAD_MODE 深度：适用判据/L1 布局/Tiling 算法/实战陷阱 |
