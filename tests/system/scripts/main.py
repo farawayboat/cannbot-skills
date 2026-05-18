@@ -263,6 +263,14 @@ class GateChecker:
             except ValueError:
                 continue
 
+        # 白名单过滤：仅在白名单中的 skill 才会触发评测
+        skill_whitelist = self.config.get("skill_whitelist", [])
+        if skill_whitelist:
+            skipped = sorted(changed_skills - set(skill_whitelist))
+            if skipped:
+                print(f"\n白名单过滤 — 跳过的 skill (不在 skill_whitelist 中): {', '.join(skipped)}")
+            changed_skills = changed_skills & set(skill_whitelist)
+
         return sorted(list(changed_skills))
 
     def load_evals(self, skill_name: str) -> Optional[Dict[str, Any]]:
