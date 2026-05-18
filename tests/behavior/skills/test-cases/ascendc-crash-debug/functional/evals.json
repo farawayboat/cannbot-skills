@@ -1,0 +1,153 @@
+{
+  "skill_name": "ascendc-crash-debug",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我的Ascend C算子程序运行时出现Segmentation Fault崩溃，请帮我诊断问题原因和调试步骤。",
+      "expected_output": "提供coredump调试流程，包括启用coredump、使用GDB分析core文件、定位崩溃原因的步骤",
+      "assertions": [
+        {
+          "text": "应包含启用coredump的命令",
+          "type": "contains",
+          "value": "ulimit -c unlimited"
+        },
+        {
+          "text": "应包含GDB分析命令",
+          "type": "contains",
+          "value": "gdb"
+        },
+        {
+          "text": "应包含查看调用栈的命令",
+          "type": "contains",
+          "value": "bt"
+        },
+        {
+          "text": "应提及常见崩溃原因",
+          "type": "contains",
+          "value": "空指针"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我的Kernel运行时卡死，程序长时间无响应，如何定位卡死位置？",
+      "expected_output": "提供plog日志分析方法，包括查看plog路径、解析日志内容、定位卡死原因的步骤",
+      "assertions": [
+        {
+          "text": "应提及plog日志路径",
+          "type": "contains",
+          "value": "plog"
+        },
+        {
+          "text": "应提及Buffer相关问题",
+          "type": "contains",
+          "value": "Buffer"
+        },
+        {
+          "text": "应提及AllocTensor/FreeTensor配对检查",
+          "type": "contains",
+          "value": "AllocTensor"
+        },
+        {
+          "text": "应提及调试方法如PRINTF或DumpTensor",
+          "type": "any_contains",
+          "value": [
+            "PRINTF",
+            "DumpTensor",
+            "msDebug"
+          ]
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Ascend C算子出现核心超时(timeout)问题，可能是什么原因？如何排查？",
+      "expected_output": "列出核心超时的可能原因并提供排查方向，包括Buffer未释放、死锁、无限循环等",
+      "assertions": [
+        {
+          "text": "应包含timeout相关描述",
+          "type": "contains",
+          "value": "timeout"
+        },
+        {
+          "text": "应提及Buffer未释放原因",
+          "type": "contains",
+          "value": "Buffer未释放"
+        },
+        {
+          "text": "应提及死锁排查",
+          "type": "contains",
+          "value": "死锁"
+        },
+        {
+          "text": "应提及EnQue/DeQue配对检查",
+          "type": "contains",
+          "value": "EnQue"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "算子运行出现aic error，提示内存访问越界，如何定位和修复？",
+      "expected_output": "分析aic error原因，包括DataCopy长度错误、GM地址错误、UB访问越界、非对齐访问等",
+      "assertions": [
+        {
+          "text": "应提及aic error",
+          "type": "contains",
+          "value": "aic error"
+        },
+        {
+          "text": "应提及DataCopy长度检查",
+          "type": "contains",
+          "value": "DataCopy"
+        },
+        {
+          "text": "应提及对齐要求",
+          "type": "contains",
+          "value": "对齐"
+        },
+        {
+          "text": "应提及UB或GM访问范围检查",
+          "type": "any_contains",
+          "value": [
+            "UB",
+            "GM"
+          ]
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "我的Ascend C算子在双核场景下出现AIV卡死，程序挂起无法继续，可能是什么原因？",
+      "expected_output": "分析AIV卡死原因，重点检查跨核同步问题，如CrossCoreWaitFlag缺少对应SetFlag",
+      "assertions": [
+        {
+          "text": "应提及AIV卡死",
+          "type": "contains",
+          "value": "AIV"
+        },
+        {
+          "text": "应提及跨核同步问题",
+          "type": "any_contains",
+          "value": [
+            "跨核同步",
+            "CrossCore"
+          ]
+        },
+        {
+          "text": "应提及SetFlag或WaitFlag检查",
+          "type": "any_contains",
+          "value": [
+            "SetFlag",
+            "WaitFlag"
+          ]
+        }
+      ],
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "query": "为 Add 算子生成白盒测试用例",
+    "should_trigger": true
+  },
+  {
+    "query": "生成 MatMul 算子的白盒测试用例",
+    "should_trigger": true
+  },
+  {
+    "query": "算子白盒用例生成",
+    "should_trigger": true
+  },
+  {
+    "query": "generate whitebox test cases for the Softmax operator",
+    "should_trigger": true
+  },
+  {
+    "query": "为 Conv2D 算子创建白盒测试用例，覆盖级别用 medium",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我生成这个算子的白盒测试",
+    "should_trigger": true
+  },
+  {
+    "query": "根据算子源码生成白盒测试用例",
+    "should_trigger": true
+  },
+  {
+    "query": "白盒测试用例自动生成，覆盖级别 high",
+    "should_trigger": true
+  },
+  {
+    "query": "为 Reduce 算子生成白盒测试",
+    "should_trigger": true
+  },
+  {
+    "query": "算子白盒测试用例生成系统",
+    "should_trigger": true
+  },
+  {
+    "query": "为算子生成 UT 单元测试用例",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我设计算子的 ST 系统测试用例",
+    "should_trigger": false
+  },
+  {
+    "query": "生成黑盒测试用例",
+    "should_trigger": false
+  },
+  {
+    "query": "算子性能测试和分析",
+    "should_trigger": false
+  },
+  {
+    "query": "如何编写白盒测试",
+    "should_trigger": false
+  },
+  {
+    "query": "算子代码检视和审查",
+    "should_trigger": false
+  },
+  {
+    "query": "测试覆盖率分析和报告生成",
+    "should_trigger": false
+  },
+  {
+    "query": "算子精度验证和调试",
+    "should_trigger": false
+  },
+  {
+    "query": "白盒测试框架搭建",
+    "should_trigger": false
+  },
+  {
+    "query": "算子功能测试和集成测试",
+    "should_trigger": false
+  }
+]

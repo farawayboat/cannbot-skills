@@ -1,0 +1,82 @@
+[
+  {
+    "query": "帮我设计一个 softmax 算子",
+    "should_trigger": true
+  },
+  {
+    "query": "生成这个算子的设计方案",
+    "should_trigger": true
+  },
+  {
+    "query": "写一个 DESIGN.md 文档",
+    "should_trigger": true
+  },
+  {
+    "query": "这个算子的 Tiling 策略怎么设计",
+    "should_trigger": true
+  },
+  {
+    "query": "如何设计数据切分方案",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我规划一下算子的 API 映射",
+    "should_trigger": true
+  },
+  {
+    "query": "我想设计一个自定义算子，需要考虑哪些方面",
+    "should_trigger": true
+  },
+  {
+    "query": "算子的 Loop 结构应该怎么组织",
+    "should_trigger": true
+  },
+  {
+    "query": "需要为 PyPTO 算子写一个设计文档",
+    "should_trigger": true
+  },
+  {
+    "query": "tiling strategy for this operator",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我实现这个算子的代码",
+    "should_trigger": false
+  },
+  {
+    "query": "生成这个算子的 golden 参考实现",
+    "should_trigger": false
+  },
+  {
+    "query": "PyPTO 有哪些可用的 API",
+    "should_trigger": false
+  },
+  {
+    "query": "算子运行结果不正确，怎么调试",
+    "should_trigger": false
+  },
+  {
+    "query": "如何优化算子的性能",
+    "should_trigger": false
+  },
+  {
+    "query": "我想开发一个新算子，需求是这样的",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我写算子的单元测试",
+    "should_trigger": false
+  },
+  {
+    "query": "算子编译报错了，怎么解决",
+    "should_trigger": false
+  },
+  {
+    "query": "验证一下算子的精度是否符合要求",
+    "should_trigger": false
+  },
+  {
+    "query": "这个算子的性能数据怎么分析",
+    "should_trigger": false
+  }
+]

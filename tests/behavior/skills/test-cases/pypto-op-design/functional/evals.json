@@ -1,0 +1,180 @@
+{
+  "skill_name": "pypto-op-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "为以下算子生成设计文档：算子名称: fast_gelu，数学公式: y = 0.5 * x * (1 + tanh(sqrt(2/π) * (x + 0.044715 * x^3)))，输入: x (shape: [batch, hidden], dtype: FP16)，输出: y (shape: [batch, hidden], dtype: FP16)",
+      "expected_output": "生成完整的 DESIGN.md 文档，包含 9 个章节，API 映射使用 pypto.tanh、pypto.mul 等 Vector 类型 API，Tiling 使用 set_vec_tile_shapes，Loop 结论为不需要",
+      "assertions": [
+        {
+          "text": "DESIGN.md 包含全部 9 个章节标题",
+          "type": "contains",
+          "value": "## 1. 概述"
+        },
+        {
+          "text": "DESIGN.md 包含 ## 2. API 映射设计",
+          "type": "contains",
+          "value": "## 2. API 映射设计"
+        },
+        {
+          "text": "API 映射表包含 pypto.tanh 或 pypto.mul",
+          "type": "contains",
+          "value": "pypto."
+        },
+        {
+          "text": "Tiling 策略判断为 Vector 类型",
+          "type": "contains",
+          "value": "Vector"
+        },
+        {
+          "text": "DESIGN.md 包含 ## 5. Loop 结构设计",
+          "type": "contains",
+          "value": "## 5. Loop 结构设计"
+        },
+        {
+          "text": "DESIGN.md 包含 ## 6. 验证方案",
+          "type": "contains",
+          "value": "## 6. 验证方案"
+        }
+      ],
+      "files": [
+        "DESIGN.md"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "为 matmul 算子生成设计方案：算子名称: linear，数学公式: Y = X @ W^T + bias，输入: X (shape: [M, K], dtype: FP16), W (shape: [N, K], dtype: FP16), bias (shape: [N], dtype: FP16)，输出: Y (shape: [M, N], dtype: FP16)，典型配置: 性能_P0: M=4096, K=4096, N=4096",
+      "expected_output": "生成 DESIGN.md，API 映射包含 pypto.matmul，Tiling 使用 set_cube_tile_shapes，包含性能目标配置",
+      "assertions": [
+        {
+          "text": "DESIGN.md 包含 pypto.matmul 或 matmul 相关 API",
+          "type": "contains",
+          "value": "matmul"
+        },
+        {
+          "text": "Tiling 策略判断为 Cube 类型",
+          "type": "contains",
+          "value": "Cube"
+        },
+        {
+          "text": "包含 set_cube_tile_shapes 或 cube tiling 配置",
+          "type": "contains",
+          "value": "cube"
+        },
+        {
+          "text": "包含性能目标章节",
+          "type": "contains",
+          "value": "## 7. 性能指标"
+        },
+        {
+          "text": "验证方案包含典型配置",
+          "type": "contains",
+          "value": "4096"
+        }
+      ],
+      "files": [
+        "DESIGN.md"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "为 softmax 算子生成设计文档：算子名称: softmax，数学公式: softmax(x)_i = exp(x_i) / sum(exp(x_j))，输入: x (shape: [batch, seq_len, head_dim], dtype: FP16，其中 seq_len 为动态轴)，输出: y (shape: [batch, seq_len, head_dim], dtype: FP16)",
+      "expected_output": "生成 DESIGN.md，检测到动态轴 seq_len，Loop 结论需要 pypto.loop 或说明动态轴处理策略",
+      "assertions": [
+        {
+          "text": "DESIGN.md 包含 API 映射设计章节",
+          "type": "contains",
+          "value": "## 2. API 映射设计"
+        },
+        {
+          "text": "Loop 结构设计说明动态轴处理",
+          "type": "contains",
+          "value": "动态"
+        },
+        {
+          "text": "包含 pypto.exp 或 exp 相关 API",
+          "type": "contains",
+          "value": "exp"
+        },
+        {
+          "text": "包含验证方案",
+          "type": "contains",
+          "value": "## 6. 验证方案"
+        },
+        {
+          "text": "Loop 章节结论说明是否需要 Loop 及原因",
+          "type": "contains",
+          "value": "结论"
+        }
+      ],
+      "files": [
+        "DESIGN.md"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "生成一个名为 elementwise_add 的算子设计方案，数学公式: z = x + y，两个输入 x 和 y 都是 [1024, 1024] 的 FP16 张量",
+      "expected_output": "生成 DESIGN.md，为简单逐元素运算，使用 Vector 类型 Tiling，不需要 Loop",
+      "assertions": [
+        {
+          "text": "DESIGN.md 包含算子名称 elementwise_add",
+          "type": "contains",
+          "value": "elementwise_add"
+        },
+        {
+          "text": "Tiling 类型判断为 Vector",
+          "type": "contains",
+          "value": "Vector"
+        },
+        {
+          "text": "API 映射包含 pypto.add 或加法操作",
+          "type": "contains",
+          "value": "add"
+        },
+        {
+          "text": "DESIGN.md 包含全部必需章节",
+          "type": "contains",
+          "value": "## 9. 交付件清单"
+        }
+      ],
+      "files": [
+        "DESIGN.md"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "帮我设计 layernorm 算子：算子名称 layernorm，公式: y = (x - mean) / sqrt(var + eps) * gamma + beta，输入 x [batch, seq, hidden] FP16，gamma/beta [hidden] FP16，输出 y [batch, seq, hidden] FP16",
+      "expected_output": "生成完整的 DESIGN.md，包含归约操作 API 映射、Tiling 策略、验证方案等",
+      "assertions": [
+        {
+          "text": "DESIGN.md 包含 layernorm 算子信息",
+          "type": "contains",
+          "value": "layernorm"
+        },
+        {
+          "text": "包含数学公式相关描述",
+          "type": "contains",
+          "value": "mean"
+        },
+        {
+          "text": "包含 API 映射表",
+          "type": "contains",
+          "value": "PyPTO API"
+        },
+        {
+          "text": "包含数据规格设计",
+          "type": "contains",
+          "value": "## 3. 数据规格设计"
+        },
+        {
+          "text": "包含风险点章节",
+          "type": "contains",
+          "value": "## 8. 风险点"
+        }
+      ],
+      "files": [
+        "DESIGN.md"
+      ]
+    }
+  ]
+}

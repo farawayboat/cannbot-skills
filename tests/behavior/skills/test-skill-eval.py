@@ -314,7 +314,9 @@ def _parse_opencode_event(event: dict, config: str, skill_name: str = None, skil
         if config == "with_skill":
             # OpenCode triggers skills by reading SKILL.md or calling skill tool
             if tool_name == "Skill" and skill_name:
-                if skill_name in str(tool_input):
+                # Check both tool_input.get("name") and string representation
+                skill_input_name = tool_input.get("name", "")
+                if skill_input_name == skill_name or skill_name in str(tool_input):
                     parsed.skill_triggered = True
             elif tool_name == "Read" and skill_path:
                 file_path = tool_input.get("filePath", "")
@@ -1567,7 +1569,8 @@ def aggregate_benchmark_inline(workspace: Path, skill_name: str):
                 if grading_file.exists():
                     try:
                         grading = json.loads(grading_file.read_text())
-                        score = grading.get("overall_score", 0)
+                        summary = grading.get("summary", {})
+                        score = summary.get("pass_rate", 0)
                         if isinstance(score, (int, float)):
                             pass_rates.append(float(score))
                     except (json.JSONDecodeError, OSError):

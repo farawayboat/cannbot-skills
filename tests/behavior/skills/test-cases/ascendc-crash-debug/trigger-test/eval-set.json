@@ -1,0 +1,82 @@
+[
+  {
+    "query": "我的算子程序运行时卡死了，没有任何输出，一直hang在那里",
+    "should_trigger": true
+  },
+  {
+    "query": "程序跑到一半突然崩溃了，报Segmentation Fault错误",
+    "should_trigger": true
+  },
+  {
+    "query": "Kernel执行超时，npu-smi显示进程状态为hang",
+    "should_trigger": true
+  },
+  {
+    "query": "我的Ascend C算子出现deadlock，多核情况下核心挂起",
+    "should_trigger": true
+  },
+  {
+    "query": "运行算子时收到Abort信号，程序直接退出了",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我分析下这个plog日志，定位卡死的位置",
+    "should_trigger": true
+  },
+  {
+    "query": "算子在NPU上跑着跑着就挂了，疑似内存越界",
+    "should_trigger": true
+  },
+  {
+    "query": "Buffer冲突导致的核心挂起怎么排查",
+    "should_trigger": true
+  },
+  {
+    "query": "Kernel无响应，已经等了10分钟还没结束",
+    "should_trigger": true
+  },
+  {
+    "query": "程序crash了，core dump显示在DataCopy那行",
+    "should_trigger": true
+  },
+  {
+    "query": "我的算子运行结果和预期有偏差，精度不符合要求",
+    "should_trigger": false
+  },
+  {
+    "query": "怎么优化Ascend C算子的性能？目前耗时太长",
+    "should_trigger": false
+  },
+  {
+    "query": "DataCopy这个API怎么用？参数都代表什么意思",
+    "should_trigger": false
+  },
+  {
+    "query": "aclnn调用返回错误码161001，这是什么问题",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我review一下这段Ascend C代码有没有问题",
+    "should_trigger": false
+  },
+  {
+    "query": "如何设计Tiling策略，多核切分应该怎么考虑",
+    "should_trigger": false
+  },
+  {
+    "query": "安装CANN环境时遇到依赖冲突怎么办",
+    "should_trigger": false
+  },
+  {
+    "query": "FP16转FP32时精度损失比较大，怎么处理",
+    "should_trigger": false
+  },
+  {
+    "query": "npu-smi显示设备正常，但算子跑不起来",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我生成这个算子的单元测试用例",
+    "should_trigger": false
+  }
+]

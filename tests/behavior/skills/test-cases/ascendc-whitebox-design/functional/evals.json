@@ -1,0 +1,120 @@
+{
+  "skill_name": "ascendc-whitebox-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "为 AddCustom 算子生成白盒测试用例",
+      "expected_output": "分析 AddCustom 算子源码，提取参数维度，枚举参数组合，生成可执行的白盒测试用例",
+      "assertions": [
+        {
+          "text": "输出应包含参数维度分析结果",
+          "type": "contains",
+          "value": "参数维度"
+        },
+        {
+          "text": "输出应包含参数组合枚举",
+          "type": "contains",
+          "value": "参数组合"
+        },
+        {
+          "text": "输出应包含生成的测试用例",
+          "type": "contains",
+          "value": "测试用例"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "为 MatMul 算子生成 whitebox test cases，覆盖级别设为 high",
+      "expected_output": "以高覆盖率级别生成 MatMul 算子的白盒测试用例，包含更全面的参数组合",
+      "assertions": [
+        {
+          "text": "输出应包含 high 覆盖级别说明",
+          "type": "contains",
+          "value": "high"
+        },
+        {
+          "text": "输出应包含 MatMul 算子参数分析",
+          "type": "contains",
+          "value": "MatMul"
+        },
+        {
+          "text": "输出应包含可执行的测试代码",
+          "type": "contains",
+          "value": "可执行"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "算子白盒用例生成，目标是 Relu 算子，覆盖级别 medium",
+      "expected_output": "以中等覆盖率级别生成 Relu 算子的白盒测试用例",
+      "assertions": [
+        {
+          "text": "输出应包含 medium 覆盖级别",
+          "type": "contains",
+          "value": "medium"
+        },
+        {
+          "text": "输出应包含 Relu 算子分析",
+          "type": "contains",
+          "value": "Relu"
+        },
+        {
+          "text": "输出应包含参数提取过程",
+          "type": "contains",
+          "value": "提取"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "为 LayerNorm 算子生成白盒测试用例，需要分析其 normalize_axis、epsilon 等参数维度",
+      "expected_output": "分析 LayerNorm 算子的关键参数，生成覆盖核心逻辑的白盒测试用例",
+      "assertions": [
+        {
+          "text": "输出应包含 normalize_axis 参数分析",
+          "type": "contains",
+          "value": "normalize_axis"
+        },
+        {
+          "text": "输出应包含 epsilon 参数分析",
+          "type": "contains",
+          "value": "epsilon"
+        },
+        {
+          "text": "输出应包含 LayerNorm 参数枚举",
+          "type": "contains",
+          "value": "LayerNorm"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "generate whitebox test cases for Softmax operator with low coverage level",
+      "expected_output": "Generate low coverage whitebox test cases for Softmax operator with basic parameter enumeration",
+      "assertions": [
+        {
+          "text": "Output should contain low coverage level",
+          "type": "contains",
+          "value": "low"
+        },
+        {
+          "text": "Output should contain Softmax parameter analysis",
+          "type": "contains",
+          "value": "Softmax"
+        },
+        {
+          "text": "Output should contain test case generation",
+          "type": "contains",
+          "value": "test"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

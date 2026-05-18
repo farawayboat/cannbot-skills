@@ -1,0 +1,82 @@
+[
+  {
+    "query": "Use profiler to compare my custom operator performance with PyTorch baseline",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我用profiler对比算子性能",
+    "should_trigger": true
+  },
+  {
+    "query": "Generate performance report comparing my custom op vs standard implementation",
+    "should_trigger": true
+  },
+  {
+    "query": "Run torch_npu.profiler to benchmark my fused kernel",
+    "should_trigger": true
+  },
+  {
+    "query": "我想测试自定义算子和标杆的性能差异",
+    "should_trigger": true
+  },
+  {
+    "query": "Help me profile my Ascend C operator against reference implementation",
+    "should_trigger": true
+  },
+  {
+    "query": "Create JSONL test cases and performance comparison for my custom op",
+    "should_trigger": true
+  },
+  {
+    "query": "Use profiler warmup 5 active 5 to compare operator performance",
+    "should_trigger": true
+  },
+  {
+    "query": "Compare my fused attention operator with baseline using profiler",
+    "should_trigger": true
+  },
+  {
+    "query": "Output performance report for custom operator vs PyTorch reference",
+    "should_trigger": true
+  },
+  {
+    "query": "Profile my model inference on NPU",
+    "should_trigger": false
+  },
+  {
+    "query": "Debug why my operator is running slow",
+    "should_trigger": false
+  },
+  {
+    "query": "How to use torch_npu.profiler API?",
+    "should_trigger": false
+  },
+  {
+    "query": "Optimize my PyPTO operator performance",
+    "should_trigger": false
+  },
+  {
+    "query": "Write unit tests for my custom operator",
+    "should_trigger": false
+  },
+  {
+    "query": "Profile my CUDA kernel performance",
+    "should_trigger": false
+  },
+  {
+    "query": "Analyze NPU utilization during model execution",
+    "should_trigger": false
+  },
+  {
+    "query": "Design ST test cases for my operator",
+    "should_trigger": false
+  },
+  {
+    "query": "Tune TileLang kernel for better performance",
+    "should_trigger": false
+  },
+  {
+    "query": "Check if my operator implementation is correct",
+    "should_trigger": false
+  }
+]
