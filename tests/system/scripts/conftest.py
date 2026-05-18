@@ -22,7 +22,7 @@ def load_config() -> Dict[str, Any]:
     if CONFIG_PATH.exists():
         with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
             return yaml.safe_load(f)
-    return {"skill_dirs": ["skills"], "exclude_skills": []}
+    return {"skill_dirs": ["skills"], "skill_whitelist": []}
 
 
 CONFIG = load_config()
@@ -86,29 +86,36 @@ def pytest_addoption(parser):
 
 def get_all_skills() -> List[str]:
     """
-    扫描所有 skill_dirs 配置的目录，返回包含 SKILL.md 的 skill 名称列表
+    扫描所有 skill_dirs 配置的目录，返回包含 SKILL.md 的 skill 名称列表。
+    如果配置了 skill_whitelist，则只返回白名单中的 skill。
     """
     skills = set()
-    exclude = set(CONFIG.get("exclude_skills", []))
+    skill_whitelist = CONFIG.get("skill_whitelist", [])
     for skill_dir_rel in CONFIG.get("skill_dirs", ["skills"]):
         skill_dir = REPO_ROOT / skill_dir_rel
         if not skill_dir.exists():
             continue
         for item in skill_dir.iterdir():
-            if item.is_dir() and item.name not in exclude:
+            if item.is_dir():
+                if skill_whitelist and item.name not in skill_whitelist:
+                    continue
                 if (item / "SKILL.md").exists():
                     skills.add(item.name)
     return sorted(skills)
 
 
 def get_skills_with_evals() -> List[str]:
-    """扫描 cases/ 目录，返回有 *_evals.json 文件的 skill 名称列表"""
+    """扫描 cases/ 目录，返回有 *_evals.json 文件的 skill 名称列表。
+    如果配置了 skill_whitelist，则只返回白名单中的 skill。"""
     skills = []
+    skill_whitelist = CONFIG.get("skill_whitelist", [])
     if not EVALS_CASES_DIR.exists():
         return skills
     for f in EVALS_CASES_DIR.iterdir():
         if f.is_file() and f.name.endswith("_evals.json"):
             skill_name = f.name[:-len("_evals.json")]
+            if skill_whitelist and skill_name not in skill_whitelist:
+                continue
             skills.append(skill_name)
     return sorted(skills)
 
