@@ -8,7 +8,7 @@
 |------|-------|-----------|------|
 | 参数搬运次数 | 每 tile/loop 1 次 | Process 生命周期仅 1 次 | 搬运次数降低 N 倍（N=tile/loop 数） |
 | 临时 buffer 总量 | `sum(stage_buffers)` | `max(concurrent_buffers)` | UB 占用降低 30-60% |
-| Vector 单 Repeat 周期 | 8 拍（bank 冲突） | 1-2 拍（无冲突） | 计算速度提升 4-8 倍 |
+| Vector 单 Repeat 周期 | 多拍（bank 冲突，因芯片而异） | 1-2 拍（无冲突） | 计算速度提升数倍 |
 | 代码复杂度 | 低 | 中（需生命周期管理） | 常驻 buffer + 分区 offset |
 
 > 适用算子族：`elementwise`（`rms_norm`、`layer_norm`、`conv1d`、`aggregate_hidden` 等含小参数或跨迭代状态的算子）。
@@ -19,41 +19,23 @@
 
 | 策略类型 | 数据生命周期 | 复用方式 | 典型场景 |
 |---------|------------|---------|---------|
-| **常驻复用（P81）** | 跨整个 Process 或多层循环 | 循环外搬入，循环内只读/读写 | weight、gamma、scale 小参数 |
-| **分时复用（P85）** | 单次 Process 内多阶段串行 | 前一阶段结束，后一阶段覆盖 | RmsNorm→RoPE、SoftMax→后处理 |
+| **常驻复用** | 跨整个 Process 或多层循环 | 循环外搬入，循环内只读/读写 | weight、gamma、scale 小参数 |
+| **分时复用** | 单次 Process 内多阶段串行 | 前一阶段结束，后一阶段覆盖 | RmsNorm→RoPE、SoftMax→后处理 |
 
 ### 2.2 UB Bank 结构
 
-```
-UB (192KB) = 48 bank × 4KB
-           = 16 bank group × 3 bank/group
+以 Ascend 910B 为例：UB (192KB) = 48 bank × 4KB = 16 bank group × 3 bank/group。不同芯片的 bank 数可能不同，需查阅对应硬件手册。
 
 Bank Conflict 条件：同一 bank group 内并发读写
-Impact：单 Repeat 从 1 拍 → 8 拍
-```
+Impact：单 Repeat 从 1 拍退化到多拍（具体拍数因芯片而异）
 
 ### 2.3 数据流 — 常驻复用
 
-```
-GM ──[MTE2, 一次]──→ UB(weightFp32) ──[循环内只读]──→ Vector Compute
-                             ↑
-                        常驻 TBuf/VECCALC
-                        全程不复用 GM
-```
+常驻复用：小尺寸参数（weight、gamma、scale）在 Process 入口通过 MTE2 一次搬入 UB/TBuf，后续整个生命周期内循环只读，全程不再访问 GM。
 
 ### 2.4 数据流 — 分时复用（Zone Reuse）
 
-```
-阶段 1: RmsNorm
-  zone0 ──[xLocalFp32]────┐
-  zone1 ──[xSquareLocal]──┼──→ 阶段 1 结束，zone0/zone1/zone2 数据失效
-  zone2 ──[xSumLocal]─────┘
-
-阶段 2: RoPE
-  zone0 ──[ropeCosLocal]──┐──→ 复用阶段 1 的 zone0/zone1/zone2
-  zone1 ──[ropeSinLocal]──┤
-  zone2 ──[tempLocal]─────┘
-```
+分时复用：单块 TBuf 按阶段划分为多个 zone。前一阶段（如 RmsNorm）使用 zone0/1/2 计算完成后数据失效，后一阶段（如 RoPE）直接复用同一物理空间的 zone0/1/2，无需额外分配 buffer。UB 临时 buffer 总量从 `sum(stage_buffers)` 降为 `max(concurrent_buffers)`。
 
 ## 3. 关键参数配置
 
@@ -82,7 +64,7 @@ struct BankConflictConfig {
 
 | 参数 | 典型值 | 说明 |
 |------|--------|------|
-| `paramSize` | 64 / 128 / 576 / 1024 | head_dim 或 hidden_size |
+| `paramSize` | 64 / 128 / 256 / 512 | head_dim 或 hidden_size |
 | `paddingSize` | 256 | 使相邻 buffer 错开 bank group |
 | `zoneOffset` | `rows * headSize` | 按数据量对齐划分 zone |
 
@@ -198,7 +180,7 @@ Adds(dst, src, scalar, MASK, 1, {16, 1, 16, 1});  // 读连续，写跳步
 
 3. **分时复用需严格串行边界**：各阶段必须具备严格的串行边界，错误判断生命周期会导致后续阶段覆盖仍在使用的数据。
 
-4. **Bank 冲突规避需理解 UB 结构**：UB 划分为 48 个 bank（16 个 group，每组 3 个 bank），每 bank 4KB。
+4. **Bank 冲突规避需理解 UB 结构**：以 Ascend 910B 为例，UB 划分为 48 个 bank（16 个 group，每组 3 个 bank），每 bank 4KB。不同芯片的 bank 配置可能不同。
 
 5. **Padding 增加 UB 占用**：256B padding 虽然小，但多个 buffer 累积后需计入总 UB 预算。
 
@@ -210,7 +192,7 @@ Adds(dst, src, scalar, MASK, 1, {16, 1, 16, 1});  // 读连续，写跳步
 |------|------|---------|
 | 常驻 buffer 后 UB 溢出 | 常驻 buffer + 主 tile + 双缓冲超预算 | 减小 tile_size 或常驻 buffer 大小；精确计算 UB 预算 |
 | 分时复用数据被覆盖 | 阶段边界判断错误 | 确保前一阶段完全结束后再覆盖；使用 PipeBarrier 明确边界 |
-| Vector 性能仍低 | bank 冲突未解决 | 检查 blk_stride 是否为 16 倍数；使用 padding 错开 bank group |
+| Vector 性能仍低 | bank 冲突未解决 | 检查 blk_stride 是否导致多 DataBlock 落入同一 bank group；使用 padding 错开 bank group |
 | 累加器精度不足 | FP16 累加溢出 | 常驻累加器使用 FP32 精度 |
 
 ## 8. 选型决策与自检清单
@@ -219,11 +201,11 @@ Adds(dst, src, scalar, MASK, 1, {16, 1, 16, 1});  // 读连续，写跳步
 
 ```
 if (算子包含小尺寸参数 weight/gamma/scale 且跨 loop 不变):
-    → 启用常驻复用（P81）：Process 入口搬入，循环内只读
+    → 启用常驻复用：Process 入口搬入，循环内只读
 elif (算子包含多阶段串行计算，临时 buffer 生命周期不重叠):
-    → 启用分时复用（P85）：单块 TBuf 分区，阶段间覆盖
+    → 启用分时复用：单块 TBuf 分区，阶段间覆盖
 elif (Profiling 显示 Vector 计算时间异常高):
-    → 启用 bank 冲突规避（P65）：padding 错开 或 连续读跳写
+    → 启用 bank 冲突规避：padding 错开 或 连续读跳写
 else:
     → 标准分配即可
 ```
@@ -233,6 +215,6 @@ else:
 - [ ] 常驻 buffer 大小 + 主 tile + 双缓冲 ≤ UB 容量
 - [ ] 分时复用各阶段有严格的串行边界（PipeBarrier）
 - [ ] Bank 冲突规避：相邻 buffer 间隔 ≥ 256B 或 不在同一 bank group
-- [ ] Vector API 的 blk_stride 避免为 16 倍数（8 DataBlock 同 group）
+- [ ] Vector API 的 blk_stride 避免导致多 DataBlock 落入同一 bank group
 - [ ] 累加器/递推状态使用 FP32 精度
 - [ ] 验证通过：与 naive 实现对比，结果一致
