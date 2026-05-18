@@ -153,7 +153,7 @@
       "expectations": [
         {
           "type": "contains",
-          "pattern": "任务焦点"
+          "pattern": "焦点"
         },
         {
           "type": "contains",

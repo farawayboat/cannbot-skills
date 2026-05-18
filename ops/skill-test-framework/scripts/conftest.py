@@ -755,6 +755,13 @@ def pytest_html_results_table_row(report, cells):
 
     # 评测得分列 — 插入在描述之后、Test 之前
     score = getattr(report, '_eval_score', None)
+    if score is None:
+        # Fallback for xdist: _eval_score is a custom attr not serialized
+        # between worker and master, but user_properties IS transported.
+        for key, val in getattr(report, 'user_properties', []) or []:
+            if key == 'eval_score':
+                score = val
+                break
     if score is not None:
         if score >= 80:
             score_cls = "score-high"
@@ -786,7 +793,15 @@ def pytest_runtest_logreport(report):
             extra_items.append(extras.html(failure_html))
 
     capstdout = getattr(report, 'capstdout', '') or ''
-    report._eval_score = _extract_eval_score(capstdout)
+    score = _extract_eval_score(capstdout)
+    if score is not None:
+        report._eval_score = score
+        # Store in user_properties for xdist compatibility.
+        # Under xdist, custom attrs (like _eval_score) are lost during
+        # worker->master serialization, but user_properties IS transported.
+        if not hasattr(report, 'user_properties'):
+            report.user_properties = []
+        report.user_properties.append(("eval_score", score))
 
     if capstdout and (
         '--- AI Response' in capstdout or '--- INPUT PROMPT ---' in capstdout

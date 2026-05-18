@@ -35,10 +35,11 @@ class SkillEvalResult:
 
 
 class GateChecker:
-    def __init__(self, repo_root: str, changed_files: List[str], eval_id: Optional[str] = None):
+    def __init__(self, repo_root: str, changed_files: List[str], eval_id: Optional[str] = None, parallel: str = "1"):
         self.repo_root = Path(repo_root).resolve()
         self.changed_files = changed_files
         self.eval_id = eval_id
+        self.parallel = parallel
         self.test_skill_name = "skill-test-framework"
         self.test_skill_dir = self.repo_root / "ops" / self.test_skill_name
         self.results_dir = self.test_skill_dir / "results"
@@ -137,6 +138,8 @@ class GateChecker:
                     "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
                     "--self-contained-html"
                 ])
+                if self.parallel != "1":
+                    cmd.extend(["-n", self.parallel])
                 proc = subprocess.run(
                     cmd,
                     capture_output=True,
@@ -192,10 +195,13 @@ class GateChecker:
                 env["EVAL_EXPECTATIONS"] = json.dumps(expectations)
                 env["SKILL_DIR"] = str(skill_dir)
 
-                proc = subprocess.run(
-                    [sys.executable, "-m", "pytest", str(skill_test_script), "--skill", skill_name, "--eval-id",
+                cmd = [sys.executable, "-m", "pytest", str(skill_test_script), "--skill", skill_name, "--eval-id",
                      str(eval_id), "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
-                     "--self-contained-html"],
+                     "--self-contained-html"]
+                if self.parallel != "1":
+                    cmd.extend(["-n", self.parallel])
+                proc = subprocess.run(
+                    cmd,
                     capture_output=True,
                     text=True,
                     encoding='utf-8',
@@ -368,10 +374,18 @@ def main():
         default=None,
         help="Run specific eval case by ID (forwarded to pytest)"
     )
+    parser.add_argument(
+        "--parallel", "-p",
+        type=str,
+        default="1",
+        help="Number of parallel pytest workers via pytest-xdist "
+             "(default: 1 = sequential, 'auto' = all CPUs, "
+             "or specify a number like '4')"
+    )
 
     args = parser.parse_args()
 
-    checker = GateChecker(args.repo_root, args.changed_files, args.eval_id)
+    checker = GateChecker(args.repo_root, args.changed_files, args.eval_id, args.parallel)
     success = checker.run_checks()
     
     archive_logs_and_results(args.repo_root)

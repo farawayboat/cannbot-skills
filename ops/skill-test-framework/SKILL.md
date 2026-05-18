@@ -33,6 +33,7 @@ description: skill测试框架门禁检查技能。基于变更文件动态识�
 |------|------|------|--------|
 | `repo_root` | **必填** | 仓库根目录的绝对路径 | - |
 | `changed_files` | **必填** | 变更文件列表（空格分隔，支持相对或绝对路径） | - |
+| `--parallel` / `-p` | 否 | 并行 worker 数，`auto`=全部CPU，或指定数字如 `4` | `1` (顺序执行) |
 
 ## 输出结果
 
@@ -257,6 +258,26 @@ gate_check:
   only:
     - merge_requests
 ```
+
+### 并行执行 (pytest-xdist)
+
+Phase 2 的 eval 用例相互独立，可通过 `--parallel` 并行执行以缩短测试时间：
+
+```bash
+# 自动使用所有 CPU 核心
+python ops/skill-test-framework/scripts/main.py \
+    --repo-root /path/to/repo \
+    --changed-files skills/foo/SKILL.md \
+    --parallel auto
+
+# 指定 4 个并行 worker
+python ops/skill-test-framework/scripts/main.py \
+    --repo-root /path/to/repo \
+    --changed-files skills/foo/SKILL.md \
+    -p 4
+```
+
+默认 `--parallel 1` 保持顺序执行，向后兼容。需要 `pytest-xdist>=3.0.0`。
 
 ## 关键注意事项
 
