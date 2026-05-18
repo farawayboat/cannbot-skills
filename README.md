@@ -15,6 +15,7 @@
 - 希望贡献 Skills / Agents 的社区贡献者
 
 ## 🔥 最新动态
+- **2026-05-18** — 新增支持 Triton 算子生成，适用于通过 Triton DSL 开发高性能 Ascend NPU 算子。采用 6 阶段工作流驱动，覆盖从任务构建到性能优化的完整生成流程，支持迭代修复与自动优化。
 - **2026-05-11** — 新增支持 Cursor IDE 安装。
 - **2026-05-07** — 新增kernel直调工程接入ACLNN/GEIR接口skill（ascendc-direct-invoke-to-registry-invoke），支持kernel直调形式改造成自定义算子工程。
 - **2026-05-06** — 新增算子注册调用的开发工作流（ops-registry-invoke），支持 ACLNN 和 GEIR 两种接入方式，覆盖需求分析到代码检视全流程。
@@ -70,8 +71,8 @@ cd cannbot-skills
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-# 示例：将 ascendc-npu-arch skill 拷贝到你的 Claude Code 项目
-cp -r cannbot-skills/ops/ascendc-npu-arch {your-project-path}/.claude/skills/
+# 示例：将 npu-arch skill 拷贝到你的 Claude Code 项目
+cp -r cannbot-skills/ops/npu-arch {your-project-path}/.claude/skills/
 ```
 
 ## 🔍 项目架构设计
@@ -218,7 +219,7 @@ cannbot-skills/
 | Skill | 功能 | 使用样例 |
 |-------|------|---------|
 | **ascendc-api-best-practices** | API 使用最佳实践、参数限制 | — |
-| **ascendc-npu-arch** | NPU 架构知识、芯片型号映射 | — |
+| **npu-arch** | NPU 架构知识、芯片型号映射 | — |
 | **ascendc-docs-search** | API 文档索引 + 在线搜索 | — |
 | **ascendc-env-check** | NPU 设备查询、CANN 环境验证 | — |
 | **ascendc-tiling-design** | Tiling 和 Kernel 设计方法论，按算子类别分类 | — |
