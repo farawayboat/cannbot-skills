@@ -17,40 +17,18 @@
 
 ### 2.1 三类优化在 Vector PIPE 中的位置
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Vector PIPE                                                │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │ Counter 模式（入口）                                 │   │
-│  │ SetMaskCount(dataSize) → 一次 Vector API 覆盖全部    │   │
-│  │ 避免：repeatTimes = dataSize / ONE_REPEAT_SIZE       │   │
-│  │       tailSize = dataSize % ONE_REPEAT_SIZE          │   │
-│  └─────────────────────────────────────────────────────┘   │
-│                          │                                   │
-│  ┌───────────────────────┼───────────────────────────────┐  │
-│  │ UB 融合链（中间）     │  低延迟归约（出口）            │  │
-│  │ VECIN → VECCALC → ... → VECCALC → VECOUT            │  │
-│  │ 中间结果不落地 GM     │  BlockReduceSum(temp)         │  │
-│  │ 减少 2n → 2 次搬运    │  WholeReduceSum(temp)         │  │
-│  └───────────────────────┴───────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-```
+三类优化均作用于单核 UB 内的 Vector 执行路径：
+
+- **Counter 模式（入口）**：`SetMaskCount(dataSize)` 后一次 Vector API 调用覆盖全部数据，避免手动计算 `repeatTimes` 和 `tailSize`。
+- **UB 融合链（中间）**：通过 `VECCALC` 队列将多步 Vector 计算的中间结果保留在 UB 内，不落地 GM，减少 `2n → 2` 次搬运。
+- **低延迟归约（出口）**：用 `BlockReduceSum + WholeReduceSum` 组合替代单一高延迟归约路径。
 
 ### 2.2 数据流对比
 
-**naive（反例）：每次 Vector 后搬出 GM**
-```
-GM → [CopyIn] → UB → [Exp] → UB → [CopyOut] → GM
-GM → [CopyIn] → UB → [Abs] → UB → [CopyOut] → GM
-GM → [CopyIn] → UB → [Mul] → UB → [CopyOut] → GM
-搬运次数：6 次 GM 访问
-```
-
-**optimized（正例）：UB 内融合链**
-```
-GM → [CopyIn] → UB(VECCALC) → [Exp] → UB(VECCALC) → [Abs] → UB(VECCALC) → [Mul] → UB → [CopyOut] → GM
-搬运次数：2 次 GM 访问
-```
+| 模式 | 数据流 | GM 搬运次数 |
+|------|--------|------------|
+| naive（反例） | 每步 Vector 后将中间结果搬出 GM，下一步再搬入 | `2n` 次 |
+| optimized（正例） | 首次搬入 UB(VECCALC)，中间结果链式消费，最终一次搬出 | `2` 次 |
 
 ## 3. 关键参数配置
 
