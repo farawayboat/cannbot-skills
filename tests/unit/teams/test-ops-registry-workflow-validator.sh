@@ -52,11 +52,18 @@ create_fixture() {
     local op_dir="$1"
     local mode="${2:-pass}"
     local blackbox_profile="rich"
+    local whitebox_profile="rich"
     if [ "$mode" = "weak_blackbox" ]; then
         blackbox_profile="thin"
         mode="pass"
     elif [ "$mode" = "missing_rank_boundary" ]; then
         blackbox_profile="rank_gap"
+        mode="pass"
+    elif [ "$mode" = "per_param_negative_gap" ]; then
+        blackbox_profile="per_param_gap"
+        mode="pass"
+    elif [ "$mode" = "thin_whitebox" ]; then
+        whitebox_profile="thin"
         mode="pass"
     fi
 
@@ -132,6 +139,45 @@ generic_l2_format,L2,"[8]",float32,"format/layout NCHW unsupported","raises"
 generic_l2_rank_dim,L2,"[]",float32,"rank/dim zero rank unsupported","raises"
 generic_l2_shape_broadcast,L2,"x=[2,2]; residual=[2,2]; gamma=[2]",float32,"shape mismatch and broadcast rejected","raises"
 EOF
+    elif [ "$blackbox_profile" = "per_param_gap" ]; then
+        cat > "$op_dir/tests/st/testcases/L0.csv" <<'EOF'
+case_id,level,shape,dtype,scenario,expected
+generic_l0_rank1,L0,"[8]",float32,"basic rank1 finite values","ok"
+generic_l0_rank2,L0,"[4,8]",float32,"basic rank2 small values","ok"
+generic_l0_rank4,L0,"[1,2,3,4]",float32,"boundary rank4 tensor","ok"
+generic_l0_rank8,L0,"[1,1,1,1,1,1,1,8]",float32,"boundary rank8 tensor","ok"
+generic_l0_nan_inf,L0,"[2,2]",float32,"nan inf and -inf value range propagation","ok"
+EOF
+        cat > "$op_dir/tests/st/testcases/L1.csv" <<'EOF'
+case_id,level,shape,dtype,scenario,expected
+generic_l1_pairwise_01,L1,"[16]",float32,"pairwise finite last_dim 16","ok"
+generic_l1_pairwise_02,L1,"[1,16]",float32,"pairwise rank2 small range","ok"
+generic_l1_pairwise_03,L1,"[2,3,16]",float32,"pairwise rank3 reduction","ok"
+generic_l1_pairwise_04,L1,"[1,2,3,4]",float32,"pairwise rank4 tile","ok"
+generic_l1_pairwise_05,L1,"[1,2,3,4,5]",float32,"pairwise rank5 unaligned","ok"
+generic_l1_pairwise_06,L1,"[1,2,3,4,5,6]",float32,"pairwise rank6 split row","ok"
+generic_l1_pairwise_07,L1,"[1,2,3,4,5,6,7]",float32,"pairwise rank7 boundary","ok"
+generic_l1_pairwise_08,L1,"[1,1,1,1,1,1,1,8]",float32,"pairwise rank8 tile boundary","ok"
+generic_l1_pairwise_09,L1,"[4096]",float32,"large contiguous tensor","ok"
+generic_l1_pairwise_10,L1,"[4097]",float32,"unaligned tail tensor","ok"
+generic_l1_pairwise_11,L1,"[2,64]",float32,"last_dim tile aligned","ok"
+generic_l1_pairwise_12,L1,"[2,65]",float32,"last_dim tile tail","ok"
+generic_l1_pairwise_13,L1,"[0]",float32,"empty tensor route","ok"
+generic_l1_pairwise_14,L1,"[1]",float32,"single element route","ok"
+generic_l1_pairwise_15,L1,"[2,2]",float32,"zero value range","ok"
+generic_l1_pairwise_16,L1,"[2,2]",float32,"negative value range","ok"
+generic_l1_pairwise_17,L1,"[2,2]",float32,"small epsilon range","ok"
+generic_l1_pairwise_18,L1,"[2,2]",float32,"nan value range","ok"
+generic_l1_pairwise_19,L1,"[2,2]",float32,"inf value range","ok"
+generic_l1_pairwise_20,L1,"[2,2]",float32,"-inf value range","ok"
+EOF
+        cat > "$op_dir/tests/st/testcases/L2.csv" <<'EOF'
+case_id,level,shape,dtype,scenario,expected
+generic_l2_dtype_input,L2,"[8]",float16,"input dtype unsupported","raises"
+generic_l2_format_input,L2,"[8]",float32,"input format/layout NCHW unsupported","raises"
+generic_l2_rank_dim_over,L2,"[1,2,3,4,5,6,7,8,9]",float32,"rank/dim greater than supported range","raises"
+generic_l2_shape_broadcast,L2,"input=[2,2]; scale=[2]; output=[2,2]",float32,"shape mismatch and broadcast rejected","raises"
+EOF
     else
         cat > "$op_dir/tests/st/testcases/L0.csv" <<'EOF'
 case_id,level,shape,dtype,scenario,expected
@@ -166,9 +212,17 @@ generic_l1_pairwise_20,L1,"[2,2]",float32,"-inf value range","ok"
 EOF
         cat > "$op_dir/tests/st/testcases/L2.csv" <<'EOF'
 case_id,level,shape,dtype,scenario,expected
-generic_l2_dtype,L2,"[8]",float16,"dtype unsupported","raises"
-generic_l2_format,L2,"[8]",float32,"format/layout NCHW unsupported","raises"
-generic_l2_rank_dim,L2,"[1,2,3,4,5,6,7,8,9]",float32,"rank/dim greater than supported range","raises"
+generic_l2_input_dtype,L2,"[8]",float16,"input dtype unsupported","raises"
+generic_l2_scale_dtype,L2,"[8]",float32,"scale dtype unsupported","raises"
+generic_l2_output_dtype,L2,"[8]",float32,"output dtype unsupported","raises"
+generic_l2_input_format,L2,"[8]",float32,"input format/layout NCHW unsupported","raises"
+generic_l2_scale_format,L2,"[8]",float32,"scale format/layout NHWC unsupported","raises"
+generic_l2_output_format,L2,"[8]",float32,"output format/layout NCHW unsupported","raises"
+generic_l2_input_nullptr,L2,"[8]",float32,"input nullptr rejected","raises"
+generic_l2_scale_nullptr,L2,"[8]",float32,"scale nullptr rejected","raises"
+generic_l2_output_nullptr,L2,"[8]",float32,"output nullptr rejected","raises"
+generic_l2_rank_dim_zero,L2,"[]",float32,"rank/dim zero rank unsupported","raises"
+generic_l2_rank_dim_over,L2,"[1,2,3,4,5,6,7,8,9]",float32,"rank/dim greater than supported range","raises"
 generic_l2_shape_broadcast,L2,"x=[2,2]; residual=[2,2]; gamma=[2]",float32,"shape mismatch and broadcast rejected","raises"
 EOF
     fi
@@ -313,37 +367,89 @@ EOF
 }
 EOF
 
-    cat > "$op_dir/tests/whitebox/cases.json" <<'EOF'
-{
-  "schema_version": 1,
-  "cases": [
-    {"case_id": "WB_GENERIC_A", "enabled": true},
-    {"case_id": "WB_GENERIC_B", "enabled": true}
-  ]
-}
-EOF
-    cat > "$op_dir/tests/whitebox/results/pytest_collect.json" <<'EOF'
-{
-  "schema_version": 1,
-  "collected_case_ids": ["WB_GENERIC_A", "WB_GENERIC_B"]
-}
-EOF
-    cat > "$op_dir/tests/whitebox/results/pytest_result.json" <<'EOF'
-{
-  "schema_version": 1,
-  "results": [
-    {"case_id": "WB_GENERIC_A", "status": "passed"},
-    {"case_id": "WB_GENERIC_B", "status": "passed"}
-  ]
-}
-EOF
+    python3 - "$op_dir" "$whitebox_profile" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+op_dir = Path(sys.argv[1])
+profile = sys.argv[2]
+count = 2 if profile == "thin" else 50
+case_ids = [f"WB_GENERIC_{index:03d}" for index in range(1, count + 1)]
+cases = []
+for index, case_id in enumerate(case_ids, 1):
+    cases.append(
+        {
+            "case_id": case_id,
+            "enabled": True,
+            "path_id": [
+                "API_DTYPE_REJECT",
+                "API_FORMAT_REJECT",
+                "API_RANK_REJECT",
+                "API_SHAPE_REJECT",
+                "TILING_FULL_ROW",
+                "TILING_COL_SPLIT",
+                "TILING_PLATFORM_REJECT",
+                "TILING_COL_SPLIT_UB_FAIL",
+                "KERNEL_FULL_ROW_NUMERIC",
+                "KERNEL_COL_SPLIT_TWO_PASS",
+            ][index % 10],
+        }
+    )
+
+(op_dir / "tests/whitebox/cases.json").write_text(
+    json.dumps({"schema_version": 1, "coverage": "medium", "cases": cases}, indent=2) + "\n",
+    encoding="utf-8",
+)
+(op_dir / "tests/whitebox/results/pytest_collect.json").write_text(
+    json.dumps({"schema_version": 1, "collected_case_ids": case_ids}, indent=2) + "\n",
+    encoding="utf-8",
+)
+(op_dir / "tests/whitebox/results/pytest_result.json").write_text(
+    json.dumps(
+        {
+            "schema_version": 1,
+            "results": [{"case_id": case_id, "status": "passed"} for case_id in case_ids],
+        },
+        indent=2,
+    )
+    + "\n",
+    encoding="utf-8",
+)
+(op_dir / "tests/whitebox/coverage_report.json").write_text(
+    json.dumps(
+        {
+            "schema_version": 1,
+            "status": "passed",
+            "summary": {"total_cases": count, "avg_pairwise_coverage_pct": 100},
+        },
+        indent=2,
+    )
+    + "\n",
+    encoding="utf-8",
+)
+(op_dir / "tests/whitebox/review_report.json").write_text(
+    json.dumps(
+        {
+            "schema_version": 1,
+            "status": "passed",
+            "summary": {"cases": count, "failed_checks": 0, "blocking_issues": 0},
+            "blocking_issues": 0,
+        },
+        indent=2,
+    )
+    + "\n",
+    encoding="utf-8",
+)
+(op_dir / "tests/whitebox/verification_report.json").write_text(
+    json.dumps({"schema_version": 1, "status": "passed", "checks": []}, indent=2) + "\n",
+    encoding="utf-8",
+)
+PY
     touch \
         "$op_dir/tests/whitebox/path_list.json" \
         "$op_dir/tests/whitebox/param_def.json" \
         "$op_dir/tests/whitebox/test_design.md" \
-        "$op_dir/tests/whitebox/verification_report.json" \
-        "$op_dir/tests/whitebox/coverage_report.json" \
-        "$op_dir/tests/whitebox/review_report.json" \
         "$op_dir/tests/whitebox/test_generic.py"
 
     local st_manifest_sha st_dev_sha wb_cases_sha wb_collect_sha wb_result_sha
@@ -420,6 +526,13 @@ import sys
 print(len(json.load(open(sys.argv[1], encoding="utf-8"))["cases"]))
 PY
 )
+    local whitebox_count
+    whitebox_count=$(python3 - "$op_dir/tests/whitebox/cases.json" <<'PY'
+import json
+import sys
+print(len(json.load(open(sys.argv[1], encoding="utf-8"))["cases"]))
+PY
+)
     cat > "$op_dir/tests/reports/evidence_index.json" <<EOF
 {
   "schema_version": 1,
@@ -433,7 +546,7 @@ PY
   ],
   "summary": {
     "blackbox": {"required": $blackbox_required, "passed": $blackbox_required, "failed": 0, "missing": 0},
-    "whitebox": {"enabled": 2, "collected": 2, "passed": 2, "failed": 0, "missing": 0}
+    "whitebox": {"enabled": $whitebox_count, "collected": $whitebox_count, "passed": $whitebox_count, "failed": 0, "missing": 0}
   }
 }
 EOF
@@ -492,10 +605,13 @@ COLLECT_MISMATCH_OP="$TMP_DIR/generic_collect_mismatch"
 BAD_PROVENANCE_OP="$TMP_DIR/generic_bad_provenance"
 WORKER_ROLE_PROVENANCE_OP="$TMP_DIR/generic_worker_role_provenance"
 THIN_BLACKBOX_OP="$TMP_DIR/generic_thin_blackbox"
+THIN_WHITEBOX_OP="$TMP_DIR/generic_thin_whitebox"
 MECHANICAL_BLACKBOX_OP="$TMP_DIR/generic_mechanical_blackbox"
 GOLDEN_ONLY_BLACKBOX_OP="$TMP_DIR/generic_golden_only_blackbox"
 RANK_BOUNDARY_GAP_OP="$TMP_DIR/generic_rank_boundary_gap"
 BAD_DESIGN_CONSTRAINT_OP="$TMP_DIR/generic_bad_design_constraint"
+PER_PARAM_NEGATIVE_GAP_OP="$TMP_DIR/generic_per_param_negative_gap"
+SCOPE_VIOLATION_OP="$TMP_DIR/generic_scope_violation"
 
 create_fixture "$GOOD_OP" pass
 create_fixture "$BUG_OP" implementation_bug
@@ -504,10 +620,27 @@ create_fixture "$COLLECT_MISMATCH_OP" pass
 create_fixture "$BAD_PROVENANCE_OP" pass
 create_fixture "$WORKER_ROLE_PROVENANCE_OP" pass
 create_fixture "$THIN_BLACKBOX_OP" weak_blackbox
+create_fixture "$THIN_WHITEBOX_OP" thin_whitebox
 create_fixture "$MECHANICAL_BLACKBOX_OP" mechanical_blackbox
 create_fixture "$GOLDEN_ONLY_BLACKBOX_OP" pass
 create_fixture "$RANK_BOUNDARY_GAP_OP" missing_rank_boundary
 create_fixture "$BAD_DESIGN_CONSTRAINT_OP" pass
+create_fixture "$PER_PARAM_NEGATIVE_GAP_OP" per_param_negative_gap
+create_fixture "$SCOPE_VIOLATION_OP" pass
+
+mkdir -p "$SCOPE_VIOLATION_OP/issues"
+cat > "$SCOPE_VIOLATION_OP/issues/issue_20260516_scope_violation_01.md" <<'EOF'
+# Issue: Subagent Search Scope Violation
+
+## Status
+
+- Severity: process
+- State: mitigated, follow-up required
+
+## Summary
+
+A subagent broad SDK search produced output containing an external same-name custom OPP path.
+EOF
 
 cat > "$BAD_DESIGN_CONSTRAINT_OP/tests/st/design/05_约束定义.yaml" <<'EOF'
 metadata:
@@ -570,7 +703,7 @@ void TestGenericUt() {
 EOF
 
 cat > "$COLLECT_MISMATCH_OP/tests/whitebox/results/pytest_collect.json" <<'EOF'
-{"schema_version": 1, "collected_case_ids": ["WB_GENERIC_A"]}
+{"schema_version": 1, "collected_case_ids": ["WB_GENERIC_001"]}
 EOF
 
 python3 - "$BAD_PROVENANCE_OP/tests/st/design/provenance.json" <<'PY'
@@ -606,7 +739,7 @@ if [ -f "$VALIDATOR" ]; then
         python3 "$VALIDATOR" --stage cp2 --operator-dir "$STALE_UT_OP"
     run_expect_fail "CP3 catches implementation result mismatch" "generic_l1" \
         python3 "$VALIDATOR" --stage cp3 --operator-dir "$BUG_OP"
-    run_expect_fail "CP3 catches whitebox collect mismatch" "WB_GENERIC_B" \
+    run_expect_fail "CP3 catches whitebox collect mismatch" "missing_in_collect" \
         python3 "$VALIDATOR" --stage cp3 --operator-dir "$COLLECT_MISMATCH_OP"
     run_expect_fail "CP2 catches forged blackbox provenance" "invoked_by" \
         python3 "$VALIDATOR" --stage cp2 --operator-dir "$BAD_PROVENANCE_OP"
@@ -614,10 +747,16 @@ if [ -f "$VALIDATOR" ]; then
         python3 "$VALIDATOR" --stage cp2 --operator-dir "$WORKER_ROLE_PROVENANCE_OP"
     run_expect_fail "CP2 rejects semantically thin blackbox coverage" "blackbox semantic coverage" \
         python3 "$VALIDATOR" --stage cp2 --operator-dir "$THIN_BLACKBOX_OP"
+    run_expect_fail "CP3 rejects semantically thin whitebox coverage" "whitebox semantic coverage" \
+        python3 "$VALIDATOR" --stage cp3 --operator-dir "$THIN_WHITEBOX_OP"
     run_expect_fail "CP2 rejects missing max-rank boundary coverage" "max-rank" \
         python3 "$VALIDATOR" --stage cp2 --operator-dir "$RANK_BOUNDARY_GAP_OP"
     run_expect_fail "CP2 rejects blackbox design factor constraint mismatch" "MATCH-SHAPE" \
         python3 "$VALIDATOR" --stage cp2 --operator-dir "$BAD_DESIGN_CONSTRAINT_OP"
+    run_expect_fail "CP2 rejects blackbox per-parameter negative coverage gaps" "per-parameter" \
+        python3 "$VALIDATOR" --stage cp2 --operator-dir "$PER_PARAM_NEGATIVE_GAP_OP"
+    run_expect_fail "CP2 rejects external same-name scope violation issue" "scope safety violation" \
+        python3 "$VALIDATOR" --stage cp2 --operator-dir "$SCOPE_VIOLATION_OP"
     run_expect_fail "CP2 rejects blackbox results without executable case-id evidence" "blackbox execution evidence" \
         python3 "$VALIDATOR" --stage cp2 --operator-dir "$MECHANICAL_BLACKBOX_OP"
     run_expect_fail "CP2 rejects golden-only ST marked as non-smoke" "implementation invocation" \

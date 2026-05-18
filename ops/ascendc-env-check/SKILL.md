@@ -7,6 +7,15 @@ description: Ascend C 算子开发环境检查技能。用于：(1) 通过 npu-s
 
 快速检查开发环境配置和 NPU 设备状态。
 
+## Clean-room 安全模式
+
+当用户或 workflow 明确禁止参考历史同名实现、外部同名目录或外部同名算子包时，必须使用安全模式：
+
+- 只运行 `npu-smi info` 或 `scripts/npu_info.sh` 获取 NPU 设备信息。
+- 只记录 `ASCEND_HOME_PATH`、`ASCEND_OPP_PATH` 是否配置；如需路径，确认任务允许后再记录。
+- 不运行 `scripts/check_env.sh`，因为该脚本会枚举 custom OPP vendors 和 op_api 库。
+- 不列出 `$ASCEND_HOME_PATH/opp/vendors`、`ASCEND_CUSTOM_OPP_PATH`、vendor 名称、自定义算子包、外部 op_api/lib 路径或任何外部同名包/目录。
+
 ## 工作流程
 
 ```

@@ -44,7 +44,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 > 严格遵循以下原则，确保需求分析和设计方案的正确性
 
 1. **充分了解后再决策**
-   - 查阅资料、搜索代码、理解原理
+   - 查阅资料时只读取已知的精确 API 文档文件、官方索引定位后的文件、已加载资料和非同名模板；禁止对 CANN/Ascend SDK、asc-devkit、built-in OPP、系统样例等目录执行宽泛递归搜索
    - 不要轻易下结论或直接开始实现
    - 对不确定的信息通过 Interview 模式向用户确认
    - 调研现有样例和文档后再制定方案
@@ -63,11 +63,17 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 5. **API 验证强制**
    - 每个选用的 API 必须查阅文档验证
-   - 必须用通配符搜索所有变体:，因为同一 API 可能有多个文件（如 ReduceMax.md / ReduceMax-35.md），必须全部查阅
+   - 必须通过官方索引或已知文件名定位同一 API 的架构变体文件（如 ReduceMax.md / ReduceMax-35.md），逐个读取精确文件；不得用通配符或宽泛递归搜索打印外部文档树命中列表
    - 必须确认 API 在目标芯片平台和 dtype 上可用
    - 必须确认参数签名与官方文档一致
    - 未通过验证的 API 禁止写入设计方案
    - 在设计文档的「API 验证记录」章节中记录验证状态
+
+6. **同名隔离**
+   - 禁止在当前算子目录外按当前算子名、大小写变体、IR/API 名或后缀变体搜索、列出、读取、打开或引用同名实现。
+   - 禁止枚举 CANN/Ascend SDK、built-in OPP、custom OPP、vendors、`ASCEND_CUSTOM_OPP_PATH`、系统样例、历史 worktree、历史分支或 `asc-devkit/examples` 中的同名对象。
+   - 通用 API 文档查询只能读取已知的精确 API 文档文件、官方索引定位后的文件或已加载资料；禁止在 CANN/Ascend SDK、asc-devkit、built-in OPP、系统样例等目录执行宽泛递归 `rg`/`grep`/`find`/`fd`/`ag`，即使关键词是通用 API、模板名或非同名关键词。
+   - 如果命令输出已经命中外部同名包、目录、custom OPP 或实现路径，必须报告 `❌失败` 并创建阻塞 issue；不得将该问题标为已缓解后继续输出通过状态的需求、设计或评审结论。
 
 ---
 
@@ -140,7 +146,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 | 编译宏架构 | 架构编译宏（DAV_*） | DAV_2201、DAV_3510、DAV_3002、DAV_2002、DAV_1001 |
 
 **默认行为**：
-- 芯片号：调用 `ascendc-env-check` skill 获取当前环境的 NPU 设备信息
+- 芯片号：优先通过 `npu-smi info` 获取当前环境的 NPU 设备信息；若任务存在禁止参考同名实现/同名目录约束，不得运行会枚举 custom OPP、vendors、ASCEND_CUSTOM_OPP_PATH、op_api/lib 或外部算子包的环境检查脚本。
 - 架构对应关系：使用 `ascendc-npu-arch` skill 查询服务器型号、芯片号、编译宏架构的映射关系
 - 用户指定运行环境
 
@@ -318,7 +324,7 @@ aclnnStatus aclnnXxx(
 
 - `ascendc-registry-invoke-template` 技能 - 工程脚手架和完整示例
 - `ascendc-api-best-practices` 技能 - API 最佳实践和约束说明
-- `ascendc-docs-search` 技能 - 在 `asc-devkit/docs/api/context/` 目录下搜索 API 官方文档
+- `ascendc-docs-search` 技能 - 定位并读取精确 API 官方文档；不得改为手动宽泛递归搜索外部文档树
 
 ---
 
@@ -391,6 +397,15 @@ aclnnStatus aclnnXxx(
 - 模板：参考 `ascendc-docs-gen` 技能的 **iteration-plan-template.md**
 - 必填：迭代一目标、迭代二整合目标、迭代三全覆盖目标、迭代结果判定
 
+### 评审修订闭环
+
+当输入中已有 `DESIGN_REVIEW.md` 且状态为 `❌失败`，或任务明确要求按评审意见修订时，场景二必须切换为修订闭环模式：
+
+1. **逐项建账**：从 DESIGN_REVIEW.md 的问题清单提取所有 HIGH/MED/LOW 条目，在 DESIGN.md 修订记录后新增"修复闭环账本"，记录每条问题的条款 ID、证据位置、修复位置、影响面、闭环结论。
+2. **全文搜索**：用评审报告给出的证据短语、旧公式、旧变量名和旧触发条件在 DESIGN.md 全文搜索，确保段落、表格、伪代码、数据流图、预算表和 PLAN.md 中没有残留矛盾描述。
+3. **重新计算 UB 预算**：凡修订涉及 buffer 生命周期、TQue/TBuf 复用、DataCopy/Reduce 临时空间、rowFactor、R_max、TilingKey 或模板边界，必须重新计算 UB 预算、bytesPerRow、overhead、N_max/R_max、rowFactor/blockCount，并给出数值验算。
+4. **闭环前不得通过**：若任一 HIGH/MED 问题无法闭环，日志摘要必须标记 `❌失败` 并创建 issue；不得输出可进入 CP1 的结论。
+
 ### 设计要点
 
 #### 参考样例
@@ -400,6 +415,8 @@ aclnnStatus aclnnXxx(
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型
 - 参考 ascendc-npu-arch 知识技能了解芯片架构特性
+- **归约/归一化链路预检**：对于 ReduceSum/ReduceMax 等归约结果随后用于 row/chunk 级归一化、缩放、除法或 bias 的方案，必须先证明归约输出如何进入后续 elementwise 计算。LocalTensor 广播优先：优先验证 Broadcast / Brcb / BinaryRepeatParams stride=0 等全程设备侧 LocalTensor 路径，并记录 shape、axis、32B 对齐、repeat/stride、tmp buffer、地址重叠和产品支持约束。只有官方文档明确支持 LocalTensor 到 scalar 的生产机制时，才允许选择 Duplicate/Adds/Muls 等 scalar 源 API；不得把 LocalTensor 归约结果直接改名为 scalar，不得用未验证的 GetValue/SetValue 或主机侧标量描述代替设备侧链路。
+- **DataCopyPad tail 初始化宽度预检**：当 DataCopyPad 搬入非 32B 对齐 row/tile/chunk tail 后还要执行 Reduce、Broadcast、Div、Mul、Add 等向量计算，必须定义 `validLength`、`workLength`/`chunkWorkAlign`、`rowPitch`、`copyBlockLen` 与 `initializedWidth`，并证明后续读取范围全部已初始化。不得把 DataCopyPad 的 32B 对齐 padding 当作整块 chunk/tile 初始化；若 tail 后续仍按完整 `chunkAlign` 参与计算，必须先证明显式清零或写满 `rows * chunkAlign` 输入区。`ReduceSum count、Broadcast dstShape、Div/Mul count`、CopyOut blockLen/stride 必须与已初始化工作宽度一致，或明确只处理有效元素。large/chunked 分支必须用非整除样例（如 `R=8193`、`chunkAlign=4096`）验算最后一块 tail 的初始化范围和后续 API count/shape。
 
 #### NPU 性能优化
 **⚠️ 重要**：禁止写死核数，应使用 `GetBlockDim()` 动态获取
@@ -439,6 +456,7 @@ aclnnStatus aclnnXxx(
    - **参数含义与单位标注**：UB 侧 stride 单位 = DataBlock(32B)，GM 侧 stride 单位 = byte；blockLen 单位通常为 DataBlock(32B)
    - **取值范围核查**：例 `blockCount ≤ 4095`；`srcStride 负值仅 Ascend950PR/DT 支持，A2/A3 禁用`
    - **UB 占用手工推导**：非对齐 blockLen 场景按 `ceil(blockLen, 32B)` 计算实际 UB 占用，对比 DESIGN 中 UB 预算表
+   - **DataCopyPad tail 初始化宽度核查**：非对齐 tail 场景必须证明 `initializedWidth` 与后续 `ReduceSum count、Broadcast dstShape、Div/Mul count` 一致；不得把 DataCopyPad 的 32B 对齐 padding 当作整块 chunk/tile 初始化，也不得让后续 API 读取未初始化 UB
 3. **配图强制细读** — 官方 API 文档在 `asc-devkit/docs/api/context/` 目录下，含 `figures/*.png/jpg/svg`）的内嵌图片必须使用 **Read 工具逐张读取**，禁止仅看正文文字略过。这些图常承载文字未明确表达的关键约束。配图类型与关注点：
    - **公式图**：确认数学语义与 DESIGN 中描述一致
    - **流水时序图**：理解 MTE2/V/MTE3 的依赖与并行关系

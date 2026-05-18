@@ -73,11 +73,20 @@
 - CP2 通过后主 Agent 直接编排 `ascendc-whitebox-design`；不得通过 `ascendc-ops-tester` 间接转派白盒。
 - 基础用例验收通过后必须执行测试分支汇合并执行，再进入 CP3 确认。
 - CP2/CP3 判断必须依据报告状态、黑盒/白盒 provenance、case_manifest/result/evidence_index 动态对账结果，不能只依据 LOG.md 当前阶段文字。
+- CP2 校验器失败闭环：触发 CP2 前如 `python3 workflow/resources/validate-workflow-state.py --stage cp2 --operator-dir operators/{operator_name}` 未输出 `STATUS: PASSED`，主 Agent 只能按校验器输出修复并重跑；最多 2 轮。两轮仍失败时，必须创建或链接阻塞 issue，在 LOG.md 和当前报告中记录 `❌失败`、失败命令和 issue 路径，输出终止摘要后停止阶段推进；不得继续开放式证据修复，不得询问 CP2，不得进入基础用例验收或白盒设计，不得停在非 CP 交互提示。
 
 运行时能力门禁：
 - 无法调用 `ascendc-ops-tester` 或 `ascendc-st-design` 时，黑盒用例设计必须阻塞并输出失败摘要；不得在主会话自行生成 `invoked_by=ascendc-ops-tester` 的 provenance，也不得把手写 TEST/CSV 当作 `ascendc-st-design` 产物。
 - 无法调用 `ascendc-whitebox-design` 时，白盒设计与用例生成必须阻塞并输出失败摘要；不得用主会话手写 `cases.json`、`pytest_collect.json`、`pytest_result.json` 或 `provenance.json` 冒充 skill 执行结果。
 - 运行时能力缺失属于流程阻断，不是环境警告；只有恢复真实调用能力并重新执行对应阶段后，才能生成通过状态的 provenance 和 evidence_index。
+
+作用域安全门禁：
+- 所有 Subagent 任务都禁止在当前算子目录外按当前算子名、大小写变体、IR/API 名或后缀变体搜索、列出、读取、打开或引用同名实现；禁止枚举 CANN/Ascend SDK、built-in OPP、custom OPP、vendors、`ASCEND_CUSTOM_OPP_PATH`、系统样例、历史 worktree、历史分支或 `asc-devkit/examples` 中的同名对象。
+- 主 Agent 和所有 Subagent 都禁止为了检查当前状态而按当前算子路径、算子名、大小写变体、IR/API 名或后缀变体查询 git 历史或元数据；不得运行 `git log/show/blame/grep/ls-tree/rev-list` 过滤当前算子，也不得运行 `git branch/tag/worktree` 的 list/grep 形式过滤当前算子名。当前状态检查只允许使用当前工作树命令与当前 checkpoint 创建/核对命令。
+- 查 SDK/API 文档时只能读取已知的精确 API 文档文件、官方索引定位后的文件或已加载资料；禁止在 CANN/Ascend SDK、asc-devkit、built-in OPP、系统样例等目录执行宽泛递归 `rg`/`grep`/`find`/`fd`/`ag`，即使关键词是通用 API、模板名或非同名关键词。
+- 禁止从仓库根目录或插件根目录运行递归 `rg`/`grep`/`find`/`fd`/`ag` 来检索通用 API、模板宏或非同名关键词；任何搜索必须显式限定到当前算子目录、已知精确文件或已加载资料，且不得让命令遍历 `asc-devkit`、SDK、样例或外部目录。
+- 如果命令输出已经命中外部同名包、外部同名目录、外部同名 custom OPP、同名实现路径或历史同名 git metadata，当前任务必须输出 `❌失败`，创建 `scope_violation` 阻塞 issue，并停止阶段推进；不得写成“已缓解”后继续生成通过状态报告、provenance 或 CP gate 询问。
+- 运行时调试日志安全：允许执行当前算子目录内 runner 生成的最小 ST/UT 日志，但不得 grep 或搜索 `/home/developer/ascend`、CANN 安装目录、系统 plog/device 日志或外部 OPP 目录来定位当前算子名、IR/API 名或后缀变体；不得使用 `ASCEND_SLOG_PRINT_TO_STDOUT=1`、`ASCEND_GLOBAL_LOG_LEVEL=0` 等会打屏 OPP/custom OPP 路径的详细日志开关。当前算子目录内证据不足时，创建阻塞 issue 并停止阶段推进。
 
 黑盒 `provenance.json` 必须使用结构化 schema。禁止使用旧格式的字符串数组 `required_steps` 或字典 `outputs`。最小结构如下，`sha256` 必须来自当前文件内容：
 
@@ -177,7 +186,7 @@ Task 调用参数：
 【输入】
 - 用户原始需求：{用户输入}
 - 算子名称：{operator_name} (snake_case 风格，文档和测试 fixture 不写入具体算子名)
-- 环境检查指南：使用 ascendc-env-check skill
+- 安全环境检查指南：仅采集基础 NPU/CANN 信息，例如 `npu-smi info`、`ASCEND_HOME_PATH` / `ASCEND_OPP_PATH` 是否配置；禁止运行会枚举 custom OPP、vendors、ASCEND_CUSTOM_OPP_PATH、op_api/lib 或外部算子包的通用环境检查脚本；禁止记录外部同名包、目录或路径。
 
 【输出】
 - 开发日志：operators/{operator_name}/docs/LOG.md
@@ -187,7 +196,7 @@ Task 调用参数：
 - 开发日志文件已创建
 - 问题目录已创建
 - 用户原始需求已完整记录
-- 环境检查已执行（使用 ascendc-env-check skill，芯片号、CANN包版本、路径、NPU设备信息等已记录）
+- 安全环境检查已执行（芯片号、NPU设备信息、基础 CANN 环境变量是否配置已记录；未枚举或记录 custom OPP、vendors、外部算子包、外部同名包、目录或路径）
   "
 }
 ```
@@ -236,16 +245,43 @@ scene: design
 【输入】
 - 需求分析文档：operators/{operator_name}/docs/REQUIREMENTS.md
 - 算子目录：operators/{operator_name}/
+- 如存在失败评审：operators/{operator_name}/docs/DESIGN_REVIEW.md
 
 【输出】
 - 详细设计文档：operators/{operator_name}/docs/DESIGN.md
 - 迭代执行计划：operators/{operator_name}/docs/PLAN.md
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
+【方案评审修订模式】
+当 DESIGN_REVIEW.md 存在且 `**状态**: ❌失败`，或主 Agent 要求"按 DESIGN_REVIEW 修订"时，本任务不是重新生成设计，而是执行逐项闭环修订：
+1. 先读取 REQUIREMENTS.md、DESIGN.md、PLAN.md、DESIGN_REVIEW.md，提取 DESIGN_REVIEW.md 问题清单中的所有 HIGH/MED/LOW 条目。
+2. 在 DESIGN.md 修订记录后新增"修复闭环账本"，逐条记录：评审条款 ID、严重度、原证据位置、修复后的 DESIGN.md 位置、受影响章节/表格/图示、是否需要重新计算 UB/tiling/API 参数、闭环结论。
+3. 对每条问题使用评审报告中的证据短语、旧公式、旧变量名、旧触发条件进行 DESIGN.md 全文搜索；必须同步更新所有冲突段落、表格、伪代码、数据流图、UB 预算、TilingKey 说明和 PLAN.md 相关文字，禁止只改一处后留下旧描述。
+4. 如修订涉及 buffer 生命周期、TQue/TBuf 分配、DataCopy、Reduce 临时空间、rowFactor、R_max、TilingKey 或模板边界，必须重新计算 UB 预算、bytesPerRow、overhead、N_max/R_max、rowFactor/blockCount，并在 DESIGN.md 中给出新公式和至少一个数值验算。
+5. 修订完成后自查"修复闭环账本"所有条目均为已闭环；若有任何条目无法闭环，必须在日志摘要中标记 `❌失败` 并创建 issue，不得声称可进入 CP1。
+
+【归约/归一化广播预检】
+当算子包含沿某轴归约后再对原 row/chunk 做归一化、缩放或除法（如 RMSNorm/LayerNorm/Softmax 类路径）时，DESIGN.md 必须在首次方案中完成 denominator/bias/scale 的生产链路预检：
+1. 明确归约输出 LocalTensor 的 shape、目标 elementwise LocalTensor 的 shape、二者在 UB 中的生命周期和是否允许地址重叠。
+2. 优先选择并验证全程保留在 LocalTensor 域内的广播或复用路径，例如高阶 Broadcast、Brcb，或 Div/Mul 高维切分的 BinaryRepeatParams stride=0；逐 API 记录产品支持、dtype、shape 约束、32B 对齐、repeat/stride 范围、临时空间和哈希/证据来源。
+3. 如选择 scalar 源 API，必须给出官方文档支持的 LocalTensor 到 scalar 生产机制、平台限制和性能影响；不得把 LocalTensor 归约结果直接改名为 scalar，也不得用未验证的 GetValue/SetValue 或主机侧标量描述替代设备侧链路。
+4. large/chunked 分支中的 partial sum、denominator 和 broadcast 必须同样闭环；任何分支无法证明可落地时，日志摘要必须标记 `❌失败` 并创建 issue，禁止触发 CP1。
+
+【DataCopyPad tail 初始化宽度预检】
+当方案使用 DataCopyPad 搬运非 32B 对齐的 row/tile/chunk tail，并且后续会对该 UB 区域执行 Reduce、Broadcast、Div、Mul、Add 等向量计算时，DESIGN.md 必须显式证明"有效数据宽度、DataCopyPad 初始化宽度、UB 行距/工作宽度、后续 API count/shape"一致：
+1. 明确每个分支的 `validLength`、`workLength`/`chunkWorkAlign`、`rowPitch`、`copyBlockLen`、`initializedWidth`。不得把 DataCopyPad 的 32B 对齐 padding 当作整块 chunk/tile 初始化；如 tail 仍按固定 `chunkAlign` 计算，必须先证明已显式清零或写满 `rows * chunkAlign` 的全部输入区。
+2. `ReduceSum count、Broadcast dstShape、Div/Mul count`、CopyOut `blockLen/srcStride/dstStride` 必须使用同一个已初始化工作宽度，或分别证明只读取/写回有效元素；禁止 CopyIn 只覆盖 tail+32B padding，却按完整 `chunkAlign` 做归约或 elementwise。
+3. 对 large/chunked 分支必须给出非整除尾块穿刺样例，例如 `R=8193`、`chunkAlign=4096` 时最后一块 `validLength=1` 的初始化范围、ReduceSum 计数、Broadcast 目标 shape、Div/Mul count 和 CopyOut 范围。
+4. 若无法证明 tail 初始化宽度闭环，日志摘要必须标记 `❌失败` 并创建 issue；不得声称可进入 CP1。
+
 【验收标准】
 1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
 2. 迭代执行计划包含：迭代计划、迭代目标、迭代结果判定规则
-3. 日志摘要已输出
+3. 涉及归约后归一化/缩放/除法的方案，已在 DESIGN.md 中写明 row/chunk 级 denominator/bias/scale 的 LocalTensor 广播或 scalar 生产链路，并完成 API 参数与 UB 预算核验
+4. 使用 DataCopyPad 处理 tail 后继续向量计算的方案，已写明 DataCopyPad tail 初始化宽度，并证明 `ReduceSum count、Broadcast dstShape、Div/Mul count` 等后续 API 不会读取未初始化 UB
+5. 修订模式下，DESIGN.md 包含"修复闭环账本"，且账本覆盖 DESIGN_REVIEW.md 全部 HIGH/MED/LOW 条目
+6. 修订模式下，已对评审证据短语进行全文搜索并消除旧矛盾描述；涉及 UB/tiling 的修订已重新计算并更新公式/数值
+7. 日志摘要已输出
   "
 }
 ```
@@ -310,7 +346,7 @@ scene: blackbox-design
 - L0 至少 5 条、L1 至少 20 条、L2 至少 4 条；如 `ascendc-st-design` 生成更多用例，不得裁剪到低于该门禁
 - 正常、边界、异常场景均有覆盖，边界必须包含 rank 4 及以上张量形状、tile/unaligned 或 last-dim 边界、空 tensor/单元素等适用场景
 - 默认按 CANN ND 张量 rank 1-8 建模，除非 REQUIREMENTS/DESIGN 明确声明更小上限；必须生成 max-rank 有效用例，并在 L2 生成超过 max-rank 的拒绝用例
-- float tensor 必须覆盖 `nan/inf/-inf` 特殊值；L2 必须至少覆盖 dtype、format/layout、rank/dim、shape/broadcast 异常类
+- float tensor 必须覆盖 `nan/inf/-inf` 特殊值；L2 必须至少覆盖 dtype、format/layout、rank/dim、shape/broadcast 异常类，并按 ACLNN 第一段接口中的每个 `aclTensor` 参数分别生成 dtype、format/layout、nullptr 拒绝用例；当规格 rank 下限为 1 时，还必须生成 rank 0 拒绝用例
 - 精度标准已从 REQUIREMENTS.md 读取并写入 TEST.md
 - provenance.json 已按结构化 schema 写入 status、skill_source、skill_sha256、scene、required_steps 对象列表和 output_paths 哈希列表
 - 日志摘要已输出
@@ -331,6 +367,7 @@ Task 调用参数：
 【输入】
 - 详细设计文档：operators/{operator_name}/docs/DESIGN.md
 - 算子目录：operators/{operator_name}/
+- 搜索范围约束：实现前信息收集只能读取当前算子目录、已知精确文件或已加载资料；不得从仓库根目录或插件根目录运行递归 `rg`/`grep`/`find`/`fd`/`ag` 检索通用 API、模板宏或非同名关键词。
 
 【输出】
 - 算子代码：operators/{operator_name}/（Kernel、Tiling、aclnn等）
@@ -339,6 +376,7 @@ Task 调用参数：
 【验收标准】
 - 自定义算子包编译通过
 - Kernel二进制成功生成
+- 信息收集命令未遍历 `asc-devkit`、SDK、系统样例或外部目录
 - 日志摘要已输出
   "
 }
@@ -410,7 +448,7 @@ scene: test-development
 - 迭代一：L0 CSV 中的标准用例已实现，Mock编译+CPU Golden自测通过，case_manifest.json 与 CSV L0 case_id 一致，st_dev_result.json 覆盖 L0 required case_id
 - 迭代二：L0 + L1 CSV 中的功能/精度用例已实现，case_manifest.json 与 CSV 累计 case_id 一致，st_dev_result.json 覆盖累计 required case_id
 - 迭代三：L0/L1/L2 CSV 全量用例已执行或路由验证，case_manifest.json 与全量 CSV case_id 一致，st_dev_result.json 覆盖全量 required case_id，ST/UT 源码、runner 脚本或执行日志保留可执行 case_id 证据，case_coverage.md 中全量未覆盖数 = 0
-- 迭代三黑盒语义覆盖必须保留黑盒设计门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，并覆盖 high-rank、nan/inf/-inf、dtype/format/rank/shape 异常类；必须按规格上限或默认 rank 8 覆盖 max-rank 有效用例和超过 max-rank 的 L2 拒绝用例；不得用少量手写 CSV 替代 `ascendc-st-design` 的覆盖结果
+- 迭代三黑盒语义覆盖必须保留黑盒设计门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，并覆盖 high-rank、nan/inf/-inf、dtype/format/rank/shape 异常类；L2 必须按每个 `aclTensor` 参数分别保留 dtype、format/layout、nullptr 拒绝 case_id，rank 下限为 1 时必须保留 rank 0 拒绝 case_id；必须按规格上限或默认 rank 8 覆盖 max-rank 有效用例和超过 max-rank 的 L2 拒绝用例；不得用少量手写 CSV 替代 `ascendc-st-design` 的覆盖结果
 - L2 异常用例如不适合在 ST 中直接执行，必须路由到 UT/Host 参数校验，并在 case_coverage.md 写明证据报告路径
 - Mock 结果如果没有调用待测 registry 工程实现，必须在 result JSON 中标记 `smoke_only: true`，不得计入有效通过数；仅由脚本按 CSV 机械生成 `st_dev_result.json`、但测试源码/runner/日志没有对应 `case_id` 的结果必须判为失败
 - 非 `smoke_only` 的 ST 路由必须在测试源码、runner 或执行日志中保留实现调用证据，例如 `aclnn{OperatorName}GetWorkspaceSize` / `aclnn{OperatorName}` 调用、安装/加载 `custom_opp` 或 `libcust*.so`、引用 `op_host` / `op_kernel` 构建产物，或写入 `IMPLEMENTATION_UNDER_TEST` 行记录实际执行命令和产物路径；只有 CPU golden 自测而无实现调用证据时必须判为失败
@@ -525,6 +563,10 @@ scene: test-execution
 【测试方式】使用 **C++ 原生测试**（快速验证）
 - 执行命令：cd operators/{operator_name}/tests/st && bash run.sh --real
 - 如脚本不支持 --real，必须记录实际执行命令、NPU/ACLNN 调用证据和原因；仅 Mock 结果不得作为迭代三验收通过依据
+- **Real ST 环境自举**：执行 `--real` 前必须先规范化环境并重试一次。若 `ASCEND_HOME_PATH` 指向 CANN 父目录且 `${ASCEND_HOME_PATH}/include/acl/acl.h` 不存在，应优先探测并导出包含 `include/acl/acl.h`、`lib64/libascendcl.so`、`lib64/libopapi.so`、`lib64/libnnopbase.so` 的子路径，例如 `${ASCEND_HOME_PATH}/ascend-toolkit/latest`、`${ASCEND_HOME_PATH}/cann`、`${ASCEND_HOME_PATH}/cann-9.0.0`，并同步 `ASCEND_OPP_PATH=${ASCEND_HOME_PATH}/opp`（存在时）。
+- **op_api 产物自举**：执行 `--real` 前必须确认算子已完成 `bash build.sh --soc=<soc>`，并将 runner/CMake 需要的 `OP_API_INCLUDE_DIR` 解析到 `operators/{operator_name}/build/autogen`（不存在时才回退 `operators/{operator_name}/op_api`），将 `OP_API_LIBRARY` 解析到 `operators/{operator_name}/build/op_host/libcust_opapi.so`；若 runner 使用算子名大写前缀变量（如 `{OP_NAME_UPPER}_OP_API_INCLUDE_DIR` / `{OP_NAME_UPPER}_OP_API_LIBRARY`），必须由 runner 自动设置或由执行命令显式导出后再运行。
+- **scope-safe 当前包安装**：禁止执行 `build/scripts/install.sh --help`、空参数或任何会输出/使用外部 custom OPP/vendors 路径的探测命令。若 real runner 需要安装 custom OPP，只能使用当前算子目录构建出的包，写入算子目录内隔离安装路径和环境变量证据（如 `implementation_under_test.env`），不得读取、列出或复用外部同名 custom OPP。
+- 如果完成 Real ST 环境自举和 op_api 产物自举后仍无法真实执行，才允许写 `st_real_result.json status=blocked`；阻塞结果必须列出已探测的通用 CANN 根路径、op_api include/lib 解析结果、失败命令和未执行 required case_id 数量，且不得计为通过。
 
 【输入】
 - 算子目录：operators/{operator_name}/
@@ -551,7 +593,7 @@ scene: test-execution
 | ST通过率 | 通过/失败 | 通过率: X% (Y/Z) |
 | 回归测试 | 通过/失败/不适用 | 通过率: X% |
 | 黑盒CSV覆盖 | 通过/失败 | 期望: X, 执行: Y, 路由验证: Z, 缺口: N |
-| 黑盒语义覆盖 | 通过/失败 | L0/L1/L2 数量、high-rank、nan/inf、L2 异常类 |
+| 黑盒语义覆盖 | 通过/失败 | L0/L1/L2 数量、high-rank、nan/inf、L2 异常类、每个 aclTensor 参数的 dtype/format/nullptr 负例、rank 0 拒绝 |
 
 **关键指标**:
 - 总用例数: X
@@ -568,7 +610,7 @@ scene: test-execution
 - 迭代一：L0 CSV 用例覆盖完整，ST通过率 = 100%
 - 迭代二：L0 + L1 CSV 用例覆盖完整，多shape/TilingKey分支覆盖达标，累计通过率 = 100%
 - 迭代三：L0/L1/L2 CSV 全量 required case_id 均已执行或路由验证，st_real_result.json 覆盖 case_manifest.json 中全部 required case_id，ST/UT 源码、runner 脚本或执行日志保留可执行 case_id 证据，累计通过率 = 100%（无回归）
-- 黑盒语义覆盖必须满足 CP2 门禁；`validate-workflow-state.py` 报告 `blackbox semantic coverage` 或 `max-rank` 错误时，验收报告状态必须为 ❌失败
+- 黑盒语义覆盖必须满足 CP2 门禁；`validate-workflow-state.py` 报告 `blackbox semantic coverage`、`per-parameter`、`rank lower-bound` 或 `max-rank` 错误时，验收报告状态必须为 ❌失败
 - 如果实际执行日志无法列出 case_id，缺少可执行 case_id 证据，或 case_manifest.json / st_dev_result.json / st_real_result.json 与 CSV 不一致，报告状态必须为 ❌失败
 - 仅执行 L0 或只存在 iter1 报告时，不得声明基础用例验收通过
 - 日志摘要已输出
@@ -600,6 +642,12 @@ scene: test-branch-merge-exec
 - 黑盒真实执行证据：operators/{operator_name}/tests/st/results/st_real_result.json
 - 白盒目录：operators/{operator_name}/tests/whitebox/
 
+【执行要求】
+- 执行汇合前，如 `st_real_result.json` 为 blocked 或缺失，必须先按“Real ST 环境自举”和“op_api 产物自举”重跑 `cd operators/{operator_name}/tests/st && bash run.sh --real`，不得直接沿用早期环境阻塞结果。
+- Real ST 环境自举要求同测试工程师验收：规范化 `ASCEND_HOME_PATH` 到包含 `ascend-toolkit/latest` 或其他有效 CANN toolkit 子路径的根，设置 `ASCEND_OPP_PATH`，并将 `OP_API_INCLUDE_DIR` 指向 `build/autogen`、`OP_API_LIBRARY` 指向 `build/op_host/libcust_opapi.so` 后执行真实测试。
+- scope-safe 当前包安装要求同测试工程师验收：禁止执行 `build/scripts/install.sh --help` 或空参数；如需安装 custom OPP，只能使用当前算子目录构建出的包和算子目录内隔离安装路径，并把实际 package/include/lib/env 写入 evidence。
+- 若自举后仍失败，必须把失败保留为 `❌失败`，并在 `test-branches-merge-exec-report.md`、`evidence_index.json` 和日志摘要中动态记录 failed/missing required case_id，不得把 blocked real mode 计为通过。
+
 【输出】
 - 测试分支汇合执行报告：operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md
 - 流程 provenance 汇总：operators/{operator_name}/tests/reports/process_provenance.json
@@ -625,7 +673,7 @@ scene: test-branch-merge-exec
 【验收标准】
 - 基础用例验收报告状态为 ✅通过
 - 黑盒 L0/L1/L2 CSV 均存在，CSV 总用例数 > 0，case_manifest.json 与 CSV case_id 集合一致，st_real_result.json 覆盖全部 required case_id，并保留可执行 case_id 证据
-- 黑盒语义覆盖达到 CP2 门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，覆盖 high-rank、nan/inf/-inf、L2 dtype/format/rank/shape 异常类，以及规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界
+- 黑盒语义覆盖达到 CP2 门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，覆盖 high-rank、nan/inf/-inf、L2 dtype/format/rank/shape 异常类，按每个 `aclTensor` 参数覆盖 dtype、format/layout、nullptr 拒绝，rank 下限为 1 时覆盖 rank 0 拒绝，以及规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界
 - 白盒 path_list.json、param_def.json、test_design.md、verification_report.json、cases.json、coverage_report.json、review_report.json、test_{op_name}.py 均存在，medium 档位下 cases.json 用例数不得少于 50
 - coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，verification_report.json/review_report.json 必须为通过，blocking_issues 必须为 0
 - py_compile 与 pytest collect-only 通过；pytest_collect.json 的 case_id 必须与 cases.json 中启用 case_id 一致，pytest_result.json 的通过 case_id 必须覆盖全部启用 case_id

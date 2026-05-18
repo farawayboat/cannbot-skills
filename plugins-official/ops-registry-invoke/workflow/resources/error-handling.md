@@ -23,6 +23,9 @@
 3. **先定位后修复** - 不要盲目修改代码，先定位问题根因
 4. **分层排查** - 按照 Host → Kernel → 环境的顺序排查
 5. **记录问题** - 复杂问题创建 `./issues/issue_{YYYYMMDD}_{关键词}_序号.md`（如 `issue_20260403_opbuild-dt-float16_01.md`，模板见 [issue-template.md](issue-template.md)），LOG.md 只放链接
+6. **同名污染立即阻断** - 如果任何阶段在当前算子目录外按算子名或变体搜索并命中外部同名包、目录、custom OPP 或实现路径，当前 worker 视为污染；必须创建 `scope_violation` 阻塞 issue，当前阶段标记 `❌失败` 并停止推进，不允许通过“已缓解”“未引用”继续 CP gate。
+7. **运行时详细日志污染** - 同名隔离运行中，`ASCEND_SLOG_PRINT_TO_STDOUT=1`、`ASCEND_GLOBAL_LOG_LEVEL=0`、系统 plog/device 日志 grep、`/home/developer/ascend` 搜索或 CANN/OPP 目录日志搜索可能输出外部 custom OPP / 同名实现路径；这些动作不得用于当前算子调试。若当前算子目录内 runner 日志不足以定位，创建 `runtime_debug_blocked` 或 `scope_violation` 阻塞 issue 并停止推进。
+8. **安装脚本 help/空参数污染** - `build/scripts/install.sh --help`、空参数或未确认参数可能执行安装逻辑并输出外部 custom OPP/vendors 路径；Real ST 只能使用当前算子目录构建出的包和算子目录内隔离安装路径。若命令已泄漏外部同名 custom OPP 路径，按 `scope_violation` 阻塞处理。
 
 ### 重试阈值
 
@@ -390,15 +393,16 @@ Phase 3 验证失败
 | 黑盒产物缺失 | TEST.md 或 tests/st/testcases/ 缺失 | 高 |
 | 白盒产物缺失 | cases.json 或 test_{op_name}.py 缺失 | 高 |
 | 黑盒覆盖账本缺失 | case_coverage.md 缺失或无法解析 | 高 |
-| 黑盒证据不一致 | case_manifest.json 与 CSV case_id 不一致，或 st_dev_result/st_real_result 漏 required case_id | 高 |
+| 黑盒证据不一致 | CP2: case_manifest.json 与 CSV case_id 不一致，或 st_dev_result.json 漏 required case_id；CP3: st_real_result.json 漏 required case_id | 高 |
 | 黑盒执行证据缺失 | ST/UT 源码、runner 脚本或执行日志缺少可执行 case_id 证据，仅有自洽 JSON | 高 |
-| 黑盒语义覆盖不足 | L0/L1/L2 数量低于门禁，或缺少 high-rank、nan/inf、dtype/format/rank/shape 异常类、规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界 | 高 |
+| 黑盒语义覆盖不足 | L0/L1/L2 数量低于门禁，或缺少 high-rank、nan/inf、dtype/format/rank/shape 异常类、每个 aclTensor 参数的 dtype/format/nullptr 负例、rank 0 拒绝、规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界 | 高 |
 | 白盒证据不一致 | cases.json、pytest_collect.json、pytest_result.json 的 case_id 动态对账不一致 | 高 |
 | 报告证据不一致 | Markdown 报告数字与 evidence_index.json 或 result JSON 不一致 | 高 |
 | 流程 provenance 不一致 | 黑盒/白盒 provenance 缺失、skill_name/invoked_by 不符合流程，或 sha256 与当前文件不一致 | 高 |
 | 运行时能力缺失 | 无法实际调用指定 subagent 或 skill，却尝试继续生成通过证据 | 阻塞 |
 | 只执行 L0 | L1/L2 CSV 存在但报告只列出 L0 执行结果 | 高 |
 | 迭代报告错位 | 仅存在 iter1-* 或 iter2-* 报告，却准备触发 CP2/CP3 | 高 |
+| CP2 校验器连续失败 | `validate-workflow-state.py --stage cp2` 连续两轮仍非 `STATUS: PASSED` | 高 |
 | 执行失败 | 黑盒或白盒测试存在失败项 | 高 |
 | 未执行原因缺失 | 环境缺失但报告未说明原因 | 中 |
 | 日志状态越级 | LOG.md 写待 CP3，但白盒或汇合报告缺失 | 中 |
@@ -407,17 +411,19 @@ Phase 3 验证失败
 
 1. 基础用例验收未完成时，阻塞 3.0 汇合执行，补齐迭代三测试工程师验收。
 2. 黑盒产物缺失时，阻塞 CP3，补齐 `TEST.md`、L0/L1/L2 CSV、`case_coverage.md`、`case_manifest.json`、`tests/st/design/provenance.json` 和 result JSON。
-3. `case_coverage.md`、`case_manifest.json`、`st_dev_result.json`、`st_real_result.json` 或 `tests/st/design/provenance.json` 缺失，或 required case_id 缺口不为 0 时，阻塞 CP2/CP3，补齐 CSV `case_id` 到 C++ ST 或 UT/Host 验证的映射。
-4. 缺少可执行 case_id 证据时，阻塞 CP2/CP3；必须让 ST/UT 源码、runner 脚本或执行日志列出对应 `case_id`，禁止只用脚本按 CSV 机械生成通过 result JSON。
-5. 黑盒语义覆盖不足时，阻塞 CP2/CP3，重新执行黑盒设计并保留 `ascendc-st-design` 生成的 L0/L1/L2 覆盖；必须按规格上限或默认 rank 8 补齐 max-rank 有效用例和超过 max-rank 的 L2 拒绝用例；禁止以少量手写 CSV 和自洽 result JSON 绕过。
-6. 只执行 L0 时，报告状态必须为 `❌失败`，补齐 L1/L2 执行或路由验证证据后重新验收。
-7. 白盒产物缺失时，阻塞 3.0 汇合执行；主 Agent 直接编排 `ascendc-whitebox-design` 补齐 `cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py`、`provenance.json`、`pytest_collect.json` 和 `pytest_result.json`。
-8. 只有 `iter1-*` 或 `iter2-*` 报告时，继续阶段二迭代开发，禁止询问 CP2/CP3。
-9. provenance 校验失败时，阻塞 CP2/CP3；重新执行对应流程生成产物并更新 sha256，不允许只手改报告数字绕过证据。
-9. 运行时能力缺失时，阻塞对应阶段并创建 issue；禁止通过手写 provenance、手写 evidence_index 或 Markdown 报告数字绕过，也禁止把主会话等效产物标记为 subagent/skill 已执行。
-9. 执行失败时，记录失败摘要和 issue 链接，阻塞 CP3。
-10. 环境缺失时，记录未执行原因和恢复建议；禁止把未执行项计为通过。CP3 需要真实执行证据时，环境缺失默认阻塞。
-11. 最多重试两轮；两轮后仍失败时，记录失败摘要和 issue 链接，并阻塞 CP3。
+3. CP2 中 `case_coverage.md`、`case_manifest.json`、`st_dev_result.json` 或 `tests/st/design/provenance.json` 缺失，或开发期 required case_id 缺口不为 0 时，阻塞 CP2，补齐 CSV `case_id` 到 C++ ST 或 UT/Host 验证的映射。
+4. `st_real_result.json` 只阻塞 CP3；CP2 前本地真实 NPU/ACLNN ST 环境缺失时，记录为 CP3 风险或阻塞 issue，不得仅因此把迭代三开发报告判为失败。
+5. 缺少可执行 case_id 证据时，阻塞 CP2/CP3；必须让 ST/UT 源码、runner 脚本或执行日志列出对应 `case_id`，禁止只用脚本按 CSV 机械生成通过 result JSON。
+6. 黑盒语义覆盖不足时，阻塞 CP2/CP3，重新执行黑盒设计并保留 `ascendc-st-design` 生成的 L0/L1/L2 覆盖；必须按每个 `aclTensor` 参数补齐 dtype、format/layout、nullptr 负例，rank 下限为 1 时补齐 rank 0 拒绝，并按规格上限或默认 rank 8 补齐 max-rank 有效用例和超过 max-rank 的 L2 拒绝用例；禁止以少量手写 CSV 和自洽 result JSON 绕过。
+7. 只执行 L0 时，报告状态必须为 `❌失败`，补齐 L1/L2 执行或路由验证证据后重新验收。
+8. CP2 校验器连续失败时，最多进行两轮按校验器差距修复并重跑；两轮后仍失败必须创建或链接 issue，报告状态写 `❌失败`，停止阶段推进，禁止继续开放式证据修复、询问 CP2 或进入后续阶段。
+9. 白盒产物缺失时，阻塞 3.0 汇合执行；主 Agent 直接编排 `ascendc-whitebox-design` 补齐 `cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py`、`provenance.json`、`pytest_collect.json` 和 `pytest_result.json`。
+10. 只有 `iter1-*` 或 `iter2-*` 报告时，继续阶段二迭代开发，禁止询问 CP2/CP3。
+11. provenance 校验失败时，阻塞 CP2/CP3；重新执行对应流程生成产物并更新 sha256，不允许只手改报告数字绕过证据。
+12. 运行时能力缺失时，阻塞对应阶段并创建 issue；禁止通过手写 provenance、手写 evidence_index 或 Markdown 报告数字绕过，也禁止把主会话等效产物标记为 subagent/skill 已执行。
+13. 执行失败时，记录失败摘要和 issue 链接，阻塞 CP3。
+14. Real ST 环境自举失败时，记录未执行原因和恢复建议；禁止把未执行项计为通过。判定环境缺失前必须先规范化 `ASCEND_HOME_PATH`（包括探测 `ascend-toolkit/latest`、`cann`、`cann-9.0.0` 等有效 toolkit 子路径）并解析 `OP_API_INCLUDE_DIR` 到 `build/autogen`、`OP_API_LIBRARY` 到 `build/op_host/libcust_opapi.so` 后重跑真实测试。CP3 需要真实执行证据时，自举后仍失败才默认阻塞。
+15. 最多重试两轮；两轮后仍失败时，记录失败摘要和 issue 链接，并阻塞 CP3。
 
 ---
 

@@ -29,6 +29,8 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 1. **严格遵循设计方案** - 严格按照设计方案实现代码；设计方案确定后，不允许自行修改；如需修改必须得到审批并更新详细设计文档
 2. **测试驱动开发** - UT 用例与算子代码同步开发，确保每个阶段都有测试验证；测试用例是开发的重要交付物
 3. **每阶段必须验证** - 每个任务完成后必须通过验证才能交付
+4. **同名隔离** - 禁止在当前算子目录外按当前算子名、大小写变体、IR/API 名或后缀变体搜索、列出、读取、打开或引用同名实现；禁止枚举 CANN/Ascend SDK、built-in OPP、custom OPP、vendors、`ASCEND_CUSTOM_OPP_PATH`、系统样例、历史 worktree、历史分支或 `asc-devkit/examples` 里的同名对象。通用 API 文档查询只能读取已知的精确 API 文档文件、官方索引定位后的文件或已加载资料；禁止对 CANN/Ascend SDK、asc-devkit、built-in OPP、系统样例等目录执行宽泛递归 `rg`/`grep`/`find`/`fd`/`ag`。不得从仓库根目录或插件根目录运行递归 `rg`/`grep`/`find`/`fd`/`ag` 来检索通用 API、模板宏或非同名关键词；如需搜索，必须显式限定到当前算子目录、已知精确文件或已加载资料。若命令输出已经命中外部同名包、目录、custom OPP 或实现路径，必须报告 `❌失败` 并创建阻塞 issue，不得把该问题标为已缓解后继续交付。
+5. **运行时调试日志安全** - 可以读取当前算子目录内构建、UT、ST runner 生成的日志，但不得用 `ASCEND_SLOG_PRINT_TO_STDOUT=1`、`ASCEND_GLOBAL_LOG_LEVEL=0` 或系统 plog/device 日志 grep 暴露外部 OPP/custom OPP 解析路径；不得 grep 或搜索 `/home/developer/ascend`、CANN 安装目录或外部 OPP 目录中的当前算子名、IR/API 名或后缀变体。若当前算子目录内证据不足以定位运行时错误，必须创建阻塞 issue 并停止任务。
 
 ---
 
@@ -177,6 +179,8 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 - 程序卡死、挂起、超时
 - Tiling 错误、Kernel 查找失败
 - 环境变量缺失
+
+**运行时调试日志安全**：启用 runtime debug 时只使用当前算子目录内的 runner 输出、编译产物和本地结果文件；不得开启会打屏系统 OPP/custom OPP 路径的全局详细日志，也不得在系统 Ascend 日志目录中按当前算子名或 IR/API 名 grep。需要这些外部日志才能继续时，输出 `❌失败` 并创建阻塞 issue。
 
 </details>
 

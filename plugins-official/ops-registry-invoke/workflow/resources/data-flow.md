@@ -41,7 +41,7 @@ TEST.md
     ├─→ L1 级别（功能/精度，500~700个）→ ST（BC组合测试）
     └─→ L2 级别（异常用例，≤50个）→ UT/Host 或 ST 异常验证（必须写入 case_coverage.md）
 
-`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据，`provenance.json` 是 skill 调用自证明和关键输出哈希账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，并在 ST/UT 源码、runner 脚本或执行日志中保留可执行 case_id 证据；manifest/result/provenance 动态对账不一致或只有自洽 JSON 时不得进入 CP2/CP3。黑盒语义覆盖同样是机器门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，并覆盖 high-rank、nan/inf/-inf、dtype/format/rank/shape 异常类，以及规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界。
+`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据，`provenance.json` 是 skill 调用自证明和关键输出哈希账本。迭代三开发联调使用 `st_dev_result.json` 证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，并在 ST/UT 源码、runner 脚本或执行日志中保留可执行 case_id 证据；3.0 汇合执行再使用 `st_real_result.json` 做真实/汇合结果对账。manifest/result/provenance 动态对账不一致或只有自洽 JSON 时不得进入对应 CP2/CP3。黑盒语义覆盖同样是机器门禁：L0 至少 5 条、L1 至少 20 条、L2 至少 4 条，并覆盖 high-rank、nan/inf/-inf、dtype/format/rank/shape 异常类；L2 必须按 ACLNN 第一段接口中的每个 `aclTensor` 参数分别覆盖 dtype、format/layout、nullptr 拒绝，rank 下限为 1 时覆盖 rank 0 拒绝；同时覆盖规格上限或默认 rank 8 的 max-rank 有效/越界拒绝边界。
 ```
 
 ---
@@ -88,7 +88,7 @@ TEST.md
 **报告命名规则**：
 - `*-report.md` (小写+连字符) = 最终交付报告，放 `docs/`
 - `iter{N}-*-report.md` = 中间态报告，放 `tests/reports/`
-- `integration` = 开发联调（汇合验证），侧重"ST在NPU上精度验证通过"，禁止仅编译通过或CPU Mock通过
+- `integration` = 开发联调（汇合验证），侧重开发期 ST/UT 路由证据和实现调用证据；真实 NPU/ACLNN ST 结果在 CP3 前通过 `st_real_result.json` 对账
 - `acceptance` = 正式验收，侧重"功能是否达标"
 
 ---
@@ -178,7 +178,7 @@ TEST.md
 ## Git Checkpoint 对照表
 
 > 集中式管理：主 Agent 统一执行 git commit + tag，Subagent 不操作 git
-> 分支策略：每个算子在独立分支 `operators/{operator_name}` 上开发，1.1 阶段创建，4.3 完成后合回主线
+> 分支策略：默认保持当前工作区所在分支，在当前分支内通过 checkpoint commit 与 `operators/{operator_name}/{checkpoint}` tag 追溯阶段状态；除非用户明确要求，不得切换或新建 git 分支。
 
 ### Tag 命名规范
 

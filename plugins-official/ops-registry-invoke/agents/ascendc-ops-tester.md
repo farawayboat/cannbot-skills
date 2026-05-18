@@ -16,6 +16,12 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 
 ## 工作场景识别
 
+## 作用域安全
+
+测试设计和测试工程开发只能使用当前算子需求、接口、设计文档、当前算子测试产物、通用 API 文档和非同名模板。禁止在当前算子目录外按当前算子名、大小写变体、IR/API 名或后缀变体搜索、列出、读取、打开或引用同名实现；禁止枚举 CANN/Ascend SDK、built-in OPP、custom OPP、vendors、`ASCEND_CUSTOM_OPP_PATH`、系统样例、历史 worktree、历史分支或 `asc-devkit/examples` 中的同名对象。通用 API 文档查询只能读取已知的精确 API 文档文件、官方索引定位后的文件或已加载资料；禁止对 CANN/Ascend SDK、asc-devkit、built-in OPP、系统样例等目录执行宽泛递归 `rg`/`grep`/`find`/`fd`/`ag`。
+
+如果任何命令输出已经命中外部同名包、目录、custom OPP 或实现路径，本场景必须报告 `❌失败` 并创建阻塞 issue；不得写成“已缓解”后继续生成通过状态的 TEST/CSV/provenance/result。
+
 ### 场景判断规则
 
 根据任务输入自动识别工作场景（优先级从高到低）：
@@ -124,6 +130,9 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 
 **流程**：
 - **C++ 测试**：编译安装算子包 → 执行 `bash run.sh --real` → 比对结果 → 解析执行日志中的 `case_id` → 和黑盒 CSV / `case_manifest.json` / `case_coverage.md` 对账 → 输出 `tests/st/results/st_real_result.json` 与验收报告
+- **Real ST 环境自举**：执行 `bash run.sh --real` 前必须确认 CANN 与 op_api 运行依赖已解析。若 `ASCEND_HOME_PATH` 是父目录且没有 `include/acl/acl.h`，先探测 `${ASCEND_HOME_PATH}/ascend-toolkit/latest`、`${ASCEND_HOME_PATH}/cann`、`${ASCEND_HOME_PATH}/cann-9.0.0` 等包含 `include/acl/acl.h` 和 `lib64/libascendcl.so` / `lib64/libopapi.so` / `lib64/libnnopbase.so` 的根并导出；存在 `opp/` 时同步 `ASCEND_OPP_PATH`。
+- **op_api 产物自举**：真实执行前必须先完成算子构建，并把 `OP_API_INCLUDE_DIR` 解析到 `operators/{operator_name}/build/autogen`（不存在时回退 `operators/{operator_name}/op_api`），把 `OP_API_LIBRARY` 解析到 `operators/{operator_name}/build/op_host/libcust_opapi.so`；如果 `run.sh`/CMake 使用算子名大写前缀变量，必须由 runner 自动设置或显式导出对应 `{OP_NAME_UPPER}_OP_API_INCLUDE_DIR` / `{OP_NAME_UPPER}_OP_API_LIBRARY`。
+- **scope-safe 当前包安装**：禁止执行 `build/scripts/install.sh --help`、空参数或任何会输出/使用外部 custom OPP/vendors 路径的探测命令。需要安装 custom OPP 时，只能使用当前算子目录构建出的包和算子目录内隔离安装路径，并在 `implementation_under_test.env` 或等价 evidence 中记录实际 package/include/lib/env；不得读取、列出或复用外部同名 custom OPP。
 - 如环境不支持 Real 模式，必须记录实际命令、环境缺口和未执行数量；迭代三不得仅凭 Mock 结果通过。
 
 **验收标准来源**：测试设计文档（`operators/{operator_name}/docs/TEST.md`）的"精度验收标准"和"性能验收标准"章节。

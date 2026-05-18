@@ -27,6 +27,8 @@ SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".py"}
 EXECUTION_EVIDENCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".py", ".sh", ".log", ".txt"}
 COMMON_OUTPUT_NAMES = {"y", "out", "output"}
 BLACKBOX_MIN_LEVEL_COUNTS = {"L0": 5, "L1": 20, "L2": 4}
+WHITEBOX_MIN_ENABLED_CASES = 50
+WHITEBOX_MIN_PAIRWISE_COVERAGE_PCT = 95.0
 DEFAULT_MAX_SUPPORTED_RANK = 8
 ST_IMPLEMENTATION_EVIDENCE_PATTERNS = (
     re.compile(r"\baclnn[A-Za-z0-9_]*GetWorkspaceSize\b"),
@@ -45,6 +47,12 @@ SPEC_REL_PATHS = (
     "docs/REQUIREMENTS.md",
     "docs/DESIGN.md",
     "docs/TEST.md",
+)
+SCOPE_VIOLATION_PATTERNS = (
+    re.compile(r"scope[-_ ]violation", re.I),
+    re.compile(r"external same-name", re.I),
+    re.compile(r"外部同名"),
+    re.compile(r"external[^\n\r]*(custom\s+OPP|same-name)", re.I),
 )
 
 
@@ -100,6 +108,21 @@ class WorkflowValidator:
         status = match.group(1).strip()
         if status != PASS_STATUS:
             self.add_error(f"report status is not {PASS_STATUS}: {rel_path} -> {status}")
+
+    def validate_scope_safety(self) -> None:
+        issue_dir = self.rel("issues")
+        if not issue_dir.is_dir():
+            return
+
+        for path in sorted(issue_dir.rglob("*.md")):
+            rel_path = path.relative_to(self.operator_dir).as_posix()
+            text = path.read_text(encoding="utf-8", errors="replace")
+            haystack = f"{path.name}\n{text}"
+            if any(pattern.search(haystack) for pattern in SCOPE_VIOLATION_PATTERNS):
+                self.add_error(
+                    "scope safety violation blocks CP gate: "
+                    f"{rel_path} records external same-name/custom OPP search evidence"
+                )
 
     def csv_case_rows(self) -> list[dict[str, Any]]:
         base = self.rel("tests/st/testcases")
@@ -165,6 +188,46 @@ class WorkflowValidator:
                 chunks.append(path.read_text(encoding="utf-8", errors="replace"))
         return "\n".join(chunks).lower()
 
+    def tensor_parameter_names(self) -> list[str]:
+        chunks: list[str] = []
+        for base in ("op_api", "docs"):
+            path = self.rel(base)
+            if path.is_dir():
+                for source in sorted(path.rglob("*")):
+                    if source.is_file() and source.suffix.lower() in {".h", ".hpp", ".md"}:
+                        chunks.append(source.read_text(encoding="utf-8", errors="replace"))
+        chunks.append(self.spec_text())
+        text = "\n".join(chunks)
+        names: list[str] = []
+        seen: set[str] = set()
+        for match in re.finditer(
+            r"(?:const\s+)?aclTensor\s*\*+\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?=[,)])",
+            text,
+            re.I,
+        ):
+            name = match.group(1).lower()
+            if name not in seen:
+                seen.add(name)
+                names.append(name)
+        return names
+
+    def min_supported_rank_from_specs(self) -> int | None:
+        text = self.spec_text()
+        if not text:
+            return None
+        patterns = [
+            r"rank\s+supports?\s+(\d+)\s*[-~至到]\s*\d+",
+            r"rank\s+(?:range|范围)[^0-9]{0,30}(\d+)\s*[-~至到]\s*\d+",
+            r"rank[^\n。；;]*(?:1\s*[-~至到]\s*\d+|为\s*1\s*到\s*\d+)",
+        ]
+        for pattern in patterns:
+            match = re.search(pattern, text)
+            if match and match.groups():
+                return int(match.group(1))
+            if match:
+                return 1
+        return None
+
     def max_supported_rank_from_specs(self) -> int | None:
         text = self.spec_text()
         if not text:
@@ -215,6 +278,52 @@ class WorkflowValidator:
             if values and all(part.isdigit() for part in values):
                 ranks.add(len(values))
         return ranks
+
+    def sequence_from_row(self, row: dict[str, Any], keys: tuple[str, ...]) -> list[Any]:
+        for key in keys:
+            raw = str(row.get(key, "")).strip()
+            if not raw:
+                continue
+            try:
+                value = ast.literal_eval(raw)
+            except (SyntaxError, ValueError):
+                continue
+            if isinstance(value, tuple):
+                return list(value)
+            if isinstance(value, list):
+                return value
+        return []
+
+    def l2_param_negative_axes(self, rows: list[dict[str, Any]]) -> dict[str, set[str]]:
+        params = self.tensor_parameter_names()
+        axes = {"dtype": set(), "format": set(), "nullptr": set()}
+        for row in rows:
+            text = self.row_text(row)
+            dtypes = self.sequence_from_row(row, ("tensor_dtypes", "dtypes"))
+            for param, dtype in zip(params, dtypes):
+                if str(dtype).lower() not in {"float", "float32"}:
+                    axes["dtype"].add(param)
+
+            formats = self.sequence_from_row(row, ("tensor_formats", "formats"))
+            for param, fmt in zip(params, formats):
+                if str(fmt).lower() != "nd":
+                    axes["format"].add(param)
+
+            for param in params:
+                escaped = re.escape(param)
+                if re.search(rf"\b{escaped}\b[^\n,;|]*\bdtype\b|\bdtype\b[^\n,;|]*\b{escaped}\b", text):
+                    axes["dtype"].add(param)
+                if re.search(
+                    rf"\b{escaped}\b[^\n,;|]*\b(format|layout)\b|\b(format|layout)\b[^\n,;|]*\b{escaped}\b",
+                    text,
+                ):
+                    axes["format"].add(param)
+                if re.search(
+                    rf"\b{escaped}\b[^\n,;|]*\b(null|nullptr)\b|\b(null|nullptr)\b[^\n,;|]*\b{escaped}\b",
+                    text,
+                ):
+                    axes["nullptr"].add(param)
+        return axes
 
     def validate_blackbox_semantic_coverage(
         self,
@@ -296,6 +405,24 @@ class WorkflowValidator:
                     "blackbox semantic coverage missing L2 exception class: "
                     f"{name}"
                 )
+
+        min_supported_rank = self.min_supported_rank_from_specs()
+        if min_supported_rank == 1 and 0 not in l2_ranks:
+            self.add_error(
+                "blackbox semantic coverage missing rank lower-bound rejection case: "
+                "L2 must include rank 0 when supported rank starts at 1"
+            )
+
+        tensor_params = self.tensor_parameter_names()
+        if tensor_params:
+            negative_axes = self.l2_param_negative_axes(rows)
+            for axis in ("dtype", "format", "nullptr"):
+                missing = sorted(set(tensor_params) - negative_axes[axis])
+                if missing:
+                    self.add_error(
+                        "blackbox semantic coverage missing per-parameter "
+                        f"{axis} negative cases: {missing}"
+                    )
 
     def canonical_factor_value(self, value: str) -> Any:
         raw = str(value).strip()
@@ -546,6 +673,25 @@ class WorkflowValidator:
     def is_passed_entry(self, entry: dict[str, Any]) -> bool:
         raw = entry.get("status", entry.get("result", ""))
         return str(raw).strip().lower() in PASSED_VALUES or str(raw).strip() in PASSED_VALUES
+
+    def is_passed_status(self, raw: Any) -> bool:
+        return str(raw).strip().lower() in PASSED_VALUES or str(raw).strip() in PASSED_VALUES
+
+    def numeric_values_for_keys(self, value: Any, keys: set[str]) -> list[float]:
+        values: list[float] = []
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in keys and isinstance(item, (int, float)) and not isinstance(item, bool):
+                    values.append(float(item))
+                values.extend(self.numeric_values_for_keys(item, keys))
+        elif isinstance(value, list):
+            for item in value:
+                values.extend(self.numeric_values_for_keys(item, keys))
+        return values
+
+    def first_numeric_for_keys(self, value: Any, keys: set[str]) -> float | None:
+        values = self.numeric_values_for_keys(value, keys)
+        return values[0] if values else None
 
     def validate_result_summary(self, rel_path: str, *, label: str) -> None:
         data = self.load_json(rel_path)
@@ -871,6 +1017,8 @@ class WorkflowValidator:
         if failed_ids:
             self.add_error(f"pytest_result.json failed enabled case ids: {sorted(failed_ids)}")
 
+        self.validate_whitebox_semantic_coverage(enabled_ids)
+
         self.whitebox_summary = {
             "enabled": len(enabled_ids),
             "collected": len(collected_ids),
@@ -885,6 +1033,57 @@ class WorkflowValidator:
             invoked_by="main_agent",
             scene="whitebox-design",
         )
+
+    def validate_whitebox_semantic_coverage(self, enabled_ids: set[str]) -> None:
+        enabled_count = len(enabled_ids)
+        if enabled_count < WHITEBOX_MIN_ENABLED_CASES:
+            self.add_error(
+                "whitebox semantic coverage too thin: "
+                f"medium coverage requires at least {WHITEBOX_MIN_ENABLED_CASES} enabled cases, "
+                f"got {enabled_count}"
+            )
+
+        coverage = self.load_json("tests/whitebox/coverage_report.json")
+        if isinstance(coverage, dict):
+            status = coverage.get("status")
+            if status is not None and not self.is_passed_status(status):
+                self.add_error(f"tests/whitebox/coverage_report.json status is not passed: {status!r}")
+            pairwise_values = self.numeric_values_for_keys(
+                coverage,
+                {"avg_pairwise_coverage_pct", "pairwise_coverage_pct", "coverage_pct"},
+            )
+            if not pairwise_values:
+                self.add_error("whitebox semantic coverage missing pairwise coverage metric")
+            elif min(pairwise_values) < WHITEBOX_MIN_PAIRWISE_COVERAGE_PCT:
+                self.add_error(
+                    "whitebox semantic coverage too low: "
+                    f"pairwise coverage requires >= {WHITEBOX_MIN_PAIRWISE_COVERAGE_PCT:g}%, "
+                    f"got {min(pairwise_values):g}%"
+                )
+        elif coverage is not None:
+            self.add_error("tests/whitebox/coverage_report.json must be a JSON object")
+
+        verification = self.load_json("tests/whitebox/verification_report.json")
+        if isinstance(verification, dict):
+            status = verification.get("status")
+            if status is not None and not self.is_passed_status(status):
+                self.add_error(f"tests/whitebox/verification_report.json status is not passed: {status!r}")
+        elif verification is not None:
+            self.add_error("tests/whitebox/verification_report.json must be a JSON object")
+
+        review = self.load_json("tests/whitebox/review_report.json")
+        if isinstance(review, dict):
+            status = review.get("status")
+            if status is not None and not self.is_passed_status(status):
+                self.add_error(f"tests/whitebox/review_report.json status is not passed: {status!r}")
+            blocking = self.first_numeric_for_keys(review, {"blocking_issues", "failed_checks"})
+            if blocking is not None and blocking != 0:
+                self.add_error(f"tests/whitebox/review_report.json blocking/failed checks expected 0, got {blocking:g}")
+            findings = review.get("findings")
+            if isinstance(findings, list) and findings:
+                self.add_error("tests/whitebox/review_report.json contains findings")
+        elif review is not None:
+            self.add_error("tests/whitebox/review_report.json must be a JSON object")
 
     def validate_process_provenance(self) -> None:
         data = self.load_json("tests/reports/process_provenance.json")
@@ -967,11 +1166,13 @@ class WorkflowValidator:
                 )
 
     def validate_cp2(self) -> None:
+        self.validate_scope_safety()
         self.validate_report_status("tests/reports/iter3-integration-report.md")
         self.validate_ut()
         self.validate_blackbox("tests/st/results/st_dev_result.json")
 
     def validate_cp3(self) -> None:
+        self.validate_scope_safety()
         self.validate_report_status("tests/reports/iter3-acceptance-report.md")
         self.validate_report_status("tests/reports/test-branches-merge-exec-report.md")
         self.validate_ut()
