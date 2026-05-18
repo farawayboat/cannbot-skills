@@ -17,43 +17,24 @@
 
 ### 2.1 存储层级与数据流
 
+> 直接引用 `double_buffering.md` Pipeline Timeline Comparison：
+
+**单缓冲：**
 ```
-GM (Global Memory)
-  │
-  │ MTE2 (搬入)          MTE3 (搬出)
-  ▼                      ▲
-┌─────────────────────────────────────────┐
-│  UB (Unified Buffer)                    │
-│  ┌─────────┐   ┌─────────┐             │
-│  │ Buffer 0│   │ Buffer 1│  (Ping-Pong) │
-│  │ (PING)  │   │ (PONG)  │              │
-│  └────┬────┘   └────┬────┘             │
-│       │              │                  │
-│       └──────┬───────┘                  │
-│              ▼                          │
-│        ┌──────────┐                     │
-│        │ Vector   │                     │
-│        │ Compute  │                     │
-│        └──────────┘                     │
-└─────────────────────────────────────────┘
+Single buffer:
+  MTE2: [LOAD0]          [LOAD1]          [LOAD2]
+  VEC:         [COMP0]          [COMP1]          [COMP2]
+  MTE3:               [STORE0]        [STORE1]        [STORE2]
+  Time: =========================>
 ```
 
-### 2.2 流水线模型
-
-**单缓冲（无流水线）：**
+**双缓冲：**
 ```
-Time:  [LOAD0]    [COMP0]    [STORE0]    [LOAD1]    [COMP1]    [STORE1]
-MTE2:  ████████                                 ████████
-VEC:             ████████                                  ████████
-MTE3:                        ████████                              ████████
-```
-
-**双缓冲（流水线并行）：**
-```
-Time:  [L0][L1][L2][L3]...
-MTE2:  ████████████████...
-VEC:       ████████████████...
-MTE3:          ████████████████...
+Double buffer:
+  MTE2: [LOAD0][LOAD1][LOAD2][LOAD3]...
+  VEC:         [COMP0][COMP1][COMP2]...
+  MTE3:               [STORE0][STORE1]...
+  Time: ============>  (significantly shorter)
 ```
 
 ### 2.3 事件同步模型
