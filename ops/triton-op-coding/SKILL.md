@@ -106,12 +106,9 @@ class ModelNew(nn.Module):
 
 ### 必选知识（每次生成都加载）
 
-- **硬件规格**（按 `arch` 选择对应文件）：
+- **硬件规格**（每次生成都必须加载）：
+ `@../npu-arch/references/npu-arch-guide-triton.md` 和 `@../npu-arch/references/npu-hardware-params.md` 
 
-  | arch 系列 | 文档 |
-  |----------|------|
-  | ascend910b* | `@references/hw-ascend910b.md` |
-  | ascend910_93* | `@references/hw-ascend910-93.md` |
 
 - `@references/triton-ascend-fundamentals.md` — API 参考、编程基础、Grid 配置、内存优化、性能优化、调试清单
 - `@references/triton-ascend-examples.md` — PyTorch + Triton Ascend 完整示例代码

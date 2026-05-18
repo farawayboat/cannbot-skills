@@ -40,23 +40,11 @@ argument-hint: >
 
 - `@references/sketch-design.md` — UnifiedSketch DSL 语法规范、核心操作、设计模式、最佳实践
 
-- **硬件规格**（按 `arch` 选择对应文件，位于 `triton-op-coding/references/` 目录）：
-
-  | arch | 文档 |
-  |------|------|
-  | ascend910b4 | `triton-op-coding/references/hw-ascend910b4.md` |
-  | ascend910b3 | `triton-op-coding/references/hw-ascend910b3.md` |
-  | ascend910b2c | `triton-op-coding/references/hw-ascend910b2c.md` |
-  | ascend910b2 | `triton-op-coding/references/hw-ascend910b2.md` |
-  | ascend910b1 | `triton-op-coding/references/hw-ascend910b1.md` |
-  | ascend910_9362 | `triton-op-coding/references/hw-ascend910-9362.md` |
-  | ascend910_9372 | `triton-op-coding/references/hw-ascend910-9372.md` |
-  | ascend910_9381 | `triton-op-coding/references/hw-ascend910-9381.md` |
-  | ascend910_9382 | `triton-op-coding/references/hw-ascend910-9382.md` |
-  | ascend910_9391 | `triton-op-coding/references/hw-ascend910-9391.md` |
-  | ascend910_9392 | `triton-op-coding/references/hw-ascend910-9392.md` |
+- **硬件规格**
+  详细硬件规格参考： `@../npu-arch/references/npu-arch-guide-triton.md` 和 `@../npu-arch/references/npu-hardware-params.md` 
 
   使用 `read` 工具读取对应架构的硬件规格文件。
+
 
 ### 手写优化案例（根据任务选择最相关的 2 个）
 

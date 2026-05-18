@@ -1,4 +1,4 @@
-# CANNBot Triton-Ascend 算子生成快速入门指南
+# CANNBot Triton 算子生成快速入门指南
 
 ## 概述
 
@@ -117,7 +117,7 @@ bash install.sh project trae
 ### 验证
 
 检查项目目录下是否生成：
-- `.trae/skills/` 目录，包含 5 个 skill 符号链接
+- `.trae/skills/` 目录，包含 6 个 skill 符号链接
 - `CLAUDE.md` 符号链接
 
 ### 启动
@@ -149,16 +149,21 @@ cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh projec
 
 ### 生成算子示例
 
-在交互界面中直接输入算子生成需求，CANNBot 会在当前会话中逐步执行 6 阶段工作流，**所有中间过程实时可见**：
+在交互界面中直接输入算子生成需求，CANNBot 会在当前会话中逐步执行 6 阶段工作流，**所有中间过程实时可见**。下面三个示例分别对应后文「输入模式说明」中的模式 A / B / C：
 
-**示例 1：直接描述生成**
+**示例 1：直接描述生成（对应模式 A ）**
 ```
 生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1，请将结果输出到 /path/output/
 ```
 
-**示例 2：基于现有算子描述文件**
+**示例 2：标准 torch 文件（对应模式 B）**
 ```
 生成 Triton-Ascend 框架的算子，算子描述文件为 /path/NMS.py，ASCEND_RT_VISIBLE_DEVICES=1，请将结果输出到 /path/output/
+```
+
+**示例 3：GPU Kernel 输入（对应模式 C）**
+```
+基于 /path/gpu_softmax_kernel.py 中的 GPU Triton kernel 生成等价的 Triton-Ascend 实现，ASCEND_RT_VISIBLE_DEVICES=1，请将结果输出到 /path/output/
 ```
 
 ### 核心工作流
@@ -210,6 +215,7 @@ op_{op_name}_{timestamp}_{rid}/
 | `triton-op-coding` | 根据任务描述生成 Triton Ascend 内核代码 | Phase 3 |
 | `triton-op-verifier` | 验证代码正确性（精度比对）和性能测试 | Phase 3 / Phase 4 |
 | `triton-latency-optimizer` | 逐步优化 Triton 代码性能 | Phase 4 |
+| `npu-arch` | NPU 硬件架构参考（被 designer/coding 引用），区分 arch22/arch35 等规格 | Phase 2 / Phase 3 |
 
 ---
 
@@ -233,7 +239,7 @@ op_{op_name}_{timestamp}_{rid}/
 用户提供 GPU Triton kernel 源码（含 `@triton.jit`），系统自动检测并：
 1. 构建 `Model` 类（返回预存 GPU 输出或手写 PyTorch 参考实现）
 2. 提取输入数据
-3. 生成 Ascend Triton 等价实现
+3. 生成 NPU Triton Kernel 等价实现
 
 ---
 
