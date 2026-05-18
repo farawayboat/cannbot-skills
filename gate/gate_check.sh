@@ -14,9 +14,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="${REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-SKILLS_DIR="$REPO_ROOT/skills"
-FRAMEWORK_DIR="$SKILLS_DIR/skill-test-framework"
-TEST_BOT_DEV_URL="${TEST_BOT_DEV_URL:-https://gitcode.com/cann/test-bot-dev.git}"
+FRAMEWORK_DIR="$REPO_ROOT/tests/system"
 TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-master}"
 
 # =========================================================================
@@ -44,42 +42,15 @@ echo "$CHANGED_FILES"
 readarray -t changed_files_array <<< "$CHANGED_FILES"
 
 # =========================================================================
-# Phase 3: 拉取 skill-test-framework
+# Phase 3: 安装依赖
 # =========================================================================
-echo "=== Phase 3: Fetch skill-test-framework ==="
-TEMP_DIR=$(mktemp -d)
-trap "rm -rf $TEMP_DIR" EXIT
-
-git clone --depth 1 "$TEST_BOT_DEV_URL" "$TEMP_DIR" &
-CLONE_PID=$!
-
-mkdir -p "$SKILLS_DIR"
-
-wait "$CLONE_PID" || {
-    echo "ERROR: Failed to clone test-bot-dev from $TEST_BOT_DEV_URL"
-    exit 1
-}
-
-rm -rf "$FRAMEWORK_DIR"
-cp -r "$TEMP_DIR/skills/skill-test-framework" "$FRAMEWORK_DIR"
-echo "Framework copied to: $FRAMEWORK_DIR"
-
+echo "=== Phase 3: Install Dependencies ==="
 pip install -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet
 
 # =========================================================================
-# Phase 4: 覆盖为 cannbot-skills 专用配置
+# Phase 4: 执行门禁检查
 # =========================================================================
-echo "=== Phase 4: Override Config ==="
-CONFIG_DIR="$FRAMEWORK_DIR/config"
-mkdir -p "$CONFIG_DIR"
-
-cp "$SCRIPT_DIR/skill-test.config" "$CONFIG_DIR/skill-test.config"
-echo "Config overridden: $CONFIG_DIR/skill-test.config"
-
-# =========================================================================
-# Phase 5: 执行门禁检查
-# =========================================================================
-echo "=== Phase 5: Run Gate Check ==="
+echo "=== Phase 4: Run Gate Check ==="
 
 python "$FRAMEWORK_DIR/scripts/main.py" \
     --repo-root "$REPO_ROOT" \
