@@ -867,21 +867,18 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
         if config == "without_skill":
             cmd.extend(["--disallowedTools", "Skill"])
     else:
-        # Build command as string for shell=True (required for opencode JSON output)
-        cmd_parts = [
+        cmd = [
             "opencode", "run",
             "--format", "json",
             "--dir", str(project_root),
         ]
         if config == "without_skill":
-            cmd_parts.append("--pure")
-        cmd_parts.append(prompt_text)
-        cmd = subprocess.list2cmdline(cmd_parts)
+            cmd.append("--pure")
+        cmd.append(prompt_text)
 
     try:
         process = subprocess.Popen(
             cmd,
-            shell=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             cwd=str(project_root),
