@@ -1,0 +1,20 @@
+﻿参数名,含义,可能的取值
+cache_mode,cache_mode取值,"PA_BSND, PA_NZ"
+x_dtype,token_x的dType取值,bf16
+w_uq_qr_dtype, w_uq_qr的dType取值,bf16
+out_q_dtype,输出qn的取值,bf16
+kv_cache_dtype,输出kv_cache的取值,bf16
+kr_cache_dtype,输出kr_cache的取值,bf16
+MatmulCq,"MatmulCq过程中L1、L0切分过程的整块、尾块情况
+2代表切整块，1代表切尾块，0代表既切整块又切尾块。一共两次过程，矩阵乘法包括m、n、k三个轴，可以用一个六位三进制数表示
+代码中可能称为matmul1",212212
+MatmulCkvkr,"MatmulCkvkr过程中L1、L0切分过程的整块、尾块情况
+2代表切整块，1代表切尾块，0代表既切整块又切尾块。一共两次过程，矩阵乘法包括m、n、k三个轴，可以用一个六位三进制数表示
+代码中可能称为matmul2",212212
+MatmulQcQr,"MatmulQcQr过程中L1、L0切分过程的整块、尾块情况
+2代表切整块，1代表切尾块，0代表既切整块又切尾块。一共两次过程，矩阵乘法包括m、n、k三个轴，可以用一个六位三进制数表示
+代码中可能称为matmul3","212212, 202202, 222222"
+MatmulQn,"MatmulQn过程中L1、L0切分过程的整块、尾块情况
+2代表切整块，1代表切尾块，0代表既切整块又切尾块。一共两次过程，矩阵乘法包括m、n、k三个轴，可以用一个六位三进制数表示
+代码中可能称为matmul4",222222
+GroupComputeOpt,tiling侧分组计算开源GroupComputeOpt的开关,"TRUE, FALSE"
