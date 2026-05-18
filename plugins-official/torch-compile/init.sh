@@ -30,7 +30,7 @@ VERSION="1.0.1"
 # --- Plugin-specific filters ---
 EXCLUDED_SKILL=""
 # Skill whitelist (space-separated list) - references shared graph/
-INCLUDED_SKILLS="torch-npugraph-ex-knowledge torch-npugraph-ex-template torch-npugraph-ex-dfx-triage torch-npugraph-ex-compile-error-diagnosis torch-npugraph-ex-runtime-error-diagnosis torch-npugraph-ex-performance-diagnosis torch-custom-ops-guide"
+INCLUDED_SKILLS="torch-npugraph-ex-knowledge torch-npugraph-ex-template torch-npugraph-ex-dfx-triage torch-npugraph-ex-compile-error-diagnosis torch-npugraph-ex-runtime-error-diagnosis torch-custom-ops-guide"
 # Agent whitelist (shell pattern) - uses local agents/
 INCLUDED_AGENT_PATTERN="torch-*"
 
@@ -127,18 +127,20 @@ if [ "$LEVEL" = "global" ]; then
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
+    # Project-level: install under current working directory (aligned with other teams)
+    INSTALL_BASE="$PWD"
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
+        CONFIG_ROOT="$INSTALL_BASE/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.trae"
+        CONFIG_ROOT="$INSTALL_BASE/.trae"
     elif [ "$TOOL" = "cursor" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.cursor"
+        CONFIG_ROOT="$INSTALL_BASE/.cursor"
     elif [ "$TOOL" = "codex" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.codex"
+        CONFIG_ROOT="$INSTALL_BASE/.codex"
     elif [ "$TOOL" = "copilot" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.copilot"
+        CONFIG_ROOT="$INSTALL_BASE/.copilot"
     else
-        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
+        CONFIG_ROOT="$INSTALL_BASE/.claude"
     fi
 fi
 

@@ -43,7 +43,7 @@ bash "$INIT" project opencode   # 项目级（默认）
 bash "$INIT" global opencode    # 全局级
 ```
 
-安装后会在脚本所在的插件目录里生成 `.opencode/`（或全局 `~/.config/opencode/`），其中以软链方式注入 `skills/` 与 `agents/`，重启 OpenCode 后即可看到 `torch-npugraph-ex` Subagent。
+项目级会在**当前工作目录**生成 `.opencode/`，全局级落在 `~/.config/opencode/`，其中以软链方式注入 `skills/` 与 `agents/`，重启 OpenCode 后即可看到 `torch-npugraph-ex` Subagent。
 
 ### Trae
 
@@ -82,7 +82,7 @@ bash "$INIT" global copilot     # 全局级
 
 生成 `.copilot/`（或全局 `~/.copilot/`），结构与 Codex 一致。
 
-> **关于"项目级"的位置说明**：项目级安装的 `.opencode/` `.claude/` 等目录落在 `init.sh` 所在的插件根（即 `cannbot-skills/plugins-official/torch-compile/`）下，因此各工具应从该目录启动；如需把配置落到其他目录，请使用 `global` 模式。
+> **关于"项目级"的位置说明**：项目级安装的 `.opencode/` `.claude/` 等目录落在执行 `init.sh` 时的**当前工作目录**下，请在希望生效的项目根目录调用脚本；如需全局生效，请使用 `global` 模式。
 
 ### 验证安装
 
