@@ -22,49 +22,13 @@ StreamK 有两种子模式，由 host tiling 根据 shape 自动选择：
 
 ### 2.1 存储层级与数据流
 
-```
-GM (A, B)
-  │
-  │ MTE2 (AIC 核，按本核分到的 {mIdx, nIdx, kIdx} 子片)
-  ▼
-L1 Buffer [A_ping | A_pong | B_ping | B_pong]         ← L1_BUFFER_NUM = 2
-  │
-  │ MTE1 (L1 → L0A/L0B，按 L0 pingpong 切半)
-  ▼
-L0A / L0B Buffer [half_0 | half_1]
-  │
-  │ CUBE (MMA 累加 L0A × L0B → L0C，unitFlag 控制是否 FINAL_ACCUMULATION)
-  ▼
-L0C Buffer
-  │
-  ├── SK 场景（本核只是 K 的一段）：CopyL0C2GM → Workspace[tileIdx-based offset]
-  │                                      (FP32，避免中间累加精度损失)
-  └── DP 场景（本核拿到完整 K）：CopyL0C2GM → GM[C]
-
-               ↓ CrossCoreSetFlag<AIC_SYNC_AIV_MODE_4>
-               ↓ (SK 的 tile 写完 workspace 后通知 AIV)
-               ↓
-AIV 核
-  │
-  │ MTE2：把 workspace 上同一 tile 的 K 各段 (共 kCnt 段) 搬到 UB
-  │ Vector：逐段 Add 累加到第 0 段
-  │ Cast：FP32 → FP16/BF16
-  │ MTE3：写回 GM[C]
-  ▼
-GM (C)
-```
+AIC 核执行路径：GM(A,B) 经 MTE2 搬入 L1 Buffer（A_ping/A_pong/B_ping/B_pong，L1_BUFFER_NUM=2），再经 MTE1 搬入 L0A/L0B（half_0/half_1 双缓冲），CUBE 执行 MMA 累加（L0A×L0B→L0C）。SK 场景下 L0C 写 workspace（FP32 部分和，按 tileIdx 索引偏移）；DP 场景下直接写 GM[C]。AIV 核路径：通过 CrossCoreSetFlag 等待 AIC 写完 workspace 后，MTE2 把同一 tile 的 kCnt 段 FP32 部分和搬入 UB，Vector 逐段 Add 累加，Cast 回 FP16/BF16，MTE3 写回 GM[C]。
 
 ### 2.2 SK 与 DP+SK 的区别
 
-```
-SK  (mCnt·nCnt ≤ aicNum/2)                 DP+SK (mCnt·nCnt ≥ aicNum, 非整除)
-                                              
-每个 MN tile 都被 kCnt 个核切 K 累加         稳态轮：MN tile 完整落到单核（DP 路径）
-                                            末轮  ：剩余 tailMNCnt 个 tile 各自被 kCnt 切 K
- ┌──── tile0 (K 被切 kCnt 段) ────┐          ┌ 稳态 ┐┌ 稳态 ┐ ... ┌ SK末轮 ┐
- │ core0 core1 ... core_{kCnt-1} │          │core0 ││core1 │ ... │ 切K   │
- └───────────────────────────────┘          └──────┘└──────┘     └───────┘
-```
+**SK 模式**（`mCnt·nCnt ≤ aicNum/2`）：每个 MN tile 的 K 维被切成 `kCnt` 段，由 `kCnt` 个核分别累加，所有核都走 SK 路径。
+
+**DP+SK 模式**（`mCnt·nCnt ≥ aicNum`，非整除）：稳态轮各核按 DP 分配完整 MN tile（K 不切）；仅最后一轮的 `tailMNCnt` 个 tile 走 SK 路径（各自被 kCnt 切分），用于消除末轮空闲核。
 
 ### 2.3 事件同步模型（共用）
 
@@ -106,18 +70,7 @@ struct RunInfo {
 
 ### 3.1 L1 内存布局
 
-```
-L1 地址空间（FP16 路径）:
-[A_ping | A_pong | B_ping | B_pong]
-
-偏移计算（见 block_mmad_streamk.h::operator()）:
-aL1OneBuffer_ = mL1 * kL1
-bL1Init_      = aL1OneBuffer_ * L1_BUFFER_NUM        // B 区起点
-bL1OneBuffer_ = nL1 * kL1
-
-offsetAL1 = aL1OneBuffer_ * l1BufId * sizeof(TypeA)
-offsetBL1 = (bL1Init_ + bL1OneBuffer_ * l1BufId) * sizeof(TypeB)
-```
+L1 按 A_ping → A_pong → B_ping → B_pong 顺序排布，与 pingpong 基线一致。A 区单 buffer 大小 `aL1OneBuffer_ = mL1 * kL1`，B 区起点 `bL1Init_ = aL1OneBuffer_ * L1_BUFFER_NUM`，B 单 buffer 大小 `bL1OneBuffer_ = nL1 * kL1`。运行时按 `l1BufId` 计算 `offsetAL1` 和 `offsetBL1`。
 
 注意：StreamK 与 pingpong 的 L1 布局**一致**（都是 A_ping/A_pong/B_ping/B_pong），差别仅在 kL1 取值与 K 的切片长度。
 

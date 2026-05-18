@@ -113,15 +113,8 @@ scaleKL1Ratio_ = scaleKL1_ / kL1_;
 
 ### 3.3 L1 布局（与 pingpong 布局解耦）
 
-```
-L1 地址空间（L1_SIZE = 524 KB）:
-┌───────────────────────────────────────────────────────────────────────────┐
-│ A_ping │ A_pong │ B_ping │ B_pong │ scaleA_ping │ scaleA_pong │ scaleB_ping │ scaleB_pong │
-│ (kL1)  │ (kL1)  │ (kL1)  │ (kL1)  │ (scaleKL1)  │ (scaleKL1)  │ (scaleKL1)  │ (scaleKL1)  │
-└───────────────────────────────────────────────────────────────────────────┘
-       ↑                                       ↑
-   A/B 每 iter0 轮换                 scaleA/B 每 scaleKL1Ratio_ × iter0 轮换
-```
+L1 按 A_ping → A_pong → B_ping → B_pong → scaleA_ping → scaleA_pong → scaleB_ping → scaleB_pong 顺序排布。A/B 每 iter0 轮换（周期 = kL1）；scaleA/B 每 `scaleKL1Ratio_ × iter0` 轮换（周期 = scaleKL1），pingpong 仍是 2 份就够。scale 区单 buffer 大小按 `scaleKL1` 而非 `kL1` 计算：
+`scaleAL1OneBuffer_ = baseM_ * CeilDiv(scaleKL1_, MXFP_DIVISOR_SIZE_LOCAL) * MXFP_MULTI_BASE_SIZE_LOCAL`。
 
 - A/B 的 pingpong 周期仍然是 `kL1` 粒度（保留 pingpong 重叠 MTE2 / MTE1+CUBE）
 - scaleA/B 的 pingpong 周期被**拉长到** `scaleKL1Ratio_ × kL1`；L1 pingpong 同样是 2 份就够

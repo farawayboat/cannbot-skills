@@ -233,12 +233,7 @@ if (mTileIdx > mBaseNormCnt_) {
 - 迭代 1：`mergeLen=5 → newTailMain=Align16(230)=240`，`curPerf=1·256+1·240=496 < 512`，接受 `mBaseTailSplitCnt=6, mTailMain=240`。
 - 迭代 2：`mergeLen=9 → newTailMain=256`（饱和），`curPerf=512`，拒绝。
 
-最终 M 排布（仍是 **10** 个 tile）：
-
-```
-[256][256][256][256][240][240][240][240][240][180]
- └─ mBaseNormCnt_=4 ─┘└──── mBaseTailSplitCnt=6 ────┘
-```
+最终 M 排布（仍是 **10** 个 tile）：前 4 个 tile 保持 `baseM_=256`，后 6 个 tile 被合并重排为 5 个 `mTailMain=240` 加 1 个 `mBaseTailLast_=180`。薄片从 100 涨到 180，窗口关键路径从 256 降到 240。
 
 薄片从 100 涨到 180，窗口关键路径从 256 降到 240。
 
@@ -341,21 +336,11 @@ if (mSplitAddrOffset >= singleCoreM || nSplitAddrOffset >= singleCoreN) {
 
 ### 6.1 层级协同
 
-```
-Host Tiling
-  ├── CalcBasicBlock / AdjustBasicBlock  → baseM, baseN, baseK
-  ├── OptimizeEdgeBasicBlock             → 机制 B: mBaseTailSplitCnt, mTailMain
-  ├── CalcTailBasicBlock                 → 机制 C: mTailTile, nTailTile
-  └── CalcPathSpecificL1 / CalScaleFactors → depthA1/B1, stepK, scaleKL1
+Host Tiling 层负责：CalcBasicBlock/AdjustBasicBlock 确定 baseM/baseN/baseK；OptimizeEdgeBasicBlock 输出机制 B 参数（mBaseTailSplitCnt, mTailMain）；CalcTailBasicBlock 输出机制 C 参数（mTailTile, nTailTile）；CalcPathSpecificL1/CalScaleFactors 输出 depthA1/B1、stepK、scaleKL1。
 
-Device Scheduler
-  ├── 构造期：算 mCoreNum_, mainRow_, round_, endBlockIdx_; 应用机制 B、C 的参数
-  ├── GetTileIdx：serpentine(A) + 合并区形状(B) + 末轮子块偏移(C)
-  └── GetBlockShape：重建 (singleCoreM, singleCoreN, mSplitAddrOffset, nSplitAddrOffset)
+Device Scheduler 层负责：构造期计算 mCoreNum_/mainRow_/round_/endBlockIdx_ 并应用机制 B/C 参数；GetTileIdx 综合 serpentine(A) + 合并区形状(B) + 末轮子块偏移(C) 生成 tile 索引；GetBlockShape 重建 (singleCoreM, singleCoreN, mSplitAddrOffset, nSplitAddrOffset)。
 
-Device Kernel
-  └── while (GetTileIdx) { 切 GM 张量 → BlockMmad }
-```
+Device Kernel 层只需 `while (GetTileIdx)` 循环，每次取 tile 索引后切 GM 张量送给 BlockMmad 执行。
 
 三机制共享 `WINDOW_LEN = 4`，保证彼此边界不打架：
 

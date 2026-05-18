@@ -48,15 +48,7 @@ B-Full-Load 为对称情形：B 与 scaleB 一次驻留，A 与 scaleA 每轮流
 
 ### 2.3 L1 布局（A-Full-Load，与 pingpong 布局解耦）
 
-```
-L1 地址空间 (L1_SIZE = 524 KB)  ← 以 A-Full-Load 为例
-┌───────────────────────────────────────────────────────────────────────────────┐
-│ B_ping │ B_pong │ scaleB_ping │ scaleB_pong │ A_full │ scaleA_full │ (reserved)│
-│ (kL1)  │ (kL1)  │ (scaleKL1)  │ (scaleKL1)  │ (fullK)│  (fullK/32) │           │
-└───────────────────────────────────────────────────────────────────────────────┘
-   ↑                                             ↑
-B 侧每 iter0 轮换                       A 侧全量驻留（只在 n_iter=0, iter0=0 搬一次）
-```
+以 A-Full-Load 为例，L1 按 B_ping → B_pong → scaleB_ping → scaleB_pong → A_full → scaleA_full → reserved 顺序排布。B 侧仍保留 pingpong 双缓冲，每 iter0 轮换；A 侧一次性全量驻留，整个 `operator()` 生命周期内不覆盖，只在首轮搬一次。A 的 L1 区长度为 `baseM × Align(K, c0) × sizeof(dtype_A)`，scaleA 区长度为 `baseM × CeilDiv(K, 32) × sizeof(dtype_scale)`。
 
 关键点：
 - A 的 L1 区长度为 `baseM × Align(K, c0) × sizeof(dtype_A)`（A 全量占位）

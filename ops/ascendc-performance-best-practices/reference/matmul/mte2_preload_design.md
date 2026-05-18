@@ -16,13 +16,7 @@
 
 双缓冲语义下，`MTE2_PING`（本轮搬 L1[0]）发完之后，**下一轮** `MTE2_PONG`（本轮搬 L1[1]）必须等**所有发射在 PING 之后的指令**都发完才能拿到发射机会。当 PING 与 PONG 之间插入的指令数超过芯片预设指令队列深度（硬件参数，不可软件调大），即使 PING 的数据依赖已解除，PONG 仍会被指令队列阻塞。
 
-```
-时间线 →  (pingpong 常规实现)
-───────────────────────────────────────────────────────────────
-MTE2:  [PING 发射]────────────────────[PONG 被阻塞，被动等待]────[PONG 发射]
-MTE1:              [PING→L0]  [MMAD 多轮]  [PONG→L0]
-CUBE:                        [MMAD MMAD ...]
-```
+pingpong 常规实现下，MTE2 PING 发射完成后，MTE2 PONG 必须等待 PING 之后所有已发射指令都进入执行队列后才能获得发射机会。当 PING 与 PONG 之间插入的指令数超过芯片指令队列深度上限时，PONG 会被被动阻塞，即使 PING 的数据依赖已解除也无法提前发射。
 
 - 现象：`trace_core*.json` 中 `MTE2_PONG` 事件起点 ≫ 理论起点（≈ `MTE2_PING` 事件终点）；PING ↔ PONG 之间存在**确定性 gap**
 - 不是 MTE2 带宽 bound，不是 CUBE bound，常呈 **"pingpong 已启用但各流水 busy 仍 ≤ 60%–70%"** 的"准无 bound"形态
@@ -32,17 +26,7 @@ CUBE:                        [MMAD MMAD ...]
 
 **核心思想**：把 "第 1 轮搬 PING、第 2 轮搬 PONG" 的顺序改为 **"第 1 轮先搬 PING 再紧跟着搬 PONG"**（提前把第二份数据发射进 L1），使 PONG 的发射时机**前移到 PING 之后几条指令内**，完全落在指令队列深度范围内。后续各轮继续用双缓冲轮换，但 **一直保持"当前轮算的是 L1[cur]，MTE2 已经搬好 L1[1-cur]"** 的错拍状态。
 
-```
-时间线 →  (MTE2 Preload)
-────────────────────────────────────────────────────────────────
-MTE2:  [PING 发射][PONG 发射]─────[PING2 发射][PONG2 发射]─── ...
-MTE1:                          [PING→L0][PONG→L0][PING2→L0] ...
-CUBE:                                   [MMAD MMAD MMAD ...]
-
-关键差异:
-- PING/PONG 在首轮被紧邻发射（指令队列深度内，不阻塞）
-- 后续各轮的 "PONG → PING_{next}" 也在指令队列深度内（错拍一轮，形成稳态）
-```
+MTE2 Preload 的核心改进：首轮先把 PING 和 PONG 两份数据紧邻发射（落在指令队列深度范围内，不发生阻塞），然后才开始消费 L1[PING] 进入 MTE1→CUBE 流水。后续各轮保持"当前轮算的是 L1[cur]，MTE2 已经提前搬好 L1[1-cur]"的错拍稳态，使 MTE2 发射始终不受指令队列深度限制。
 
 ### 2.3 L1 布局（不变）
 
@@ -153,19 +137,7 @@ for (tileIdx = curBlockIdx; tileIdx < tileNum; tileIdx += blockNum) {
 
 ### 4.3 流水时序对照
 
-```
-常规 pingpong (PONG 被阻塞)：
-MTE2: [MTE2 PING]─────────────────────[MTE2 PONG]──[MTE2 PING2]─
-                                       ^阻塞等待^
-MTE1:               [MTE1 PING→L0]              [MTE1 PONG→L0]
-CUBE:                                [MMAD MMAD MMAD ...]
-
-MTE2 Preload (稳态错拍)：
-MTE2: [MTE2 PING][MTE2 PONG]───[MTE2 PING2][MTE2 PONG2]──
-                                ^提前发射^
-MTE1:                 [MTE1 PING][MTE1 PONG][MTE1 PING2]
-CUBE:                         [MMAD MMAD MMAD MMAD ...]
-```
+常规 pingpong 中，MTE2 PONG 因指令队列深度限制被阻塞，PING 终点与 PONG 起点之间存在确定性 gap。MTE2 Preload 通过首轮紧邻发射 PING+PONG，后续各轮保持"提前搬好对侧 buffer"的错拍稳态，消除了 MTE2 发射阻塞。
 
 ---
 

@@ -8,25 +8,7 @@
 
 ### 2.1 存储层级与数据流
 
-```
-GM (Global Memory)
-  │
-  │ MTE2 (GM → L1)
-  ▼
-L1 Buffer [A_ping | A_pong | B_ping | B_pong | scaleA_ping | scaleA_pong | scaleB_ping | scaleB_pong]
-  │
-  │ MTE1 (L1 → L0A/L0B)
-  ▼
-L0A / L0B Buffer [half_0 | half_1]  ← L0 也做 pingpong
-  │
-  │ CUBE (L0A × L0B → L0C)
-  ▼
-L0C Buffer
-  │
-  │ FIXP + MTE3 (L0C → GM)
-  ▼
-GM (Output)
-```
+数据流经过 GM → L1 → L0A/L0B → L0C → GM 五级。MTE2 负责 GM→L1 搬运，MTE1 负责 L1→L0A/L0B 搬运，CUBE 负责 L0A×L0B→L0C 矩阵乘，FIXP+MTE3 负责 L0C→GM 输出。L1 层对 A/B/scaleA/scaleB 各做 ping/pong 双缓冲，L0 层对 L0A/L0B 各分 half_0/half_1 两半做 pingpong。
 
 ### 2.2 双缓冲原理
 
@@ -62,17 +44,7 @@ params.l1Params.l1BufNum = PINGPONG_NUM;              // pingpong 数量 = 2
 
 ### 3.1 L1 内存布局
 
-```
-L1 地址空间:
-[A_ping][A_pong][B_ping][B_pong][scaleA_ping][scaleA_pong][scaleB_ping][scaleB_pong]
-
-偏移计算:
-l1BufferAOffset_[0] = 0                                    // A_ping
-l1BufferAOffset_[1] = aL1OneBuffer_                        // A_pong
-l1BufferBOffset_[0] = aL1OneBuffer_ * 2                    // B_ping
-l1BufferBOffset_[1] = aL1OneBuffer_ * 2 + bL1OneBuffer_    // B_pong
-scaleBase = aL1OneBuffer_ * 2 + bL1OneBuffer_ * 2          // Scale 区起始
-```
+L1 按 A_ping → A_pong → B_ping → B_pong → scaleA_ping → scaleA_pong → scaleB_ping → scaleB_pong 的顺序线性排布。A 区起点偏移为 0，B 区起点在 A 双缓冲之后，scale 区起点在 B 双缓冲之后。具体偏移由 `aL1OneBuffer_`、`bL1OneBuffer_` 等单 buffer 尺寸乘 bufferId 计算得出。
 
 ### 3.2 L0 Pingpong 索引
 
@@ -130,14 +102,7 @@ SetFlag<FIX_M>(0); WaitFlag<FIX_M>(0)
 
 ### 4.2 流水并行示意
 
-```
-时间线 →
-─────────────────────────────────────────────────────
-MTE2:  [搬 A/B iter0 → L1_ping]  [搬 A/B iter1 → L1_pong]  [搬 iter2 → L1_ping] ...
-MTE1:        [搬 L1_ping → L0_half0]  [搬 L1_ping → L0_half1]  [搬 L1_pong → L0_half0] ...
-CUBE:              [计算 L0_half0]         [计算 L0_half1]           [计算 L0_half0] ...
-FIXP:                                                                       [输出] ...
-```
+三级流水交错执行：MTE2 搬下一轮数据到 L1[next] 的同时，MTE1 从 L1[cur] 搬数据到 L0，CUBE 处理 L0[cur] 的数据。各阶段通过 HardEvent 同步保证数据依赖，形成 MTE2→MTE1→CUBE→FIXP 的连续流水。
 
 ## 5. 从 naive 到 pingpong 的关键修改点
 
@@ -168,14 +133,14 @@ FIXP:                                                                       [输
 
 ### 问题 1：L1_BUFFER_NUM 取值过大导致 L1 内存溢出
 
-**现象**：naive 版本使用 `L1_BUFFER_NUM = 4`（kL1 = 1024），引入双缓冲后若不调整，L1 总占用 = 2 × (A + B + ScaleA + ScaleB) 会超出 L1 容量（512KB），导致仿真报错或精度失败。
+**现象**：naive 版本使用 `L1_BUFFER_NUM = 4`（kL1 = 1024），引入双缓冲后若不调整，L1 总占用 = 2 × (A + B + ScaleA + ScaleB) 会超出 L1 容量（以 Ascend 910B 为例为 512KB），导致仿真报错或精度失败。
 
 **原因**：pingpong 需要 2 倍 L1 空间。naive 的 `kL1 = BASE_K * 4 = 1024` 时单 buffer 占用已较大，乘以 2 后超出限制。
 
 **解决方案**：将 `L1_BUFFER_NUM` 从 4 降为 3（或更小），使 `kL1 = BASE_K * 3 = 768`。需要满足：
 
 ```
-总 L1 占用 = PINGPONG_NUM × (aL1OneBuffer + bL1OneBuffer + scaleAL1OneBuffer + scaleBL1OneBuffer) ≤ L1_SIZE (512KB)
+总 L1 占用 = PINGPONG_NUM × (aL1OneBuffer + bL1OneBuffer + scaleAL1OneBuffer + scaleBL1OneBuffer) ≤ L1_SIZE（以 Ascend 910B 为例为 512KB）
 ```
 
 以 M=1024, N=2048, K=4096, baseM=baseN=256, kL1=768 为例：
