@@ -495,6 +495,20 @@ analyze_premature_actions() {
 
 # Get list of all skills with their full paths
 # Returns: skill_name:full_path per line
+# Return 0 if $file resides inside a nested git repo (not the repo root itself)
+_is_inside_nested_git_repo() {
+    local file="$1"
+    local dir
+    dir=$(dirname "$file")
+    while [ "$dir" != "$SKILLS_DIR" ] && [ "$dir" != "/" ]; do
+        if [ -d "$dir/.git" ]; then
+            return 0
+        fi
+        dir=$(dirname "$dir")
+    done
+    return 1
+}
+
 get_all_skills_with_paths() {
     local tmpfile
     tmpfile=$(mktemp)
@@ -503,11 +517,16 @@ get_all_skills_with_paths() {
     # discovered as top-level skills.
     find "$SKILLS_DIR" \
         \( -name "node_modules" -o -name ".git" -o -name "teams" \) -prune -o \
-        \( -path "*/skills/*/SKILL.md" -o -path "*/ops/*/SKILL.md" \) \
+        \( -path "*/skills/*/SKILL.md" -o -path "*/ops/*/SKILL.md" -o -path "*/graph/*/SKILL.md" -o -path "*/model/*/SKILL.md" \) \
         -print 2>/dev/null > "$tmpfile" || true
 
     while IFS= read -r f; do
-        [ -f "$f" ] && echo "$(basename "$(dirname "$f")"):$f"
+        [ -f "$f" ] || continue
+        # Skip skills inside nested external git repos (e.g. pypto, asc-devkit)
+        if _is_inside_nested_git_repo "$f"; then
+            continue
+        fi
+        echo "$(basename "$(dirname "$f")"):$f"
     done < "$tmpfile" | sort -u -t: -k1,1
 
     rm -f "$tmpfile"
@@ -516,6 +535,123 @@ get_all_skills_with_paths() {
 # Get list of all skills
 get_all_skills() {
     get_all_skills_with_paths | cut -d: -f1
+}
+
+# Check if incremental mode is active
+is_incremental_mode() {
+    [ -n "${INCREMENTAL_SKILLS:-}${INCREMENTAL_AGENTS:-}${INCREMENTAL_TEAMS:-}" ]
+}
+
+# Check if a specific skill should be tested in incremental mode
+should_test_skill() {
+    local skill_name="$1"
+
+    # If not in incremental mode, test everything
+    if ! is_incremental_mode; then
+        return 0
+    fi
+
+    # If INCREMENTAL_SKILLS is set, only test those skills
+    if [ -n "${INCREMENTAL_SKILLS:-}" ]; then
+        echo " $INCREMENTAL_SKILLS " | grep -q " $skill_name "
+        return $?
+    fi
+
+    # No skills specified in incremental mode, skip this skill
+    return 1
+}
+
+# Check if a specific agent should be tested in incremental mode
+should_test_agent() {
+    local agent_name="$1"
+
+    # If not in incremental mode, test everything
+    if ! is_incremental_mode; then
+        return 0
+    fi
+
+    # If INCREMENTAL_AGENTS is set, only test those agents
+    if [ -n "${INCREMENTAL_AGENTS:-}" ]; then
+        echo " $INCREMENTAL_AGENTS " | grep -q " $agent_name "
+        return $?
+    fi
+
+    # No agents specified in incremental mode, skip this agent
+    return 1
+}
+
+# Check if a specific team should be tested in incremental mode
+should_test_team() {
+    local team_name="$1"
+
+    # If not in incremental mode, test everything
+    if ! is_incremental_mode; then
+        return 0
+    fi
+
+    # If INCREMENTAL_TEAMS is set, only test those teams
+    if [ -n "${INCREMENTAL_TEAMS:-}" ]; then
+        echo " $INCREMENTAL_TEAMS " | grep -q " $team_name "
+        return $?
+    fi
+
+    # No teams specified in incremental mode, skip this team
+    return 1
+}
+
+# Get filtered list of skills for incremental testing
+# Returns: skill_name per line (only changed skills if in incremental mode)
+get_skills_to_test() {
+    local all_skills
+    all_skills=$(get_all_skills)
+
+    if ! is_incremental_mode || [ -z "${INCREMENTAL_SKILLS:-}" ]; then
+        echo "$all_skills"
+        return
+    fi
+
+    # Filter to only changed skills
+    for skill in $all_skills; do
+        if should_test_skill "$skill"; then
+            echo "$skill"
+        fi
+    done
+}
+
+# Get filtered list of agents for incremental testing
+get_agents_to_test() {
+    local all_agents
+    all_agents=$(get_all_agents)
+
+    if ! is_incremental_mode || [ -z "${INCREMENTAL_AGENTS:-}" ]; then
+        echo "$all_agents"
+        return
+    fi
+
+    # Filter to only changed agents
+    for agent in $all_agents; do
+        if should_test_agent "$agent"; then
+            echo "$agent"
+        fi
+    done
+}
+
+# Get filtered list of teams for incremental testing
+get_teams_to_test() {
+    local all_teams
+    all_teams=$(get_all_teams)
+
+    if ! is_incremental_mode || [ -z "${INCREMENTAL_TEAMS:-}" ]; then
+        echo "$all_teams"
+        return
+    fi
+
+    # Filter to only changed teams
+    for team in $all_teams; do
+        if should_test_team "$team"; then
+            echo "$team"
+        fi
+    done
 }
 
 # Find skill file by name
@@ -545,6 +681,10 @@ get_all_agents_with_paths() {
 
     while IFS= read -r f; do
         [ -f "$f" ] || continue
+        # Skip agents inside nested external git repos (e.g. pypto, asc-devkit)
+        if _is_inside_nested_git_repo "$f"; then
+            continue
+        fi
         local name
         name=$(basename "$f" .md)
         echo "${name}:${f}"
@@ -584,6 +724,13 @@ get_all_teams_with_paths() {
         \( -name ".opencode" -o -name ".claude" -o -name ".claude-plugin" \
            -o -name "node_modules" -o -name ".git" \) -prune -o \
         -path "*/teams/*/AGENTS.md" -print 2>/dev/null > "$tmpfile" || true
+
+    # Also discover teams under plugins-official/ (top-level AGENTS.md)
+    if [ -d "$SKILLS_DIR/plugins-official" ]; then
+        find "$SKILLS_DIR/plugins-official" -maxdepth 2 -name "AGENTS.md" \
+            -not -path "*/.opencode/*" -not -path "*/.claude/*" \
+            -not -path "*/.claude-plugin/*" 2>/dev/null >> "$tmpfile" || true
+    fi
 
     while IFS= read -r f; do
         [ -f "$f" ] && echo "$(basename "$(dirname "$f")"):$f"
@@ -1121,13 +1268,14 @@ validate_semver() {
     fi
 }
 
-# Compute SHA256 hash of a file (just the first 16 chars for brevity)
+# Compute SHA256 hash of a file (first 16 chars).
+# Used only in local mode — .version-state/ is gitignored, machine-local.
 # Usage: compute_file_hash "/path/to/file"
 # Returns: short hash string
 compute_file_hash() {
     local file="$1"
     if [ -f "$file" ]; then
-        sha256sum "$file" | cut -c1-16
+        sha256sum "$file" 2>/dev/null | cut -c1-16 || echo "MISSING"
     else
         echo "MISSING"
     fi
@@ -1326,6 +1474,13 @@ export -f find_agent_file
 export -f get_all_teams
 export -f get_all_teams_with_paths
 export -f find_team_file
+export -f is_incremental_mode
+export -f should_test_skill
+export -f should_test_agent
+export -f should_test_team
+export -f get_skills_to_test
+export -f get_agents_to_test
+export -f get_teams_to_test
 export -f validate_skill_structure
 export -f validate_skill_content
 export -f validate_agent_structure

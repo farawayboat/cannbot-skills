@@ -119,3 +119,6 @@ y = torch.ops.npu.add_custom(x1, x2)
 | `references/matmul_a_full_load.md` | A_FULL_LOAD_MODE 深度：适用判据/L1 布局/Tiling 算法/实战陷阱 |
 | `references/matmul_fusion_guide.md` | mxfp8 matmul + eltwise 融合 Epilogue 规范 |
 | `references/kernel_launch_details.md` | 进阶（通用）：内存层次/Double Buffer/同步机制/多 I/O |
+- [Ascend C 示例代码](https://gitcode.com/cann/asc-devkit/tree/master/examples)
+- NPU 架构配置详见 `npu-arch` skill
+- PyTorch 对接详见 `torch-ascendc-op-extension` skill

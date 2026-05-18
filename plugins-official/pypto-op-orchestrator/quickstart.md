@@ -2,7 +2,7 @@
 
 ## 概述
 
-CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processing Operator）** 框架开发自定义算子。采用 7 阶段状态机驱动，覆盖从需求理解到性能调优的完整开发流程，支持断点续跑与失败恢复。
+CANNBot PyPTO 算子开发模式适用于通过 PyPTO 开发自定义算子。采用 7 阶段状态机驱动，覆盖从需求理解到性能调优的完整开发流程，支持断点续跑与失败恢复。
 
 ### 与 Kernel 直调开发的区别
 
@@ -23,7 +23,7 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 
 ```bash
 # 注册 marketplace（首次，GitCode 仓库需完整 URL）
-/plugin marketplace add https://gitcode.com/cann/skills.git
+/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
 
 # 安装插件
 /plugin install pypto-op-orchestrator@cannbot
@@ -32,8 +32,8 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 **备选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/plugins-official/pypto-op-orchestrator
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/pypto-op-orchestrator
 bash init.sh project claude     # 项目级
 bash init.sh global claude      # 全局级
 ```
@@ -43,10 +43,48 @@ bash init.sh global claude      # 全局级
 **首选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/plugins-official/pypto-op-orchestrator
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/pypto-op-orchestrator
 bash init.sh project opencode   # 项目级（默认）
 bash init.sh global opencode    # 全局级
+```
+
+### Trae
+
+**首选：init.sh 脚本**
+
+```bash
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/pypto-op-orchestrator
+bash init.sh project trae       # 项目级
+bash init.sh global trae        # 全局级
+```
+
+安装后在项目根目录（或用户目录）生成 `.trae/` 目录，结构与 Claude/OpenCode 基本一致。
+
+### Cursor
+
+**首选：init.sh 脚本**
+
+```bash
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/pypto-op-orchestrator
+bash init.sh project cursor     # 项目级
+bash init.sh global cursor      # 全局级
+```
+
+安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
+
+### 在其他目录执行
+
+`init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
+
+```bash
+# 安装到当前目录
+bash /path/to/cannbot-skills/plugins-official/pypto-op-orchestrator/init.sh project claude
+
+# 安装到指定项目
+bash /path/to/cannbot-skills/plugins-official/pypto-op-orchestrator/init.sh project claude /path/to/your_project_path
 ```
 
 ### 验证安装
@@ -55,10 +93,22 @@ bash init.sh global opencode    # 全局级
 # Claude Code
 claude plugin list
 # 应看到 pypto-op-orchestrator@cannbot ✔ enabled
+ls .
+# 应看到 CLAUDE.md 位于项目根目录
 
 # OpenCode
 opencode agent list
 # 应看到 pypto-op-analyst / pypto-op-developer / pypto-op-perf-tuner
+
+# Trae
+ls .trae/
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
+
+# Cursor
+ls .cursor/
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 ```
 
 ## 二、快速上手
@@ -72,6 +122,10 @@ claude
 # OpenCode
 opencode
 ```
+
+> **Trae 用户**：Trae 通过 IDE 启动，`.trae/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
+>
+> **Cursor 用户**：Cursor 通过 IDE 启动，`.cursor/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
 
 ### 开发算子示例
 
@@ -159,7 +213,7 @@ bash init.sh --help
 /plugin update pypto-op-orchestrator@cannbot
 
 # OpenCode (init.sh 方式)
-cd skills/plugins-official/pypto-op-orchestrator && bash init.sh
+cd cannbot-skills/plugins-official/pypto-op-orchestrator && bash init.sh
 ```
 
 ### Q: PyPTO 和 Kernel 直调模式如何选择？
@@ -178,7 +232,7 @@ cd skills/plugins-official/pypto-op-orchestrator && bash init.sh
 ## 总结
 
 1. PyPTO 算子开发模式通过 7 阶段状态机实现端到端自动化
-2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode 用户用 `init.sh` 脚本安装
+2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode/Trae/Cursor 用户用 `init.sh` 脚本安装
 3. `claude` / `opencode` 是核心交互指令
 4. 所有阶段通过门禁驱动，支持断点续跑与失败恢复
 5. 产出物包含完整的参考实现、设计文档、PyPTO 实现和测试入口

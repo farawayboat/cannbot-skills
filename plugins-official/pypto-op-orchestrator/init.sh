@@ -30,7 +30,7 @@ VERSION="1.0.0"
 # --- Plugin-specific filters ---
 EXCLUDED_SKILL=""
 # Skill whitelist (space-separated list) - references shared ops
-INCLUDED_SKILLS="pypto-golden-generate pypto-op-design pypto-op-develop pypto-precision-debug pypto-op-perf-tune"
+INCLUDED_SKILLS="pypto-intent-understand pypto-api-explore pypto-op-design pypto-op-develop pypto-precision-debug pypto-op-perf-tune pypto-golden-generate"
 # Agent whitelist (shell pattern) - uses local agents/
 INCLUDED_AGENT_PATTERN="pypto-op-*"
 
@@ -53,28 +53,38 @@ show_help() {
     cat << EOF
 CANNBot - PyPTO Operator Development Environment Installer
 
-Usage: init.sh [level] [tool]
+Usage: init.sh [level] [tool] [install_path]
 
 Arguments:
-  level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "opencode" (default) or "claude"
+  level        - Installation level: "project" (default) or "global"
+  tool         - Target tool: "opencode" (default), "claude", "trae", or "cursor"
+  install_path - Project-level installation directory (default: current working directory)
 
 Options:
   --help  - Show this help message
 
 Examples:
-  init.sh                      # Project-level, OpenCode
-  init.sh project opencode     # Project-level, OpenCode
-  init.sh global claude        # Global-level, Claude Code
-  init.sh project claude       # Project-level, Claude Code
+  init.sh                              # Project-level, OpenCode
+  init.sh project opencode             # Project-level, OpenCode
+  init.sh global claude                # Global-level, Claude Code
+  init.sh project claude               # Project-level, Claude Code
+  init.sh project trae                 # Project-level, Trae
+  init.sh project cursor               # Project-level, Cursor
+  init.sh project opencode /path/to/proj  # Project-level, OpenCode, custom path
+  init.sh project trae /path/to/proj      # Project-level, Trae, custom path
+  init.sh project cursor /path/to/proj    # Project-level, Cursor, custom path
 
 Installation paths (CANNBot brand):
-  OpenCode: .opencode/{skills,agents}/  (auto-discovered)
-  Claude:   .claude/{skills,agents}/    (per-skill symlinks auto-created)
+  OpenCode: .opencode/{skills,agents}/     + AGENTS.md in project root
+  Claude:   .claude/{skills,agents}/ + CLAUDE.md in project root
+  Trae:     .trae/{skills,agents}/     + AGENTS.md in project root
+  Cursor:   .cursor/{skills,agents}/   + AGENTS.md in project root
 
 After installation, launch directly:
   OpenCode: opencode
   Claude:   claude
+  Trae:     通过 CLI 或 IDE 启动
+  Cursor:   通过 Cursor IDE 启动
 EOF
 }
 
@@ -92,24 +102,48 @@ for arg in "$@"; do
     case "$arg" in
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
-        opencode|claude)   TOOL="$arg" ;;
-        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, --help."
-            exit 1 ;;
+        opencode|claude|trae|cursor)   TOOL="$arg" ;;
     esac
 done
+
+# If last argument is not a known keyword, treat it as install_path
+if [ $# -gt 0 ]; then
+    last_arg="${!#}"
+    case "$last_arg" in
+        --help|global|project|opencode|claude|trae|cursor) ;;
+        *) INSTALL_PATH="$last_arg" ;;
+    esac
+fi
 
 # Determine config root directory
 if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$HOME/.config/opencode"
+    elif [ "$TOOL" = "trae" ]; then
+        CONFIG_ROOT="$HOME/.trae"
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$HOME/.cursor"
     else
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
-    if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
+    # Project-level: default to current directory, allow override via install_path arg
+    if [ -n "$INSTALL_PATH" ]; then
+        INSTALL_BASE="$(cd "$INSTALL_PATH" && pwd)"
+        CONFIG_ROOT_BASE="$INSTALL_BASE"
     else
-        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
+        INSTALL_BASE="$PWD"
+        CONFIG_ROOT_BASE="$INSTALL_BASE"
+    fi
+
+    if [ "$TOOL" = "opencode" ]; then
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.opencode"
+    elif [ "$TOOL" = "trae" ]; then
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae"
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
+    else
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.claude"
     fi
 fi
 
@@ -188,33 +222,44 @@ done
 
 echo ""
 echo -e "${CYAN}配置文件：${NC}"
-if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
-    if [ "$TOOL" = "opencode" ]; then
-        config_target="$PWD/AGENTS.md"
+config_src="$PLUGIN_ROOT/AGENTS.md"
+if [ "$TOOL" = "opencode" ]; then
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$PWD/CLAUDE.md"
-    fi
-else
-    # Global-level: config file in CONFIG_ROOT
-    if [ "$TOOL" = "opencode" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
+        echo -e "  ${GREEN}AGENTS.md${NC} → 已存在于项目目录，无需创建软链接"
+    elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
+        echo -e "  ${YELLOW}AGENTS.md${NC} → 将被替换为软连接到 ${config_src}"
+    else
+        echo -e "  ${GREEN}AGENTS.md${NC} → 将创建软连接到 ${config_src}"
+    fi
+    echo -e "    ${DIM}目标路径: $config_target${NC}"
+elif [ "$TOOL" = "claude" ]; then
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/CLAUDE.md"
     else
         config_target="$CONFIG_ROOT/CLAUDE.md"
     fi
-fi
-config_src="$PLUGIN_ROOT/AGENTS.md"
-# Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
-# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
-if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
-    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 已存在于当前目录，无需创建软链接"
-elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
-    echo -e "  ${YELLOW}$(basename "$config_target")${NC} → 将被替换为软连接到 ${config_src}"
+    if [ -e "$config_target" ] || [ -L "$config_target" ]; then
+        echo -e "  ${YELLOW}CLAUDE.md${NC} (将被替换)"
+    else
+        echo -e "  ${GREEN}CLAUDE.md${NC} (将创建)"
+    fi
 else
-    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 将创建软连接到 ${config_src}"
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
+    else
+        config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ -e "$config_target" ] || [ -L "$config_target" ]; then
+        echo -e "  ${YELLOW}AGENTS.md${NC} (将被替换)"
+    else
+        echo -e "  ${GREEN}AGENTS.md${NC} (将创建)"
+    fi
 fi
-echo -e "    ${DIM}目标路径: $config_target${NC}"
 
 echo ""
 echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
@@ -276,9 +321,9 @@ if [ "$TOOL" = "opencode" ]; then
     step1_summary="${step1_summary}agents(${agent_count})"
     ok "Linked: $step1_summary"
 else
-    # Claude: create directories (per-item symlinks handled in Step 3)
+    # Claude/Trae/Cursor: create directories (per-item symlinks handled in Step 3)
     mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
-    ok "Prepared: skills/, agents/"
+    ok "Prepared: skills/, agents/, rules/"
 fi
 [ -n "$step1_warns" ] && echo -e "$step1_warns"
 echo ""
@@ -286,37 +331,47 @@ echo ""
 # --- Step 2: Install config file (AGENTS.md / CLAUDE.md) ---
 step "[2/5] Installing configuration..."
 
-# Determine target path for config file
-if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
-    if [ "$TOOL" = "opencode" ]; then
-        config_target="$PWD/AGENTS.md"
+config_src="$PLUGIN_ROOT/AGENTS.md"
+
+if [ "$TOOL" = "opencode" ]; then
+    # OpenCode: AGENTS.md in project root (or CONFIG_ROOT for global)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$PWD/CLAUDE.md"
-    fi
-else
-    # Global-level: config file in CONFIG_ROOT
-    mkdir -p "$CONFIG_ROOT"
-    if [ "$TOOL" = "opencode" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
+        ok "AGENTS.md already in project directory"
+    else
+        if [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+            [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+            PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+            ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+            sed \
+              -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+              -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
+              -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
+              "$config_src" > "$config_target"
+            if [ "$LEVEL" = "global" ]; then
+                ok "AGENTS.md (absolute paths for global mode)"
+            else
+                ok "AGENTS.md (absolute paths for project mode)"
+            fi
+        else
+            ln -sf "$config_src" "$config_target"
+            ok "AGENTS.md"
+        fi
+    fi
+elif [ "$TOOL" = "claude" ]; then
+    # Claude: CLAUDE.md in project root (or CONFIG_ROOT for global)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/CLAUDE.md"
     else
         config_target="$CONFIG_ROOT/CLAUDE.md"
     fi
-fi
-
-config_src="$PLUGIN_ROOT/AGENTS.md"
-
-# Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
-# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
-if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
-    ok "$(basename "$config_target") already in current directory"
-else
-    if [ "$LEVEL" = "global" ]; then
-        # Global mode: generate a copy with absolute paths so that
-        # relative references work from any CWD.
-        # Must remove existing symlink first, otherwise `>` would truncate
-        # the symlink target (the original AGENTS.md) before sed reads it.
+    if [ "$config_src" = "$config_target" ]; then
+        info "$(basename "$config_target") already at target location"
+    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
         [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
         ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
@@ -325,10 +380,43 @@ else
           -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
           -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
           "$config_src" > "$config_target"
-        ok "$(basename "$config_target") (absolute paths for global mode)"
+        if [ "$LEVEL" = "global" ]; then
+            ok "CLAUDE.md (absolute paths for global mode)"
+        else
+            ok "CLAUDE.md (absolute paths for project mode)"
+        fi
     else
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         ln -sf "$config_src" "$config_target"
-        ok "$(basename "$config_target")"
+        ok "CLAUDE.md"
+    fi
+else
+    # Cursor: AGENTS.md in project root (same as OpenCode)
+    if [ "$LEVEL" = "project" ]; then
+        config_target="$INSTALL_BASE/AGENTS.md"
+    else
+        config_target="$CONFIG_ROOT/AGENTS.md"
+    fi
+    if [ "$config_src" = "$config_target" ]; then
+        info "$(basename "$config_target") already at target location"
+    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
+          -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
+          "$config_src" > "$config_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "AGENTS.md (absolute paths for global mode)"
+        else
+            ok "AGENTS.md (absolute paths for project mode)"
+        fi
+    else
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        ln -sf "$config_src" "$config_target"
+        ok "AGENTS.md"
     fi
 fi
 echo ""
@@ -340,7 +428,7 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/ agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Claude: create per-skill discovery symlinks (with filter, from shared ops)
+    # Claude/Trae/Cursor: create per-skill discovery symlinks (with filter, from shared ops)
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills (only whitelist items)
@@ -373,7 +461,7 @@ else
 
     ok "Skills: $link_count discovery symlinks"
 
-    # Claude: also create agent discovery symlinks (from local agents/)
+    # Claude/Trae/Cursor: also create agent discovery symlinks (from local agents/)
     AGENT_DISCOVERY="$CONFIG_ROOT/agents"
 
     # Pre-clean existing agents (only whitelist items)
@@ -433,6 +521,15 @@ if [ "$LEVEL" = "global" ] && [ -d "$PYPTO_DIR" ]; then
     ln -sfn "$(realpath "$PYPTO_DIR")" "$CONFIG_ROOT/pypto"
     ok "pypto → $CONFIG_ROOT/"
 fi
+
+# For project-level with custom target: also symlink pypto into INSTALL_BASE
+# so relative references from agents/workflows work correctly
+if [ "$LEVEL" = "project" ] && [ -d "$PYPTO_DIR" ]; then
+    if [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; then
+        ln -sfn "$(realpath "$PYPTO_DIR")" "$INSTALL_BASE/pypto"
+        ok "pypto → $INSTALL_BASE/"
+    fi
+fi
 echo ""
 
 # --- Step 5: Health check ---
@@ -462,21 +559,29 @@ fi
 if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/pypto" ]; then
   health_errors="${health_errors}\n  ${YELLOW}⚠${NC} pypto symlink missing in $CONFIG_ROOT"
 fi
+# When installed to a custom directory, also check the symlink there
+if [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ] && [ ! -d "$INSTALL_BASE/pypto" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} pypto symlink missing in $INSTALL_BASE"
+fi
 
 # Check config file
-if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file is in current directory (PWD)
-    if [ "$TOOL" = "opencode" ]; then
-        [ -f "$PWD/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in current directory"; health_ok=false; }
+if [ "$TOOL" = "opencode" ]; then
+    if [ "$LEVEL" = "project" ]; then
+        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
     else
-        [ -f "$PWD/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in current directory"; health_ok=false; }
-    fi
-else
-    # Global-level: config file in CONFIG_ROOT
-    if [ "$TOOL" = "opencode" ]; then
         [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+    fi
+elif [ "$TOOL" = "claude" ]; then
+    if [ "$LEVEL" = "project" ]; then
+        [ -f "$INSTALL_BASE/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in project directory"; health_ok=false; }
     else
         [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
+    fi
+else
+    if [ "$LEVEL" = "project" ]; then
+        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
+    else
+        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
     fi
 fi
 
@@ -527,6 +632,12 @@ echo ""
 echo -e "  ${BOLD}Quick Start:${NC}"
 if [ "$TOOL" = "opencode" ]; then
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}opencode${NC}"
+  echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 softmax 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
+elif [ "$TOOL" = "trae" ]; then
+  echo -e "  ${CYAN}1.${NC} 通过 CLI/IDE 启动${NC}"
+  echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 softmax 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
+elif [ "$TOOL" = "cursor" ]; then
+  echo -e "  ${CYAN}1.${NC} 通过 Cursor IDE 启动${NC}"
   echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 softmax 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
 else
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}claude${NC}"

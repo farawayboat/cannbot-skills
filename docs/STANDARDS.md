@@ -33,7 +33,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 
 | 技能名称 | 用途 |
 |---------|------|
-| ascendc-npu-arch | NPU 架构知识（芯片型号、架构特性） |
+| npu-arch | NPU 架构知识（芯片型号、架构特性） |
 | ascendc-tiling-design | Tiling 设计指南（多核切分、Buffer规划） |
 | ascendc-api-best-practices | API 使用最佳实践、参数限制 |
 | ascendc-docs-search | 文档搜索（本地优先、在线兜底） |
@@ -51,6 +51,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 
 | 技能名称 | 用途 |
 |---------|------|
+| ascendc-registry-invoke-template | 自定义算子工程模板（Registry Invoke 方式） |
 | ascendc-registry-invoke-to-direct-invoke | 注册算子直调改造模板 |
 
 #### 调试与测试类
@@ -67,7 +68,8 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 | 技能名称 | 用途 |
 |---------|------|
 | ascendc-precision-debug | 精度调试（数值异常、rtol/atol 不达标） |
-| ascendc-runtime-debug | 运行时调试（aclnn 错误码、Kernel 卡死/挂起） |
+| ascendc-runtime-debug | 运行时错误调试（错误码 161xxx/361xxx/561xxx） |
+| ascendc-crash-debug | 卡死/崩溃调试（程序无法运行完、Kernel 挂起、Coredump） |
 
 #### 测试开发类
 
@@ -158,6 +160,7 @@ description: 技能描述（包含触发条件）
 
 1. **单一职责** - 每个技能专注一个明确的任务
 2. **可组合性** - 技能之间可以组合使用
+3. **知识依赖单向性** - 标识真源 skill（即某领域知识的唯一上游数据源），下游 skill 消费上游数据，**禁止反向自引用**。修改真源数据时只在真源处更新，避免下游各处漂移。
 
 > 通用原则遵循 [AGENTS.md 核心原则](../AGENTS.md#核心原则)：信息来源可信、渐进式披露、简洁精炼
 
