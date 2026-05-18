@@ -6,3 +6,4 @@ test*.sh
 kernel_meta/
 extra-info/
 fusion_result.json
+*bak/
