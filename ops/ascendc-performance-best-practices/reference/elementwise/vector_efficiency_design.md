@@ -11,7 +11,7 @@
 | 归约指令延迟 | WholeReduceSum 单条高延迟 | BlockReduceSum + WholeReduceSum 组合 | 延迟降低 20-40% |
 | 指令级并行 | 循环体串行执行 | 循环展开暴露并行性 | ILP 提升 |
 
-> 适用算子族：`elementwise`（`sin`, `cos`, `abs`, `exp`, `foreach_add` 等），以及所有 Vector 计算占比高的 `omni-ops` 场景。
+> 适用算子族：`elementwise`（`sin`, `cos`, `abs`, `exp`, `foreach_add` 等）。
 
 ## 2. 架构概览
 
