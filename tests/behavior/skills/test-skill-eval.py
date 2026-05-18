@@ -642,7 +642,7 @@ def create_skill_command_file(skill_name: str, skill_description: str, skill_con
     return command_file
 
 
-def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_workers: int = 10, platform: str = "opencode") -> Path:
+def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_workers: int = 2, platform: str = "opencode") -> Path:
     """
     Run functional tests using parallel subagents with real skill triggering.
 
@@ -867,20 +867,23 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
         if config == "without_skill":
             cmd.extend(["--disallowedTools", "Skill"])
     else:
-        cmd = [
+        # Build command as string for shell=True (required for opencode JSON output)
+        cmd_parts = [
             "opencode", "run",
             "--format", "json",
             "--dir", str(project_root),
-            prompt_text,
         ]
         if config == "without_skill":
-            cmd.append("--pure")
+            cmd_parts.append("--pure")
+        cmd_parts.append(prompt_text)
+        cmd = subprocess.list2cmdline(cmd_parts)
 
     try:
         process = subprocess.Popen(
             cmd,
+            shell=True,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             cwd=str(project_root),
             env=env,
         )
@@ -959,6 +962,15 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
                 process.kill()
                 process.wait()
                 timed_out = True
+
+        # Read stderr for diagnostics
+        stderr_output = ""
+        try:
+            stderr_output = process.stderr.read().decode("utf-8", errors="replace") if process.stderr else ""
+        except Exception:
+            pass
+        if stderr_output and not output_content.strip():
+            transcript_parts.append(f"## stderr\n{stderr_output[:1000]}")
 
         # Process any remaining buffer
         if buffer.strip():
