@@ -1009,6 +1009,22 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
                     except Exception:
                         pass
 
+        # When output is very short but transcript has rich tool output,
+        # enrich output with key tool outputs so grader can evaluate properly
+        if len(output_content.strip()) < 100 and transcript_parts:
+            tool_outputs = []
+            for part in transcript_parts:
+                if part.startswith("## Tool Output"):
+                    # Extract tool output content
+                    lines = part.split("\n", 1)
+                    if len(lines) > 1:
+                        tool_outputs.append(lines[1].strip())
+            if tool_outputs:
+                enriched = output_content.strip() + "\n\n" if output_content.strip() else ""
+                enriched += "--- Agent Tool Outputs ---\n"
+                enriched += "\n\n".join(tool_outputs)
+                output_content = enriched
+
         # Build full transcript
         trigger_status = "YES" if skill_triggered else "NO"
         leak_status = " [SKILL LEAKED]" if skill_leaked else ""
