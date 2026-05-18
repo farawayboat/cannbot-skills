@@ -348,9 +348,21 @@ class OpencodeRunner:
 
             output_buffer = []
             stderr_output = ""
+            _timed_out = False
 
             import threading
-            import queue
+
+            def _kill_on_timeout():
+                nonlocal _timed_out
+                _timed_out = True
+                try:
+                    process.kill()
+                except Exception:
+                    pass
+
+            timer = threading.Timer(self.timeout, _kill_on_timeout)
+            timer.daemon = True
+            timer.start()
 
             def read_stderr():
                 nonlocal stderr_output
@@ -362,47 +374,57 @@ class OpencodeRunner:
             stderr_thread = threading.Thread(target=read_stderr, daemon=True)
             stderr_thread.start()
 
-            while True:
-                line = process.stdout.readline()
+            try:
+                while True:
+                    line = process.stdout.readline()
 
-                if not line:
-                    if process.poll() is not None:
-                        break
-                    import time
-                    time.sleep(0.01)
-                    continue
+                    if not line:
+                        if process.poll() is not None:
+                            break
+                        if _timed_out:
+                            break
+                        import time
+                        time.sleep(0.01)
+                        continue
 
-                try:
-                    line = line.decode('utf-8', errors='replace').strip()
-                except:
-                    line = line.strip() if isinstance(line, str) else str(line)
+                    try:
+                        line = line.decode('utf-8', errors='replace').strip()
+                    except:
+                        line = line.strip() if isinstance(line, str) else str(line)
 
-                # if self.verbose:
-                #     print(f"[STREAM] {line}", flush=True)
+                    output_buffer.append(line)
 
-                output_buffer.append(line)
-
-                try:
-                    data = json.loads(line)
-                    if data.get("type") == "step_start" and data.get("sessionID"):
-                        self.opencode_session_id = data.get("sessionID")
-                        self._save_session_info(data.get("sessionID"))
-                    yield {
-                        "type": "json_output",
-                        "data": data,
-                        "raw_line": line,
-                        "session_file": self._current_session_file
-                    }
-                except json.JSONDecodeError:
-                    yield {
-                        "type": "raw_output",
-                        "data": line,
-                        "session_file": self._current_session_file
-                    }
+                    try:
+                        data = json.loads(line)
+                        if data.get("type") == "step_start" and data.get("sessionID"):
+                            self.opencode_session_id = data.get("sessionID")
+                            self._save_session_info(data.get("sessionID"))
+                        yield {
+                            "type": "json_output",
+                            "data": data,
+                            "raw_line": line,
+                            "session_file": self._current_session_file
+                        }
+                    except json.JSONDecodeError:
+                        yield {
+                            "type": "raw_output",
+                            "data": line,
+                            "session_file": self._current_session_file
+                        }
+            finally:
+                timer.cancel()
 
             stderr_thread.join(timeout=1)
 
-            if process.returncode != 0:
+            if _timed_out:
+                yield {
+                    "type": "error",
+                    "data": f"Process timed out after {self.timeout} seconds",
+                    "returncode": process.returncode,
+                    "session_file": self._current_session_file,
+                    "error_type": "timeout"
+                }
+            elif process.returncode != 0:
                 yield {
                     "type": "error",
                     "data": stderr_output or f"Process exited with code {process.returncode}",
