@@ -25,30 +25,7 @@ Broadcast（广播）与 Mask（掩码）是算子实现中高频出现的内存
 
 ### 2.1 存储层级与数据流
 
-```
-GM (Global Memory)
-  │
-  │ MTE2 (src, mask 从 GM → UB)
-  ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  SRAM / UB                                                                  │
-│  ┌──────────────┐   ┌──────────────┐   ┌─────────────────────────────────┐ │
-│  │  src Tile    │   │  mask Tile   │   │  SelectWithBytesMask / SoftMax  │ │
-│  │  [B, S, D]   │   │  [B, 1, S]   │ → │  高阶 API 计算                   │ │
-│  └──────────────┘   └──────────────┘   └─────────────────────────────────┘ │
-│         │                                              │                    │
-│         │        ┌─────────────────────────────┐       │                    │
-│         └───────→│ Broadcast / Mask 处理逻辑    │───────┘                    │
-│                  │  标量 Duplicate 广播          │                            │
-│                  │  BA/AB 编译期模式分发         │                            │
-│                  │  MaskOffset 偏移管理          │                            │
-│                  └─────────────────────────────┘                            │
-└─────────────────────────────────────────────────────────────────────────────┘
-  │
-  │ MTE3 (dst → GM)
-  ▼
-GM (Output)
-```
+Broadcast/Mask 场景的数据流：src 和 mask 经 MTE2 从 GM 搬入 UB，在 UB 内通过高阶 API（SelectWithBytesMask、SoftMax）完成计算，结果经 MTE3 写回 GM。核心优化包括：标量 Duplicate 广播、BA/AB 编译期模式分发、MaskOffset 偏移管理、GM 地址冲突规避。
 
 ### 2.2 Broadcast 模式分类
 
@@ -237,9 +214,9 @@ for (int i = 0; i < loopOneCore; i++) {
 
 ## 7. 常见问题与解决方案
 
-### Q1: SelectWithBytesMask 与 lingxi-code 的 Add mask 有何区别？
+### Q1: SelectWithBytesMask 与 float mask (Add) 有何区别？
 
-lingxi-code 使用 `Add(scaledLocal, scaledLocal, maskLocal, tileLength)`，要求 mask 是 float 类型且值为 0/-inf。这种方式：
+naive 实现使用 `Add(scaledLocal, scaledLocal, maskLocal, tileLength)`，要求 mask 是 float 类型且值为 0/-inf。这种方式：
 - 内存占用高（4B/元素）
 - 语义不清晰（通过加法实现条件选择）
 - 精度可能受乘法 mask 影响
