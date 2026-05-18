@@ -6,7 +6,7 @@
 bash skills/ascendc-translator/references/evaluate_ascendc.sh <task>
 ```
 
-该脚本会先调用统一构建器 `utils/build_ascendc.py` 编译 `<task>/kernel/`，再调用 `utils/verification_ascendc.py` 做 reference/candidate 对拍，不再依赖任务目录内的 `run.sh`。
+该脚本会先调用统一构建器 `.claude/skills/ascendc-translator/scripts/build_ascendc.py` 编译 `<task>/kernel/`，再调用 `.claude/skills/ascendc-translator/scripts/verification_ascendc.py` 做 reference/candidate 对拍，不再依赖任务目录内的 `run.sh`。
 
 ### model_new_ascendc.py 编写约定
 
@@ -61,14 +61,6 @@ import _matmul_leakyrelu_ext as _ext
 ```
 
 这样做的原因是避免扩展模块名与任务目录名同名。例如任务目录是 `matmul_leakyrelu/` 时，若扩展模块也叫 `matmul_leakyrelu`，Python 导入时可能先命中同名目录而不是 `.so` 扩展模块，导致导入冲突。使用独立扩展名后，`model_new_ascendc.py` 可以保持普通 `import`，不需要额外写 `importlib` 加载逻辑。
-
----
-
-### 验证失败排查思路
-
-编译通过但运行时失败，常见根因：
-
-**Kernel 注册失败** — 若日志中出现 `RegisterAscendBinary` 相关报错，检查 `kernel/` 下是否存在"一文件多 entry"或符号命名冲突。
 
 ---
 

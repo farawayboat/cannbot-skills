@@ -2,15 +2,31 @@
 
 ## 概述
 
-Ascend C 算子自动生成模式适用于**从 PyTorch Model 自动生成 Ascend C Kernel**场景，通过 TileLang 设计表达和 AscendC 转译优化，端到端完成算子开发。
+Ascend C 算子自动生成模式适用于**从 PyTorch Model 自动生成 Ascend C Kernel**场景，支持双路径：简单算子走 design.md → 模板代码生成，复杂算子走 TileLang 设计表达 → AscendC 转译优化，端到端完成算子开发。
 
 ### 工作流
 
 ```
-Phase 0: 参数确认 → Phase 1: 环境准备 → Phase 2: Case 精简
-→ Phase 3: TileLang 设计 → Phase 4: AscendC 转译
-→ Phase 5: 性能分析 → Phase 6: 全量验证 → Phase 7: Trace 记录
+Phase 0: 参数确认 + 算子分类  (解析输入，判定简单/复杂路径)
+Phase 1: 环境准备 + 工程初始化  (复制算子文件 + 初始化 kernel 工程)
+Phase 2: Case 精简           (case-simplifier)
+Phase 3: 设计表达            (分支)
+  ├─ 简单算子: design.md 生成 (design-doc-generator)
+  └─ 复杂算子: TileLang 设计  (tilelang-designer + 退化检测 + 迭代)
+Phase 4: AscendC 生成与验证   (分支)
+  ├─ 简单算子: 模板代码生成  (ascendc-code-gen + 退化检测 + 迭代)
+  └─ 复杂算子: 转译          (ascendc-translator + 退化检测 + 迭代)
+Phase 5: 性能分析            (performance-analyzer)
+Phase 6: 全量验证
+Phase 7: Trace 记录          (trace-recorder)
 ```
+
+### 算子分类路由
+
+| 路径 | 算子类型 | Skill 链 |
+|------|---------|---------|
+| 简单算子 | Index, IndexPut, Gather, Scatter, Nonzero, RepeatInterleave, EmbeddingDenseBackward | design-doc-generator → ascendc-code-gen |
+| 复杂算子 | Attention, MatMul 变体, Norm 变体, Sort, TopK, 多输入融合 | tilelang-designer → ascendc-translator |
 
 ## 一、环境搭建
 
@@ -66,13 +82,14 @@ bash init.sh project trae
 ```
 
 CANNBot 会自动调度 ascend-kernel-developer 按 7 Phase 流程执行：
-1. 解析参数、准备环境
-2. 精简测试用例（≤ 10 个代表性 case）
-3. TileLang 设计（block-level + tile-level）
-4. AscendC 转译与验证（最多 3 轮迭代）
-5. 性能分析（对比 reference 和 ascendc）
-6. 全量用例验证
-7. 生成 trace.md 记录完整过程
+1. 解析参数、判定算子类型（简单/复杂）
+2. 准备环境、初始化 kernel 工程
+3. 精简测试用例（≤ 10 个代表性 case）
+4. 设计表达（简单算子生成 design.md，复杂算子做 TileLang 设计）
+5. AscendC 生成与验证（最多 3 轮迭代）
+6. 性能分析（对比 reference 和 ascendc）
+7. 全量用例验证
+8. 生成 trace.md 记录完整过程
 
 #### 场景二：Benchmark 批量评测
 
@@ -119,24 +136,29 @@ bash workflows/scripts/run_benchmark_ascendc.sh \
 ├── model.json                # 精简后测试用例
 ├── model.json.bak            # 原始测试用例备份
 ├── design/
-│   ├── block_level/          # Block-level 设计
-│   └── tile_level/           # Tile-level 设计
+│   ├── design.md             # 设计文档（简单算子路径）
+│   ├── block_level/          # Block-level 设计（复杂算子路径）
+│   └── tile_level/           # Tile-level 设计（复杂算子路径）
 ├── kernel/                   # AscendC kernel 实现
-├── model_new_tilelang.py     # TileLang 实现
+├── model_new_tilelang.py     # TileLang 实现（复杂算子路径）
 ├── model_new_ascendc.py      # AscendC 实现
-├── preformance.json          # 性能数据
+├── performance.json          # 性能数据
 └── trace.md                  # 执行记录
 ```
 
 ## 三、可用技能
 
-| Skill | 用途 | 触发时机 |
+| Skill | 用途 | 适用路径 |
 |-------|------|---------|
-| `ascendc-tilelang-designer` | TileLang kernel 设计 | Phase 3: 设计与迭代 |
-| `ascendc-translator` | TileLang→AscendC 转译 | Phase 4: 转译与验证 |
-| `ascendc-case-simplifier` | 测试用例精简 | Phase 2: 用例精简 |
-| `ascendc-performance-analyzer` | 性能测试分析 | Phase 5: 性能分析 |
-| `ascendc-trace-recorder` | 执行记录生成 | Phase 7: 记录 trace |
+| `case-simplifier` | 测试用例精简 | 所有 |
+| `design-doc-generator` | 简单算子设计文档生成 | 简单算子 |
+| `tilelang-designer` | TileLang kernel 设计表达 | 复杂算子 |
+| `ascendc-code-gen` | 模板驱动 AscendC 代码生成 | 简单算子 |
+| `ascendc-translator` | TileLang→AscendC 转译 | 复杂算子 |
+| `ascendc-operator-project-init` | Kernel 工程初始化 | 所有 |
+| `testcase-gen` | 测试用例文档生成 | 所有 |
+| `performance-analyzer` | 性能测试分析 | 所有 |
+| `trace-recorder` | 执行记录生成 | 所有 |
 
 ## 四、常见问题
 
@@ -151,6 +173,10 @@ bash init.sh --help
 - **项目级**：适合多项目开发，每个项目可以有不同配置
 - **全局**：适合单一项目，全局生效
 
+### Q: 简单算子和复杂算子有什么区别？
+
+简单算子（Index, Gather, Scatter 等）直接生成 design.md 设计文档，然后用模板生成 AscendC 代码。复杂算子（Attention, MatMul, Norm, Sort 等）需要先做 TileLang 设计表达，再转译为 AscendC 代码。
+
 ### Q: TileLang 验证失败了怎么办？
 
 TileLang 当前主要用于设计表达，不是 correctness gate。若 TileLang 验证失败但设计意图正确，可跳过 TileLang 验证直接进入 AscendC 转译阶段。在 trace.md 中会记录跳过原因。
@@ -163,7 +189,7 @@ TileLang 当前主要用于设计表达，不是 correctness gate。若 TileLang
 
 ## 总结
 
-1. 从 PyTorch Model 出发，端到端完成 TileLang → AscendC 的自动转译优化
+1. 从 PyTorch Model 出发，支持双路径（简单/复杂）端到端完成算子开发
 2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode/Trae 用户用 `init.sh` 脚本安装
-3. 7 Phase 工作流，自动迭代修复，记录完整 trace
-4. 产出物包含设计文档、kernel 代码、性能报告和 trace 记录
+3. 7 Phase 工作流，自动算子分类路由，退化检测，迭代修复
+4. 产出物包含设计文档/设计表达、kernel 代码、性能报告和 trace 记录
