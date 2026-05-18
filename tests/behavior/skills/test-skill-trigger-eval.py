@@ -19,6 +19,7 @@ import time
 import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
+from typing import Optional
 
 
 # =============================================================================
@@ -90,7 +91,7 @@ def run_single_query_claude(
     skill_description: str,
     timeout: int,
     project_root: str,
-    model: str | None = None,
+    model: Optional[str] = None,
 ) -> bool:
     """Run a single query on claude and return whether the skill was triggered.
 
@@ -230,7 +231,7 @@ def run_single_query_opencode(
     skill_path: str,
     timeout: int,
     project_root: str,
-    model: str | None = None,
+    model: Optional[str] = None,
 ) -> bool:
     """Run a single query on opencode and return whether the skill was triggered.
 
@@ -330,8 +331,8 @@ def run_single_query(
     timeout: int,
     project_root: str,
     platform: str = "opencode",
-    skill_path: str | None = None,
-    model: str | None = None,
+    skill_path: Optional[str] = None,
+    model: Optional[str] = None,
 ) -> bool:
     """Run a single query and return whether the skill was triggered."""
     if platform == "claude":
@@ -358,8 +359,8 @@ def run_eval(
     runs_per_query: int = 1,
     trigger_threshold: float = 0.5,
     platform: str = "opencode",
-    skill_path: str | None = None,
-    model: str | None = None,
+    skill_path: Optional[str] = None,
+    model: Optional[str] = None,
 ) -> dict:
     """Run the full eval set and return results."""
     results = []
