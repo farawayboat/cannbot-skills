@@ -34,26 +34,11 @@ Impact：单 Repeat 从 1 拍 → 8 拍
 
 ### 2.3 数据流 — 常驻复用
 
-```
-GM ──[MTE2, 一次]──→ UB(weightFp32) ──[循环内只读]──→ Vector Compute
-                             ↑
-                        常驻 TBuf/VECCALC
-                        全程不复用 GM
-```
+常驻复用：小尺寸参数（weight、gamma、scale）在 Process 入口通过 MTE2 一次搬入 UB/TBuf，后续整个生命周期内循环只读，全程不再访问 GM。
 
 ### 2.4 数据流 — 分时复用（Zone Reuse）
 
-```
-阶段 1: RmsNorm
-  zone0 ──[xLocalFp32]────┐
-  zone1 ──[xSquareLocal]──┼──→ 阶段 1 结束，zone0/zone1/zone2 数据失效
-  zone2 ──[xSumLocal]─────┘
-
-阶段 2: RoPE
-  zone0 ──[ropeCosLocal]──┐──→ 复用阶段 1 的 zone0/zone1/zone2
-  zone1 ──[ropeSinLocal]──┤
-  zone2 ──[tempLocal]─────┘
-```
+分时复用：单块 TBuf 按阶段划分为多个 zone。前一阶段（如 RmsNorm）使用 zone0/1/2 计算完成后数据失效，后一阶段（如 RoPE）直接复用同一物理空间的 zone0/1/2，无需额外分配 buffer。UB 临时 buffer 总量从 `sum(stage_buffers)` 降为 `max(concurrent_buffers)`。
 
 ## 3. 关键参数配置
 
@@ -82,7 +67,7 @@ struct BankConflictConfig {
 
 | 参数 | 典型值 | 说明 |
 |------|--------|------|
-| `paramSize` | 64 / 128 / 576 / 1024 | head_dim 或 hidden_size |
+| `paramSize` | 64 / 128 / 256 / 512 | head_dim 或 hidden_size |
 | `paddingSize` | 256 | 使相邻 buffer 错开 bank group |
 | `zoneOffset` | `rows * headSize` | 按数据量对齐划分 zone |
 
