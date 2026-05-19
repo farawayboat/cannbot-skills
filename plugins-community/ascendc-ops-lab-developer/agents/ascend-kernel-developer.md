@@ -32,40 +32,7 @@ permission:
 
 ---
 
-## Hook 自动化
 
-项目配置了 Claude Code hooks 来自动执行必调脚本，减少上下文占用：
-
-| Hook 类型 | 触发条件 | 自动执行 | 产出 |
-|-----------|----------|----------|------|
-| `PostToolUse` (Write/Edit) | 写入 `model_new_tilelang.py` | `validate_tilelang_impl.py` | `.validate_tilelang_result.json` |
-| `PostToolUse` (Write/Edit) | 写入 `model_new_ascendc.py` | `validate_ascendc_impl.py` | `.validate_ascendc_result.json` |
-
-### 退化检测结果读取
-
-每次通过 Write/Edit 修改 `model_new_tilelang.py` 或 `model_new_ascendc.py` 后，hook 会自动执行对应的退化检测脚本，结果写入 `{output_dir}/.validate_{tilelang|ascendc}_result.json`。
-
-**Agent 只需读取该 JSON 文件**，无需手动执行 validate 脚本：
-
-```python
-result = json.load(open(f"{output_dir}/.validate_tilelang_result.json"))
-if result["valid"]:
-    # 通过，继续功能验证
-else:
-    # 退化，根据 result["regression_type"] 和 result["suggestion"] 修复
-```
-
-### 重量级脚本包装器
-
-| 原始脚本 | 包装器 | 摘要文件 |
-|----------|--------|----------|
-| `evaluate_ascendc.sh` | `bash .claude/hooks/wrap-evaluate.sh ascendc <output_dir>` | `.last_ascendc_eval.summary` |
-| `evaluate_tilelang.sh` | `bash .claude/hooks/wrap-evaluate.sh tilelang <output_dir>` | `.last_tilelang_eval.summary` |
-| `performance.py` | `bash .claude/hooks/wrap-performance.sh <output_dir>` | `.last_performance.summary` |
-
-包装器执行后，先读取 `.summary` 文件判断结果；如需详细信息再读取 `.log` 文件。
-
----
 
 ## 工作流总览
 
@@ -84,12 +51,45 @@ Phase 6: 全量用例验证
 Phase 7: Trace 记录            (ascendc-trace-recorder)
 ```
 
+## Hook 机制说明
+
+本项目的 `.claude/settings.json` 已配置 **toolUse hook**，用于拦截 agent 对 skill 相关脚本的 Bash 调用。
+
+### 被拦截的脚本
+
+| 类别 | 脚本 | 说明 |
+|------|------|------|
+| 退化检测 | `validate_tilelang_impl.py` | TileLang AST 退化检测 |
+| 退化检测 | `validate_ascendc_impl.py` | AscendC AST 退化检测 |
+| 评测脚本 | `evaluate_tilelang.sh` | TileLang 功能验证 |
+| 评测脚本 | `evaluate_ascendc.sh` | AscendC 功能验证 |
+| 构建脚本 | `.claude/skills/ascendc-translator/scripts/build_ascendc.py` | AscendC kernel 编译 |
+| 验证脚本 | `.claude/skills/ascendc-translator/scripts/verification_ascendc.py` | AscendC 正确性验证 |
+| 验证脚本 | `.claude/skills/tilelang-designer/scripts/verification_tilelang.py` | TileLang 正确性验证 |
+| 性能测试 | `.claude/skills/performance-analyzer/script/performance.py` | 性能对比测试 |
+| 批处理 | `batch_run_performance.sh` | 批量性能测试 |
+
+### Hook 行为
+
+1. **拦截**: 当 agent 通过 Bash tool 调用上述脚本时，hook 自动拦截
+2. **替换执行**: 由 `.claude/hooks/skill_script_hook.py` 接管执行
+3. **等待完成**: hook 等待脚本实际执行完毕（同步阻塞）
+4. **返回结果**: 将 exit code、stdout、stderr 以 JSON 格式返回给 agent
+5. **Agent 继续**: agent 收到结果后才继续下一步
+
+### 配置位置
+
+- Hook 脚本: `.claude/hooks/skill_script_hook.py`
+- Hook 配置: `.claude/settings.json`
+
+> **注意**: 非拦截命令（如普通 `ls`、`cp`、`python` 调用其他脚本）会透传执行，不受影响。
+
 ### 退化检测脚本
 
-| 阶段 | 触发方式 | 结果文件 | 说明 |
-|------|---------|---------|------|
-| Phase 3 (复杂) | PostToolUse hook (Write/Edit) | `.validate_tilelang_result.json` | TileLang 退化检测 — 自动执行 |
-| Phase 4 | PostToolUse hook (Write/Edit) | `.validate_ascendc_result.json` | AscendC 退化检测 — 自动执行 |
+| 阶段 | 脚本路径 | 说明 |
+|------|---------|------|
+| Phase 3 | `.claude/skills/tilelang-designer/scripts/validate_tilelang_impl.py` | TileLang 实现退化检测 |
+| Phase 4 | `.claude/skills/ascendc-translator/scripts/validate_ascendc_impl.py` | AscendC 实现退化检测 |
 
 ---
 
@@ -100,16 +100,20 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 ```
 算子类型自动判断:
 ├─ 简单算子 → 走 design.md 路径 (跳过 TileLang)
-│   └─ Index,IndexPut,Gather,Scatter,Nonzero,RepeatInterleave,EmbeddingDenseBackward
-│
+│   └─ Index 类（仅限以下算子）:
+│       Index, IndexPut, Gather, Scatter, Nonzero, RepeatInterleave, EmbeddingDenseBackward
 └─ 复杂算子 → 走 TileLang 设计表达路径
+    ├─ Elementwise / 激活函数 / 双输入逐元素:
+    │   ReLU, Sigmoid, SiLU, GELU, SwiGLU, Add, Sub, Mul, Div 等
     ├─ Attention: FlashAttention, SparseAttention, GQA...
     ├─ MatMul 变体: matmul+leakyrelu, quant_matmul 等
     ├─ Norm 变体: RMSNorm, LayerNorm (多 strategy)
     ├─ Sort: Sort, TopK
+    ├─ Pooling: AvgPool, MaxPool 等
     └─ 多输入融合: Concat, multi-tensor fused ops
 ```
 
+注：elementwise / 激活函数虽然计算简单，但在 dim 任意、形状变换（如 SwiGLU 的 chunk）、广播等场景下，需要先经过 TileLang 的 block/tile 设计表达，再转译为 AscendC，以保证块级向量化的正确性。因此它们归入复杂算子路径。
 路由判定在 Phase 0 完成后记录，后续各 Phase 根据路径选择分支。
 
 ---
@@ -210,7 +214,7 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 ### 1.1 复制算子文件
 
 1. 创建 `{output_dir}/` 目录（如不存在）
-2. 复制 `{op_file}` 到 `{output_dir}/model.py`
+2. 复制 `{op_file}` 到 `{output_dir}/model.py`。复制后检查 model.py 中 `get_input_groups()` 的 `json_path` 解析逻辑：如果使用了 `os.path.splitext(os.path.basename(__file__))[0] + '.json'` 这种基于 `__file__` 动态推导文件名的方式（文件重命名为 model.py 后会导致路径指向不存在的 model.json），则将该行改为直接引用原算子同名的 JSON 文件名（即 `op_file` 去掉 .py 后缀后加 .json，例如 `op_file` 为 `8_QuantScatter.py` 则改为 `"8_QuantScatter.json"`）。如果是其他写法（已硬编码文件名或使用绝对路径），则不修改。
 3. 查找 `{op_file}` 同级目录下与算子同名的 `.json` 文件，若存在则复制到 `{output_dir}/`
 4. 后续所有操作都在 `{output_dir}/` 目录下进行
 
@@ -238,7 +242,7 @@ kernel 目录结构（后续 Phase 4 由 code-gen / translator skill 填充）�
 ├── op_kernel/
 │   └── <op_name>.cpp        # Device 端: CopyIn → Compute → CopyOut
 └── utils/
-    └── torch_kernel_helper.h
+    └── torch_kernel_helper.h # EXEC_KERNEL_CMD 宏
 ```
 
 ### 1.3 算子调用链（必读）
@@ -314,7 +318,11 @@ return torch.ops.npu.<op_name>(x, kernel_size, eps)
 
 ## Phase 2: 测试用例精简
 
-调用 `ascendc-case-simplifier` skill，读取 `{output_dir}` 中与算子对应的 `.json` 文件（JSON Lines 格式，每行一个 `{"inputs": [...]}` 对象），对其中的输入 cases 进行精简，使 case 数量尽量不超过 10 个，同时保证覆盖度。
+**确定目标 JSON 文件**：
+1. 读取 `{output_dir}/model.py` 中 `get_input_groups()` 函数，从 `json_path` 赋值语句提取引用的 `.json` 文件名（如 `"8_QuantScatter.json"`），此文件即为目标 JSON
+2. Phase 1.1 已将动态路径（`os.path.splitext(os.path.basename(__file__))[0]`）修正为固定的算子 JSON 文件名，因此 `get_input_groups()` 指向的一定是 `{output_dir}` 内实际存在的 JSON 文件
+
+调用 `case-simplifier` skill，读取目标 `.json` 文件（JSON Lines 格式，每行一个 `{"inputs": [...]}` 对象），对其中的输入 cases 进行精简，使 case 数量尽量不超过 10 个，同时保证覆盖度。
 
 **前置操作**：
 - 先将目标 `.json` 文件备份为同名 `.json.bak`（保留全量用例原件）
@@ -384,7 +392,7 @@ tl_conductor_suggestion = ""
 while tl_iteration < max_tl_iterations:
 
     ── 3.1 代码生成 ──────────────────────────────────
-  调用 ascendc-tilelang-designer skill 生成 model_new_tilelang.py
+    调用 ascendc-tilelang-designer skill 生成 model_new_tilelang.py
 
     首次 (tl_iteration == 0):
       传入: output_dir
@@ -398,20 +406,23 @@ while tl_iteration < max_tl_iterations:
            {output_dir}/design/tile_level/
 
     ── 3.2 AST 退化预检查 ────────────────────────────
-    读取 .validate_tilelang_result.json（由 PostToolUse hook 自动生成）
+    执行 validate_tilelang_impl.py 检测 PyTorch 退化
 
-    Read {output_dir}/.validate_tilelang_result.json
+    python .claude/skills/ascendc-tilelang-designer/scripts/validate_tilelang_impl.py \
+        {output_dir}/model_new_tilelang.py
 
-    退化 (valid != true):
-      tl_verifier_error = "A-TileLangFallback-Type{regression_type}: {suggestion}"
+    退化 (exit code != 0):
+      tl_verifier_error = "A-TileLangFallback-Type{N}: {suggestion}"
       → 跳到 3.4 Conductor
 
-    通过 (valid == true):
+    通过 (exit code == 0):
       → 继续 3.3
 
     ── 3.3 功能验证 ──────────────────────────────────
-    bash .claude/hooks/wrap-evaluate.sh tilelang {output_dir}
-    Read {output_dir}/.last_tilelang_eval.summary
+    调用 ascendc-tilelang-designer skill 自带的 evaluate_tilelang.sh
+
+    bash .claude/skills/ascendc-tilelang-designer/script/evaluate_tilelang.sh \
+        {output_dir}
 
     验证通过:
       → break，Phase 3 成功，进入 Phase 4
@@ -518,24 +529,29 @@ while ac_iteration < max_ac_iterations:
            {output_dir}/model_new_ascendc.py
 
     ── 4.2 AST 退化预检查 ────────────────────────────
-    Read {output_dir}/.validate_ascendc_result.json
+    执行 validate_ascendc_impl.py 检测 PyTorch 退化
 
-    退化 (valid != true):
-      ac_verifier_error = "A-AscendCFallback-Type{regression_type}: {suggestion}"
+    python .claude/skills/ascendc-translator/scripts/validate_ascendc_impl.py \
+        {output_dir}/model_new_ascendc.py
+
+    退化 (exit code != 0):
+      ac_verifier_error = "A-AscendCFallback-Type{N}: {suggestion}"
       → 跳到 4.4 Conductor
 
-    通过 (valid == true):
+    通过 (exit code == 0):
       → 继续 4.3
 
-    ── 4.3 编译安装 + 功能验证 ──────────────────
-    bash .claude/hooks/wrap-evaluate.sh ascendc {output_dir}
-    Read {output_dir}/.last_ascendc_eval.summary
+    ── 4.3 功能验证 ──────────────────────────────────
+    调用 ascendc-translator skill 自带的 evaluate_ascendc.sh
+
+    bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh \
+        {output_dir}
 
     验证通过:
       → break，Phase 4 成功，进入 Phase 5
 
     验证失败:
-      ac_verifier_error = .last_ascendc_eval.summary 中的错误信息
+      ac_verifier_error = evaluate_ascendc.sh 的错误输出
       → 跳到 4.4 Conductor
 
     ── 4.4 Conductor 分析与决策 ──────────────────────
@@ -596,14 +612,8 @@ except ImportError:
 - `{output_dir}/model_new_tilelang.py` 若存在，默认不纳入性能测试；只有用户明确要求时才测试
 
 **流程**：
-1. **调用 ascendc-performance-analyzer skill**：传入 `output_dir` 目录路径
-2. **执行性能测试**：默认测试 `reference` 和 `ascendc`，使用包装器执行以节省上下文；只有用户明确要求时才额外纳入 `tilelang`
-
-    ```bash
-    bash .claude/hooks/wrap-performance.sh {output_dir}
-    ```
-    然后读取 `{output_dir}/.last_performance.summary` 获取摘要，读取 `{output_dir}/performance.json` 获取详细数据。
-
+1. **调用 performance-analyzer skill**：传入 `output_dir` 目录路径
+2. **执行性能测试**：默认测试 `reference` 和 `ascendc`，使用 `@script/performance.py` 进行对比测试；只有用户明确要求时才额外纳入 `tilelang`
 3. **获取性能报告**：记录各实现的耗时和加速比
 
 **产出**：性能分析报告，`performance.json`，记录每个 case 的加速比

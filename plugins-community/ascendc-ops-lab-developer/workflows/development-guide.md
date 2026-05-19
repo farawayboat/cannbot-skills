@@ -72,8 +72,8 @@ generation → AST退化检测 → [通过] → 功能验证 → [通过] → �
 ```
 {output_dir}/
 ├── model.py                  # 算子描述（只读）
-├── model.json                # 精简后测试用例
-├── model.json.bak            # 原始测试用例备份
+├── <op_name>.json            # 原始测试用例文件（备份保留）
+├── <op_name>.json.bak        # 原始 .json 备份
 ├── design/
 │   ├── block_level/          # Block-level 设计
 │   └── tile_level/           # Tile-level 设计

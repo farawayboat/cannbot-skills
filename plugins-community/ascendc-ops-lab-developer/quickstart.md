@@ -133,8 +133,8 @@ bash workflows/scripts/run_benchmark_ascendc.sh \
 ```
 {output_dir}/
 ├── model.py                  # 算子描述文件（只读）
-├── model.json                # 精简后测试用例
-├── model.json.bak            # 原始测试用例备份
+├── <op_name>.json            # 原始测试用例文件（备份保留）
+├── <op_name>.json.bak        # 原始 .json 备份
 ├── design/
 │   ├── design.md             # 设计文档（简单算子路径）
 │   ├── block_level/          # Block-level 设计（复杂算子路径）
