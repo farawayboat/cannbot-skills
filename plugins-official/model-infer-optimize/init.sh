@@ -23,27 +23,17 @@ warn() { echo -e "  ${YELLOW}⚠${NC}${DIM} $*${NC}"; }
 err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
 
-# Detect TRAE variant and return appropriate config root.
-# Usage: resolve_trae_config_root <base_dir>
-# Sets global: TRAE_VARIANT=(ide|plugin|unknown)
-# Prints: resolved config root path
-resolve_trae_config_root() {
-    local base="$1"
-    local traepath="$base/.trae"
-    local pluginpath="$base/.marscode"
-
-    if [ -d "$traepath" ] && [ -d "$pluginpath" ]; then
+# Detect TRAE variant by scanning global config directories.
+# Sets global: TRAE_VARIANT=(ide|plugin|cli|unknown)
+detect_trae_variant() {
+    if [ -d "$HOME/.trae-cn" ]; then
         TRAE_VARIANT="ide"
-        TRAE_CONFIG_ROOT="$traepath"
-    elif [ -d "$traepath" ]; then
-        TRAE_VARIANT="ide"
-        TRAE_CONFIG_ROOT="$traepath"
-    elif [ -d "$pluginpath" ]; then
+    elif [ -d "$HOME/.marscode" ]; then
         TRAE_VARIANT="plugin"
-        TRAE_CONFIG_ROOT="$pluginpath"
+    elif [ -d "$HOME/.traecli" ]; then
+        TRAE_VARIANT="cli"
     else
         TRAE_VARIANT="unknown"
-        TRAE_CONFIG_ROOT="$traepath"
     fi
 }
 
@@ -321,14 +311,18 @@ echo ""
 if [ "$TOOL" = "trae" ]; then
     case "$TRAE_VARIANT" in
         ide)
-            echo -e "  ${DIM}${CYAN}→${NC}${DIM} Detected: TRAE IDE (.trae)${NC}"
+            echo -e "  ${DIM}${CYAN}→${NC}${DIM} Detected: TRAE IDE (.trae-cn / .trae)${NC}"
             ;;
         plugin)
             echo -e "  ${DIM}${CYAN}→${NC}${DIM} Detected: TRAE Plugin (.marscode)${NC}"
             ;;
+        cli)
+            echo -e "  ${DIM}${CYAN}→${NC}${DIM} Detected: TRAE CLI (.traecli)${NC}"
+            ;;
         unknown)
-            echo -e "  ${YELLOW}⚠${NC}${DIM} TRAE variant not detected; defaulting to .trae (IDE path)${NC}"
+            echo -e "  ${YELLOW}⚠${NC}${DIM} TRAE variant not detected; defaulting to IDE path${NC}"
             echo -e "  ${YELLOW}⚠${NC}${DIM} If you use TRAE Plugin, ensure ~/.marscode exists before re-running${NC}"
+            echo -e "  ${YELLOW}⚠${NC}${DIM} If you use TRAE CLI, ensure ~/.traecli exists before re-running${NC}"
             ;;
     esac
     echo ""

@@ -29,27 +29,17 @@ err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
 info() { echo -e "  ${DIM}${CYAN}→${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
 
-# Detect TRAE variant and return appropriate config root.
-# Usage: resolve_trae_config_root <base_dir>
-# Sets global: TRAE_VARIANT=(ide|plugin|unknown)
-# Prints: resolved config root path
-resolve_trae_config_root() {
-    local base="$1"
-    local traepath="$base/.trae"
-    local pluginpath="$base/.marscode"
-
-    if [ -d "$traepath" ] && [ -d "$pluginpath" ]; then
+# Detect TRAE variant by scanning global config directories.
+# Sets global: TRAE_VARIANT=(ide|plugin|cli|unknown)
+detect_trae_variant() {
+    if [ -d "$HOME/.trae-cn" ]; then
         TRAE_VARIANT="ide"
-        TRAE_CONFIG_ROOT="$traepath"
-    elif [ -d "$traepath" ]; then
-        TRAE_VARIANT="ide"
-        TRAE_CONFIG_ROOT="$traepath"
-    elif [ -d "$pluginpath" ]; then
+    elif [ -d "$HOME/.marscode" ]; then
         TRAE_VARIANT="plugin"
-        TRAE_CONFIG_ROOT="$pluginpath"
+    elif [ -d "$HOME/.traecli" ]; then
+        TRAE_VARIANT="cli"
     else
         TRAE_VARIANT="unknown"
-        TRAE_CONFIG_ROOT="$traepath"
     fi
 }
 
@@ -113,9 +103,10 @@ Examples:
 Installation paths:
   OpenCode: .opencode/{skills,agents}/     + AGENTS.md in project root
   Claude:   .claude/{skills,agents}/ + CLAUDE.md in project root
-  Trae IDE:     .trae/{skills,agents}/     + AGENTS.md in project root
-  Trae Plugin:  .marscode/{skills,agents}/ + AGENTS.md in project root
-  Cursor:       .cursor/{skills,agents}/   + AGENTS.md in project root
+  Trae IDE:     .trae/{skills,agents}/       + AGENTS.md in project root
+  Trae Plugin:  .marscode/{skills,agents}/   + AGENTS.md in project root
+  Trae CLI:     .traecli/{skills,agents}/    + AGENTS.md in project root
+  Cursor:       .cursor/{skills,agents}/     + AGENTS.md in project root
 
 After installation, launch directly:
   OpenCode: opencode
@@ -152,8 +143,12 @@ if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$HOME/.config/opencode"
     elif [ "$TOOL" = "trae" ]; then
-        resolve_trae_config_root "$HOME"
-        CONFIG_ROOT="$TRAE_CONFIG_ROOT"
+        detect_trae_variant
+        case "$TRAE_VARIANT" in
+            plugin) CONFIG_ROOT="$HOME/.marscode" ;;
+            cli)    CONFIG_ROOT="$HOME/.traecli" ;;
+            *)      CONFIG_ROOT="$HOME/.trae-cn" ;;
+        esac
     elif [ "$TOOL" = "cursor" ]; then
         CONFIG_ROOT="$HOME/.cursor"
     else
@@ -172,12 +167,12 @@ else
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        resolve_trae_config_root "$HOME"
-        if [ "$TRAE_VARIANT" = "plugin" ]; then
-            CONFIG_ROOT="$CONFIG_ROOT_BASE/.marscode"
-        else
-            CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae"
-        fi
+        detect_trae_variant
+        case "$TRAE_VARIANT" in
+            plugin) CONFIG_ROOT="$CONFIG_ROOT_BASE/.marscode" ;;
+            cli)    CONFIG_ROOT="$CONFIG_ROOT_BASE/.traecli" ;;
+            *)      CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae" ;;
+        esac
     elif [ "$TOOL" = "cursor" ]; then
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
     else
@@ -311,14 +306,18 @@ echo ""
 if [ "$TOOL" = "trae" ]; then
     case "$TRAE_VARIANT" in
         ide)
-            info "Detected: TRAE IDE (.trae)"
+            info "Detected: TRAE IDE (.trae-cn / .trae)"
             ;;
         plugin)
             info "Detected: TRAE Plugin (.marscode)"
             ;;
+        cli)
+            info "Detected: TRAE CLI (.traecli)"
+            ;;
         unknown)
-            warn "TRAE variant not detected; defaulting to .trae (IDE path)"
+            warn "TRAE variant not detected; defaulting to IDE path"
             warn "If you use TRAE Plugin, ensure ~/.marscode exists before re-running"
+            warn "If you use TRAE CLI, ensure ~/.traecli exists before re-running"
             ;;
     esac
     echo ""
