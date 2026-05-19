@@ -710,17 +710,19 @@ def _get_text_from_parts(parts: List[Dict]) -> str:
     return "\n".join(texts)
 
 
-def _build_phase2_html_from_json(skill_name: str, eval_id) -> str:
-    """从 logs 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片"""
+def _build_phase2_html_from_json(skill_name: str, eval_id):
+    """从 logs 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片。
+    返回 (html: str, score: int | None) 元组。"""
     ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
     review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
 
     if not review_file.exists():
-        return ""
+        return "", None
 
     blocks = []
     review_data = {}
     ses_data = {}
+    score = None
 
     # ── 读取评测 session ──
     try:
@@ -748,7 +750,7 @@ def _build_phase2_html_from_json(skill_name: str, eval_id) -> str:
             for part in msg.get("parts", []):
                 if part.get("type") != "text":
                     continue
-                text = part.get("text", "") or part.get("part", {}).get("text", "")
+                text = _get_opencode_text(part)
                 result = _extract_review_json(text)
                 if result:
                     status = result.get("status", "fail")
@@ -790,11 +792,11 @@ def _build_phase2_html_from_json(skill_name: str, eval_id) -> str:
             for part in msg.get("parts", []):
                 ptype = part.get("type")
                 if ptype == "reasoning":
-                    t = part.get("text", "") or part.get("part", {}).get("text", "")
+                    t = _get_opencode_text(part)
                     if t.strip():
                         reasoning_texts.append(t)
                 elif ptype == "text":
-                    t = part.get("text", "") or part.get("part", {}).get("text", "")
+                    t = _get_opencode_text(part)
                     if t.strip():
                         response_texts.append(t)
 
@@ -809,28 +811,7 @@ def _build_phase2_html_from_json(skill_name: str, eval_id) -> str:
                 "AI 回复", "\n".join(response_texts), "log-ai-response", is_code=True
             ))
 
-    return '\n'.join(blocks)
-
-
-def _extract_eval_score_from_json(skill_name: str, eval_id) -> Optional[int]:
-    """从 logs 目录下的 review JSON 文件中提取评测得分"""
-    review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
-    if not review_file.exists():
-        return None
-    try:
-        with open(review_file, 'r', encoding='utf-8-sig') as f:
-            review_data = json.load(f)
-        for msg in review_data.get("messages", [])[1:]:
-            for part in msg.get("parts", []):
-                if part.get("type") != "text":
-                    continue
-                text = part.get("text", "") or part.get("part", {}).get("text", "")
-                result = _extract_review_json(text)
-                if result:
-                    return result.get("score")
-    except (json.JSONDecodeError, IOError, KeyError):
-        pass
-    return None
+    return '\n'.join(blocks), score
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -926,18 +907,16 @@ def pytest_runtest_logreport(report):
             'log-block' in (item.get('content', '') if isinstance(item, dict) else getattr(item, 'content', ''))
             for item in extra_items
         )
-        if not has_phase2:
-            phase2_html = _build_phase2_html_from_json(skill_name, eval_id)
-            if phase2_html:
-                extra_items.append(extras.html(phase2_html))
+        phase2_html, score = _build_phase2_html_from_json(skill_name, eval_id)
 
-        if getattr(report, '_eval_score', None) is None:
-            score = _extract_eval_score_from_json(skill_name, eval_id)
-            if score is not None:
-                report._eval_score = score
-                if not hasattr(report, 'user_properties'):
-                    report.user_properties = []
-                report.user_properties.append(("eval_score", score))
+        if phase2_html and not has_phase2:
+            extra_items.append(extras.html(phase2_html))
+
+        if score is not None and getattr(report, '_eval_score', None) is None:
+            report._eval_score = score
+            if not hasattr(report, 'user_properties'):
+                report.user_properties = []
+            report.user_properties.append(("eval_score", score))
 
     if extra_items:
         report.extras = extra_items
