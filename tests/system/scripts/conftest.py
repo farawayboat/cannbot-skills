@@ -27,6 +27,7 @@ FRAMEWORK_DIR = Path(__file__).parent.parent  # skill-test-framework/
 CONFIG_PATH = FRAMEWORK_DIR / "config" / "skill-test.config"
 REPO_ROOT = FRAMEWORK_DIR.parent.parent  # 仓库根目录
 EVALS_CASES_DIR = FRAMEWORK_DIR / "cases"  # 集中式 evals.json 存放目录
+LOGS_DIR = FRAMEWORK_DIR / "logs"  # opencode session 导出 JSON 存放目录
 
 
 def load_config() -> Dict[str, Any]:
@@ -668,82 +669,168 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
     )
 
 
-def _parse_phase2_log_to_html(capstdout: str) -> str:
-    """解析 Phase 2 测试日志中的结构化 marker，生成 HTML 卡片"""
-    blocks = []
-
-    # INPUT PROMPT
-    m = re.search(r'--- INPUT PROMPT ---\n(.*?)\n--- END INPUT PROMPT ---', capstdout, re.DOTALL)
-    if m and m.group(1).strip():
-        blocks.append(_build_log_block("输入 Prompt", m.group(1), "log-input-prompt"))
-
-    # EXPECTED OUTPUT
-    m = re.search(r'--- EXPECTED OUTPUT ---\n(.*?)\n--- END EXPECTED OUTPUT ---', capstdout, re.DOTALL)
-    if m and m.group(1).strip():
-        blocks.append(_build_log_block("预期要点", m.group(1), "log-expected-output"))
-
-    # AI REASONING
-    m = re.search(r'--- AI REASONING ---\n(.*?)\n--- END AI REASONING ---', capstdout, re.DOTALL)
-    if m and m.group(1).strip():
-        blocks.append(_build_log_block("AI 思考过程", m.group(1), "log-ai-reasoning"))
-
-    # AI Response
-    m = re.search(
-        r'(?:^|\n)\s*--- AI Response[^\n]*\n(.*?)\n\s*--- End AI Response',
-        capstdout, re.DOTALL
-    )
-    if m and m.group(1).strip():
-        blocks.append(_build_log_block("AI 回复", m.group(1), "log-ai-response", is_code=True))
-
-    # REVIEW PROMPT — 展示发送给评测 agent 的精简 prompt
-    m = re.search(r'--- REVIEW PROMPT ---\n(.*?)\n--- END REVIEW PROMPT ---', capstdout, re.DOTALL)
-    if m and m.group(1).strip():
-        blocks.append(_build_log_block("评测 Prompt", m.group(1), "log-review-prompt"))
-
-    # REVIEW RESULT
-    # [REVIEW RESULT] 打印的是 opencode 原始 JSON 事件，真正的
-    # {"status":"pass","reason":"..."} 嵌套在 part.text 中。
-    m = re.search(r'\[REVIEW RESULT\]\s*(.+?)(?:\n|$)', capstdout)
-    if m:
-        review_text = m.group(1).strip()
+def _extract_review_json(text: str) -> Optional[Dict[str, Any]]:
+    """从文本中提取评测结果 JSON，兼容 markdown 代码块和裸 JSON"""
+    # 策略1: ```json ... ```
+    for m in re.finditer(r'```(?:json)?\s*\n?(.*?)\n?```', text, re.DOTALL):
         try:
-            outer = json.loads(review_text)
-            # 尝试从 opencode text 事件中提取嵌套的评测结果
-            inner_text = _get_opencode_text(outer)
-            if inner_text:
-                inner = json.loads(_strip_markdown_fence(inner_text))
-            else:
-                inner = outer
-            status = inner.get("status", "unknown")
-            score = inner.get("score")
-            reason = inner.get("reason", "")
-            cls = "log-review-pass" if status == "pass" else "log-review-fail"
-            label = "评测通过" if status == "pass" else "评测未通过"
-            if score is not None:
-                label += f" ({score}/100)"
-            text = reason if reason else status
-            blocks.append(_build_log_block(label, text, cls))
-        except (json.JSONDecodeError, ValueError, KeyError):
-            blocks.append(_build_log_block("评测结果", review_text, "log-review-result"))
+            result = json.loads(m.group(1).strip())
+            if result.get("status") in ("pass", "fail"):
+                return result
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+    # 策略2: 裸 JSON 对象含 "status": "pass"/"fail"
+    for m in re.finditer(r'\{[^{}]*"status"\s*:\s*"(?:pass|fail)"[^{}]*\}', text, re.DOTALL):
+        try:
+            result = json.loads(m.group())
+            if result.get("status") in ("pass", "fail"):
+                return result
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+    # 策略3: 去 markdown 围栏后解析全文
+    cleaned = _strip_markdown_fence(text)
+    if cleaned != text:
+        try:
+            result = json.loads(cleaned)
+            if result.get("status") in ("pass", "fail"):
+                return result
+        except (json.JSONDecodeError, KeyError, TypeError):
+            pass
+    return None
+
+
+def _get_text_from_parts(parts: List[Dict]) -> str:
+    """从 opencode message parts 中提取所有文本内容"""
+    texts = []
+    for p in parts:
+        if p.get("type") in ("text", "reasoning"):
+            t = p.get("text", "") or p.get("part", {}).get("text", "")
+            if t.strip():
+                texts.append(t)
+    return "\n".join(texts)
+
+
+def _build_phase2_html_from_json(skill_name: str, eval_id) -> str:
+    """从 logs 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片"""
+    ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
+    review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
+
+    if not review_file.exists():
+        return ""
+
+    blocks = []
+    review_data = {}
+    ses_data = {}
+
+    # ── 读取评测 session ──
+    try:
+        with open(review_file, 'r', encoding='utf-8-sig') as f:
+            review_data = json.load(f)
+    except (json.JSONDecodeError, IOError):
+        pass
+
+    review_messages = review_data.get("messages", [])
+
+    # 提取预期要点（从评测 prompt 中）
+    if review_messages:
+        user_parts = review_messages[0].get("parts", [])
+        review_prompt_text = _get_text_from_parts(user_parts)
+        m = re.search(
+            r'###\s+预期回复应覆盖的要点\s*\n(.*?)(?:\n###|\Z)',
+            review_prompt_text, re.DOTALL
+        )
+        if m and m.group(1).strip():
+            blocks.append(_build_log_block("预期要点", m.group(1), "log-expected-output"))
+
+    # 提取评测结果
+    if len(review_messages) > 1:
+        for msg in review_messages[1:]:
+            for part in msg.get("parts", []):
+                if part.get("type") != "text":
+                    continue
+                text = part.get("text", "") or part.get("part", {}).get("text", "")
+                result = _extract_review_json(text)
+                if result:
+                    status = result.get("status", "fail")
+                    score = result.get("score")
+                    reason = result.get("reason", "")
+                    cls = "log-review-pass" if status == "pass" else "log-review-fail"
+                    label = "评测通过" if status == "pass" else "评测未通过"
+                    if score is not None:
+                        label += f" ({score}/100)"
+                    blocks.append(_build_log_block(
+                        label,
+                        reason if reason else status,
+                        cls
+                    ))
+                    break
+
+    # ── 读取执行 session ──
+    if ses_file.exists():
+        try:
+            with open(ses_file, 'r', encoding='utf-8-sig') as f:
+                ses_data = json.load(f)
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    ses_messages = ses_data.get("messages", [])
+
+    # 用户 Prompt
+    if ses_messages:
+        user_parts = ses_messages[0].get("parts", [])
+        prompt_text = _get_text_from_parts(user_parts)
+        if prompt_text.strip():
+            blocks.insert(0, _build_log_block("输入 Prompt", prompt_text, "log-input-prompt"))
+
+    # AI 思考过程和回复（最后一条 assistant 消息）
+    if len(ses_messages) > 1:
+        reasoning_texts = []
+        response_texts = []
+        for msg in ses_messages[1:]:
+            for part in msg.get("parts", []):
+                ptype = part.get("type")
+                if ptype == "reasoning":
+                    t = part.get("text", "") or part.get("part", {}).get("text", "")
+                    if t.strip():
+                        reasoning_texts.append(t)
+                elif ptype == "text":
+                    t = part.get("text", "") or part.get("part", {}).get("text", "")
+                    if t.strip():
+                        response_texts.append(t)
+
+        if reasoning_texts:
+            # 插入到预期要点之后
+            insert_pos = 1 if len(blocks) > 0 and "预期要点" in blocks[0] else len(blocks)
+            blocks.insert(insert_pos, _build_log_block(
+                "AI 思考过程", "\n".join(reasoning_texts), "log-ai-reasoning"
+            ))
+        if response_texts:
+            blocks.append(_build_log_block(
+                "AI 回复", "\n".join(response_texts), "log-ai-response", is_code=True
+            ))
 
     return '\n'.join(blocks)
 
 
-def _extract_eval_score(capstdout: str) -> Optional[int]:
-    """从 Phase 2 测试的 stdout 中提取评测得分"""
-    m = re.search(r'\[REVIEW RESULT\]\s*(.+?)(?:\n|$)', capstdout)
-    if not m:
+def _extract_eval_score_from_json(skill_name: str, eval_id) -> Optional[int]:
+    """从 logs 目录下的 review JSON 文件中提取评测得分"""
+    review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
+    if not review_file.exists():
         return None
     try:
-        outer = json.loads(m.group(1).strip())
-        inner_text = _get_opencode_text(outer)
-        if inner_text:
-            inner = json.loads(_strip_markdown_fence(inner_text))
-        else:
-            inner = outer
-        return inner.get("score")
-    except (json.JSONDecodeError, ValueError, KeyError):
-        return None
+        with open(review_file, 'r', encoding='utf-8-sig') as f:
+            review_data = json.load(f)
+        for msg in review_data.get("messages", [])[1:]:
+            for part in msg.get("parts", []):
+                if part.get("type") != "text":
+                    continue
+                text = part.get("text", "") or part.get("part", {}).get("text", "")
+                result = _extract_review_json(text)
+                if result:
+                    return result.get("score")
+    except (json.JSONDecodeError, IOError, KeyError):
+        pass
+    return None
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -808,7 +895,7 @@ def pytest_html_results_table_row(report, cells):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_logreport(report):
-    """注入结构化的 extra HTML：失败用例解析断言信息，Phase 2 用例解析日志"""
+    """注入结构化的 extra HTML：失败用例解析断言信息，Phase 2 用例从 logs/ JSON 文件解析"""
     if report.when != "call":
         return
 
@@ -823,25 +910,26 @@ def pytest_runtest_logreport(report):
         if failure_html:
             extra_items.append(extras.html(failure_html))
 
-    capstdout = getattr(report, 'capstdout', '') or ''
-    capstderr = getattr(report, 'capstderr', '') or ''
-    captured = capstdout + '\n' + capstderr if capstderr else capstdout
-    score = _extract_eval_score(captured)
-    if score is not None:
-        report._eval_score = score
-        # Store in user_properties for xdist compatibility.
-        # Under xdist, custom attrs (like _eval_score) are lost during
-        # worker->master serialization, but user_properties IS transported.
-        if not hasattr(report, 'user_properties'):
-            report.user_properties = []
-        report.user_properties.append(("eval_score", score))
+    # 从 nodeid 解析 skill_name / eval_id，读取 logs/ 目录下的 JSON 文件
+    skill_name = _extract_skill_name(report.nodeid)
+    eval_id = None
+    # nodeid 格式: test_skill_evals.py::test_eval_case[skill::eval_N]
+    # 文件名格式: skill_case_N_review_ses.json
+    bracket_match = re.search(r'\[.*?::eval_(\d+)\]', report.nodeid)
+    if bracket_match:
+        eval_id = bracket_match.group(1)
 
-    if captured and (
-        '--- AI Response' in captured or '--- INPUT PROMPT ---' in captured
-    ):
-        phase2_html = _parse_phase2_log_to_html(captured)
+    if skill_name and eval_id:
+        phase2_html = _build_phase2_html_from_json(skill_name, eval_id)
         if phase2_html:
             extra_items.append(extras.html(phase2_html))
+
+        score = _extract_eval_score_from_json(skill_name, eval_id)
+        if score is not None:
+            report._eval_score = score
+            if not hasattr(report, 'user_properties'):
+                report.user_properties = []
+            report.user_properties.append(("eval_score", score))
 
     if extra_items:
         report.extras = extra_items
