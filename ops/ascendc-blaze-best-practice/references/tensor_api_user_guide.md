@@ -1,6 +1,8 @@
 # tensor_api 使用指导手册
 
-> 来源：ops-tensor 仓 `include/tensor_api/`，CANN 9.0.0-beta.2 / dav-3510
+> **适用架构**：DAV_3510（CANN 9.0.0-beta.2）。其他架构 Routing 表与 Atom 重载可能不同，需重新核对。
+>
+> 来源：ops-tensor 仓 `include/tensor_api/`
 > 形态：header-only，命名空间 `AscendC::Te`，统一入口 `#include "tensor_api/tensor.h"`
 > **禁止**直接 include `impl/` 下任何头文件。
 
@@ -23,13 +25,15 @@ Location 取值：`GM` / `UB` / `L1` / `L0A` / `L0B` / `L0C` / `BIAS` / `FIXBUF`
 
 | Pattern | 说明 | 典型用途 |
 |---|---|---|
-| `NDExtLayoutPtn` | 二维嵌套 ND，行主序 | GM A/B/C 入口 |
-| `DNExtLayoutPtn` | 二维嵌套 DN，列主序 | 转置 GM 入口 |
+| `NDExtLayoutPtn` | 二维嵌套 ND，行主序（**Ext = 外层 Tensor**） | GM A/B/C 入口 |
+| `DNExtLayoutPtn` | 二维嵌套 DN，列主序（**Ext = 外层 Tensor**） | 转置 GM 入口 |
 | `NZLayoutPtn` | NZ 分形（FRACTAL × C0） | L1 A、L0A、L1 C 写回 |
 | `ZNLayoutPtn` | ZN 分形 | L0B、L1 B（转置） |
 | `ZZLayoutPtn` | ZZ 分形（FRACTAL × C0，行主） | L1 ScaleA |
 | `NNLayoutPtn` | NN 分形（C0 × FRACTAL） | L1 ScaleB |
-| `NDLayoutPtn` / `DNLayoutPtn` | 普通 ND/DN 行/列主序 | UB / 通用 |
+| `NDLayoutPtn` / `DNLayoutPtn` | 普通 ND/DN 行/列主序（**无 Ext = 内层 Tensor**） | UB / 通用 |
+
+> **`Ext` 后缀含义**：Ext = "Extended/外层"，专用于 GM 这种外部内存入口；非 Ext = 内层 Tensor，用于片上 L1/L0/UB 等内部缓冲。Routing 表按 Pattern 强类型派发，GM 入口必须用 `NDExtLayoutPtn`/`DNExtLayoutPtn`，L1/L0 内部 Tensor 用对应分形或非 Ext 形式，混用会触发 `Unsupported layout pattern.` 编译错。
 
 LayoutTrait（决定 C0 元素数）：默认 `LayoutTraitDefault<T>` 按 `32/sizeof(T)` 反推；也可直接写 `Std::Int<C0_SIZE>`。例如 `MakeFrameLayout<NZLayoutPtn, Std::Int<16>>(curM, curK)`（bf16/fp16 场景 C0=16）。
 

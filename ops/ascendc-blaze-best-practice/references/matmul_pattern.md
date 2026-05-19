@@ -1,26 +1,36 @@
-# Ascend C Matmul Kernel 直调（分支入口 + 共享基础）
+# Ascend C Matmul 单算子生成（分支入口 + 共享基础）
 
-> **统一模板 + 三份文档**：一份代码 `matmul_custom/` 同时支持两种 mode，默认 NO_FULL_LOAD_MODE，切到 A_FULL_LOAD_MODE 只需 3 行 diff。
-> - `matmul_pattern.md`（本文）— 入口、模式总览、模板复制、共享基础：四层抽象 / Cube 内存 / 流水 / Layout / Launcher / 排错
-> - [`matmul_basic.md`](matmul_basic.md) — NO_FULL_LOAD_MODE 深度（SWAT Tiling + dtype/Bias/量化/stage 改造）
-> - [`matmul_a_full_load.md`](matmul_a_full_load.md) — A_FULL_LOAD_MODE 深度（A 常驻 L1 跨 N-tile 复用）
+> **适用架构**：DAV_3510（CANN 9.0.0-beta.2）
 >
-> 阅读顺序：先看一遍 `tensor_api_user_guide.md` 了解 API，再按本文 §0 选 mode → §0.5 复制+改造 → 共享基础 §1–§9 + 专属文档。
+> **统一模板 + 多份文档**：一份代码 `matmul_custom/` 支持纯AIC 路径下的两种 mode（NO_FULL_LOAD / A_FULL_LOAD），切换 mode 只需 3 行 diff。B_FULL_LOAD 为对称设计草案，工程模板尚未交付。
+> - `matmul_pattern.md`（本文）— 入口、模式总览、模板复制、共享基础：四层抽象 / Cube 内存 / 流水 / Layout / Launcher / 排错 / 三模板体系
+> - [`matmul_basic.md`](matmul_basic.md) — NO_FULL_LOAD_MODE 深度（SWAT Tiling + dtype/Bias/量化/stage 改造）
+> - [`matmul_full_load.md`](matmul_full_load.md) — A_FULL_LOAD_MODE 深度（A 常驻 L1 跨 N-tile 复用）；B_FULL_LOAD 对称设计
+>
+> **模板覆盖范围**：`matmul_custom/` 是本 skill 的纯 AIC 模板（`__aicore__ __cube__`，AIV 直接返回）。Matmul 单算子生成还有 StreamK 和 FixpOpti 两种 AIC+AIV 混合模板，选择决策见 §10。
+>
+> 阅读顺序：先看一遍 `tensor_api_user_guide.md` 了解 API → §10 选模板（三模板体系）→ 选定纯AIC 后 §0 选 mode → §0.5 复制+改造 → 共享基础 §1–§9 + 对应深度文档。
 
 ## 0. 模式总览
 
-| 维度 | NO_FULL_LOAD_MODE（默认） | A_FULL_LOAD_MODE |
-|---|---|---|
-| Dispatch tag | `MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>` | `MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>` |
-| A 数据流 | K 循环每轮 GM→L1（与 B 同步双缓冲） | 首个 K 循环搬入 L1，之后所有 N-tile 复用 |
-| B 数据流 | K 循环每轮 GM→L1（双缓冲） | 同左 |
-| L1 布局 | `[A0\|B0] / [A1\|B1]` 上下两半 | A 单缓冲驻留（offset 0），B 双缓冲在 A 之后 |
-| L1 容量假设 | `(baseM+baseN)·kL1·dtype·2 ≤ L1` | `Align(m,16)·Align(k,16)·dtype + 2·baseN·kL1·dtype ≤ L1` |
-| 跨核切分 | M、N 双向 serpentine | 仅 N 切；mCnt=1，serpentine 退化 |
-| 适用 shape | 通用 | M·K·sizeof(A) ≤ ~256KB（L1 留半给 B 双缓冲），N ≫ M |
-| 关键文件 | `matmul_block_mmad.h` | `matmul_block_mmad_a_full_load.h` + `MatmulTilingAFullLoad` |
+`matmul_custom/` 模板支持三种 dispatch mode，通过 `MatmulMultiBlockPolicy<MODE>` 区分：
 
-**选 A 全载**：当 `M·K·sizeof(A) ≤ ~256KB`（bf16，dav-3510 L1=512KB）且 `N ≥ 1024`。不满足则保持 NO_FULL_LOAD_MODE。
+| 维度 | NO_FULL_LOAD_MODE（默认） | A_FULL_LOAD_MODE | B_FULL_LOAD_MODE |
+|---|---|---|---|
+| Dispatch tag | `MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>` | `MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>` | `MatmulMultiBlockPolicy<B_FULL_LOAD_MODE>` |
+| 数据流 | A、B 每轮 GM→L1 | A 首轮搬入驻留，B 每轮搬 | B 首轮搬入驻留，A 每轮搬 |
+| L1 布局 | `[A0\|B0] / [A1\|B1]` | A 驻留 offset=0，B 双缓冲紧跟 | B 驻留 offset=0，A 双缓冲紧跟 |
+| L1 容量假设 | `(baseM+baseN)·kL1·dtype·2 ≤ L1` | `Align(m,16)·Align(k,16)·dtype + 2·baseN·kL1·dtype ≤ L1` | `Align(n,16)·Align(k,16)·dtype + 2·baseM·kL1·dtype ≤ L1` |
+| 跨核切分 | M、N 双向 serpentine | 仅 N 切；mCnt=1 | 仅 M 切；nCnt=1 |
+| 尾块约束 | 无 | `mTailTile=1` | `nTailTile=1` |
+| 适用 shape | 通用 | M·K·sizeof(A) ≤ ~256KB，N ≫ M | N·K·sizeof(B) ≤ ~256KB，M ≫ N |
+| 关键文件 | `matmul_block_mmad.h` | `matmul_block_mmad_a_full_load.h` + `MatmulTilingAFullLoad` | `matmul_block_mmad_b_full_load.h` + `MatmulTilingBFullLoad` |
+
+**选 A 全载**：当 `Align(m,16)·Align(k,16)·sizeof(A) ≤ ~256KB`（bf16，dav-3510 L1=512KB）且 `N ≥ 1024`。
+
+**选 B 全载**：当 `Align(n,16)·Align(k,16)·sizeof(B) ≤ ~256KB` 且 `M ≥ 1024`（A 全载的对称情形）。
+
+不满足则保持 NO_FULL_LOAD_MODE。
 
 ## 0.5 模板复制与改造
 
@@ -59,14 +69,17 @@ cp -r references/matmul_custom <your_project_name> && cd <your_project_name>
 |---|---|
 | `matmul_custom.cpp` | Launcher，[MODIFY] 标记按 N1-3/C1-2/A1-2 分级 |
 | `include/kernel/matmul_kernel.h` | Kernel 层：GM Tensor 构造 + scheduler/mmad 驱动 |
-| `include/block/matmul_block_mmad.h` | NO_FULL_LOAD_MODE 特化 + 末尾注入 A 全载特化 |
+| `include/block/matmul_block_mmad.h` | NO_FULL_LOAD_MODE 特化 + 末尾注入全载特化 |
 | `include/block/matmul_block_mmad_a_full_load.h` | A_FULL_LOAD_MODE 特化（A 单缓冲 + abL1LoopCnt_） |
-| `include/block/matmul_block_scheduler.h` | Serpentine 调度器，同时注册两种 mode |
-| `include/tiling/matmul_tiling.h` | `MatmulTilingSwat` + `MatmulTilingAFullLoad` 并存 |
+| `include/block/matmul_block_mmad_b_full_load.h` | B_FULL_LOAD_MODE 特化（B 单缓冲，A 全载对称实现） |
+| `include/block/matmul_block_scheduler.h` | Serpentine 调度器，同时注册三种 mode |
+| `include/tiling/matmul_tiling.h` | `MatmulTilingSwat` + `MatmulTilingAFullLoad` + `MatmulTilingBFullLoad` 并存 |
 | `include/policy/dispatch_policy.h` | `MatmulMultiBlockPolicy<MODE>` dispatch tag |
 | `run.sh` | 一键编译+生成数据+运行+校验；`--skip-build` 跳过编译 |
 
 ### 0.5.3 mode 切换：3 行 diff
+
+**切到 A_FULL_LOAD_MODE**：
 
 ```diff
  // ① launcher 体内（搜 [MODIFY A1]）
@@ -80,7 +93,25 @@ cp -r references/matmul_custom <your_project_name> && cd <your_project_name>
 +    MatmulTilingAFullLoad tilingEngine;
 ```
 
-A 全载还要锁 `transA=transB=false`，改 `run.sh` 默认 shape 为 `M=128 K=256 N=4096 TRANS_B=false`。不满足 L1 容量时 `MatmulTilingAFullLoad` 直接 throw，提示退回 NO_FULL_LOAD_MODE。
+**切到 B_FULL_LOAD_MODE**（对称）：
+
+```diff
+ // ① launcher 体内
+-    using BlockScheduler = MatmulSwatScheduler<NO_FULL_LOAD_MODE>;
+-    using DispatchPolicy = MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>;
++    using BlockScheduler = MatmulSwatScheduler<B_FULL_LOAD_MODE>;
++    using DispatchPolicy = MatmulMultiBlockPolicy<B_FULL_LOAD_MODE>;
+
+ // ② host main 内
+-    MatmulTilingSwat tilingEngine;
++    MatmulTilingBFullLoad tilingEngine;
+```
+
+**全载模式共同要求**：
+- 锁 `transA=transB=false`
+- A 全载：`run.sh` 改为 `M=128 K=256 N=4096 TRANS_B=false`，锁 `mTailTile=1`
+- B 全载：`run.sh` 改为 `M=4096 K=256 N=128 TRANS_B=false`，锁 `nTailTile=1`
+- 不满足 L1 容量时 Tiling 直接 throw，提示退回 NO_FULL_LOAD_MODE
 
 ## 1. 四层抽象
 
@@ -133,6 +164,25 @@ GM ─CopyGM2L1─▶ L1 ─CopyL12L0A/B─▶ L0A/L0B ─Mmad─▶ L0C ─Copy
 - **`mmadCmatrixInitVal`**：仅在 `(iter0==0 && iter1==0)` 为 true
 - **L0C ping-pong 两套同步机制不能混用**：`l0cDB==1` 用 `FINAL_ACCUMULATION` unitFlag + 硬件串行；`l0cDB==2` 用 `M_FIX/FIX_M` 三段显式握手。混用 → 多核死锁
 - **L0C 半区偏移单位是字节**：`HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT`，**不能再除 sizeof(L0CType)**
+
+### 4.1 `cmatrixInitVal` 时序总览（关键，所有模板共同适用）
+
+`cmatrixInitVal` 控制 L0C 是否在 MMAD 前清零，决定本 tile 的累加是从 0 开始还是叠加在已有 L0C 上。**单 tile 的 K 循环内只有第一拍 = true，其余都 = false**：
+
+| 场景 | 首拍取值 | 后续 K 迭代 | 末次 K 迭代 unitFlag |
+|---|---|---|---|
+| **纯AIC 单 tile** | `(iter0==0 && iter1==0)` → true | false（累加） | `FINAL_ACCUMULATION` |
+| **纯AIC 多 tile（每 tile 独立写回）** | 每个 tile 的 `(iter0==0 && iter1==0)` → true | false | `FINAL_ACCUMULATION` |
+| **A/B 全载多 tile** | 同上，**每个对侧 tile 独立累加**，不要因驻留 A/B 而把后续 tile 的首拍写成 false | false | `FINAL_ACCUMULATION` |
+| **StreamK K 切分段** | 每段首拍 → true（段间不累加，AIV 端归约） | false | 按 `iter0+iter1` 判末次 |
+| **FixpOpti** | 同纯AIC | false | `FINAL_ACCUMULATION` |
+
+**判定公式**：`cmatrixInitVal = (iter0 == 0) && (iter1 == 0)`。`iter0` 是 K-L1 外层循环索引、`iter1` 是 K-L0 内层循环索引。
+
+**常见错误**：
+- 全载模式下误以为"第二次对侧 tile 应为 false"（A/B 驻留 L1 不代表 L0C 也驻留）→ 多 tile 大面积 mismatch
+- StreamK 段间忘记重置 → L0C 跨段污染
+- 首拍漏置 true（默认 false）→ Fixpipe 写回全 0 或叠加上一拍残留
 
 ## 5. LayoutA / LayoutB 运行时选择
 
@@ -247,8 +297,62 @@ bash run.sh --skip-build 256 256 256     # 跳过编译，复用 build/ 产物
 
 脚本流程：环境校验 → cmake 编译 → gen_data.py → 上板运行 → verify_result.py。改算子名时 `run.sh::OP_NAME`、kernel 函数名、`CMakeLists.txt::project()/add_executable()` 三处同步。
 
+## 10. 三模板体系与选择
+
+`matmul_custom/` 是本 skill 的**纯 AIC 模板**。Matmul 单算子生成共有 3 种模板，分别对应不同的 AIC/AIV 执行模式：
+
+### 10.1 三模板总览
+
+| 模板 | AIC 职责 | AIV 职责 | 执行模式 |
+|------|---------|---------|---------|
+| **纯AIC** (`matmul_custom/`) | 搬运+计算+写回 全流程 | 直接 `return`（不参与） | `__aicore__ __cube__`，AIV 空转 |
+| **StreamK** | K-split MMA + workspace 写入 | workspace 归约 + cast + 写回 | AIC+AIV 混合，CrossCore 同步 |
+| **FixpOpti** | MMA + Fixpipe L0C→UB | epilogue 处理 + MTE3 写回 | AIC+AIV 混合，CV 同步 |
+
+```
+纯AIC:                       StreamK:                       FixpOpti:
+┌──────┐                    ┌──────┐   ┌──────┐           ┌──────┐   ┌──────┐
+│ AIC  │ GM→L1→L0→MMAD      │ AIC  │   │ AIV  │           │ AIC  │   │ AIV  │
+│      │ →L0C→Fixpipe→GM    │MMA(K │   │ work │           │MMA+  │   │ MT3  │
+│      │                    │段)+  │──▶│space │           │Fixpipe│──▶│epilog│
+├──────┤                    │ws写  │   │归约+ │           │L0C→UB│   │→GM   │
+│ AIV  │ return             │入    │   │cast  │           │      │   │      │
+└──────┘                    └──────┘   └──────┘           └──────┘   └──────┘
+```
+
+### 10.2 模板选择决策
+
+```
+Matmul 单算子需求
+    │
+    ├── 通用场景（默认）？
+    │       └── 纯AIC (matmul_custom/) — 适用大多数 shape
+    │
+    ├── MN 欠并行（mCnt·nCnt < aicNum）+ 长 K（≥4096）？
+    │       └── StreamK — K 维切分填满空闲核
+    │
+    └── 需要 AIC/AIV 流水重叠、epilogue 可定制？
+            └── FixpOpti — Fixpipe→UB 后由 AIV MT3 写回
+```
+
+### 10.3 模板核心差异
+
+| 维度 | 纯AIC | StreamK | FixpOpti |
+|------|-------|---------|----------|
+| **Kernel 属性** | `__aicore__ __cube__` | `__aicore__` (MIX) | `__aicore__` (MIX) |
+| **AIV 行为** | `if ASCEND_IS_AIV return` | 归约循环 | epilogue + MTE3 |
+| **调度器** | `MatmulSwatScheduler` | `BlockSchedulerStreamK` | `QuantMatmulMxSwatScheduler` |
+| **同步类型** | MTE1/MTE2/M/Fixpipe 事件 | + `CrossCoreSetFlag(AIC→AIV)` | + `CrossCoreSetFlag(AIC→AIV) + Wait(AIV→AIC)` |
+| **输出路径** | AIC Fixpipe→GM | AIC→workspace(FP32)→AIV 归约→GM | AIC Fixpipe→UB→AIV MT3→GM |
+| **Workspace** | 不需要 | **必需**（~3MB+） | 不需要（直接用 UB 做中间层） |
+| **基础代码量** | ~250 行 launcher + ~600 行 kernel | + scheduler + epilogue + tiling 变更 | + epilogue 类 + CV sync |
+| **参考文档** | 本文 + `matmul_basic.md` | `matmul_streamk.md` + `streamk_design.md` | `matmul_fixpopti.md` |
+
+> StreamK 详细设计见 `references/matmul_streamk.md` 以及 skill `ascendc-performance-best-practices` 的 `reference/matmul/streamk_design.md`。
+> FixpOpti 详细设计见 `references/matmul_fixpopti.md`。
+
 ## 参考
 
 - 通用模板深度（SWAT Tiling + 改造）：[`matmul_basic.md`](matmul_basic.md)
-- A 全载深度：[`matmul_a_full_load.md`](matmul_a_full_load.md)
+- A 全载深度：[`matmul_full_load.md`](matmul_full_load.md)
 - tensor_api 手册：`tensor_api_user_guide.md`

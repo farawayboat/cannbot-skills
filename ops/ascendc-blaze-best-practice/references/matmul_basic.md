@@ -1,6 +1,8 @@
 # Matmul NO_FULL_LOAD_MODE 深度
 
-> 前置阅读：[`matmul_pattern.md`](matmul_pattern.md)（模板复制 + 共享基础）。本文聚焦 NO_FULL_LOAD_MODE 的 SWAT Tiling + 常见改造。A 全载请读 [`matmul_a_full_load.md`](matmul_a_full_load.md)。
+> **适用架构**：DAV_3510（CANN 9.0.0-beta.2）。L1=512KB / L0A=L0B=64KB / L0C=256KB / BT=4KB。其他架构需另行适配。
+>
+> 前置阅读：[`matmul_pattern.md`](matmul_pattern.md)（模板复制 + 共享基础）。本文聚焦 NO_FULL_LOAD_MODE 的 SWAT Tiling + 常见改造。A 全载请读 [`matmul_full_load.md`](matmul_full_load.md)。
 
 ## 1. Tiling 策略：SWAT
 

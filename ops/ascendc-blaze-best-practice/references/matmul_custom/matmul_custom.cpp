@@ -31,11 +31,11 @@
 //
 // === 选改（高级变种才需要）===
 //   [MODIFY] A1  切到 A 全载（NO_FULL_LOAD_MODE → A_FULL_LOAD_MODE）—— 见下方 launcher 注释；
-//                适用 Align(m,16)*Align(k,16)*sizeof(A) ≤ ~256KB 且 N≫M，详见 `matmul_a_full_load.md`
+//                适用 Align(m,16)*Align(k,16)*sizeof(A) ≤ ~256KB 且 N≫M，详见 `matmul_full_load.md`
 //   [MODIFY] A2  L1_BUFFER_NUM = 4 等更深流水（需同步 dispatch policy）—— 见 `matmul_basic.md` §2.4
 //
 // 进阶细节（含排错、SFINAE、Tiling 算法）请翻 `matmul_pattern.md`（先选 pattern，再读
-// `matmul_basic.md`（通用模板）或 `matmul_a_full_load.md`（A 全载模板））。
+// `matmul_basic.md`（通用模板）或 `matmul_full_load.md`（A 全载模板））。
 // ============================================================================
 
 #include <cstdint>
@@ -92,7 +92,7 @@ __global__ __aicore__ __cube__ void matmul_custom(
     //   - using BlockScheduler = MatmulSwatScheduler<A_FULL_LOAD_MODE>;
     //   - using DispatchPolicy = MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>;
     //   - host 端：MatmulTilingAFullLoad tilingEngine; （替换 MatmulTilingSwat）
-    // A 全载仅支持 transA=transB=false；适用判据 / L1 布局见 matmul_a_full_load.md §1。
+    // A 全载仅支持 transA=transB=false；适用判据 / L1 布局见 matmul_full_load.md §1。
     // 量化 / MX / Attention 等变种另在 matmul_block_mmad.h 加 SFINAE 特化（matmul_basic.md §2.3）。
     using BlockScheduler = MatmulSwatScheduler<NO_FULL_LOAD_MODE>;
     using DispatchPolicy = MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>;
@@ -157,7 +157,7 @@ int main(int argc, char* argv[])
     try {
         // Host 侧 tiling：默认 MatmulTilingSwat（通用 bf16/fp16）。
         // [MODIFY A1] 切到 A 全载：替换为 `MatmulTilingAFullLoad tilingEngine;`，并把上面 launcher
-        // 的 DispatchPolicy / BlockScheduler mode 同步改为 A_FULL_LOAD_MODE（详见 matmul_a_full_load.md §1.3）。
+        // 的 DispatchPolicy / BlockScheduler mode 同步改为 A_FULL_LOAD_MODE（详见 matmul_full_load.md §1.3）。
         // [MODIFY N2] 切换数据类型时同步检查 matmul_tiling_constant.h::DATA_SIZE_FP16，
         // 否则 L1 预算会按错误字节数估算导致 OOM 或吃不满 buffer。
         MatmulTilingData tilingData;
