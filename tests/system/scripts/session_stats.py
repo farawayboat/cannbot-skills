@@ -193,6 +193,15 @@ class SessionStats:
             "output_time": self._format_duration(self.output_time_ms),
         }
 
+    def check_test_command(self, command: str):
+        """检查命令是否为测试命令"""
+        test_keywords = ["pytest", "test", "unittest", "npm test", "go test", "cargo test"]
+        for kw in test_keywords:
+            if kw in command.lower():
+                self.test_runs += 1
+                self.test_commands.append(command)
+                break
+
     # ---- Private helpers ----
 
     @staticmethod
@@ -313,7 +322,7 @@ class SessionStats:
             state = part.get("state", {})
             if isinstance(state.get("input"), dict):
                 command = state.get("input", {}).get("command", "")
-                stats._check_test_command(command)  # noqa: protected-access
+                stats.check_test_command(command)
 
     @classmethod
     def _query_session_info(cls, conn: sqlite3.Connection, session_id: str) -> "SessionStats":
@@ -385,7 +394,7 @@ class SessionStats:
             if row["time_start"] and row["time_end"]:
                 stats.tool_time_ms += int(row["time_end"]) - int(row["time_start"])
             if tool_name == "bash" and row["command"]:
-                stats._check_test_command(row["command"])  # noqa: protected-access
+                stats.check_test_command(row["command"])
 
     @classmethod
     def _accumulate_type_time(cls, conn: sqlite3.Connection, session_id: str,
@@ -413,13 +422,6 @@ class SessionStats:
         cls._accumulate_type_time(conn, session_id, "text", "output_time_ms", stats)
         return stats
 
-    def _check_test_command(self, command: str):
-        test_keywords = ["pytest", "test", "unittest", "npm test", "go test", "cargo test"]
-        for kw in test_keywords:
-            if kw in command.lower():
-                self.test_runs += 1
-                self.test_commands.append(command)
-                break
 
 
 if __name__ == "__main__":

@@ -535,6 +535,108 @@ def _get_test_description(nodeid: str) -> str:
     return nodeid
 
 
+def _parse_reviewer_reason_block(longrepr: str, eval_id: str) -> Optional[str]:
+    """解析 reviewer reason 失败块"""
+    if "expected_output check failed" not in longrepr:
+        return None
+    reason_match = re.search(
+        r'Reviewer reason:\s*(.+?)(?:\n---|\nassert|\Z)',
+        longrepr, re.DOTALL
+    )
+    reason = html_mod.escape(reason_match.group(1).strip()) if reason_match else "unknown"
+    return (
+        f'<div class="failure-block failure-reviewer-reason">\n'
+        f'  <div class="failure-label">✔ 评测判定 — Eval {eval_id}</div>\n'
+        f'  <div class="failure-content">{reason}</div>\n'
+        f'</div>'
+    )
+
+
+def _parse_pattern_block(longrepr: str, eval_id: str) -> Optional[str]:
+    """解析模式匹配失败块"""
+    if "expected pattern not found:" in longrepr:
+        pm = re.search(r"expected pattern not found:\s*'(.+?)'", longrepr)
+        pattern = html_mod.escape(pm.group(1)) if pm else "?"
+        return (
+            f'<div class="failure-block failure-pattern">\n'
+            f'  <div class="failure-label">✖ 模式匹配失败 — Eval {eval_id}</div>\n'
+            f'  <div class="failure-content">'
+            f'输出中<strong>未找到</strong>期望的模式: '
+            f'<code>{pattern}</code></div>\n</div>'
+        )
+    if "unexpected pattern found:" in longrepr:
+        pm = re.search(r"unexpected pattern found:\s*'(.+?)'", longrepr)
+        pattern = html_mod.escape(pm.group(1)) if pm else "?"
+        return (
+            f'<div class="failure-block failure-pattern">\n'
+            f'  <div class="failure-label">✖ 意外模式匹配 — Eval {eval_id}</div>\n'
+            f'  <div class="failure-content">'
+            f'输出中<strong>不应包含</strong>: '
+            f'<code>{pattern}</code></div>\n</div>'
+        )
+    return None
+
+
+def _parse_execution_error_block(longrepr: str, eval_id: str) -> Optional[str]:
+    """解析执行错误块"""
+    if "opencode run failed" not in longrepr and "review session error" not in longrepr:
+        return None
+    msg_match = re.search(
+        r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)(?:\n---|\nassert|\Z)',
+        longrepr, re.DOTALL
+    )
+    msg = html_mod.escape(msg_match.group(1).strip()) if msg_match else "unknown error"
+    return (
+        f'<div class="failure-block failure-error">\n'
+        f'  <div class="failure-label">✖ 执行错误 — Eval {eval_id}</div>\n'
+        f'  <div class="failure-content">{msg}</div>\n'
+        f'</div>'
+    )
+
+
+def _parse_ai_response_block(longrepr: str) -> Optional[str]:
+    """提取 AI 回复原文块"""
+    ai_match = re.search(
+        r'(?:^|\n)\s*--- AI Response[^\n]*\n(.*?)\n\s*--- End AI Response',
+        longrepr, re.DOTALL
+    )
+    if not ai_match:
+        return None
+    ai_text = html_mod.escape(ai_match.group(1).strip())
+    return (
+        f'<div class="failure-block failure-ai-response">\n'
+        f'  <div class="failure-label">\U0001F4AC AI 回复原文</div>\n'
+        f'  <pre class="failure-code">{ai_text}</pre>\n'
+        f'</div>'
+    )
+
+
+def _parse_fallback_error_block(longrepr: str) -> str:
+    """兜底：无结构化标记时展示关键错误行"""
+    lines = longrepr.strip().split('\n')
+    msg_lines = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith('E   '):
+            clean = stripped[4:].strip()
+            if clean and not clean.startswith(' ' * 20):
+                msg_lines.append(html_mod.escape(clean))
+        elif 'AssertionError' in stripped:
+            msg_lines.append(html_mod.escape(stripped))
+        elif 'assert' in stripped.lower() and len(stripped) < 200:
+            msg_lines.append(html_mod.escape(stripped))
+
+    error_text = '\n'.join(msg_lines[:15]) if msg_lines else html_mod.escape(longrepr[:800])
+    return (
+        f'<div class="failure-block failure-error">\n'
+        f'  <div class="failure-label">✖ 错误详情</div>\n'
+        f'  <pre class="failure-code">{error_text}</pre>\n'
+        f'</div>'
+    )
+
+
 def _parse_failure_to_html(longrepr: str) -> str:
     """解析断言失败文本，提取结构化信息生成 HTML"""
     if not longrepr:
@@ -547,105 +649,27 @@ def _parse_failure_to_html(longrepr: str) -> str:
     if m:
         eval_id = m.group(1)
 
-    # ── expected_output 检查失败 ──
-    if "expected_output check failed" in longrepr:
-        reason_match = re.search(
-            r'Reviewer reason:\s*(.+?)(?:\n---|\nassert|\Z)',
-            longrepr, re.DOTALL
-        )
-        reason = html_mod.escape(reason_match.group(1).strip()) if reason_match else "unknown"
-        blocks.append(
-            f'<div class="failure-block failure-reviewer-reason">\n'
-            f'  <div class="failure-label">✔ 评测判定 — Eval {eval_id}</div>\n'
-            f'  <div class="failure-content">{reason}</div>\n'
-            f'</div>'
-        )
+    for parser in (
+        _parse_reviewer_reason_block,
+        _parse_pattern_block,
+        _parse_execution_error_block,
+    ):
+        block = parser(longrepr, eval_id)
+        if block:
+            blocks.append(block)
+            break
 
-    # ── contains 模式未找到 ──
-    elif "expected pattern not found:" in longrepr:
-        pm = re.search(r"expected pattern not found:\s*'(.+?)'", longrepr)
-        pattern = html_mod.escape(pm.group(1)) if pm else "?"
-        blocks.append(
-            f'<div class="failure-block failure-pattern">\n'
-            f'  <div class="failure-label">✖ 模式匹配失败 — Eval {eval_id}</div>\n'
-            f'  <div class="failure-content">'
-            f'输出中<strong>未找到</strong>期望的模式: <code>{pattern}</code></div>\n'
-            f'</div>'
-        )
+    ai_block = _parse_ai_response_block(longrepr)
+    if ai_block:
+        blocks.append(ai_block)
 
-    # ── not_contains 意外匹配 ──
-    elif "unexpected pattern found:" in longrepr:
-        pm = re.search(r"unexpected pattern found:\s*'(.+?)'", longrepr)
-        pattern = html_mod.escape(pm.group(1)) if pm else "?"
-        blocks.append(
-            f'<div class="failure-block failure-pattern">\n'
-            f'  <div class="failure-label">✖ 意外模式匹配 — Eval {eval_id}</div>\n'
-            f'  <div class="failure-content">'
-            f'输出中<strong>不应包含</strong>: <code>{pattern}</code></div>\n'
-            f'</div>'
-        )
-
-    # ── opencode run failed / review session error ──
-    elif "opencode run failed" in longrepr or "review session error" in longrepr:
-        msg_match = re.search(
-            r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)(?:\n---|\nassert|\Z)',
-            longrepr, re.DOTALL
-        )
-        msg = html_mod.escape(msg_match.group(1).strip()) if msg_match else "unknown error"
-        blocks.append(
-            f'<div class="failure-block failure-error">\n'
-            f'  <div class="failure-label">✖ 执行错误 — Eval {eval_id}</div>\n'
-            f'  <div class="failure-content">{msg}</div>\n'
-            f'</div>'
-        )
-
-    # ── 提取 AI 回复原文（大多数 Phase 2 失败都包含此块）──
-    ai_match = re.search(
-        r'(?:^|\n)\s*--- AI Response[^\n]*\n(.*?)\n\s*--- End AI Response',
-        longrepr, re.DOTALL
-    )
-    if ai_match:
-        ai_text = html_mod.escape(ai_match.group(1).strip())
-        blocks.append(
-            f'<div class="failure-block failure-ai-response">\n'
-            f'  <div class="failure-label">\U0001F4AC AI 回复原文</div>\n'
-            f'  <pre class="failure-code">{ai_text}</pre>\n'
-            f'</div>'
-        )
-
-    # ── 兜底：无结构化标记 → 展示关键错误行 ──
     if not blocks:
-        lines = longrepr.strip().split('\n')
-        msg_lines = []
-        for line in lines:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            if stripped.startswith('E   '):
-                clean = stripped[4:].strip()
-                if clean and not clean.startswith(' ' * 20):
-                    msg_lines.append(html_mod.escape(clean))
-            elif 'AssertionError' in stripped:
-                msg_lines.append(html_mod.escape(stripped))
-            elif 'assert' in stripped.lower() and len(stripped) < 200:
-                msg_lines.append(html_mod.escape(stripped))
-
-        if msg_lines:
-            error_text = '\n'.join(msg_lines[:15])
-        else:
-            error_text = html_mod.escape(longrepr[:800])
-
-        blocks.append(
-            f'<div class="failure-block failure-error">\n'
-            f'  <div class="failure-label">✖ 错误详情</div>\n'
-            f'  <pre class="failure-code">{error_text}</pre>\n'
-            f'</div>'
-        )
+        blocks.append(_parse_fallback_error_block(longrepr))
 
     return '\n'.join(blocks)
 
 
-def _strip_markdown_fence(text: str) -> str:
+def strip_markdown_fence(text: str) -> str:
     """去除 markdown 代码块包裹 ```json ... ```"""
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -655,7 +679,7 @@ def _strip_markdown_fence(text: str) -> str:
     return cleaned
 
 
-def _get_opencode_text(data: Dict[str, Any]) -> str:
+def get_opencode_text(data: Dict[str, Any]) -> str:
     """从 opencode JSON 事件中提取文本内容"""
     return data.get("part", {}).get("text", "") or data.get("text", "")
 
@@ -672,7 +696,7 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
     )
 
 
-def _extract_review_json(text: str) -> Optional[Dict[str, Any]]:
+def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
     """从文本中提取评测结果 JSON，兼容 markdown 代码块和裸 JSON"""
     # 策略1: ```json ... ```
     for m in re.finditer(r'```(?:json)?\s*\n?(.*?)\n?```', text, re.DOTALL):
@@ -691,7 +715,7 @@ def _extract_review_json(text: str) -> Optional[Dict[str, Any]]:
         except (json.JSONDecodeError, KeyError, TypeError):
             continue
     # 策略3: 去 markdown 围栏后解析全文
-    cleaned = _strip_markdown_fence(text)
+    cleaned = strip_markdown_fence(text)
     if cleaned != text:
         try:
             result = json.loads(cleaned)
@@ -713,6 +737,97 @@ def _get_text_from_parts(parts: List[Dict]) -> str:
     return "\n".join(texts)
 
 
+def _load_json_file(file_path: Path) -> Dict[str, Any]:
+    """安全加载 JSON 文件"""
+    try:
+        with open(file_path, 'r', encoding='utf-8-sig') as f:
+            return json.load(f)
+    except (json.JSONDecodeError, IOError):
+        return {}
+
+
+def _extract_review_blocks(review_messages: List[Dict]) -> tuple:
+    """从评测 session 消息中提取预期要点和评测结果，返回 (blocks, score)"""
+    blocks = []
+    score = None
+
+    if review_messages:
+        user_parts = review_messages[0].get("parts", [])
+        review_prompt_text = _get_text_from_parts(user_parts)
+        m = re.search(
+            r'###\s+预期回复应覆盖的要点\s*\n(.*?)(?:\n###|\Z)',
+            review_prompt_text, re.DOTALL
+        )
+        if m and m.group(1).strip():
+            blocks.append(_build_log_block(
+                "预期要点", m.group(1), "log-expected-output"
+            ))
+
+    for msg in review_messages[1:]:
+        for part in msg.get("parts", []):
+            if part.get("type") != "text":
+                continue
+            text = get_opencode_text(part)
+            result = extract_review_json(text)
+            if result:
+                status = result.get("status", "fail")
+                score = result.get("score")
+                reason = result.get("reason", "")
+                cls = ("log-review-pass" if status == "pass"
+                       else "log-review-fail")
+                label = "评测通过" if status == "pass" else "评测未通过"
+                if score is not None:
+                    label += f" ({score}/100)"
+                blocks.append(_build_log_block(
+                    label, reason if reason else status, cls
+                ))
+                return blocks, score
+
+    return blocks, score
+
+
+def _extract_session_blocks(ses_messages: List[Dict]) -> List[str]:
+    """从执行 session 消息中提取 Prompt、思考过程和回复"""
+    blocks = []
+
+    if ses_messages:
+        user_parts = ses_messages[0].get("parts", [])
+        prompt_text = _get_text_from_parts(user_parts)
+        if prompt_text.strip():
+            blocks.append(_build_log_block(
+                "输入 Prompt", prompt_text, "log-input-prompt"
+            ))
+
+    if len(ses_messages) <= 1:
+        return blocks
+
+    reasoning_texts = []
+    response_texts = []
+    for msg in ses_messages[1:]:
+        for part in msg.get("parts", []):
+            ptype = part.get("type")
+            if ptype == "reasoning":
+                t = get_opencode_text(part)
+                if t.strip():
+                    reasoning_texts.append(t)
+            elif ptype == "text":
+                t = get_opencode_text(part)
+                if t.strip():
+                    response_texts.append(t)
+
+    if reasoning_texts:
+        blocks.append(_build_log_block(
+            "AI 思考过程", "\n".join(reasoning_texts), "log-ai-reasoning"
+        ))
+    if response_texts:
+        blocks.append(_build_log_block(
+            "AI 回复", "\n".join(response_texts),
+            "log-ai-response", is_code=True
+        ))
+
+    return blocks
+
+
 def _build_phase2_html_from_json(skill_name: str, eval_id):
     """从 logs 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片。
     返回 (html: str, score: int | None) 元组。"""
@@ -722,98 +837,16 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
     if not review_file.exists():
         return "", None
 
-    blocks = []
-    review_data = {}
-    ses_data = {}
-    score = None
-
-    # ── 读取评测 session ──
-    try:
-        with open(review_file, 'r', encoding='utf-8-sig') as f:
-            review_data = json.load(f)
-    except (json.JSONDecodeError, IOError):
-        pass
-
+    review_data = _load_json_file(review_file)
     review_messages = review_data.get("messages", [])
 
-    # 提取预期要点（从评测 prompt 中）
-    if review_messages:
-        user_parts = review_messages[0].get("parts", [])
-        review_prompt_text = _get_text_from_parts(user_parts)
-        m = re.search(
-            r'###\s+预期回复应覆盖的要点\s*\n(.*?)(?:\n###|\Z)',
-            review_prompt_text, re.DOTALL
-        )
-        if m and m.group(1).strip():
-            blocks.append(_build_log_block("预期要点", m.group(1), "log-expected-output"))
+    review_blocks, score = _extract_review_blocks(review_messages)
 
-    # 提取评测结果
-    if len(review_messages) > 1:
-        for msg in review_messages[1:]:
-            for part in msg.get("parts", []):
-                if part.get("type") != "text":
-                    continue
-                text = _get_opencode_text(part)
-                result = _extract_review_json(text)
-                if result:
-                    status = result.get("status", "fail")
-                    score = result.get("score")
-                    reason = result.get("reason", "")
-                    cls = "log-review-pass" if status == "pass" else "log-review-fail"
-                    label = "评测通过" if status == "pass" else "评测未通过"
-                    if score is not None:
-                        label += f" ({score}/100)"
-                    blocks.append(_build_log_block(
-                        label,
-                        reason if reason else status,
-                        cls
-                    ))
-                    break
-
-    # ── 读取执行 session ──
-    if ses_file.exists():
-        try:
-            with open(ses_file, 'r', encoding='utf-8-sig') as f:
-                ses_data = json.load(f)
-        except (json.JSONDecodeError, IOError):
-            pass
-
+    ses_data = _load_json_file(ses_file)
     ses_messages = ses_data.get("messages", [])
+    session_blocks = _extract_session_blocks(ses_messages)
 
-    # 用户 Prompt
-    if ses_messages:
-        user_parts = ses_messages[0].get("parts", [])
-        prompt_text = _get_text_from_parts(user_parts)
-        if prompt_text.strip():
-            blocks.insert(0, _build_log_block("输入 Prompt", prompt_text, "log-input-prompt"))
-
-    # AI 思考过程和回复（最后一条 assistant 消息）
-    if len(ses_messages) > 1:
-        reasoning_texts = []
-        response_texts = []
-        for msg in ses_messages[1:]:
-            for part in msg.get("parts", []):
-                ptype = part.get("type")
-                if ptype == "reasoning":
-                    t = _get_opencode_text(part)
-                    if t.strip():
-                        reasoning_texts.append(t)
-                elif ptype == "text":
-                    t = _get_opencode_text(part)
-                    if t.strip():
-                        response_texts.append(t)
-
-        if reasoning_texts:
-            # 插入到预期要点之后
-            insert_pos = 1 if len(blocks) > 0 and "预期要点" in blocks[0] else len(blocks)
-            blocks.insert(insert_pos, _build_log_block(
-                "AI 思考过程", "\n".join(reasoning_texts), "log-ai-reasoning"
-            ))
-        if response_texts:
-            blocks.append(_build_log_block(
-                "AI 回复", "\n".join(response_texts), "log-ai-response", is_code=True
-            ))
-
+    blocks = session_blocks[:1] + review_blocks + session_blocks[1:]
     return '\n'.join(blocks), score
 
 
