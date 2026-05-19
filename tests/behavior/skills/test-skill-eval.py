@@ -283,6 +283,168 @@ def _parse_claude_event(event: dict, config: str, command_stem: str = None) -> P
     return parsed
 
 
+# =============================================================================
+# Step 0: Skill Quality Scoring
+# =============================================================================
+
+# Inline rubric from eval_one_opencode.sh
+_SCORE_RUBRIC = r'''---
+name: skill-scorer
+description: Evaluate and score skills against a structured rubric.
+---
+
+# Skill Scorer
+
+Score whether the skill is procedurally actionable, structurally lean, error-resilient, and domain-appropriate.
+
+## Pre-screening (veto)
+
+1. **Non-pure-fact-retrieval**: Must contain procedural guidance.
+2. **No task leakage**: Must apply to a class of problems, not one instance.
+3. **Verifiable output**: Must have machine-verifiable success criteria.
+
+Knowledge/Reference skills auto-pass items 1 and 3.
+
+## Rubric
+
+### A. Procedural Quality (40pts)
+- A1. Step-by-step action-oriented (0-15)
+- A2. Output spec & constraints (0-15): format +5, success criteria +5, constraints +5
+- A3. Example quality (0-10)
+
+### B. Length & Structure (25pts)
+- B1. Optimal length (0-15): 2K-8K=15, 8K-15K=10, >15K or <500=5, <200=0
+- B2. Structural clarity (0-10): markdown +5, info density +5
+
+### C. Error Handling (20pts)
+- C1. Exception coverage & sanity check (0-10)
+- C2. Recovery & termination (0-10)
+
+### D. Domain Bonus (15pts)
+- D1. Domain gain (0-15): manuf/bio=15, security/finance=10, office=5, basic SWE=0
+- Current repo (Ascend C/NPU) = manufacturing/hardware acceleration → D1=15
+
+## Skill Type Calibration
+
+| Type | A1 | C1/C2 |
+|------|-----|-------|
+| Knowledge/Reference | auto 8 | auto 6/6 |
+| Debugging/Diagnostic | normal | high standard |
+| Code Generation | normal | medium |
+| Workflow/Orchestration | normal | medium |
+
+## Output
+
+ONLY valid JSON (no markdown, no commentary). Do NOT Unicode-escape non-ASCII.
+```json
+{
+  "skill_name": "", "skill_type": "", "date": "", "scored_by": "skill-scorer",
+  "evidence_files": [], "prescreening": {"not_pure_fact_retrieval": {"pass": true, "evidence": ""}, "no_task_leakage": {"pass": true, "evidence": ""}, "verifiable_output_criteria": {"pass": true, "evidence": ""}},
+  "veto_triggered": false,
+  "scores": {
+    "A_procedural_instruction_quality": {"A1_step_by_step_action_oriented": 0, "A2_output_spec_and_constraints": 0, "A3_example_quality": 0, "subtotal": 0},
+    "B_length_structure": {"B1_optimal_length_control": 0, "B2_structural_clarity": 0, "subtotal": 0},
+    "C_error_handling_validation": {"C1_exception_coverage_sanity_check": 0, "C2_recovery_termination": 0, "subtotal": 0},
+    "D_domain_bonus": {"D1_domain_bonus": 0, "subtotal": 0},
+    "total": 0
+  },
+  "evidence_notes": {"A1": "", "A2": "", "A3": "", "B1": "", "B2": "", "C1": "", "C2": "", "D1": ""},
+  "overall_risk": "NORMAL",
+  "conclusion": {"score_interpretation": "", "key_strengths": [], "key_issues": [], "top_improvement_priorities": []}
+}
+```'''
+
+
+def score_skill(skill_path: Path, platform: str = "opencode"):
+    """Score a skill's quality using the inline rubric via LLM."""
+    print_banner("Step 0: Skill Quality Scoring")
+
+    skill_md_path = skill_path / "SKILL.md"
+    if not skill_md_path.exists():
+        print_warn(f"SKILL.md not found, skipping scoring")
+        return None
+
+    skill_md = skill_md_path.read_text(encoding="utf-8")
+
+    evidence_files = []
+    for p in sorted(skill_path.rglob("*")):
+        if p.is_symlink() or not p.is_file() or p.name == "SKILL.md":
+            continue
+        evidence_files.append(p.relative_to(skill_path).as_posix())
+
+    resource_listing = "\n".join(evidence_files) if evidence_files else "(none)"
+
+    prompt = (
+        "You are the skill-scorer. Evaluate the skill below using the rubric. "
+        "Produce ONLY valid JSON matching the output schema — no markdown fences, "
+        "no commentary before or after the JSON.\n\n"
+        f"=== SCORING RUBRIC ===\n{_SCORE_RUBRIC}\n=== End RUBRIC ===\n\n"
+        f"Skill directory: {skill_path}\n\n"
+        f"=== SKILL.md ===\n{skill_md}\n=== End SKILL.md ===\n\n"
+        f"Bundled resources in skill directory:\n{resource_listing}\n\n"
+        "Score each item per the rubric's scale. Check prescreening vetoes. Output the full JSON."
+    )
+
+    print_info(f"Scoring skill: {skill_path.name}")
+    print_info(f"Evidence files: {len(evidence_files)}")
+
+    success, stdout, stderr = run_simple_llm(platform, prompt, timeout=300, cwd=SKILLS_DIR)
+
+    if not success:
+        print_fail(f"Scoring LLM call failed: {stderr[:200]}")
+        return None
+
+    # Parse JSON from output
+    raw = stdout.strip()
+    # Strip markdown fences if present
+    if raw.startswith("```"):
+        raw = re.sub(r"^```[a-zA-Z]*\n?", "", raw)
+        raw = re.sub(r"\n?```$", "", raw)
+        raw = raw.strip()
+
+    # Find JSON object
+    for i, ch in enumerate(raw):
+        if ch == "{":
+            for j in range(len(raw), i, -1):
+                try:
+                    result = json.loads(raw[i:j])
+                    break
+                except json.JSONDecodeError:
+                    continue
+            else:
+                continue
+            break
+    else:
+        print_fail("Could not parse scoring JSON from LLM output")
+        print_info(f"Raw output (first 300 chars): {raw[:300]}")
+        return None
+
+    total = result.get("scores", {}).get("total", 0)
+    skill_type = result.get("skill_type", "unknown")
+    risk = result.get("overall_risk", "UNKNOWN")
+    veto = result.get("veto_triggered", False)
+
+    if veto:
+        print_fail(f"Score: {total}/100 (VETO TRIGGERED) | Type: {skill_type} | Risk: {risk}")
+    else:
+        status = "PASS" if total >= 70 else "WARN" if total >= 50 else "FAIL"
+        print_info(f"Score: {total}/100 | Type: {skill_type} | Risk: {risk} | {status}")
+
+    # Print key issues
+    issues = result.get("conclusion", {}).get("key_issues", [])
+    if issues:
+        print_info(f"Key issues: {'; '.join(issues[:3])}")
+
+    # Save result
+    score_dir = TEST_CASES_DIR / skill_path.name
+    score_dir.mkdir(parents=True, exist_ok=True)
+    score_file = score_dir / "score.json"
+    score_file.write_text(json.dumps(result, ensure_ascii=False, indent=2))
+    print_info(f"Score saved to: {score_file}")
+
+    return result
+
+
 def _parse_opencode_event(event: dict, config: str, skill_name: str = None, skill_path: str = None) -> ParsedEvent:
     """Parse an OpenCode JSON event."""
     parsed = ParsedEvent()
@@ -463,7 +625,7 @@ def run_trigger_tests(skill_path: Path, eval_set_path: Path, runs_per_query: int
         timeout=600
     )
 
-    results_path = Path(tempfile.gettempdir()) / "skill-eval-workspace" / skill_path.name / "trigger-results.json"
+    results_path = SKILLS_DIR / ".eval-workspace" / skill_path.name / "trigger-results.json"
 
     if stdout:
         try:
@@ -666,12 +828,11 @@ def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_worker
     print_info(f"Spawning {len(evals) * 2} subagents (with_skill + without_skill)")
     print(flush=True)
 
-    # Create workspace in /tmp to avoid polluting the source tree
-    workspace = Path(tempfile.gettempdir()) / "skill-eval-workspace" / skill_name / "iteration-1"
-    workspace.mkdir(parents=True, exist_ok=True)
-
-    # Find project root (for command file placement)
+    # Create workspace inside the project directory so OpenCode can write to it
+    # (OpenCode auto-rejects writes to external directories like /tmp/)
     project_root = find_project_root()
+    workspace = project_root / ".eval-workspace" / skill_name / "iteration-1"
+    workspace.mkdir(parents=True, exist_ok=True)
 
     # Create eval_metadata.json for each test case
     for eval_item in evals:
@@ -1872,6 +2033,7 @@ def main():
     parser.add_argument("--grader-workers", type=int, default=3, help="Max parallel LLM grading tasks")
     parser.add_argument("--skip-trigger", action="store_true", help="Skip trigger tests")
     parser.add_argument("--skip-functional", action="store_true", help="Skip functional tests")
+    parser.add_argument("--skip-score", action="store_true", help="Skip quality scoring (Step 0)")
     parser.add_argument("--ci-output", type=str, help="Path to save CI-compatible JSON output")
     args = parser.parse_args()
 
@@ -1891,6 +2053,10 @@ def main():
         print_warn(f"skill-eval-helper not found at {SKILL_EVAL_HELPER}, some features may be limited")
 
     start_time = time.time()
+
+    # Step 0: Quality scoring
+    if not args.skip_score:
+        score_skill(skill_path, platform)
 
     # Step 1 & 2: Trigger tests
     if not args.skip_trigger:
