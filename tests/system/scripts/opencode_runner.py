@@ -36,7 +36,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Iterator
 
@@ -92,6 +92,7 @@ class OpencodeRunner:
 
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.opencode_session_id = None
+        self._session_name: Optional[str] = None
         self._detect_opencode()
 
     def _detect_opencode(self) -> bool:
@@ -122,7 +123,9 @@ class OpencodeRunner:
                 continue
             except subprocess.TimeoutExpired:
                 continue
-            except Exception:
+            except Exception as e:
+                if self.verbose:
+                    self.logger.debug("Error checking for opencode at %s: %s", path, e)
                 continue
 
         if self.verbose:
@@ -132,6 +135,20 @@ class OpencodeRunner:
 
     def is_available(self) -> bool:
         return self._detected_opencode_path is not None
+
+    def _run_subprocess(self, cmd: list, description: str = "") -> subprocess.CompletedProcess:
+        """Run an opencode subcommand with common timeout and encoding settings."""
+        if self.verbose and description:
+            self.logger.debug("%s command: %s", description, cmd)
+        return subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            cwd=str(self.workdir),
+            encoding='utf-8',
+            errors='replace'
+        )
 
     def get_opencode_path(self) -> Optional[str]:
         return self._detected_opencode_path or self.opencode_path
@@ -210,7 +227,7 @@ class OpencodeRunner:
                 session_file=None,
                 metadata={
                     "error_type": "opencode_not_found",
-                    "timestamp": datetime.now().isoformat()
+                    "timestamp": datetime.now(tz=timezone.utc).isoformat()
                 }
             )
 
@@ -237,7 +254,7 @@ class OpencodeRunner:
                     metadata={
                         "returncode": result.returncode,
                         "command": cmd,
-                        "timestamp": datetime.now().isoformat()
+                        "timestamp": datetime.now(tz=timezone.utc).isoformat()
                     }
                 )
 
@@ -258,7 +275,7 @@ class OpencodeRunner:
                         "session_id": self.opencode_session_id,
                         "returncode": result.returncode,
                         "command": cmd,
-                        "timestamp": datetime.now().isoformat()
+                        "timestamp": datetime.now(tz=timezone.utc).isoformat()
                     }
                 )
             except json.JSONDecodeError:
@@ -271,7 +288,7 @@ class OpencodeRunner:
                         "json_parse_error": "Output is not valid JSON",
                         "returncode": result.returncode,
                         "command": cmd,
-                        "timestamp": datetime.now().isoformat()
+                        "timestamp": datetime.now(tz=timezone.utc).isoformat()
                     }
                 )
 
@@ -284,7 +301,7 @@ class OpencodeRunner:
                 metadata={
                     "timeout": self.timeout,
                     "command": cmd,
-                    "timestamp": datetime.now().isoformat()
+                    "timestamp": datetime.now(tz=timezone.utc).isoformat()
                 }
             )
         except FileNotFoundError as e:
@@ -297,7 +314,7 @@ class OpencodeRunner:
                     "error_type": "file_not_found",
                     "exception": str(e),
                     "command": cmd,
-                    "timestamp": datetime.now().isoformat()
+                    "timestamp": datetime.now(tz=timezone.utc).isoformat()
                 }
             )
         except Exception as e:
@@ -309,7 +326,7 @@ class OpencodeRunner:
                 metadata={
                     "exception": str(e),
                     "command": cmd,
-                    "timestamp": datetime.now().isoformat()
+                    "timestamp": datetime.now(tz=timezone.utc).isoformat()
                 }
             )
 
@@ -363,8 +380,8 @@ class OpencodeRunner:
                 _timed_out = True
                 try:
                     process.kill()
-                except Exception:
-                    pass
+                except Exception as e:
+                    self.logger.debug("Error killing process: %s", e)
 
             timer = threading.Timer(self.timeout, _kill_on_timeout)
             timer.daemon = True
@@ -374,8 +391,8 @@ class OpencodeRunner:
                 nonlocal stderr_output
                 try:
                     stderr_output = process.stderr.read().decode('utf-8', errors='replace')
-                except Exception:
-                    pass
+                except (UnicodeDecodeError, AttributeError) as e:
+                    self.logger.debug("Error reading stderr: %s", e)
 
             stderr_thread = threading.Thread(target=read_stderr, daemon=True)
             stderr_thread.start()
@@ -463,7 +480,7 @@ class OpencodeRunner:
         if not self.keep_session:
             return
 
-        session_name = self._session_name or f"opencode_session_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        session_name = self._session_name or f"opencode_session_{datetime.now(tz=timezone.utc).strftime('%Y%m%d_%H%M%S')}"
         if session_name.endswith(".json"):
             session_name = session_name[:-5]
 
@@ -471,7 +488,7 @@ class OpencodeRunner:
 
         session_info = {
             "session_id": session_id,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
             "name": session_name
         }
 
@@ -510,18 +527,9 @@ class OpencodeRunner:
 
         if self.verbose:
             self.logger.debug("Exporting session: %s", self.opencode_session_id)
-            self.logger.debug("Export command: %s", cmd)
 
         try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=60,
-                cwd=str(self.workdir),
-                encoding='utf-8',
-                errors='replace'
-            )
+            result = self._run_subprocess(cmd, description="Export")
 
             if result.returncode != 0:
                 return {
@@ -583,18 +591,9 @@ class OpencodeRunner:
 
         if self.verbose:
             self.logger.debug("Importing session from: %s", file_path)
-            self.logger.debug("Import command: %s", cmd)
 
         try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=60,
-                cwd=str(self.workdir),
-                encoding='utf-8',
-                errors='replace'
-            )
+            result = self._run_subprocess(cmd, description="Import")
 
             if result.returncode != 0:
                 return {
@@ -733,7 +732,7 @@ class OpencodeRunner:
                 output="",
                 error=f"Session file not found: {session_file}",
                 session_file=None,
-                metadata={"timestamp": datetime.now().isoformat()}
+                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
             )
 
         try:
@@ -746,7 +745,7 @@ class OpencodeRunner:
                 output="",
                 error=f"Invalid session file: {session_file}",
                 session_file=None,
-                metadata={"timestamp": datetime.now().isoformat()}
+                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
             )
 
         if not resume_session_id:
@@ -755,7 +754,7 @@ class OpencodeRunner:
                 output="",
                 error=f"No session_id in file: {session_file}",
                 session_file=None,
-                metadata={"timestamp": datetime.now().isoformat()}
+                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
             )
 
         self.keep_session = True

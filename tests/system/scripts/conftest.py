@@ -129,8 +129,10 @@ def get_all_skills() -> List[str]:
 
 
 def get_skills_with_evals() -> List[str]:
-    """扫描 cases/ 目录，返回有 *_evals.json 文件的 skill 名称列表。
-    如果配置了 skill_whitelist，则只返回白名单中的 skill。"""
+    """
+    扫描 cases/ 目录，返回有 *_evals.json 文件的 skill 名称列表。
+    如果配置了 skill_whitelist，则只返回白名单中的 skill。
+    """
     skills = []
     skill_whitelist = CONFIG.get("skill_whitelist", [])
     if not EVALS_CASES_DIR.exists():

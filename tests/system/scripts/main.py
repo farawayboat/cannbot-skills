@@ -17,7 +17,7 @@ import sys
 import time
 import zipfile
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
@@ -196,7 +196,10 @@ class GateChecker:
 
         skill_dir = self.get_skill_dir(skill_name)
         if not skill_dir:
-            result = EvalResult(eval_id=eval_id, passed=False, prompt=prompt, expected_output=expected_output, expectations=expectations)
+            result = EvalResult(
+                eval_id=eval_id, passed=False, prompt=prompt,
+                expected_output=expected_output, expectations=expectations
+            )
             result.error = f"Skill directory not found: {skill_name}"
             return result
         skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
@@ -374,7 +377,8 @@ class GateChecker:
             logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", phase2_total, time.time() - t_total)
         else:
             if not phase2_all_passed and phase2_total > 0:
-                logger.info("Phase 2 存在失败 — %d 个 skill, %d 通过 (%.1fs)", phase2_total, phase2_passed, time.time() - t_total)
+                logger.info("Phase 2 存在失败 — %d 个 skill, %d 通过 (%.1fs)",
+                            phase2_total, phase2_passed, time.time() - t_total)
             else:
                 logger.info("Phase 1 存在失败 (%.1fs)", time.time() - t_total)
         logger.info("=" * 60)
@@ -438,7 +442,7 @@ def archive_logs_and_results(repo_root: str):
     
     logs_dir.mkdir(parents=True, exist_ok=True)
     
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
     archive_name = f"test_results_{timestamp}.zip"
     archive_path = logs_dir / archive_name
     
