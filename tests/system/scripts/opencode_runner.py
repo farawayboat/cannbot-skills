@@ -86,8 +86,7 @@ class OpencodeRunner:
         if self.verbose:
             self.logger.setLevel(logging.DEBUG)
 
-        # self.opencode_path = opencode_path
-        self.opencode_path = "D:\\Program Files\\OpenCode\\opencode-cli.exe"
+        self.opencode_path = opencode_path
         self._current_session_file: Optional[str] = None
         self._detected_opencode_path: Optional[str] = None
 
@@ -710,7 +709,7 @@ class OpencodeRunner:
 
     def cleanup_all_sessions(self):
         for session_file in self.session_dir.glob("*.json"):
-            if session_file.endswith("ses.json"):
+            if session_file.name.endswith("ses.json"):
                 continue
             session_file.unlink()
             if self.verbose:
