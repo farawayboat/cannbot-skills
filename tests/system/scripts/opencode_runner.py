@@ -97,6 +97,370 @@ class OpencodeRunner:
         self._session_name: Optional[str] = None
         self._detect_opencode()
 
+    # ---- Public instance methods ----
+
+    def is_available(self) -> bool:
+        return self._detected_opencode_path is not None
+
+    def get_opencode_path(self) -> Optional[str]:
+        return self._detected_opencode_path or self.opencode_path
+
+    def run(
+            self,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+            session_name: Optional[str] = None,
+    ) -> OpencodeResult:
+        return self._run_non_streaming(prompt, skill, additional_args, session_name)
+
+    def run_stream(
+            self,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+            session_name: Optional[str] = None,
+    ) -> Iterator[Dict[str, Any]]:
+        return self.run_streaming(prompt, skill, additional_args, session_name)
+
+    def run_streaming(
+            self,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+            session_name: Optional[str] = None,
+            resume_session_id: Optional[str] = None,
+    ) -> Iterator[Dict[str, Any]]:
+        self._session_name = session_name
+        self._current_session_file = None
+
+        try:
+            cmd = self._build_command(
+                prompt, skill, additional_args, resume_session_id
+            )
+        except OpencodeNotFoundError as e:
+            yield {
+                "type": "error",
+                "data": str(e),
+                "error_type": "opencode_not_found",
+                "session_file": None
+            }
+            return
+
+        if self.verbose:
+            self.logger.debug(
+                "Running command (streaming): %s", cmd
+            )
+            self.logger.debug(
+                "Working directory: %s", self.workdir
+            )
+
+        yield from self._execute_streaming(cmd)
+
+    def export_session_data(self, output_file: Optional[str] = None) -> Dict[str, Any]:
+        if not self.opencode_session_id:
+            return {
+                "success": False,
+                "error": "No session ID available. Run a session first.",
+                "data": None
+            }
+
+        opencode_cmd = self.get_opencode_path()
+        if not opencode_cmd:
+            return {
+                "success": False,
+                "error": "opencode command not found",
+                "data": None
+            }
+
+        export_file = self._get_export_file_path(output_file)
+        cmd = [opencode_cmd, "export", self.opencode_session_id]
+
+        if self.verbose:
+            self.logger.debug("Exporting session: %s", self.opencode_session_id)
+
+        try:
+            result = self._run_subprocess(cmd, description="Export")
+
+            if result.returncode != 0:
+                return {
+                    "success": False,
+                    "error": result.stderr or f"Export failed with code {result.returncode}",
+                    "data": None,
+                    "returncode": result.returncode
+                }
+
+            try:
+                session_data = json.loads(result.stdout)
+            except json.JSONDecodeError:
+                session_data = {"raw_output": result.stdout}
+
+            self._write_session_data(session_data, export_file)
+
+            if self.verbose:
+                self.logger.debug("Session data exported to: %s", export_file)
+
+            return {
+                "success": True,
+                "error": None,
+                "data": session_data,
+                "export_file": export_file,
+                "session_id": self.opencode_session_id
+            }
+
+        except subprocess.TimeoutExpired:
+            return {
+                "success": False,
+                "error": "Export timed out",
+                "data": None
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+                "data": None
+            }
+
+    def import_session_data(self, file_path: str) -> Dict[str, Any]:
+        if not Path(file_path).exists():
+            return {
+                "success": False,
+                "error": f"File not found: {file_path}",
+                "data": None
+            }
+
+        opencode_cmd = self.get_opencode_path()
+        if not opencode_cmd:
+            return {
+                "success": False,
+                "error": "opencode command not found",
+                "data": None
+            }
+
+        cmd = [opencode_cmd, "import", file_path]
+
+        if self.verbose:
+            self.logger.debug("Importing session from: %s", file_path)
+
+        try:
+            result = self._run_subprocess(cmd, description="Import")
+
+            if result.returncode != 0:
+                return {
+                    "success": False,
+                    "error": result.stderr or f"Import failed with code {result.returncode}",
+                    "data": None,
+                    "returncode": result.returncode
+                }
+
+            import_result = self._parse_import_result(result.stdout)
+
+            if import_result.get("sessionID"):
+                self.opencode_session_id = import_result.get("sessionID")
+                self._save_session_info(self.opencode_session_id)
+
+            if self.verbose:
+                self.logger.debug("Session imported successfully")
+                if self.opencode_session_id:
+                    self.logger.debug("New session ID: %s", self.opencode_session_id)
+
+            return {
+                "success": True,
+                "error": None,
+                "data": import_result,
+                "session_id": self.opencode_session_id,
+                "source_file": file_path
+            }
+
+        except subprocess.TimeoutExpired:
+            return {
+                "success": False,
+                "error": "Import timed out",
+                "data": None
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+                "data": None
+            }
+
+    def get_session_messages(self, session_id: Optional[str] = None) -> Dict[str, Any]:
+        target_session_id = session_id or self.opencode_session_id
+        if not target_session_id:
+            return {
+                "success": False,
+                "error": "No session ID available",
+                "messages": None
+            }
+
+        opencode_cmd = self.get_opencode_path()
+        if not opencode_cmd:
+            return {
+                "success": False,
+                "error": "opencode command not found",
+                "messages": None
+            }
+
+        cmd = [opencode_cmd, "session", "list", "--format", "json"]
+
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                cwd=str(self.workdir),
+                encoding='utf-8',
+                errors='replace'
+            )
+
+            if result.returncode != 0:
+                return {
+                    "success": False,
+                    "error": result.stderr or f"Failed to list sessions",
+                    "messages": None
+                }
+
+            sessions = json.loads(result.stdout) if result.stdout.strip() else []
+            target_session = None
+            for session in sessions:
+                if session.get("id") == target_session_id:
+                    target_session = session
+                    break
+
+            return {
+                "success": True,
+                "error": None,
+                "session": target_session,
+                "session_id": target_session_id,
+                "all_sessions": sessions
+            }
+
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+                "messages": None
+            }
+
+    def cleanup_session(self, session_file: Optional[str] = None):
+        target_file = session_file or self._current_session_file
+
+        if target_file and Path(target_file).exists():
+            Path(target_file).unlink()
+            if self.verbose:
+                self.logger.debug("Cleaned up session file: %s", target_file)
+            self._current_session_file = None
+
+    def cleanup_all_sessions(self):
+        for session_file in self.session_dir.glob("*.json"):
+            if session_file.name.endswith("ses.json"):
+                continue
+            session_file.unlink()
+            if self.verbose:
+                self.logger.debug("Cleaned up session file: %s", session_file)
+
+    def list_sessions(self) -> List[str]:
+        return [
+            str(f) for f in self.session_dir.glob("*.json")
+        ]
+
+    def resume_session(
+            self,
+            session_file: str,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+    ) -> OpencodeResult:
+        if not Path(session_file).exists():
+            return OpencodeResult(
+                success=False,
+                output="",
+                error=f"Session file not found: {session_file}",
+                session_file=None,
+                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
+            )
+
+        try:
+            with open(session_file, 'r', encoding='utf-8') as f:
+                session_info = json.load(f)
+            resume_session_id = session_info.get("session_id")
+        except (json.JSONDecodeError, IOError):
+            return OpencodeResult(
+                success=False,
+                output="",
+                error=f"Invalid session file: {session_file}",
+                session_file=None,
+                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
+            )
+
+        if not resume_session_id:
+            return OpencodeResult(
+                success=False,
+                output="",
+                error=f"No session_id in file: {session_file}",
+                session_file=None,
+                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
+            )
+
+        self.keep_session = True
+        self._current_session_file = session_file
+        self._session_name = Path(session_file).stem
+
+        return self._run_non_streaming(prompt, skill, additional_args, None, resume_session_id)
+
+    def resume_session_stream(
+            self,
+            session_file: str,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+    ) -> Iterator[Dict[str, Any]]:
+        if not Path(session_file).exists():
+            yield {
+                "type": "error",
+                "data": f"Session file not found: {session_file}",
+                "session_file": None
+            }
+            return
+
+        try:
+            with open(session_file, 'r', encoding='utf-8') as f:
+                session_info = json.load(f)
+            resume_session_id = session_info.get("session_id")
+        except (json.JSONDecodeError, IOError):
+            yield {
+                "type": "error",
+                "data": f"Invalid session file: {session_file}",
+                "session_file": None
+            }
+            return
+
+        if not resume_session_id:
+            yield {
+                "type": "error",
+                "data": f"No session_id in file: {session_file}",
+                "session_file": None
+            }
+            return
+
+        self.keep_session = True
+        self._current_session_file = session_file
+        self._session_name = Path(session_file).stem
+
+        yield from self._run_streaming(prompt, skill, additional_args, None, resume_session_id)
+
+    def build_command(
+            self,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+            resume_session_id: Optional[str] = None,
+    ) -> List[str]:
+        """构建 opencode 命令行参数列表"""
+        return self._build_command(prompt, skill, additional_args, resume_session_id)
+
     # ---- Private static helpers ----
 
     @staticmethod
@@ -502,370 +866,6 @@ class OpencodeRunner:
             return json.loads(stdout)
         except json.JSONDecodeError:
             return {"raw_output": stdout}
-
-    # ---- Public instance methods ----
-
-    def is_available(self) -> bool:
-        return self._detected_opencode_path is not None
-
-    def get_opencode_path(self) -> Optional[str]:
-        return self._detected_opencode_path or self.opencode_path
-
-    def run(
-            self,
-            prompt: str,
-            skill: Optional[str] = None,
-            additional_args: Optional[List[str]] = None,
-            session_name: Optional[str] = None,
-    ) -> OpencodeResult:
-        return self._run_non_streaming(prompt, skill, additional_args, session_name)
-
-    def run_stream(
-            self,
-            prompt: str,
-            skill: Optional[str] = None,
-            additional_args: Optional[List[str]] = None,
-            session_name: Optional[str] = None,
-    ) -> Iterator[Dict[str, Any]]:
-        return self.run_streaming(prompt, skill, additional_args, session_name)
-
-    def run_streaming(
-            self,
-            prompt: str,
-            skill: Optional[str] = None,
-            additional_args: Optional[List[str]] = None,
-            session_name: Optional[str] = None,
-            resume_session_id: Optional[str] = None,
-    ) -> Iterator[Dict[str, Any]]:
-        self._session_name = session_name
-        self._current_session_file = None
-
-        try:
-            cmd = self._build_command(
-                prompt, skill, additional_args, resume_session_id
-            )
-        except OpencodeNotFoundError as e:
-            yield {
-                "type": "error",
-                "data": str(e),
-                "error_type": "opencode_not_found",
-                "session_file": None
-            }
-            return
-
-        if self.verbose:
-            self.logger.debug(
-                "Running command (streaming): %s", cmd
-            )
-            self.logger.debug(
-                "Working directory: %s", self.workdir
-            )
-
-        yield from self._execute_streaming(cmd)
-
-    def export_session_data(self, output_file: Optional[str] = None) -> Dict[str, Any]:
-        if not self.opencode_session_id:
-            return {
-                "success": False,
-                "error": "No session ID available. Run a session first.",
-                "data": None
-            }
-
-        opencode_cmd = self.get_opencode_path()
-        if not opencode_cmd:
-            return {
-                "success": False,
-                "error": "opencode command not found",
-                "data": None
-            }
-
-        export_file = self._get_export_file_path(output_file)
-        cmd = [opencode_cmd, "export", self.opencode_session_id]
-
-        if self.verbose:
-            self.logger.debug("Exporting session: %s", self.opencode_session_id)
-
-        try:
-            result = self._run_subprocess(cmd, description="Export")
-
-            if result.returncode != 0:
-                return {
-                    "success": False,
-                    "error": result.stderr or f"Export failed with code {result.returncode}",
-                    "data": None,
-                    "returncode": result.returncode
-                }
-
-            try:
-                session_data = json.loads(result.stdout)
-            except json.JSONDecodeError:
-                session_data = {"raw_output": result.stdout}
-
-            self._write_session_data(session_data, export_file)
-
-            if self.verbose:
-                self.logger.debug("Session data exported to: %s", export_file)
-
-            return {
-                "success": True,
-                "error": None,
-                "data": session_data,
-                "export_file": export_file,
-                "session_id": self.opencode_session_id
-            }
-
-        except subprocess.TimeoutExpired:
-            return {
-                "success": False,
-                "error": "Export timed out",
-                "data": None
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": str(e),
-                "data": None
-            }
-
-    def import_session_data(self, file_path: str) -> Dict[str, Any]:
-        if not Path(file_path).exists():
-            return {
-                "success": False,
-                "error": f"File not found: {file_path}",
-                "data": None
-            }
-
-        opencode_cmd = self.get_opencode_path()
-        if not opencode_cmd:
-            return {
-                "success": False,
-                "error": "opencode command not found",
-                "data": None
-            }
-
-        cmd = [opencode_cmd, "import", file_path]
-
-        if self.verbose:
-            self.logger.debug("Importing session from: %s", file_path)
-
-        try:
-            result = self._run_subprocess(cmd, description="Import")
-
-            if result.returncode != 0:
-                return {
-                    "success": False,
-                    "error": result.stderr or f"Import failed with code {result.returncode}",
-                    "data": None,
-                    "returncode": result.returncode
-                }
-
-            import_result = self._parse_import_result(result.stdout)
-
-            if import_result.get("sessionID"):
-                self.opencode_session_id = import_result.get("sessionID")
-                self._save_session_info(self.opencode_session_id)
-
-            if self.verbose:
-                self.logger.debug("Session imported successfully")
-                if self.opencode_session_id:
-                    self.logger.debug("New session ID: %s", self.opencode_session_id)
-
-            return {
-                "success": True,
-                "error": None,
-                "data": import_result,
-                "session_id": self.opencode_session_id,
-                "source_file": file_path
-            }
-
-        except subprocess.TimeoutExpired:
-            return {
-                "success": False,
-                "error": "Import timed out",
-                "data": None
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": str(e),
-                "data": None
-            }
-
-    def get_session_messages(self, session_id: Optional[str] = None) -> Dict[str, Any]:
-        target_session_id = session_id or self.opencode_session_id
-        if not target_session_id:
-            return {
-                "success": False,
-                "error": "No session ID available",
-                "messages": None
-            }
-
-        opencode_cmd = self.get_opencode_path()
-        if not opencode_cmd:
-            return {
-                "success": False,
-                "error": "opencode command not found",
-                "messages": None
-            }
-
-        cmd = [opencode_cmd, "session", "list", "--format", "json"]
-
-        try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                cwd=str(self.workdir),
-                encoding='utf-8',
-                errors='replace'
-            )
-
-            if result.returncode != 0:
-                return {
-                    "success": False,
-                    "error": result.stderr or f"Failed to list sessions",
-                    "messages": None
-                }
-
-            sessions = json.loads(result.stdout) if result.stdout.strip() else []
-            target_session = None
-            for session in sessions:
-                if session.get("id") == target_session_id:
-                    target_session = session
-                    break
-
-            return {
-                "success": True,
-                "error": None,
-                "session": target_session,
-                "session_id": target_session_id,
-                "all_sessions": sessions
-            }
-
-        except Exception as e:
-            return {
-                "success": False,
-                "error": str(e),
-                "messages": None
-            }
-
-    def cleanup_session(self, session_file: Optional[str] = None):
-        target_file = session_file or self._current_session_file
-
-        if target_file and Path(target_file).exists():
-            Path(target_file).unlink()
-            if self.verbose:
-                self.logger.debug("Cleaned up session file: %s", target_file)
-            self._current_session_file = None
-
-    def cleanup_all_sessions(self):
-        for session_file in self.session_dir.glob("*.json"):
-            if session_file.name.endswith("ses.json"):
-                continue
-            session_file.unlink()
-            if self.verbose:
-                self.logger.debug("Cleaned up session file: %s", session_file)
-
-    def list_sessions(self) -> List[str]:
-        return [
-            str(f) for f in self.session_dir.glob("*.json")
-        ]
-
-    def resume_session(
-            self,
-            session_file: str,
-            prompt: str,
-            skill: Optional[str] = None,
-            additional_args: Optional[List[str]] = None,
-    ) -> OpencodeResult:
-        if not Path(session_file).exists():
-            return OpencodeResult(
-                success=False,
-                output="",
-                error=f"Session file not found: {session_file}",
-                session_file=None,
-                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
-            )
-
-        try:
-            with open(session_file, 'r', encoding='utf-8') as f:
-                session_info = json.load(f)
-            resume_session_id = session_info.get("session_id")
-        except (json.JSONDecodeError, IOError):
-            return OpencodeResult(
-                success=False,
-                output="",
-                error=f"Invalid session file: {session_file}",
-                session_file=None,
-                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
-            )
-
-        if not resume_session_id:
-            return OpencodeResult(
-                success=False,
-                output="",
-                error=f"No session_id in file: {session_file}",
-                session_file=None,
-                metadata={"timestamp": datetime.now(tz=timezone.utc).isoformat()}
-            )
-
-        self.keep_session = True
-        self._current_session_file = session_file
-        self._session_name = Path(session_file).stem
-
-        return self._run_non_streaming(prompt, skill, additional_args, None, resume_session_id)
-
-    def resume_session_stream(
-            self,
-            session_file: str,
-            prompt: str,
-            skill: Optional[str] = None,
-            additional_args: Optional[List[str]] = None,
-    ) -> Iterator[Dict[str, Any]]:
-        if not Path(session_file).exists():
-            yield {
-                "type": "error",
-                "data": f"Session file not found: {session_file}",
-                "session_file": None
-            }
-            return
-
-        try:
-            with open(session_file, 'r', encoding='utf-8') as f:
-                session_info = json.load(f)
-            resume_session_id = session_info.get("session_id")
-        except (json.JSONDecodeError, IOError):
-            yield {
-                "type": "error",
-                "data": f"Invalid session file: {session_file}",
-                "session_file": None
-            }
-            return
-
-        if not resume_session_id:
-            yield {
-                "type": "error",
-                "data": f"No session_id in file: {session_file}",
-                "session_file": None
-            }
-            return
-
-        self.keep_session = True
-        self._current_session_file = session_file
-        self._session_name = Path(session_file).stem
-
-        yield from self._run_streaming(prompt, skill, additional_args, None, resume_session_id)
-
-    def build_command(
-            self,
-            prompt: str,
-            skill: Optional[str] = None,
-            additional_args: Optional[List[str]] = None,
-            resume_session_id: Optional[str] = None,
-    ) -> List[str]:
-        """构建 opencode 命令行参数列表"""
-        return self._build_command(prompt, skill, additional_args, resume_session_id)
 
 
 def _parse_cli_args():
