@@ -112,16 +112,34 @@ find ${op_path}/op_host -name "*_def.cpp"
 
 典型路径：`${op_path}/op_host/${op_name}_def.cpp`
 
-#### 4.4.5.2 使用辅助工具生成 dtype 组合
+#### 4.4.5.2 分析 def 文件获取 dtype 组合
 
-```bash
-# 生成 dtype 组合
-python scripts/generate_dtype_combinations.py ${op_path}/op_host/${op_name}_def.cpp --output-dir /tmp/cannbot_${op_name}
+**使用子 Agent 执行分析任务**：
+
+```
+任务：分析 ${op_name}_def.cpp 生成 dtype 排列组合
+
+输入：${op_path}/op_host/${op_name}_def.cpp
+
+执行步骤：
+1. 提取所有输入 Tensor 的名称和 DataType 列表
+2. 根据 def 文件中的约束关系，判断 dtype 约束类型：
+   - consistent：所有输入 dtype 必须一致（如 Add/Sub/Mul）
+   - independent：输入 dtype 可独立选择（如 MatMul 量化场景）
+   - single：单输入算子
+3. 生成所有合法 dtype 组合
+4. 识别非法 dtype 组合（dtype 不一致、不支持的数据类型）
+5. 输出结果格式：
+   - JSON 格式的 dtype 组合列表
+   - 测试用例代码片段模板
+
+输出到：/tmp/cannbot_${op_name}/dtype_analysis.json
 ```
 
-工具输出：
-- `/tmp/cannbot_${op_name}/${op_name}_dtype_combinations.txt` - 测试用例模板代码
-- `/tmp/cannbot_${op_name}/${op_name}_dtype_combinations.json` - dtype 组合 JSON 数据
+子 Agent 完成后检查：
+- [ ] dtype 组合列表完整
+- [ ] 约束类型判断正确
+- [ ] 测试用例模板符合规范
 
 #### 4.4.5.3 分析 dtype 组合结果
 

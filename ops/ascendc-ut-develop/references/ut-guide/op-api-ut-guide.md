@@ -182,17 +182,17 @@ this->Input("y")
 - 任一输入 Tensor 的 dtype 不在支持列表中
 - 输入 Tensor 的 dtype 不满足约束关系
 
-### 自动生成工具
+### 分析方法
 
-使用辅助脚本生成 dtype 组合测试用例：
+在 UT 开发流程中（Step 4.4.5），由子 Agent 分析 def 文件并动态生成 dtype 组合。
 
-```bash
-python scripts/generate_dtype_combinations.py ${op_path}/op_host/${op_name}_def.cpp
-```
+**子 Agent 需完成的任务**：
+1. 读取 `xxx_def.cpp` 文件，提取所有输入 Tensor 的 dtype 列表
+2. 根据算子定义判断 dtype 约束类型
+3. 生成所有合法/非法 dtype 组合
+4. 输出测试用例代码片段
 
-脚本输出：
-- dtype 组合列表（JSON 格式）
-- 测试用例模板代码片段
+无需依赖预置脚本，由 Agent 根据具体算子动态分析。
 
 ### 手动生成示例
 
