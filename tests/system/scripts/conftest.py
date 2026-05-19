@@ -920,16 +920,24 @@ def pytest_runtest_logreport(report):
         eval_id = bracket_match.group(1)
 
     if skill_name and eval_id:
-        phase2_html = _build_phase2_html_from_json(skill_name, eval_id)
-        if phase2_html:
-            extra_items.append(extras.html(phase2_html))
+        # 去重：xdist 并行时 worker 和 master 各触发一次此钩子，
+        # 若 extras 已包含 log-block 则跳过追加。
+        has_phase2 = any(
+            'log-block' in getattr(item, 'content', '')
+            for item in extra_items
+        )
+        if not has_phase2:
+            phase2_html = _build_phase2_html_from_json(skill_name, eval_id)
+            if phase2_html:
+                extra_items.append(extras.html(phase2_html))
 
-        score = _extract_eval_score_from_json(skill_name, eval_id)
-        if score is not None:
-            report._eval_score = score
-            if not hasattr(report, 'user_properties'):
-                report.user_properties = []
-            report.user_properties.append(("eval_score", score))
+        if getattr(report, '_eval_score', None) is None:
+            score = _extract_eval_score_from_json(skill_name, eval_id)
+            if score is not None:
+                report._eval_score = score
+                if not hasattr(report, 'user_properties'):
+                    report.user_properties = []
+                report.user_properties.append(("eval_score", score))
 
     if extra_items:
         report.extras = extra_items
