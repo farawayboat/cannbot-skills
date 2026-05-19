@@ -10,6 +10,7 @@
 
 import html as html_mod
 import json
+import logging
 import re
 import pytest
 import sys
@@ -72,6 +73,18 @@ def _patch_hydrate_data():
 
 
 def pytest_configure(config):
+    # 强制 root logger 输出 DEBUG+ 级别的日志到 stderr。
+    # pytest 的 LoggingPlugin 默认将 root logger 设为 WARNING 并添加 handler，
+    # 导致其他模块中 logging.basicConfig(level=DEBUG) 成为空操作，所有
+    # logger.info/debug() 被静默丢弃。此处绕过该限制，使日志消息能到达
+    # report.capstderr，供 pytest_runtest_logreport 解析测试交互信息和评测得分。
+    root = logging.getLogger()
+    root.setLevel(logging.DEBUG)
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setLevel(logging.DEBUG)
+    handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+    root.addHandler(handler)
+
     if sys.platform == 'win32':
         try:
             from pytest_html.html_report import HTMLReport
