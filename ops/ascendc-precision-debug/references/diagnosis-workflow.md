@@ -166,15 +166,154 @@ test_input = np.random.rand(8, 16).astype(np.float16)
 调试计数器 = 0
 
 快速方法列表（每次尝试计数器+1）：
-1. 误差分布分析
-2. Printf 特定位置
-3. 检查 FP16 精度陷阱
-4. 检查 exp/log 溢出
-5. 检查减法抵消
-6. 检查 Reduce 精度
-7. 检查除零问题
-8. 检查硬件约束
+1. 类型推导分析（新增）⭐⭐⭐
+2. 版本对比分析（新增）⭐⭐
+3. 误差分布分析
+4. Printf 特定位置
+5. 检查 FP16 精度陷阱
+6. 检查 exp/log 溢出
+7. 检查减法抵消
+8. 检查 Reduce 精度
+9. 检查除零问题
+10. 检查硬件约束
 
 当 计数器 >= 7 或 所有快速方法已尝试：
     → 切换到二分调试
+```
+
+---
+
+## 版本对比分析法 ⭐⭐（新增）
+
+### 适用场景
+- v1版本通过，v2版本失败
+- 已有工作版本，新版本失败
+- 类似算子有参考实现
+- 用户提示"某个版本没问题"
+
+### 对比步骤
+
+#### Step 1：定位差异文件
+
+```bash
+# 递归对比目录
+diff -rq v1_dir/ v2_dir/ | grep "Files.*differ"
+
+# 输出示例：
+# Files v1_dir/common_def.h and v2_dir/common_def.h differ
+# Files v1_dir/op_kernel/kernel.cpp and v2_dir/op_kernel/kernel.cpp differ
+```
+
+#### Step 2：对比关键代码段
+
+```bash
+# 详细对比
+diff -u v1/common_def.h v2/common_def.h
+
+# 使用 vimdiff 可视化对比
+vimdiff v1/common_def.h v2/common_def.h
+```
+
+#### Step 3：分析差异影响
+
+| 差异类型 | 影响范围 | 诊断方向 |
+|---------|---------|---------|
+| 模板特化差异 | 类型推导 | Priority 0 检查 |
+| API调用差异 | 精度处理 | Priority 3 检查 |
+| 精度阈值差异 | 验证标准 | Priority 4 检查 |
+| 适配逻辑差异 | 整体计算链 | 确认是否缺失关键适配 |
+
+#### Step 4：确认缺失逻辑
+
+```bash
+# 查找 v1 中的特殊适配
+grep -rn "bfloat16_t" v1_dir/ --include="*.h" --include="*.cpp"
+grep -rn "if constexpr.*bfloat16" v1_dir/ --include="*.cpp"
+
+# 对比 v2 是否缺少相同逻辑
+grep -rn "bfloat16_t" v2_dir/ --include="*.h" --include="*.cpp"
+```
+
+### 典型案例
+
+**matmulreducescatterv2 BF16精度问题**：
+
+```bash
+# Step 1：对比 common_def.h
+diff v1/common_def.h v2/common_def.h
+
+# 发现：v2缺少 BiasType<bfloat16_t> 特化
+
+# Step 2：检查 v1 是否有 kernel 侧适配
+grep -rn "bfloat16" v1/op_kernel/ --include="*.cpp"
+
+# 发现：v1 kernel有 BF16→FP32 转换逻辑
+
+# Step 3：确认 v2 缺失
+grep -rn "bfloat16" v2/op_kernel/ --include="*.cpp"
+
+# 确认：v2 既缺少模板特化，也缺少 kernel 适配
+
+# 结论：根因是模板特化缺失
+```
+
+---
+
+## 模板特化检查流程 ⭐⭐⭐（新增）
+
+### Step 1：识别关键模板
+
+```bash
+# 搜索所有模板定义
+grep -rn "template.*struct" --include="*.h" | grep -i "bias\|dtype\|type"
+
+# 常见模板列表：
+# - BiasType
+# - OffsetType  
+# - ScaleType
+# - DtypeTraits
+# - ComputeType
+```
+
+### Step 2：检查特化完整性
+
+```bash
+# 对每个模板，检查所有支持的 dtype
+for template in BiasType OffsetType ScaleType; do
+    for dtype in half bfloat16_t float int8_t; do
+        grep -rn "struct ${template}<${dtype}>" --include="*.h"
+    done
+done
+```
+
+### Step 3：分析默认定义
+
+```cpp
+// 检查默认模板定义是否合理
+template <class T>
+struct BiasType {
+    using type = float;  // 默认为 float，可能导致 BF16 推导错误
+};
+
+// 理想做法：默认类型应与输入类型一致
+template <class T>
+struct BiasType {
+    using type = T;  // 默认保持原类型
+};
+```
+
+### Step 4：验证类型推导
+
+```cpp
+// 编译时类型检查（调试代码）
+template <typename T>
+void PrintTypeDeduction() {
+    using ActualT = typename BiasType<T>::type;
+    printf("Input: %s -> Deduced: %s\n", typeid(T).name(), typeid(ActualT).name());
+}
+
+// 调用验证
+PrintTypeDeduction<half>();        // Expected: half -> half
+PrintTypeDeduction<bfloat16_t>();  // Expected: bfloat16_t -> bfloat16_t
+PrintTypeDeduction<float>();       // Expected: float -> float
 ```

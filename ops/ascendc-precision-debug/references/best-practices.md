@@ -110,6 +110,26 @@
    - 最小元素数约束
    - 单次处理上限
 
+4. **新增dtype支持时检查模板特化 ⭐⭐⭐（新增）**
+
+   新增 dtype（如 BF16）支持时，必须检查所有模板特化：
+
+   ```bash
+   # 自动检查模板特化完整性
+   python scripts/check_template_specialization.py ./ops/your_operator
+   ```
+
+   **必须检查的模板**：
+   - BiasType
+   - OffsetType
+   - ScaleType
+   - DtypeTraits
+
+   **预防措施**：
+   - 参考已通过的 dtype（如 FP16）的特化列表
+   - 确保新增 dtype 有完整特化
+   - 或在 kernel 侧添加显式适配逻辑
+
 ### 编码阶段
 
 1. **关键路径注释**

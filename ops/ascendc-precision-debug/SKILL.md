@@ -62,14 +62,20 @@ mkdir -p build/input build/output
     └─ 否 → 先完成前置步骤
     └─ 是 → 继续
         │
-        ├─ [第0步] ⭐ 检查是否有多路径实现？
-        │   ├─ 搜索 get_cpu、get_hccl_mm、get_npu、get_graph
-        │   ├─ 存在多路径 → 对比路径间参数传递 ⭐⭐⭐
-        │   │   ├─ 检查权重传递：before_trans vs after_trans
-        │   │   ├─ 检查参数语义：trans_* 标志含义是否一致
-        │   │   ├─ 检查量化维度：scale 是否匹配权重变化
-        │   │   └─ 发现不一致 → 统一参数处理逻辑
-        │   └─ 无多路径 → 继续
+        ├─ [第0步] ⭐ 代码修改后输出完全不变？
+        │   ├─ 是 → 清理 build/ 和 kernel_cache 后重试
+        │   └─ 否 → 继续
+        │
+        ├─ [第0.5步] ⭐ 多 dtype 交叉验证
+        │   ├─ FP32通过但FP16/BF16失败 → 见下方诊断模式（优先检查类型推导）
+        │   ├─ BF16通过但FP16/FP32失败 → API fallback 路径差异 或 精度阈值差异，见下方诊断模式
+        │   └─ 全部通过/全部失败 → 继续
+        │
+        ├─ [新增] [第0.6步] ⭐⭐⭐ 类型推导分析（优先级最高）
+        │   ├─ 输入 dtype 与实际处理 dtype 是否一致？
+        │   ├─ 检查模板特化是否完整（BiasType、DtypeTraits 等）
+        │   ├─ 对比工作版本 vs 失败版本的差异
+        │   └─ 验证：grep搜索模板特化定义
         │
         ├─ [第一步] 排查数据搬运 ⭐⭐⭐
         │   ├─ 输出是否全为 0 或随机错误？
@@ -132,39 +138,75 @@ mkdir -p build/input build/output
 | `非对齐数据失败` | DataCopy 对齐问题 | 改用 DataCopyPad |
 | `FP16 差但 FP32 好` | 精度不足 | 中间计算用 FP32 |
 | `Cast 后数据错误` | RoundMode 错误 | half→float用CAST_NONE，float→half用CAST_ROUND |
+| **FP32 通过但 FP16/BF16 失败** | (1) 模板特化缺失导致类型推导错误；(2) 半精度中间计算精度不足；(3) Cast RoundMode 错误 | **优先检查模板特化**（BiasType等），再检查精度转换 ⭐⭐⭐ |
+| **BF16 失败但类似算子FP16通过** | 模板特化只适配FP16未适配BF16 | 检查 BiasType<bfloat16_t> 是否存在特化 ⭐⭐⭐ |
+| **BF16 通过但 FP16/FP32 失败** | (1) 部分 API 不支持 BF16，BF16 走了更简单的 fallback 路径反而正确；(2) BF16 与 FP16/FP32 精度特性不同（BF16 mantissa 7bit vs FP16 10bit），精度阈值或溢出行为差异 | 先排查 API fallback 分支差异，再检查精度阈值是否适配各 dtype |
+| **修改代码后输出完全不变** | 二进制未更新 / 编译器缓存 | 清理 build/ 和 $HOME/atc_data/kernel_cache/ 后重试 |
 
----
+### 诊断模式："FP32 通过但 FP16/BF16 失败"（修订版）
 
-## 常见陷阱速查
+> **实战教训（matmulreducescatterv2）**：曾定位为"Cast RoundMode问题"，实际根因是"BiasType<bfloat16_t>模板特化缺失"
 
-| 陷阱 | 症状 | 解决方案 |
-|-----|------|----------|
-| **流水线同步缺失** | 输出全0或随机错误 | DataCopy 后必须 EnQue/DeQue 同步 ⭐⭐⭐ |
-| **DataCopy 非对齐** | 小规模数据全0/异常 | 使用 DataCopyPad ⭐⭐⭐ |
-| **GlobalTensor.SetValue** | 输出全为0 | 改用 LocalTensor.SetValue + DataCopyPad 搬出到 GM ⭐⭐⭐ |
-| **Cast RoundMode** | Cast后数据混乱 | half→float用CAST_NONE，float→half用CAST_ROUND ⭐ |
-| FP16 精度不足 | 简单计算也有误差 | 关键中间值用 FP32 |
-| exp/log 溢出 | 出现 Inf 或 NaN | 先减最大值再计算 |
-| 减法抵消 | a≈b 时 a-b 误差大 | 使用数值稳定等价公式 |
-| Reduce 误差 | Reduce 结果比逐元素误差大 | 使用 FP32 累加器 |
-| 除零风险 | NaN 或异常大值 | 添加 epsilon 保护 |
+**核心认知**：FP32通过说明核心算法正确，问题在半精度类型处理。但"类型处理"不仅指Cast精度转换，更包括**模板特化与类型推导**。
 
-### 流水线同步调试
+```
+确认: FP32通过，FP16/BF16失败
+    │
+    ├─ [新增] 第一步：检查模板特化与类型推导 ⭐⭐⭐
+    │   ├─ 搜索代码中的模板特化定义（如 BiasType<half>）
+    │   ├─ 检查是否存在 BiasType<bfloat16_t> 特化
+    │   ├─ 检查默认模板定义（如 template<class T> struct BiasType { using type = float; })
+    │   ├─ 追问：输入BF16时，实际推导的类型是什么？
+    │   │   ├─ 预期：BiasType<bfloat16_t>::type = bfloat16_t
+    │   │   ├─ 实际：BiasType<bfloat16_t>::type = float（因缺少特化）
+    │   │   └─ 验证：编译器类型推导检查或打印类型信息
+    │   └─ 对比工作版本（如v1）是否有适配逻辑
+    │       ├─ v1是否在kernel侧有BF16→FP32转换？
+    │       ├─ v2是否缺少相同的特化或适配？
+    │
+    ├─ [原有] 第二步：检查中间计算精度
+    │   ├─ FP16/BF16 Cast→FP32 计算路径是否正确？
+    │   ├─ 是否有未升精度的中间运算（如直接 Add<half>）？
+    │   └─ 验证：将 FP16 路径的中间计算全部用 FP32，观察结果
+    │
+    ├─ [原有] 第三步：检查 Cast RoundMode
+    │   ├─ half→float 应使用 CAST_NONE
+    │   ├─ float→half 应使用 CAST_ROUND
+    │   └─ 验证：对比 Cast 前后的数值
+    │
+    ├─ [原有] 第四步：检查 Pipeline 同步
+    │   ├─ FP16/BF16 路径有额外的 Cast 操作，Cast 后是否 EnQue/DeQue？
+    │   ├─ FP32 路径无 Cast，天然无此同步问题
+    │   └─ 验证：在 Cast 后加 PipeBarrier，若正确则确认同步问题
+    │
+    └─ [原有] 第五步：检查 Buffer 大小
+        ├─ FP16/BF16 路径需额外 Cast buffer（2× innerDim × sizeof(float)）
+        ├─ FP32 路径不需要 Cast buffer
+        └─ 验证：检查 Tiling 中 castBuf 大小计算
+```
 
-**核心问题**：DataCopy/DataCopyPad 是异步 DMA 操作，直接在搬运后的数据上做 Vector 计算可能读到未完成的数据！
+**典型案例：BiasType 模板特化缺失**
 
 ```cpp
-// ❌ 错误：AllocTensor 后直接用
-LocalTensor<T> x = inQueue.AllocTensor<T>();
-DataCopy(x, gm, size);
-Compute(x);  // 错！可能读到未完成搬运的数据
+// common_def.h（问题代码）
+template <class T>
+struct BiasType {
+    using type = float;  // 默认类型
+};
 
-// ✅ 正确：DeQue 后再计算
-LocalTensor<T> x = inQueue.AllocTensor<T>();
-DataCopy(x, gm, size);
-inQueue.EnQue(x);
-LocalTensor<T> xIn = inQueue.DeQue<T>();  // 等待搬运完成
-Compute(xIn);
+template <>
+struct BiasType<half> {
+    using type = half;  // FP16特化存在
+};
+
+// ❌ 缺少 BF16 特化 → BiasType<bfloat16_t>::type 推导为 float
+// 导致：bias 类型不匹配 → 整个计算链精度错误
+
+// ✅ 修复：添加 BF16 特化
+template <>
+struct BiasType<bfloat16_t> {
+    using type = bfloat16_t;
+};
 ```
 
 **临时调试方法**：
@@ -183,16 +225,49 @@ Compute(x);
 | 不用 EnQue/DeQue 也能正常工作 | 必须用 EnQue/DeQue 或 PipeBarrier 同步 |
 | PipeBarrier 性能好 | PipeBarrier 是全流水线停顿，性能差 |
 
+### 诊断模式："BF16 通过，但 FP16/FP32 失败"
+
+这是一个有价值的诊断信号，可能由两类原因导致：
+
+**原因1：API 不支持导致 fallback 路径差异**。部分 Ascend C 算术/归约 API 不支持 BF16，开发者为 BF16 实现更简单的 fallback 路径。BF16 fallback 通过说明逻辑正确，问题出在 FP16/FP32 路径中调用的复杂 API 上。
+
+**原因2：精度阈值 / 数值范围差异**。BF16 (mantissa 7bit, 指数范围同 FP32) 与 FP16 (mantissa 10bit, 指数范围更小) 精度特性不同：BF16 不易溢出但尾数精度低，FP16 易溢出但尾数精度高。如果验证阈值（rtol / atol）未区分适配，或 FP16 发生溢出而 BF16 没有，就会出现 BF16 通过但 FP16 失败。
+
+```
+确认: BF16通过，FP16/FP32失败
+    │
+    ├─ [原因1] API fallback 路径差异
+    │   ├─ 搜索代码中 if constexpr (std::is_same_v<T, bfloat16_t>) 分支
+    │   ├─ BF16 走的 fallback 路径 vs FP16/FP32 的主路径，差异在哪里？
+    │   ├─ 列出 FP16 / FP32 路径中使用但 BF16 路径未使用的 API
+    │   ├─ 逐个验证差异 API 的参数（mask、repeatTime、stride）
+    │   └─ 临时将 FP16 路径改为与 BF16 相同的 fallback 实现，观察是否通过
+    │
+    ├─ [原因2] 精度阈值 / 数值范围差异
+    │   ├─ FP16 是否溢出？（FP16 max ≈ 65504，BF16 指数范围同 FP32）
+    │   ├─ 验证阈值是否按 dtype 区分？
+    │   │   ├─ BF16: rtol=1e-2 级别（mantissa 仅 7bit）
+    │   │   └─ FP16: rtol=1e-3 级别（mantissa 10bit）
+    │   └─ 检查中间计算是否因 FP16 的更高精度要求暴露了算法缺陷
+    │
+    └─ 交叉验证
+        ├─ 检查 asc-devkit 文档确认相关 API 是否支持 BF16
+        ├─ 如果 API 不支持 BF16 → 优先按原因1排查
+        └─ 如果 API 支持 BF16（BF16/FP16 走相同路径）→ 优先按原因2排查
+```
+
 详细说明见 [references/common-traps.md](references/common-traps.md)
 
 ---
 
-## 调试策略层级
+## 调试策略层级（修订版）
 
 ```
 调试方法
     │
     ├─ 快速方法（优先尝试，≤7次）
+    │   ├─ 类型推导分析 → 检查模板特化 ⭐⭐⭐（新增）
+    │   ├─ 版本对比分析 → 发现差异 ⭐⭐（新增）
     │   ├─ 误差分布分析 → 识别误差模式
     │   ├─ Printf 特定位置 → 缩小范围
     │   └─ 常见陷阱排查 → 对症下药
@@ -205,13 +280,35 @@ Compute(x);
 
 ---
 
-## 问题定位方法
+## 问题定位方法（修订版）
 
 ### 1. 对比法（与工作的代码对比）
 
 找到正常工作的代码，逐行对比差异
 
-### 2. 边界二分法
+### 2. 版本对比分析法 ⭐⭐（新增）
+
+**适用场景**：v1版本通过，v2版本失败；用户提示"某个版本没问题"
+
+**对比步骤**：
+```bash
+# 1. 定位差异文件
+diff -rq v1_dir/ v2_dir/ | grep "Files.*differ"
+
+# 2. 对比关键代码段
+diff -u v1/common_def.h v2/common_def.h
+
+# 3. 分析差异影响
+# - 模板特化差异？
+# - API调用差异？
+# - 精度处理差异？
+
+# 4. 确认缺失逻辑
+# - v1是否有特殊适配？
+# - v2是否缺少相同逻辑？
+```
+
+### 3. 边界二分法
 
 记录通过/失败的临界点，分析分支选择
 
@@ -251,9 +348,15 @@ Compute(x);
 
 ```
 计数器 = 0
-每次尝试快速方法（误差分析/Printf/陷阱排查）→ 计数器+1
+每次尝试快速方法（类型推导分析/版本对比/误差分析/Printf/陷阱排查）→ 计数器+1
 当 计数器 >= 7 或 快速方法穷尽 → 立即切换二分调试
 ```
+
+> **💡 经验建议**：如果多次尝试未取得进展（失败用例数量未减少），建议：
+> 1. 检查是否清理了编译缓存（`rm -rf build/ $HOME/atc_data/kernel_cache/`）
+> 2. 验证修改后二进制 sha256 是否确实改变
+> 3. 切换到完全不同的调试策略（如二分法降级到最小工作路径）
+> 4. **优先检查模板特化与类型推导**（新增）
 
 ### 调试总结要求
 
@@ -266,15 +369,18 @@ Compute(x);
 
 总结模板：[references/debug-summary-template.md](references/debug-summary-template.md)
 
-### 检查清单
+### 检查清单（修订版）
 
 **调试阶段**：
 - [ ] 已固定最小可复现用例
-- [ ] 已检索 asc-devkit 确认 API 用法 ⭐
+- [ ] 已检索 asc-devkit 认 API 用法 ⭐
 - [ ] 已清理缓存和临时文件
+- [ ] **已检查模板特化与类型推导**（输入dtype vs 实际推导dtype）⭐⭐⭐ **[新增]**
+- [ ] **已对比版本差异**（v1/v2 或 工作版本/失败版本）⭐⭐ **[新增]**
 - [ ] **已排查流水线同步问题**（DataCopy 后是否 EnQue/DeQue）⭐⭐⭐
 - [ ] **已排查输出全为 0 问题**（DataCopy 对齐 / GlobalTensor.SetValue → LocalTensor.SetValue + DataCopyPad）⭐⭐⭐
 - [ ] 对比官方示例与当前实现
+- [ ] 检查 Cast RoundMode（如有 Cast 操作）
 - [ ] ⭐NEW：**已排查多路径实现一致性**（CPU vs HCCL vs NPU）⭐⭐⭐
 - [ ] ⭐NEW：**已检查参数语义一致性**（trans_*等状态标志）⭐⭐⭐
 - [ ] ⭐NEW：**已检查量化场景scale维度**（权重转置后scale匹配）⭐⭐
@@ -300,8 +406,13 @@ Compute(x);
 ### 调试工具
 - [printf-debug.md](references/printf-debug.md) - Printf 调试法
 - [data-comparison.md](references/data-comparison.md) - 数据对比法
-- [tools-reference.md](references/tools-reference.md) - 工具和命令参考
+- [tools-reference.md](references/tools-reference.md) - 工具和命令参考（含模板特化检查命令）
+
+### 检查脚本
+- [scripts/check_template_specialization.py](scripts/check_template_specialization.py) - 模板特化完整性检查 ⭐⭐⭐（新增）
+- [scripts/error_analysis.py](scripts/error_analysis.py) - 误差分析脚本
+- [scripts/gen_boundary_test.py](scripts/gen_boundary_test.py) - 边界值测试数据生成
 
 ### 实战案例
-- [case-studies.md](references/case-studies.md) - 实战调试案例
+- [case-studies.md](references/case-studies.md) - 实战调试案例（含案例13：模板特化缺失）⭐⭐⭐
 - [debug-summary-template.md](references/debug-summary-template.md) - 调试总结模板

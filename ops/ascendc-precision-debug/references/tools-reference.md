@@ -1,5 +1,78 @@
 # 工具和命令参考
 
+## 模板特化检查命令（新增）⭐⭐⭐
+
+### grep搜索模板特化
+
+```bash
+# 搜索所有模板特化定义
+grep -rn "struct BiasType<" --include="*.h" --include="*.cpp"
+
+# 检查是否存在特定 dtype 特化
+grep -rn "struct BiasType<bfloat16_t>" --include="*.h" --include="*.cpp"
+grep -rn "struct BiasType<half>" --include="*.h" --include="*.cpp"
+
+# 搜索所有 dtype 相关特化
+grep -rn "struct.*<bfloat16_t>" --include="*.h" --include="*.cpp"
+grep -rn "struct.*<half>" --include="*.h" --include="*.cpp"
+
+# 批量检查多个模板
+for template in BiasType OffsetType ScaleType; do
+    for dtype in half bfloat16_t float; do
+        grep -rn "struct ${template}<${dtype}>" --include="*.h"
+    done
+done
+```
+
+### 自动检查脚本
+
+```bash
+# 使用模板特化检查脚本
+python scripts/check_template_specialization.py [code_root]
+
+# 示例
+python scripts/check_template_specialization.py ./ops-transformer/mc2/matmul_reduce_scatter_v2
+
+# 输出：
+# 发现缺失:
+# BiasType 缺少: ['bfloat16_t']
+# 修复建议: template <> struct BiasType<bfloat16_t> { using type = bfloat16_t; };
+```
+
+### 版本对比命令（新增）⭐⭐
+
+```bash
+# 递归对比目录
+diff -rq v1_dir/ v2_dir/ | grep "Files.*differ"
+
+# 详细对比文件
+diff -u v1/common_def.h v2/common_def.h
+
+# 使用 vimdiff 可视化对比
+vimdiff v1/common_def.h v2/common_def.h
+
+# 只显示差异行
+diff v1/common_def.h v2/common_def.h | grep "^>"  # v2新增
+diff v1/common_def.h v2/common_def.h | grep "^<"  # v2删除
+```
+
+### 类型打印调试（新增）
+
+```cpp
+// 在代码中插入类型打印（调试用）
+template <typename T>
+void PrintTypeDeduction() {
+    using ActualT = typename BiasType<T>::type;
+    printf("Input type: %s, Deduced type: %s\n", 
+           typeid(T).name(), typeid(ActualT).name());
+}
+
+// 调用验证
+PrintTypeDeduction<bfloat16_t>();
+// Expected: bfloat16_t, bfloat16_t
+// Actual: bfloat16_t, float (说明推导错误)
+```
+
 ## 误差分析命令
 
 ### 快速误差统计

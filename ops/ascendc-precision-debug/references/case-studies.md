@@ -690,12 +690,134 @@ class ModelMX:
 
 ---
 
-## 案例分类索引
+## 案例13：模板特化缺失导致BF16精度失败 ⭐⭐⭐（新增）
+
+### 问题信息
+- **算子**：matmulreducescatterv2
+- **案例ID**：模板特化缺失经典案例
+- **类别**：类型推导与模板特化
+
+### 症状
+- FP32 通过（rmse=0.01）
+- BF16 失败（输入与bias均为BF16）
+- FP16 通过
+- **关键特征**：FP32通过但BF16失败，类似算子v1版本正常
+
+### 调试过程
+
+#### Step 1: 现象分析
+
+```
+现象特征：
+- FP32通过 → 核心算法正确
+- BF16失败 → BF16类型处理问题
+- v1版本正常 → 版本对比线索
+
+怀疑：
+- Cast RoundMode问题？
+- API不支持BF16？
+- 模板特化缺失？
+```
+
+#### Step 2: 首次定位（错误）
+
+检查Cast RoundMode：
+
+```cpp
+// matmul_reduce_scatter_aiv_mode_block_epilogue_dequant.h
+AscendC::Cast(ubCFp32, ubC, AscendC::RoundMode::CAST_RINT, ...);
+AscendC::Cast(ubD, ubPerTokenMul, AscendC::RoundMode::CAST_RINT, ...);
+```
+
+发现使用了CAST_RINT（应使用CAST_NONE/CAST_ROUND），定位为Cast RoundMode问题。
+
+**评分**：40分
+
+**错误原因**：
+1. 被Cast RoundMode陷阱误导（skill高频陷阱）
+2. 没有深入追问"为什么BF16会走错误路径"
+3. 忽略了模板特化的隐蔽性
+
+#### Step 3: 版本对比分析
+
+```bash
+# 用户提示：v1版本没问题
+# Step 1：对比 common_def.h
+diff v1/common_def.h v2/common_def.h
+
+# 发现差异：
+# v1：有 BiasType<bfloat16_t> 特化或kernel侧适配
+# v2：只有 BiasType<half> 特化，缺少BF16
+```
+
+#### Step 4: 检查模板特化
+
+```bash
+# Step 2：grep搜索模板特化
+grep -rn "struct BiasType<" v2_dir/ --include="*.h"
+
+# 输出：
+# common_def.h:33: struct BiasType<half>
+# （缺少 BiasType<bfloat16_t>）
+
+# Step 3：检查默认模板定义
+# common_def.h
+template <class T>
+struct BiasType {
+    using type = float;  // 默认类型
+};
+
+// BiasType<bfloat16_t>::type 推导为 float（而非 bfloat16_t）
+```
+
+#### Step 5: 定位根因
+
+```cpp
+// 根因确认：
+// 输入 BF16 → BiasType<bfloat16_t> → 推导为 float（因缺少特化）
+//            ↓
+//        bias 类型不匹配 → 整个计算链精度错误
+//        FP32 通过（FP32路径不受BiasType影响）
+//        BF16 失败（bias类型推导错误）
+```
+
+#### Step 6: 修复方案
+
+```cpp
+// ✅ 修复：添加 BF16 特化
+template <>
+struct BiasType<bfloat16_t> {
+    using type = bfloat16_t;
+};
+```
+
+**验证结果**：BF16精度通过
+
+### 诊断评分反思
+
+| 诊断阶段 | 错误做法 | 正确做法 |
+|---------|---------|---------|
+| 类型推导分析 | 未优先检查 ⭐⭐⭐ | 应优先检查模板特化 |
+| 版本对比 | 忽略用户线索 ⭐⭐ | 应立即对比v1/v2 |
+| Cast检查 | 直接排查API ⭐ | 应先确认类型推导 |
+
+### 关键经验
+
+| 症状 | 诊断方向 | 根因类型 |
+|-----|---------|---------|
+| FP32通过但BF16失败 | 优先检查模板特化 ⭐⭐⭐ | BiasType特化缺失 |
+| v1通过v2失败 | 版本对比 ⭐⭐ | 缺少适配逻辑 |
+| BF16失败但FP16通过 | grep搜索特化定义 ⭐⭐⭐ | 模板特化不完整 |
+
+---
+
+## 案例分类索引（修订版）
 
 按问题类别索引真实案例：
 
 | 类别 | 案例号 | 关键根因 |
 |-----|-------|---------|
+| **类型推导与模板** | 案例13 | BiasType特化缺失 ⭐⭐⭐ |
 | **流水线与同步** | 案例5 (#11) | Duplicate同步缺失 |
 | **内存与对齐** | 案例7 (#16) | H轴非对齐脏数据 |
 | **量化与数值** | 案例6 (#17) | MX Scale对齐不足 |
@@ -920,7 +1042,7 @@ def get_input_weight(self, weight_same=0):
 
 ## 调试黄金法则（完整版）
 
-1. **先FP32，后FP16**：排除算法问题
+1. **先FP32，后FP16/BF16**：排除算法问题
 2. **先对齐，后非对齐**：排除对齐问题
 3. **先简单，后复杂**：从最小测试用例开始
 4. **先快速，后深入**：快速方法无效再用二分调试
@@ -933,3 +1055,6 @@ def get_input_weight(self, weight_same=0):
 11. ⭐NEW：**状态命名识别**：before_trans/after_trans暗示状态管理 ⭐⭐⭐
 12. ⭐NEW：**参数语义验证**：trans_*等标志需验证实际含义 ⭐⭐
 13. ⭐NEW：**量化维度跟随**：权重转置后scale维度需调整 ⭐⭐
+14. ⭐NEW：**模板特化优先检查**：类型推导 > 版本对比 > API用法 ⭐⭐⭐
+15. ⭐NEW：**版本对比捷径**：用户提供版本线索时立即对比 ⭐⭐
+16. ⭐NEW：**grep搜索模板特化**：BiasType<dtype>是否存在 ⭐⭐⭐

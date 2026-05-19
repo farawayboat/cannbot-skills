@@ -841,13 +841,152 @@ ScalarOperation(statusTensor_);
 
 ---
 
-## 扩展陷阱排查清单
+## 陷阱10：模板特化缺失导致类型推导错误 ⭐⭐⭐（新增）
+
+### 症状
+- FP32 通过但 BF16/FP16 失败
+- 输入 dtype 与实际处理 dtype 不一致
+- 新增 dtype 支持（如 BF16）后精度问题
+- 类似算子 v1 版本正常，v2 版本失败
+- **BF16 失败但 FP16 通过**
+
+### 原因
+模板特化只适配了部分 dtype（如 FP16），缺少新 dtype（如 BF16）的特化，导致编译器按默认模板推导出错误的类型。
+
+> **核心认知**：这是精度问题的**隐形杀手**，比显式 Cast RoundMode 错误更隐蔽，因为编译器自动推导，无显式代码。
+
+### 典型案例：BiasType 特化缺失（matmulreducescatterv2）
+
+```cpp
+// ❌ 问题代码：只有 FP16 特化
+template <class T>
+struct BiasType {
+    using type = float;  // 默认类型
+};
+
+template <>
+struct BiasType<half> {
+    using type = half;  // FP16特化存在
+};
+
+// ❌ 缺少 BF16 特化 → BiasType<bfloat16_t>::type 推导为 float
+
+// 实际行为：
+// 输入 BF16 → BiasType<bfloat16_t> → 推导为 float（而非 bfloat16_t）
+//            ↓
+//        bias 类型不匹配 → 整个计算链精度错误
+//        FP32 通过（因为 FP32 路径不受 BiasType 影响）
+//        BF16 失败（因为 bias 类型推导错误）
+
+// ✅ 修复：添加 BF16 特化
+template <>
+struct BiasType<bfloat16_t> {
+    using type = bfloat16_t;
+};
+```
+
+### 影响范围
+- **bias 处理链**：BiasType、OffsetType、ScaleType、DtypeTraits 等
+- **数据搬运**：GlobalTensor<推导类型> vs GlobalTensor<输入类型>
+- **API调用**：SetBias(biasGlobal_[...]) 类型不匹配
+- **模板参数**：所有依赖类型推导的模板类
+
+### 诊断方法
+
+**方法1：grep搜索模板特化**
+```bash
+# 搜索所有 BiasType 特化
+grep -rn "struct BiasType<" --include="*.h" --include="*.cpp"
+
+# 检查是否存在 BF16 特化
+grep -rn "struct BiasType<bfloat16_t>" --include="*.h" --include="*.cpp"
+```
+
+**方法2：对比版本差异**
+```bash
+# 对比 v1（工作版本）和 v2（失败版本）
+diff v1/common_def.h v2/common_def.h
+
+# 查找 v1 中是否有 BF16 相关适配
+grep -rn "bfloat16_t" v1_dir/ --include="*.h" --include="*.cpp"
+```
+
+**方法3：编译器类型检查**
+```cpp
+// 在代码中插入类型打印（调试用）
+using ActualBiasT = typename BiasType<bfloat16_t>::type;
+printf("ActualBiasT: %s\n", typeid(ActualBiasT).name());
+// 预期输出：bfloat16_t
+// 实际输出：float（说明推导错误）
+```
+
+### 解决方案
+
+**方案1：补全模板特化（推荐）**
+```cpp
+template <>
+struct BiasType<bfloat16_t> {
+    using type = bfloat16_t;
+};
+
+// 其他可能缺失的特化
+template <>
+struct OffsetType<bfloat16_t> {
+    using type = bfloat16_t;
+};
+```
+
+**方案2：kernel侧适配（如v1做法）**
+```cpp
+// 在 kernel 中显式处理 BF16 → FP32
+if constexpr (std::is_same_v<T, bfloat16_t>) {
+    // 将 BF16 bias 转为 FP32 处理
+    CastBiasToFP32();
+    ProcessWithFP32Bias();
+    CastOutputToBF16();
+}
+```
+
+### 预防措施
+
+**开发阶段**：
+1. 新增 dtype 支持时，**必须检查所有模板特化**
+2. 使用自动化检查脚本验证完整性
+3. 参考已通过的 dtype（如 FP16）的特化列表
+
+**代码检视阶段**：
+1. 检查模板特化列表是否覆盖所有支持的 dtype
+2. 对比已通过测试的 dtype 与新增 dtype 的处理差异
+3. 确认默认模板定义是否合理
+
+**测试阶段**：
+1. FP32 + FP16 + BF16 三种 dtype 都必须测试
+2. 交叉验证：确保新增 dtype 的测试覆盖所有特化场景
+
+### 实战教训
+
+> **matmulreducescatterv2 BF16精度问题诊断反思**：
+> 
+> **错误定位**：曾将问题定位为"Cast RoundMode错误"
+> 
+> **实际根因**：BiasType<bfloat16_t>模板特化缺失
+> 
+> **教训**：
+> 1. 模板特化缺失是**隐形杀手**，比显式Cast更隐蔽
+> 2. FP32通过说明核心算法正确，但不能直接推断为"精度转换问题"
+> 3. 必须优先检查类型推导，而非直接排查API用法
+> 4. 版本对比（v1/v2）是定位根因的捷径
+
+---
+
+## 陷阱排查清单（修订版）
 
 当遇到精度问题时，按顺序检查：
 
-### 基础检查（原有）
+- [ ] **输入dtype vs 实际处理dtype是否一致？**（检查模板特化）⭐⭐⭐
+- [ ] **是否有版本对比线索？**（v1通过v2失败）⭐⭐
 - [ ] **输出是否全为 0？**（检查 DataCopy 对齐 / GlobalTensor.SetValue）⭐⭐⭐
-- [ ] 是否使用了 Cast API？（检查 RoundMode 是否正确） ⭐
+- [ ] 是否使用了 Cast API？（检查 RoundMode 是否正确）⭐
 - [ ] 是否使用了 FP16 累加器？（改用 FP32）
 - [ ] 是否有 exp/log 操作？（检查溢出）
 - [ ] 是否有接近数的减法？（重排公式或提升精度）
