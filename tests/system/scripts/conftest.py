@@ -811,7 +811,9 @@ def pytest_runtest_logreport(report):
             extra_items.append(extras.html(failure_html))
 
     capstdout = getattr(report, 'capstdout', '') or ''
-    score = _extract_eval_score(capstdout)
+    capstderr = getattr(report, 'capstderr', '') or ''
+    captured = capstdout + '\n' + capstderr if capstderr else capstdout
+    score = _extract_eval_score(captured)
     if score is not None:
         report._eval_score = score
         # Store in user_properties for xdist compatibility.
@@ -821,10 +823,10 @@ def pytest_runtest_logreport(report):
             report.user_properties = []
         report.user_properties.append(("eval_score", score))
 
-    if capstdout and (
-        '--- AI Response' in capstdout or '--- INPUT PROMPT ---' in capstdout
+    if captured and (
+        '--- AI Response' in captured or '--- INPUT PROMPT ---' in captured
     ):
-        phase2_html = _parse_phase2_log_to_html(capstdout)
+        phase2_html = _parse_phase2_log_to_html(captured)
         if phase2_html:
             extra_items.append(extras.html(phase2_html))
 
