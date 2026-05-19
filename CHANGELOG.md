@@ -1,4 +1,9 @@
 ## 🔥 更新日志
+### 【2026-05-18】
+#### 新特性 New Features
+- 新增支持 Triton 算子生成，适用于通过 Triton 开发高性能 Ascend NPU 算子。
+- 采用 6 阶段工作流驱动，覆盖从任务构建到性能优化的完整生成流程，支持迭代修复与自动优化。
+
 ### 【2026-05-16】
 #### 新特性 New Features
 - 【官方插件】全面适配 Trae 全局安装，`ops-code-reviewer`、`ops-direct-invoke`、`ops-registry-invoke`、`pypto-op-orchestrator` 4 个插件统一支持 `global trae` 和 `project trae` 两种级别。
