@@ -23,11 +23,12 @@ def setup_logger(logger: logging.Logger) -> None:
         return
     logger.setLevel(logging.INFO)
     logger.propagate = False
-    fmt = logging.Formatter("%(message)s")
-
+    
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.setLevel(logging.DEBUG)
     stdout_handler.addFilter(lambda record: record.levelno < logging.WARNING)
+
+    fmt = logging.Formatter("%(message)s")
     stdout_handler.setFormatter(fmt)
     logger.addHandler(stdout_handler)
 
