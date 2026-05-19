@@ -374,7 +374,7 @@ class OpencodeRunner:
                 nonlocal stderr_output
                 try:
                     stderr_output = process.stderr.read().decode('utf-8', errors='replace')
-                except:
+                except Exception:
                     pass
 
             stderr_thread = threading.Thread(target=read_stderr, daemon=True)
@@ -395,7 +395,7 @@ class OpencodeRunner:
 
                     try:
                         line = line.decode('utf-8', errors='replace').strip()
-                    except:
+                    except (UnicodeDecodeError, AttributeError):
                         line = line.strip() if isinstance(line, str) else str(line)
 
                     output_buffer.append(line)
@@ -918,4 +918,3 @@ if __name__ == "__main__":
         elif chunk["type"] == "complete":
             logger.info("完成! Session: %s", chunk.get('session_file'))
 
-    # main()
