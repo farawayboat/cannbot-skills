@@ -217,29 +217,6 @@ class GateChecker:
             result.expectations_failed = expectations
         return result
 
-    def _check_evals_file_change(self, parts: tuple, changed_skills: set) -> None:
-        """检测集中式 evals 文件变更"""
-        if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
-            return
-        filename = parts[-1]
-        if filename.endswith("_evals.json"):
-            skill_name = filename[:-len("_evals.json")]
-            if self.get_skill_dir(skill_name):
-                changed_skills.add(skill_name)
-
-    def _check_skill_dir_change(self, parts: tuple, changed_skills: set) -> None:
-        """检测 skill 目录下的文件变更"""
-        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
-            dir_parts = Path(skill_dir_rel).parts
-            if len(parts) <= len(dir_parts):
-                continue
-            if parts[:len(dir_parts)] != dir_parts:
-                continue
-            skill_name = parts[len(dir_parts)]
-            skill_dir = self.repo_root / skill_dir_rel / skill_name
-            if skill_dir.exists() and skill_dir.is_dir():
-                changed_skills.add(skill_name)
-
     def identify_changed_skills(self) -> List[str]:
         changed_skills = set()
 
@@ -392,6 +369,29 @@ class GateChecker:
             with open(config_path, 'r', encoding='utf-8') as f:
                 return yaml.safe_load(f)
         return {"skill_dirs": ["skills"]}
+
+    def _check_evals_file_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测集中式 evals 文件变更"""
+        if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
+            return
+        filename = parts[-1]
+        if filename.endswith("_evals.json"):
+            skill_name = filename[:-len("_evals.json")]
+            if self.get_skill_dir(skill_name):
+                changed_skills.add(skill_name)
+
+    def _check_skill_dir_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测 skill 目录下的文件变更"""
+        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
+            dir_parts = Path(skill_dir_rel).parts
+            if len(parts) <= len(dir_parts):
+                continue
+            if parts[:len(dir_parts)] != dir_parts:
+                continue
+            skill_name = parts[len(dir_parts)]
+            skill_dir = self.repo_root / skill_dir_rel / skill_name
+            if skill_dir.exists() and skill_dir.is_dir():
+                changed_skills.add(skill_name)
 
 
 def main():

@@ -258,7 +258,10 @@ def _validate_expectation(ctx: ExpectationContext) -> None:
     elif exp_type == "file_exists":
         _check_file_exists(ctx.skill_dir, ctx.exp.get("path", ""), ctx.eval_id)
     elif exp_type == "not_contains":
-        _check_not_contains_pattern(ctx.full_output, ctx.ai_text, ctx.exp.get("pattern", ""), ctx.eval_id, ctx.truncate_len)
+        _check_not_contains_pattern(
+            ctx.full_output, ctx.ai_text, ctx.exp.get("pattern", ""),
+            ctx.eval_id, ctx.truncate_len
+        )
 
 
 def validate_output(ctx: ValidationContext) -> None:

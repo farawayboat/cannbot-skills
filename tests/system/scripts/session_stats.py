@@ -18,10 +18,10 @@ OpenCode Session Stats - 统计 OpenCode Session 的 token 消耗、工具调用
 使用示例:
     # 从导出文件加载
     stats = SessionStats.from_export_file("session_export.json")
-    
+
     # 从数据库直接查询
     stats = SessionStats.from_database("ses_xxx")
-    
+
     # 打印统计报告
     stats.print_report()
 """
@@ -87,122 +87,6 @@ class SessionStats:
     reasoning_time_ms: int = 0
     tool_time_ms: int = 0
     output_time_ms: int = 0
-
-    # ---- Public class-level API ----
-
-    @classmethod
-    def from_export_file(cls, file_path: str) -> "SessionStats":
-        with open(file_path, 'r', encoding='utf-8-sig') as f:
-            data = json.load(f)
-        return cls._parse_export_data(data)
-
-    @classmethod
-    def from_database(cls, session_id: str, db_path: Optional[str] = None) -> "SessionStats":
-        if db_path is None:
-            db_path = cls._get_default_db_path()
-
-        conn = sqlite3.connect(db_path)
-        conn.row_factory = sqlite3.Row
-
-        stats = cls._query_database(conn, session_id)
-        conn.close()
-
-        return stats
-
-    # ---- Public instance methods ----
-
-    def print_report(self):
-        logger.info("\n%s", "=" * 60)
-        logger.info("Session Stats Report: %s", self.session_id)
-        logger.info("=" * 60)
-
-        logger.info("\n[基本信息]")
-        logger.info("  标题: %s", self.title)
-        logger.info("  目录: %s", self.directory)
-        logger.info("  创建时间: %s", self._format_time(self.time_created))
-        logger.info("  更新时间: %s", self._format_time(self.time_updated))
-
-        logger.info("\n[耗时统计]")
-        logger.info("  总耗时: %s", self._format_duration(self.duration_ms))
-        logger.info("  Reasoning耗时: %s", self._format_duration(self.reasoning_time_ms))
-        logger.info("  工具执行耗时: %s", self._format_duration(self.tool_time_ms))
-        logger.info("  输出生成耗时: %s", self._format_duration(self.output_time_ms))
-
-        logger.info("\n[Token 统计]")
-        logger.info("  Total: %s", self.tokens.total)
-        logger.info("  Input: %s", self.tokens.input)
-        logger.info("  Output: %s", self.tokens.output)
-        logger.info("  Reasoning: %s", self.tokens.reasoning)
-        logger.info("  Cache Read: %s", self.tokens.cache_read)
-        logger.info("  Cache Write: %s", self.tokens.cache_write)
-        logger.info("  总成本: $%.6f", self.cost)
-
-        logger.info("\n[执行统计]")
-        logger.info("  总迭代步数: %s", self.total_steps)
-        logger.info("  结束原因: %s", self.stop_reason)
-
-        logger.info("\n[工具调用统计]")
-        if self.tool_calls:
-            for tool, count in sorted(self.tool_calls.items(), key=lambda x: -x[1]):
-                logger.info("  %s: %d 次", tool, count)
-        else:
-            logger.info("  无工具调用")
-
-        logger.info("\n[测试统计]")
-        logger.info("  测试运行次数: %s", self.test_runs)
-        if self.test_commands:
-            for i, cmd in enumerate(self.test_commands, 1):
-                logger.info("    #%d: %s...", i, cmd[:80])
-
-        logger.info("\n[代码变更统计]")
-        logger.info("  修改文件数: %s", self.files_modified)
-        logger.info("  新增行数: %s", self.additions)
-        logger.info("  删除行数: %s", self.deletions)
-
-        logger.info("\n%s\n", "=" * 60)
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "session_id": self.session_id,
-            "title": self.title,
-            "directory": self.directory,
-            "tokens": {
-                "total": self.tokens.total,
-                "input": self.tokens.input,
-                "output": self.tokens.output,
-                "reasoning": self.tokens.reasoning,
-                "cache_read": self.tokens.cache_read,
-                "cache_write": self.tokens.cache_write,
-            },
-            "cost": self.cost,
-            "tool_calls": self.tool_calls,
-            "total_steps": self.total_steps,
-            "stop_reason": self.stop_reason,
-            "test_runs": self.test_runs,
-            "test_commands": self.test_commands,
-            "files_modified": self.files_modified,
-            "additions": self.additions,
-            "deletions": self.deletions,
-            "time_created": self.time_created,
-            "time_updated": self.time_updated,
-            "duration_ms": self.duration_ms,
-            "duration": self._format_duration(self.duration_ms),
-            "reasoning_time_ms": self.reasoning_time_ms,
-            "reasoning_time": self._format_duration(self.reasoning_time_ms),
-            "tool_time_ms": self.tool_time_ms,
-            "tool_time": self._format_duration(self.tool_time_ms),
-            "output_time_ms": self.output_time_ms,
-            "output_time": self._format_duration(self.output_time_ms),
-        }
-
-    def check_test_command(self, command: str):
-        """检查命令是否为测试命令"""
-        test_keywords = ["pytest", "test", "unittest", "npm test", "go test", "cargo test"]
-        for kw in test_keywords:
-            if kw in command.lower():
-                self.test_runs += 1
-                self.test_commands.append(command)
-                break
 
     # ---- Private static helpers ----
 
@@ -426,25 +310,140 @@ class SessionStats:
         cls._accumulate_type_time(conn, session_id, "text", "output_time_ms", stats)
         return stats
 
+    # ---- Public class-level API ----
+
+    @classmethod
+    def from_export_file(cls, file_path: str) -> "SessionStats":
+        with open(file_path, 'r', encoding='utf-8-sig') as f:
+            data = json.load(f)
+        return cls._parse_export_data(data)
+
+    @classmethod
+    def from_database(cls, session_id: str, db_path: Optional[str] = None) -> "SessionStats":
+        if db_path is None:
+            db_path = cls._get_default_db_path()
+
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+
+        stats = cls._query_database(conn, session_id)
+        conn.close()
+
+        return stats
+
+    # ---- Public instance methods ----
+
+    def print_report(self):
+        logger.info("\n%s", "=" * 60)
+        logger.info("Session Stats Report: %s", self.session_id)
+        logger.info("=" * 60)
+
+        logger.info("\n[基本信息]")
+        logger.info("  标题: %s", self.title)
+        logger.info("  目录: %s", self.directory)
+        logger.info("  创建时间: %s", self._format_time(self.time_created))
+        logger.info("  更新时间: %s", self._format_time(self.time_updated))
+
+        logger.info("\n[耗时统计]")
+        logger.info("  总耗时: %s", self._format_duration(self.duration_ms))
+        logger.info("  Reasoning耗时: %s", self._format_duration(self.reasoning_time_ms))
+        logger.info("  工具执行耗时: %s", self._format_duration(self.tool_time_ms))
+        logger.info("  输出生成耗时: %s", self._format_duration(self.output_time_ms))
+
+        logger.info("\n[Token 统计]")
+        logger.info("  Total: %s", self.tokens.total)
+        logger.info("  Input: %s", self.tokens.input)
+        logger.info("  Output: %s", self.tokens.output)
+        logger.info("  Reasoning: %s", self.tokens.reasoning)
+        logger.info("  Cache Read: %s", self.tokens.cache_read)
+        logger.info("  Cache Write: %s", self.tokens.cache_write)
+        logger.info("  总成本: $%.6f", self.cost)
+
+        logger.info("\n[执行统计]")
+        logger.info("  总迭代步数: %s", self.total_steps)
+        logger.info("  结束原因: %s", self.stop_reason)
+
+        logger.info("\n[工具调用统计]")
+        if self.tool_calls:
+            for tool, count in sorted(self.tool_calls.items(), key=lambda x: -x[1]):
+                logger.info("  %s: %d 次", tool, count)
+        else:
+            logger.info("  无工具调用")
+
+        logger.info("\n[测试统计]")
+        logger.info("  测试运行次数: %s", self.test_runs)
+        if self.test_commands:
+            for i, cmd in enumerate(self.test_commands, 1):
+                logger.info("    #%d: %s...", i, cmd[:80])
+
+        logger.info("\n[代码变更统计]")
+        logger.info("  修改文件数: %s", self.files_modified)
+        logger.info("  新增行数: %s", self.additions)
+        logger.info("  删除行数: %s", self.deletions)
+
+        logger.info("\n%s\n", "=" * 60)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "session_id": self.session_id,
+            "title": self.title,
+            "directory": self.directory,
+            "tokens": {
+                "total": self.tokens.total,
+                "input": self.tokens.input,
+                "output": self.tokens.output,
+                "reasoning": self.tokens.reasoning,
+                "cache_read": self.tokens.cache_read,
+                "cache_write": self.tokens.cache_write,
+            },
+            "cost": self.cost,
+            "tool_calls": self.tool_calls,
+            "total_steps": self.total_steps,
+            "stop_reason": self.stop_reason,
+            "test_runs": self.test_runs,
+            "test_commands": self.test_commands,
+            "files_modified": self.files_modified,
+            "additions": self.additions,
+            "deletions": self.deletions,
+            "time_created": self.time_created,
+            "time_updated": self.time_updated,
+            "duration_ms": self.duration_ms,
+            "duration": self._format_duration(self.duration_ms),
+            "reasoning_time_ms": self.reasoning_time_ms,
+            "reasoning_time": self._format_duration(self.reasoning_time_ms),
+            "tool_time_ms": self.tool_time_ms,
+            "tool_time": self._format_duration(self.tool_time_ms),
+            "output_time_ms": self.output_time_ms,
+            "output_time": self._format_duration(self.output_time_ms),
+        }
+
+    def check_test_command(self, command: str):
+        """检查命令是否为测试命令"""
+        test_keywords = ["pytest", "test", "unittest", "npm test", "go test", "cargo test"]
+        for kw in test_keywords:
+            if kw in command.lower():
+                self.test_runs += 1
+                self.test_commands.append(command)
+                break
 
 
 if __name__ == "__main__":
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="OpenCode Session Stats")
     parser.add_argument("session_id", help="Session ID or export file path")
     parser.add_argument("--db", help="Custom database path")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
-    
+
     args = parser.parse_args()
-    
+
     session_path = Path(args.session_id)
-    
+
     if session_path.exists() and session_path.suffix == ".json":
         stats = SessionStats.from_export_file(str(session_path))
     else:
         stats = SessionStats.from_database(args.session_id, args.db)
-    
+
     if args.json:
         logger.info(json.dumps(stats.to_dict(), indent=2, ensure_ascii=False))
     else:
