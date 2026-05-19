@@ -1,4 +1,5 @@
-# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+#!/usr/bin/env python3
+# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -10,8 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
-#!/usr/bin/env python3
 """
 trace_bubble_analyzer.py — Simulator Trace 空泡分析器
 
@@ -35,12 +34,15 @@ trace_bubble_analyzer.py — Simulator Trace 空泡分析器
 
 import argparse
 import json
+import logging
 import os
 import re
 import sys
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 from typing import Optional
+
+LOGGER = logging.getLogger(__name__)
 
 
 # ── PID 映射 ───────────────────────────────────────────────
@@ -369,21 +371,26 @@ def _should_include_dir(entry: str, core_type: str) -> bool:
     return True
 
 
+def _try_add_flat_entry(
+    result: dict[str, str], entry_path: str, entry: str, core_type: str,
+) -> None:
+    if os.path.isdir(entry_path) and _should_include_dir(entry, core_type):
+        trace_path = os.path.join(entry_path, "trace.json")
+        if os.path.isfile(trace_path):
+            result[entry] = trace_path
+    elif os.path.isfile(entry_path):
+        m = re.match(r"^trace_(core\d+)\.json$", entry)
+        if m:
+            cid = m.group(1)
+            if core_type == "veccore" and "veccore" not in cid:
+                pass
+            result[cid] = entry_path
+
+
 def _scan_flat_directory(simulator_dir: str, core_type: str) -> dict[str, str]:
     result: dict[str, str] = {}
     for entry in os.listdir(simulator_dir):
-        entry_path = os.path.join(simulator_dir, entry)
-        if os.path.isdir(entry_path) and _should_include_dir(entry, core_type):
-            trace_path = os.path.join(entry_path, "trace.json")
-            if os.path.isfile(trace_path):
-                result[entry] = trace_path
-        elif os.path.isfile(entry_path):
-            m = re.match(r"^trace_(core\d+)\.json$", entry)
-            if m:
-                cid = m.group(1)
-                if core_type == "veccore" and "veccore" not in cid:
-                    pass
-                result[cid] = entry_path
+        _try_add_flat_entry(result, os.path.join(simulator_dir, entry), entry, core_type)
     return result
 
 
@@ -846,27 +853,33 @@ def analyze_core(trace_path: str, core_id: str) -> CoreReport:
 
 # ── 输出 ───────────────────────────────────────────────────
 
-def print_report(report: CoreReport):
-    print(f"\n{'='*60}")
-    print(f"Core: {report.core_id} ({report.core_type})")
-    print(f"Main Pipeline: {report.main_pipeline}")
-    print(f"Total Duration: {report.total_duration_us:.3f} us")
-    print(f"Bubbles Found: {report.bubble_count}")
+def _format_single_report(report: CoreReport) -> str:
+    lines = [
+        f"\n{'='*60}",
+        f"Core: {report.core_id} ({report.core_type})",
+        f"Main Pipeline: {report.main_pipeline}",
+        f"Total Duration: {report.total_duration_us:.3f} us",
+        f"Bubbles Found: {report.bubble_count}",
+    ]
     if report.top_bottleneck:
-        print(f"Top Bottleneck Category: {report.top_bottleneck}")
+        lines.append(f"Top Bottleneck Category: {report.top_bottleneck}")
 
     if report.subtype_summary:
-        print(f"\n  Subtype Distribution:")
+        lines.append("\n  Subtype Distribution:")
         for subtype, count in sorted(report.subtype_summary.items(), key=lambda x: -x[1]):
-            print(f"    {subtype}: {count}")
+            lines.append(f"    {subtype}: {count}")
 
-    # Top 5 longest bubbles
     sorted_bubbles = sorted(report.bubbles, key=lambda b: -b.gap_us)[:5]
     if sorted_bubbles:
-        print(f"\n  Top 5 Longest Bubbles:")
+        lines.append("\n  Top 5 Longest Bubbles:")
         for b in sorted_bubbles:
             opt_hint = f" -> {b.optimization_hint}" if b.optimization_hint else ""
-            print(f"    {b.sub_type}: {b.gap_us:.3f} us | {b.reason}{opt_hint}")
+            lines.append(f"    {b.sub_type}: {b.gap_us:.3f} us | {b.reason}{opt_hint}")
+    return "\n".join(lines)
+
+
+def print_report(report: CoreReport):
+    LOGGER.info(_format_single_report(report))
 
 
 def to_dict(obj):
@@ -881,7 +894,7 @@ def to_dict(obj):
 
 # ── 主函数 ─────────────────────────────────────────────────
 
-def main():
+def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Simulator Trace Bubble Analyzer",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -897,10 +910,10 @@ Examples:
     parser.add_argument("--output", "-o", help="Output file (default: stdout)")
     parser.add_argument("--core-type", "-t", choices=["all", "veccore", "cubecore"],
                         default="all", help="Filter core type")
-    args = parser.parse_args()
+    return parser
 
-    input_path = args.input
 
+def _resolve_input(input_path: str, core_type: str) -> list[CoreReport]:
     if os.path.isfile(input_path):
         fname = os.path.basename(input_path)
         m = re.match(r"^trace_(core\d+)\.json$", fname)
@@ -908,49 +921,43 @@ Examples:
             core_id = m.group(1)
         else:
             core_id = os.path.basename(os.path.dirname(input_path)) or "unknown"
-        reports = [analyze_core(input_path, core_id)]
-    elif os.path.isdir(input_path):
-        core_paths = get_all_core_paths(input_path, args.core_type)
+        return [analyze_core(input_path, core_id)]
+
+    if os.path.isdir(input_path):
+        core_paths = get_all_core_paths(input_path, core_type)
         if not core_paths:
-            print(f"Error: No core traces found in {input_path}", file=sys.stderr)
+            LOGGER.error("Error: No core traces found in %s", input_path)
             sys.exit(1)
-        reports = []
-        for core_id, trace_path in sorted(core_paths.items()):
-            reports.append(analyze_core(trace_path, core_id))
-    else:
-        print(f"Error: {input_path} is not a file or directory", file=sys.stderr)
-        sys.exit(1)
+        return [analyze_core(trace_path, core_id)
+                for core_id, trace_path in sorted(core_paths.items())]
 
-    if args.json:
-        output = json.dumps([to_dict(r) for r in reports], indent=2, ensure_ascii=False)
-    else:
-        lines = []
-        for r in reports:
-            lines.append(f"\n{'='*60}")
-            lines.append(f"Core: {r.core_id} ({r.core_type})")
-            lines.append(f"Main Pipeline: {r.main_pipeline}")
-            lines.append(f"Total Duration: {r.total_duration_us:.3f} us")
-            lines.append(f"Bubbles Found: {r.bubble_count}")
-            if r.top_bottleneck:
-                lines.append(f"Top Bottleneck Category: {r.top_bottleneck}")
-            if r.subtype_summary:
-                lines.append(f"\n  Subtype Distribution:")
-                for subtype, count in sorted(r.subtype_summary.items(), key=lambda x: -x[1]):
-                    lines.append(f"    {subtype}: {count}")
-            sorted_bubbles = sorted(r.bubbles, key=lambda b: -b.gap_us)[:5]
-            if sorted_bubbles:
-                lines.append(f"\n  Top 5 Longest Bubbles:")
-                for b in sorted_bubbles:
-                    opt_hint = f" -> {b.optimization_hint}" if b.optimization_hint else ""
-                    lines.append(f"    {b.sub_type}: {b.gap_us:.3f} us | {b.reason}{opt_hint}")
-        output = "\n".join(lines)
+    LOGGER.error("Error: %s is not a file or directory", input_path)
+    sys.exit(1)
 
-    if args.output:
-        with open(args.output, "w") as f:
+
+def _format_reports(reports: list[CoreReport], json_mode: bool) -> str:
+    if json_mode:
+        return json.dumps([to_dict(r) for r in reports], indent=2, ensure_ascii=False)
+    return "\n".join(_format_single_report(r) for r in reports)
+
+
+def _write_output(output: str, output_path: Optional[str]) -> None:
+    if output_path:
+        with open(output_path, "w") as f:
             f.write(output)
-        print(f"Report written to {args.output}")
+        LOGGER.info("Report written to %s", output_path)
     else:
-        print(output)
+        LOGGER.info(output)
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    parser = _build_argument_parser()
+    args = parser.parse_args()
+
+    reports = _resolve_input(args.input, args.core_type)
+    output = _format_reports(reports, args.json)
+    _write_output(output, args.output)
 
 
 if __name__ == "__main__":
