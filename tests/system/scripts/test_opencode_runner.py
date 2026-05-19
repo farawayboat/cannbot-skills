@@ -81,35 +81,28 @@ class TestOpencodeRunnerSession:
     """测试 Session 文件管理"""
 
     @staticmethod
-    def test_create_session_file():
-        runner = OpencodeRunner(keep_session=True)
-        session_file = runner._create_session_file()  # noqa: protected-access
-        assert Path(session_file).exists()
-        runner.cleanup_session(session_file)
+    def test_cleanup_session(tmp_path):
+        session_file = tmp_path / "test_session.json"
+        session_file.write_text('{"session_id": "test"}')
+        runner = OpencodeRunner(keep_session=True, session_dir=str(tmp_path))
+        runner.cleanup_session(str(session_file))
+        assert not session_file.exists()
 
     @staticmethod
-    def test_cleanup_session():
-        runner = OpencodeRunner(keep_session=True)
-        session_file = runner._create_session_file()  # noqa: protected-access
-        runner.cleanup_session(session_file)
-        assert not Path(session_file).exists()
-
-    @staticmethod
-    def test_cleanup_all_sessions():
-        runner = OpencodeRunner(keep_session=True)
-        runner._create_session_file()  # noqa: protected-access
-        runner._create_session_file()  # noqa: protected-access
-        runner._create_session_file()  # noqa: protected-access
+    def test_cleanup_all_sessions(tmp_path):
+        for i in range(3):
+            (tmp_path / f"session_{i}.json").write_text('{}')
+        runner = OpencodeRunner(keep_session=True, session_dir=str(tmp_path))
         sessions = runner.list_sessions()
         assert len(sessions) == 3
         runner.cleanup_all_sessions()
         assert len(runner.list_sessions()) == 0
 
     @staticmethod
-    def test_list_sessions():
-        runner = OpencodeRunner(keep_session=True)
-        runner._create_session_file()  # noqa: protected-access
-        runner._create_session_file()  # noqa: protected-access
+    def test_list_sessions(tmp_path):
+        for i in range(2):
+            (tmp_path / f"session_{i}.json").write_text('{}')
+        runner = OpencodeRunner(keep_session=True, session_dir=str(tmp_path))
         sessions = runner.list_sessions()
         assert len(sessions) >= 2
         runner.cleanup_all_sessions()
@@ -121,7 +114,7 @@ class TestOpencodeRunnerCommand:
     @staticmethod
     def test_build_basic_command():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt")  # noqa: protected-access
+        cmd = runner.build_command("test prompt")
         assert "opencode" in cmd
         assert "run" in cmd
         assert "--format" in cmd
@@ -131,28 +124,28 @@ class TestOpencodeRunnerCommand:
     @staticmethod
     def test_build_command_with_model():
         runner = OpencodeRunner(model="gpt-4")
-        cmd = runner._build_command("test prompt")  # noqa: protected-access
+        cmd = runner.build_command("test prompt")
         assert "--model" in cmd
         assert "gpt-4" in cmd
 
     @staticmethod
     def test_build_command_with_session():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt", session_file="session.json")  # noqa: protected-access
+        cmd = runner.build_command("test prompt", resume_session_id="session.json")
         assert "--session" in cmd
         assert "session.json" in cmd
 
     @staticmethod
     def test_build_command_with_skill():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt", skill="test-skill")  # noqa: protected-access
+        cmd = runner.build_command("test prompt", skill="test-skill")
         assert "--skill" in cmd
         assert "test-skill" in cmd
 
     @staticmethod
     def test_build_command_with_additional_args():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt", additional_args=["--verbose", "--debug"])  # noqa: protected-access
+        cmd = runner.build_command("test prompt", additional_args=["--verbose", "--debug"])
         assert "--verbose" in cmd
         assert "--debug" in cmd
 

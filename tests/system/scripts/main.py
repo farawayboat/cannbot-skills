@@ -167,38 +167,6 @@ class GateChecker:
             result.actual_output = f"No test script found for {skill_name}, skipping evaluation"
         return result
 
-    def _execute_eval_cmd(self, skill_name: str, eval_id: int, prompt: str,
-                          expected_output: str, expectations: List[str],
-                          skill_dir: Path) -> tuple:
-        """Execute eval pytest command, return (passed, actual_output, error)."""
-        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-        env = os.environ.copy()
-        env["EVAL_PROMPT"] = prompt
-        env["EVAL_EXPECTED"] = expected_output
-        env["EVAL_EXPECTATIONS"] = json.dumps(expectations)
-        env["SKILL_DIR"] = str(skill_dir)
-        cmd = [
-            sys.executable, "-m", "pytest", str(skill_test_script),
-            "--skill", skill_name, "--eval-id", str(eval_id),
-            "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
-            "--self-contained-html",
-        ]
-        if self.parallel != "1":
-            cmd.extend(["-n", self.parallel])
-        try:
-            proc = subprocess.run(
-                cmd, capture_output=True, text=True,
-                encoding='utf-8', errors='replace',
-                env=env, timeout=300, cwd=str(skill_dir),
-            )
-            if proc.returncode == 0:
-                return (True, proc.stdout, "")
-            return (False, proc.stdout, proc.stderr or f"Exit code: {proc.returncode}")
-        except subprocess.TimeoutExpired:
-            return (False, "", "Test execution timed out")
-        except Exception as exc:
-            return (False, "", str(exc))
-
     def run_single_eval(self, skill_name: str, eval_case: Dict[str, Any]) -> EvalResult:
         """
         按用例级别验证
@@ -355,6 +323,38 @@ class GateChecker:
         logger.info("=" * 60)
 
         return all_passed
+
+    def _execute_eval_cmd(self, skill_name: str, eval_id: int, prompt: str,
+                          expected_output: str, expectations: List[str],
+                          skill_dir: Path) -> tuple:
+        """Execute eval pytest command, return (passed, actual_output, error)."""
+        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
+        env = os.environ.copy()
+        env["EVAL_PROMPT"] = prompt
+        env["EVAL_EXPECTED"] = expected_output
+        env["EVAL_EXPECTATIONS"] = json.dumps(expectations)
+        env["SKILL_DIR"] = str(skill_dir)
+        cmd = [
+            sys.executable, "-m", "pytest", str(skill_test_script),
+            "--skill", skill_name, "--eval-id", str(eval_id),
+            "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
+            "--self-contained-html",
+        ]
+        if self.parallel != "1":
+            cmd.extend(["-n", self.parallel])
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True,
+                encoding='utf-8', errors='replace',
+                env=env, timeout=300, cwd=str(skill_dir),
+            )
+            if proc.returncode == 0:
+                return (True, proc.stdout, "")
+            return (False, proc.stdout, proc.stderr or f"Exit code: {proc.returncode}")
+        except subprocess.TimeoutExpired:
+            return (False, "", "Test execution timed out")
+        except Exception as exc:
+            return (False, "", str(exc))
 
     def _cleanup_previous_run(self):
         """清除上次运行的 logs 和 results 目录"""

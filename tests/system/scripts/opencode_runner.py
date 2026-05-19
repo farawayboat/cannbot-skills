@@ -153,30 +153,6 @@ class OpencodeRunner:
 
         yield from self._execute_streaming(cmd)
 
-    def _save_session_info(self, session_id: str):
-        if not self.keep_session:
-            return
-
-        session_name = self._session_name or f"opencode_session_{datetime.now(tz=timezone.utc).strftime('%Y%m%d_%H%M%S')}"
-        if session_name.endswith(".json"):
-            session_name = session_name[:-5]
-
-        session_path = self.session_dir / f"{session_name}.json"
-
-        session_info = {
-            "session_id": session_id,
-            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
-            "name": session_name
-        }
-
-        with open(session_path, 'w', encoding='utf-8') as f:
-            json.dump(session_info, f, ensure_ascii=False, indent=2)
-
-        self._current_session_file = str(session_path)
-
-        if self.verbose:
-            self.logger.debug("Saved session info: %s (session_id: %s)", session_path, session_id)
-
     def export_session_data(self, output_file: Optional[str] = None) -> Dict[str, Any]:
         if not self.opencode_session_id:
             return {
@@ -481,6 +457,45 @@ class OpencodeRunner:
 
         yield from self._run_streaming(prompt, skill, additional_args, None, resume_session_id)
 
+    def _save_session_info(self, session_id: str):
+        if not self.keep_session:
+            return
+
+        session_name = self._session_name or f"opencode_session_{datetime.now(tz=timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+        if session_name.endswith(".json"):
+            session_name = session_name[:-5]
+
+        session_path = self.session_dir / f"{session_name}.json"
+
+        session_info = {
+            "session_id": session_id,
+            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+            "name": session_name
+        }
+
+        with open(session_path, 'w', encoding='utf-8') as f:
+            json.dump(session_info, f, ensure_ascii=False, indent=2)
+
+        self._current_session_file = str(session_path)
+
+        if self.verbose:
+            self.logger.debug(
+                "Saved session info: %s (session_id: %s)",
+                session_path, session_id
+            )
+
+    # --- Public helpers ---
+
+    def build_command(
+            self,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+            resume_session_id: Optional[str] = None,
+    ) -> List[str]:
+        """构建 opencode 命令行参数列表"""
+        return self._build_command(prompt, skill, additional_args, resume_session_id)
+
     # --- Private helpers below ---
 
     def _build_command(
@@ -610,7 +625,8 @@ class OpencodeRunner:
                 }
             )
 
-    def _make_error_result(self, error, cmd=None, output="", **metadata_extra):
+    @staticmethod
+    def _make_error_result(error, cmd=None, output="", **metadata_extra):
         """Create an OpencodeResult for error cases."""
         metadata = {
             "timestamp": datetime.now(tz=timezone.utc).isoformat()
@@ -882,7 +898,7 @@ def main():
     if not args.prompt:
         logger.error("prompt is required when not using --check")
         parser.print_help()
-        sys.exit(1)
+        sys.exit(1)  # noqa: avoid-using-exit — main entry point
 
     if args.resume_session:
         if args.stream:
@@ -901,7 +917,7 @@ def main():
                 logger.info(result.output)
             else:
                 logger.error("ERROR: %s", result.error)
-                sys.exit(1)
+                sys.exit(1)  # noqa: avoid-using-exit — main entry point
     else:
         if args.stream:
             for chunk in runner.run_stream(args.prompt, args.skill):
@@ -923,7 +939,7 @@ def main():
                     logger.info("Session file: %s", result.session_file)
             else:
                 logger.error("ERROR: %s", result.error)
-                sys.exit(1)
+                sys.exit(1)  # noqa: avoid-using-exit — main entry point
 
     if args.cleanup:
         runner.cleanup_all_sessions()
