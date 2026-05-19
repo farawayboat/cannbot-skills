@@ -57,11 +57,11 @@ def _patch_hydrate_data():
     except ImportError:
         return
 
-    original = BaseReport._hydrate_data  # noqa: protected-access
+    original = BaseReport._hydrate_data
 
     def patched_hydrate(self, data, cells):
         for index, cell in enumerate(cells):
-            if "sortable" in self._report.table_header[index]:  # noqa: protected-access
+            if "sortable" in self._report.table_header[index]:
                 name_match = re.search(r"col-(\w+)", cell)
                 if not name_match:
                     continue
@@ -70,7 +70,7 @@ def _patch_hydrate_data():
                 text = re.sub(r"<[^>]+>", "", cell).strip()
                 data[col_name] = text
 
-    BaseReport._hydrate_data = patched_hydrate  # noqa: protected-access
+    BaseReport._hydrate_data = patched_hydrate
 
 
 def pytest_configure(config):
@@ -89,12 +89,12 @@ def pytest_configure(config):
     if sys.platform == 'win32':
         try:
             from pytest_html.html_report import HTMLReport
-            original_save_report = HTMLReport._save_report  # noqa: protected-access
+            original_save_report = HTMLReport._save_report
 
             def patched_save_report(self, report_content):
                 self.logfile.write_text(report_content, encoding='utf-8')
 
-            HTMLReport._save_report = patched_save_report  # noqa: protected-access
+            HTMLReport._save_report = patched_save_report
         except ImportError:
             pass
 

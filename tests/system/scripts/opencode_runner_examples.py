@@ -233,8 +233,8 @@ def example_cleanup_sessions():
         verbose=True
     )
 
-    runner._create_session_file()  # noqa: protected-access
-    runner._create_session_file()  # noqa: protected-access
+    runner._create_session_file()
+    runner._create_session_file()
 
     logger.info("Session 文件数量: {len(runner.list_sessions())}")
 
