@@ -223,7 +223,7 @@ def _check_file_exists(
     assert file_path.exists(), f"Eval {eval_id}: expected file not found: {file_path}"
 
 
-def _validate_expectation(
+def _validate_expectation(  # noqa: huawei-too-many-arguments
         exp: Dict[str, Any], full_output: str, ai_text: str,
         skill_dir: Optional[Path], eval_id: Optional[str], truncate_len: int
 ) -> None:
@@ -237,7 +237,7 @@ def _validate_expectation(
         _check_not_contains_pattern(full_output, ai_text, exp.get("pattern", ""), eval_id, truncate_len)
 
 
-def validate_output(
+def validate_output(  # noqa: huawei-too-many-arguments
         opencode_runner: OpencodeRunner,
         session_name: str,
         full_output: str,
@@ -278,7 +278,7 @@ def validate_output(
             _validate_expectation(exp, full_output, ai_text, skill_dir, eval_id, truncate_len)
 
 
-def _validate_expected_output(
+def _validate_expected_output(  # noqa: huawei-too-many-arguments
         opencode_runner: OpencodeRunner,
         session_name: str,
         original_prompt: str,
@@ -382,22 +382,12 @@ def opencode_runner():
     yield runner
 
 
-def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
-    skill_name = eval_case["skill_name"]
-    eval_data = eval_case["eval"]
-    skill_dir = eval_case["skill_dir"]
-
-    eval_id = eval_data.get("id")
-    prompt = eval_data.get("prompt", "")
-    expected_output = eval_data.get("expected_output", "")
-    expectations = eval_data.get("expectations", [])
-
-    assert prompt, f"Eval {eval_id}: prompt is required"
-
+def _log_eval_case_header(skill_name: str, eval_id: Any, prompt: str,
+                           expected_output: str) -> None:
+    """打印评测用例执行前的日志头"""
     logger.info("=" * 60)
     logger.info("[%s] 评测用例 %s 开始执行", skill_name, eval_id)
     logger.info("=" * 60)
-
     logger.debug("--- INPUT PROMPT ---")
     logger.debug(prompt)
     logger.debug("--- END INPUT PROMPT ---")
@@ -406,8 +396,12 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
         logger.debug(expected_output)
         logger.debug("--- END EXPECTED OUTPUT ---")
 
-    session_name = f"{skill_name}_case_{eval_id}"
 
+def _collect_exec_output(
+        opencode_runner: OpencodeRunner,
+        prompt: str, skill_dir: Path, session_name: str
+) -> tuple:
+    """运行 exec session 并收集输出，返回 (full_output, error_output, session_file, success)"""
     output_lines = []
     error_output = ""
     session_file = None
@@ -438,7 +432,28 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
             logger.error("[EXCEPTION] %s", error_output)
             success = False
 
-    full_output = "\n".join(output_lines)
+    return "\n".join(output_lines), error_output, session_file, success
+
+
+def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
+    skill_name = eval_case["skill_name"]
+    eval_data = eval_case["eval"]
+    skill_dir = eval_case["skill_dir"]
+
+    eval_id = eval_data.get("id")
+    prompt = eval_data.get("prompt", "")
+    expected_output = eval_data.get("expected_output", "")
+    expectations = eval_data.get("expectations", [])
+
+    assert prompt, f"Eval {eval_id}: prompt is required"
+
+    _log_eval_case_header(skill_name, eval_id, prompt, expected_output)
+
+    session_name = f"{skill_name}_case_{eval_id}"
+
+    full_output, error_output, session_file, success = _collect_exec_output(
+        opencode_runner, prompt, skill_dir, session_name
+    )
 
     assert success, f"Eval {eval_id}: opencode run failed - {error_output}"
 
@@ -447,7 +462,6 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
     logger.debug(ai_text[:1000])
     logger.debug("--- End AI Response ---")
 
-    # 导出执行 session 完整对话
     opencode_runner.export_session_data(
         output_file=str(opencode_runner.session_dir / f"{session_name}_ses.json")
     )

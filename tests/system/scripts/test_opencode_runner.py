@@ -83,23 +83,23 @@ class TestOpencodeRunnerSession:
     @staticmethod
     def test_create_session_file():
         runner = OpencodeRunner(keep_session=True)
-        session_file = runner._create_session_file()
+        session_file = runner._create_session_file()  # noqa: protected-access
         assert Path(session_file).exists()
         runner.cleanup_session(session_file)
 
     @staticmethod
     def test_cleanup_session():
         runner = OpencodeRunner(keep_session=True)
-        session_file = runner._create_session_file()
+        session_file = runner._create_session_file()  # noqa: protected-access
         runner.cleanup_session(session_file)
         assert not Path(session_file).exists()
 
     @staticmethod
     def test_cleanup_all_sessions():
         runner = OpencodeRunner(keep_session=True)
-        runner._create_session_file()
-        runner._create_session_file()
-        runner._create_session_file()
+        runner._create_session_file()  # noqa: protected-access
+        runner._create_session_file()  # noqa: protected-access
+        runner._create_session_file()  # noqa: protected-access
         sessions = runner.list_sessions()
         assert len(sessions) == 3
         runner.cleanup_all_sessions()
@@ -108,8 +108,8 @@ class TestOpencodeRunnerSession:
     @staticmethod
     def test_list_sessions():
         runner = OpencodeRunner(keep_session=True)
-        runner._create_session_file()
-        runner._create_session_file()
+        runner._create_session_file()  # noqa: protected-access
+        runner._create_session_file()  # noqa: protected-access
         sessions = runner.list_sessions()
         assert len(sessions) >= 2
         runner.cleanup_all_sessions()
@@ -121,7 +121,7 @@ class TestOpencodeRunnerCommand:
     @staticmethod
     def test_build_basic_command():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt")
+        cmd = runner._build_command("test prompt")  # noqa: protected-access
         assert "opencode" in cmd
         assert "run" in cmd
         assert "--format" in cmd
@@ -131,28 +131,28 @@ class TestOpencodeRunnerCommand:
     @staticmethod
     def test_build_command_with_model():
         runner = OpencodeRunner(model="gpt-4")
-        cmd = runner._build_command("test prompt")
+        cmd = runner._build_command("test prompt")  # noqa: protected-access
         assert "--model" in cmd
         assert "gpt-4" in cmd
 
     @staticmethod
     def test_build_command_with_session():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt", session_file="session.json")
+        cmd = runner._build_command("test prompt", session_file="session.json")  # noqa: protected-access
         assert "--session" in cmd
         assert "session.json" in cmd
 
     @staticmethod
     def test_build_command_with_skill():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt", skill="test-skill")
+        cmd = runner._build_command("test prompt", skill="test-skill")  # noqa: protected-access
         assert "--skill" in cmd
         assert "test-skill" in cmd
 
     @staticmethod
     def test_build_command_with_additional_args():
         runner = OpencodeRunner()
-        cmd = runner._build_command("test prompt", additional_args=["--verbose", "--debug"])
+        cmd = runner._build_command("test prompt", additional_args=["--verbose", "--debug"])  # noqa: protected-access
         assert "--verbose" in cmd
         assert "--debug" in cmd
 
@@ -260,7 +260,8 @@ class TestOpencodeRunnerStream:
 class TestOpencodeRunnerResume:
     """测试 Session 恢复"""
 
-    def test_resume_nonexistent_session(self):
+    @staticmethod
+    def test_resume_nonexistent_session():
         runner = OpencodeRunner()
         result = runner.resume_session("nonexistent.json", "test prompt")
 
@@ -290,7 +291,8 @@ class TestOpencodeRunnerResume:
 class TestOpencodeRunnerCLI:
     """测试 CLI 功能"""
 
-    def test_cli_args_parsing(self):
+    @staticmethod
+    def test_cli_args_parsing():
         import sys
         from opencode_runner import main as cli_main
 
@@ -307,10 +309,9 @@ class TestOpencodeRunnerCLI:
         try:
             with patch.object(OpencodeRunner, 'run_stream') as mock_stream:
                 mock_stream.return_value = iter([{"type": "complete", "data": "test"}])
-                cli_main()
+                with pytest.raises(SystemExit):
+                    cli_main()
                 mock_stream.assert_called_once()
-        except SystemExit:
-            pass
         finally:
             sys.argv = original_argv
 
