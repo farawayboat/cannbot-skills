@@ -6,14 +6,14 @@ Broadcast（广播）与 Mask（掩码）是算子实现中高频出现的内存
 
 - **标量-向量混合操作**：标量输入（如学习率 lr）在循环内反复参与标量运算，无法利用 Vector 单元全带宽。
 - **运行时广播模式判断**：BA/AB 广播模式在 Kernel 内通过运行时条件分支处理，引入分支预测失败开销。
-- **低精度/低效的 mask 表示**：使用 float 类型（0.0/-inf）表示 mask，浪费 75% 内存带宽，且乘法 mask 存在精度损失。
+- **低精度/低效的 mask 表示**：若算子原型要求 float mask（0.0/-inf），占用 4B/元素；改为 bool mask（1B/元素）可降低 75% 带宽。若原型已固定为 float，应在 Kernel 侧将 float mask Cast 为 bool 后复用，后续计算仍享内存效率收益。
 - **GM 多核地址冲突**：多核并行访问同一 512B 区域时被串行处理，MTE2/MTE3 时间异常升高。
 
 本优化通过高阶 API（SelectWithBytesMask、SoftMax）、编译期广播模式分发、标量 Duplicate 广播、GM 地址冲突规避等手段，将 broadcast/mask 场景的性能和内存效率最大化。
 
 | 指标 | naive | optimized | 收益 |
 |------|-------|-----------|------|
-| mask 内存占用 | float (4B/元素) | bool (1B/元素) | 带宽降低 75% |
+| mask 内存占用 | float (4B/元素) | bool (1B/元素)，原型支持或 Kernel 内 Cast 后复用 | 带宽降低 75% |
 | 标量运算 | 标量-向量混合 (Muls) | 向量-向量统一 (Duplicate+Mul) | Vector 单元全带宽利用 |
 | 广播模式判断 | 运行时 if-else | 编译期 `if constexpr` | 零运行时分支开销 |
 | mask 语义 | 乘法 mask（精度损失） | SelectWithBytesMask（精确替换） | 语义清晰、精度无损 |
@@ -129,9 +129,10 @@ for (int i = 0; i < loopOneCore; i++) {
 
 ```cpp
 // === Variant A: 标量 Duplicate 广播 ===
-using OpCopyInLr = Bind<Vec::Duplicate<U>, Placeholder::In2<U, Placeholder::ScalarAttr<true>>>;
-using OpLrCast = Bind<Vec::Cast<T, U, 0>, OpCopyInLr>;
-using OpLrMulGrad = Bind<Vec::Mul<T>, OpGradCast, OpLrCast>;  // 向量-向量乘法
+// 标量 lr 先 Duplicate 为向量，再与 grad 做向量-向量乘法，避免标量-向量混合运算
+float lrScalar = lrGm.GetValue(0);
+AscendC::Duplicate(lrLocal, lrScalar, tileSize);
+AscendC::Mul(dstLocal, gradLocal, lrLocal, tileSize);
 
 // === Variant B: BA/AB 编译期模式分发 ===
 if constexpr (PATTERN_TYPE == PATTERN_AB) {
@@ -187,7 +188,7 @@ for (int i = 0; i < loopOneCore; i++) {
 |--------|---------------|------------------------|
 | 标量运算 | 标量-向量混合 (Muls) | Duplicate 广播为向量后统一向量运算 |
 | 广播模式判断 | 运行时 if-else | 编译期 `if constexpr` 零开销分支 |
-| mask 数据类型 | float (4B/元素) | bool (1B/元素)，带宽降低 75% |
+| mask 数据类型 | float (4B/元素) | bool (1B/元素)，原型支持或 Kernel 内 Cast 后复用 |
 | mask 应用方式 | 乘法 mask（精度损失） | SelectWithBytesMask（精确替换） |
 | softmax 实现 | 手动 ReduceMax+Exp+ReduceSum | SoftMax 高阶 API（性能提升 10-20%） |
 | mask 偏移计算 | 简单 2D 索引 | MaskOffset 结构体支持 batch/channel 广播 |
@@ -221,7 +222,7 @@ naive 实现使用 `Add(scaledLocal, scaledLocal, maskLocal, tileLength)`，要�
 - 语义不清晰（通过加法实现条件选择）
 - 精度可能受乘法 mask 影响
 
-SelectWithBytesMask 使用 bool 类型 mask（1B/元素），语义清晰（条件选择），内存占用降低 75%。
+SelectWithBytesMask 使用 bool 类型 mask（1B/元素），语义清晰（条件选择），内存占用降低 75%。若算子原型固定为 float mask，应在 Kernel 侧将 float mask Cast 为 bool 后复用，后续计算仍享内存效率收益。
 
 ### Q2: 如何处理跨 batch/channel 的 mask 广播？
 
@@ -252,7 +253,7 @@ Profiling 显示 `aiv_mte2_time` 或 `aiv_mte3_time` 异常高时，检查：
 ```
 if (算子包含 mask 输入或广播维度):
     → 启用 broadcast_mask 优化
-    → mask 使用 bool 类型（1B/元素）
+    → mask 使用 bool 类型（1B/元素）；若原型为 float，Kernel 侧 Cast 为 bool 后复用
     → 标量输入通过 Duplicate 广播为向量
     → Host 端识别 BA/AB 广播模式，编译期分发
     → mask 应用使用 SelectWithBytesMask 高阶 API
@@ -264,7 +265,7 @@ else:
 
 ### 8.2 自检清单
 
-- [ ] mask 数据类型为 bool（1B/元素），非 float
+- [ ] mask 数据类型为 bool（1B/元素）或 Kernel 内已将 float Cast 为 bool 复用
 - [ ] 标量输入通过 `Duplicate` 广播为向量后参与运算
 - [ ] BA/AB 广播模式在 Host 端识别，Kernel 内使用 `if constexpr` 编译期分支
 - [ ] mask 应用使用 `SelectWithBytesMask`，非乘法 mask 或 Add
