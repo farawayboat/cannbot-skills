@@ -171,6 +171,33 @@ def find_project_root() -> Path:
     return current
 
 
+def _inject_opencode_api_key():
+    """Inject API key from environment into .opencode/opencode.json.
+
+    The project config uses ${QIANFAN_API_KEY} as placeholder.
+    This function replaces it with the actual env var value at runtime,
+    so the API key never needs to be committed to git.
+    """
+    api_key = os.environ.get("QIANFAN_API_KEY", "")
+    config_path = SKILLS_DIR / ".opencode" / "opencode.json"
+
+    if not config_path.exists():
+        return
+
+    content = config_path.read_text(encoding="utf-8")
+    if "${QIANFAN_API_KEY}" not in content:
+        return  # No placeholder, nothing to do
+
+    if not api_key:
+        print_warn("QIANFAN_API_KEY not set — OpenCode LLM calls will fail")
+        print_warn("Set it via: export QIANFAN_API_KEY=your-key-here")
+        return
+
+    content = content.replace("${QIANFAN_API_KEY}", api_key)
+    config_path.write_text(content, encoding="utf-8")
+    print_info(f"Injected QIANFAN_API_KEY into {config_path}")
+
+
 # =============================================================================
 # Platform Abstraction
 # =============================================================================
@@ -2051,6 +2078,10 @@ def main():
 
     if not SKILL_EVAL_HELPER.exists():
         print_warn(f"skill-eval-helper not found at {SKILL_EVAL_HELPER}, some features may be limited")
+
+    # Inject API key from environment into .opencode/opencode.json
+    if platform == "opencode":
+        _inject_opencode_api_key()
 
     start_time = time.time()
 

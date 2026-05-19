@@ -1,5 +1,24 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "model": "baiduqianfancodingplan/qianfan-code-latest",
+  "provider": {
+    "baiduqianfancodingplan": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "baiduqianfancodingplan",
+      "options": {
+        "baseURL": "https://qianfan.baidubce.com/v2/coding",
+        "apiKey": "${QIANFAN_API_KEY}"
+      },
+      "models": {
+        "qianfan-code-latest": {
+          "name": "qianfan-code-latest",
+          "modalities": {"input": ["text"], "output": ["text"]},
+          "options": {"thinking": {"type": "enabled", "budgetTokens": 32000}},
+          "limit": {"context": 192000, "output": 131072}
+        }
+      }
+    }
+  },
   "skills": {
     "paths": [
       "./ops",
