@@ -88,33 +88,7 @@ class SessionStats:
     tool_time_ms: int = 0
     output_time_ms: int = 0
 
-    @staticmethod
-    def _format_time(timestamp_ms: int) -> str:
-        from datetime import datetime
-        if timestamp_ms:
-            return datetime.fromtimestamp(timestamp_ms / 1000).strftime("%Y-%m-%d %H:%M:%S")
-        return "N/A"
-
-    @staticmethod
-    def _format_duration(duration_ms: int) -> str:
-        if not duration_ms:
-            return "N/A"
-
-        seconds = duration_ms / 1000
-
-        if seconds < 60:
-            return f"{seconds:.1f}s"
-
-        minutes = int(seconds // 60)
-        remaining_seconds = seconds % 60
-
-        if minutes < 60:
-            return f"{minutes}m {remaining_seconds:.0f}s"
-
-        hours = minutes // 60
-        remaining_minutes = minutes % 60
-
-        return f"{hours}h {remaining_minutes}m {remaining_seconds:.0f}s"
+    # ---- Public / class-level API ----
 
     @classmethod
     def from_export_file(cls, file_path: str) -> "SessionStats":
@@ -134,197 +108,6 @@ class SessionStats:
         conn.close()
 
         return stats
-
-    @staticmethod
-    def _get_default_db_path() -> str:
-        default_path = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
-        if default_path.exists():
-            return str(default_path)
-        raise FileNotFoundError(f"OpenCode database not found at {default_path}")
-
-    @classmethod
-    def _parse_export_data(cls, data: Dict[str, Any]) -> "SessionStats":
-        info = data.get("info", {})
-        stats = cls(
-            session_id=info.get("id", ""),
-            title=info.get("title", ""),
-            directory=info.get("directory", ""),
-            time_created=info.get("time", {}).get("created", 0),
-            time_updated=info.get("time", {}).get("updated", 0),
-        )
-
-        summary = info.get("summary", {})
-        stats.files_modified = summary.get("files", 0)
-        stats.additions = summary.get("additions", 0)
-        stats.deletions = summary.get("deletions", 0)
-
-        if stats.time_created and stats.time_updated:
-            stats.duration_ms = stats.time_updated - stats.time_created
-
-        messages = data.get("messages", [])
-        for msg in messages:
-            cls._process_message(msg, stats)
-
-        return stats
-
-    @classmethod
-    def _process_message(cls, msg: Dict[str, Any], stats: "SessionStats") -> None:
-        """处理单条消息，更新统计信息"""
-        msg_info = msg.get("info", {})
-
-        if msg_info.get("role") == "assistant":
-            cls._process_assistant_info(msg_info, stats)
-
-        parts = msg.get("parts", [])
-        for part in parts:
-            cls._process_part(part, stats)
-
-    @classmethod
-    def _process_assistant_info(cls, msg_info: Dict[str, Any], stats: "SessionStats") -> None:
-        """处理 assistant 消息的元信息"""
-        tokens = msg_info.get("tokens", {})
-        if tokens:
-            stats.tokens.add(tokens)
-
-        stats.cost += msg_info.get("cost", 0)
-        stats.total_steps += 1
-
-        if msg_info.get("finish") == "stop":
-            stats.stop_reason = "stop"
-
-    @classmethod
-    def _process_part(cls, part: Dict[str, Any], stats: "SessionStats") -> None:
-        """处理消息中的单个 part"""
-        part_type = part.get("type")
-        part_time = part.get("time", {})
-
-        if part_type == "tool":
-            cls._process_tool_part(part, part_time, stats)
-        elif part_type == "reasoning":
-            stats.reasoning_time_ms += cls._calc_duration(part_time)
-        elif part_type == "text":
-            stats.output_time_ms += cls._calc_duration(part_time)
-
-    @classmethod
-    def _process_tool_part(cls, part: Dict[str, Any], part_time: Dict, stats: "SessionStats") -> None:
-        """处理 tool 类型的 part"""
-        tool_name = part.get("tool", "unknown")
-        stats.tool_calls[tool_name] = stats.tool_calls.get(tool_name, 0) + 1
-        stats.tool_time_ms += cls._calc_duration(part_time)
-
-        if tool_name == "bash":
-            state = part.get("state", {})
-            if isinstance(state.get("input"), dict):
-                command = state.get("input", {}).get("command", "")
-                stats._check_test_command(command)
-
-    @staticmethod
-    def _calc_duration(part_time: Dict) -> int:
-        """计算时间差"""
-        if not part_time:
-            return 0
-        start = part_time.get("start", 0)
-        end = part_time.get("end", 0)
-        return (end - start) if start and end else 0
-
-    @classmethod
-    def _query_database(cls, conn: sqlite3.Connection, session_id: str) -> "SessionStats":
-        cursor = conn.cursor()
-
-        cursor.execute(
-            "SELECT id, title, directory, time_created, time_updated, "
-            "summary_additions, summary_deletions, summary_files "
-            "FROM session WHERE id = ?",
-            (session_id,)
-        )
-        row = cursor.fetchone()
-
-        if not row:
-            raise ValueError(f"Session not found: {session_id}")
-
-        stats = cls(
-            session_id=row["id"],
-            title=row["title"] or "",
-            directory=row["directory"] or "",
-            time_created=row["time_created"],
-            time_updated=row["time_updated"],
-            additions=row["summary_additions"] or 0,
-            deletions=row["summary_deletions"] or 0,
-            files_modified=row["summary_files"] or 0,
-        )
-
-        if stats.time_created and stats.time_updated:
-            stats.duration_ms = stats.time_updated - stats.time_created
-
-        cursor.execute(
-            "SELECT data FROM part WHERE session_id = ? AND json_extract(data, '$.type') = 'step-finish'",
-            (session_id,)
-        )
-
-        for row in cursor.fetchall():
-            part_data = json.loads(row["data"])
-            stats.total_steps += 1
-
-            reason = part_data.get("reason", "")
-            if reason == "stop":
-                stats.stop_reason = reason
-
-            tokens = part_data.get("tokens", {})
-            if tokens:
-                stats.tokens.add(tokens)
-
-            stats.cost += part_data.get("cost", 0)
-
-        cursor.execute(
-            "SELECT json_extract(data, '$.tool') as tool_name, "
-            "json_extract(data, '$.state.input.command') as command, "
-            "json_extract(data, '$.state.time.start') as time_start, "
-            "json_extract(data, '$.state.time.end') as time_end "
-            "FROM part WHERE session_id = ? AND json_extract(data, '$.type') = 'tool'",
-            (session_id,)
-        )
-
-        for row in cursor.fetchall():
-            tool_name = row["tool_name"] or "unknown"
-            stats.tool_calls[tool_name] = stats.tool_calls.get(tool_name, 0) + 1
-
-            if row["time_start"] and row["time_end"]:
-                stats.tool_time_ms += int(row["time_end"]) - int(row["time_start"])
-
-            if tool_name == "bash" and row["command"]:
-                stats._check_test_command(row["command"])
-
-        cursor.execute(
-            "SELECT json_extract(data, '$.time.start') as time_start, "
-            "json_extract(data, '$.time.end') as time_end "
-            "FROM part WHERE session_id = ? AND json_extract(data, '$.type') = 'reasoning'",
-            (session_id,)
-        )
-
-        for row in cursor.fetchall():
-            if row["time_start"] and row["time_end"]:
-                stats.reasoning_time_ms += int(row["time_end"]) - int(row["time_start"])
-
-        cursor.execute(
-            "SELECT json_extract(data, '$.time.start') as time_start, "
-            "json_extract(data, '$.time.end') as time_end "
-            "FROM part WHERE session_id = ? AND json_extract(data, '$.type') = 'text'",
-            (session_id,)
-        )
-
-        for row in cursor.fetchall():
-            if row["time_start"] and row["time_end"]:
-                stats.output_time_ms += int(row["time_end"]) - int(row["time_start"])
-
-        return stats
-
-    def _check_test_command(self, command: str):
-        test_keywords = ["pytest", "test", "unittest", "npm test", "go test", "cargo test"]
-        for kw in test_keywords:
-            if kw in command.lower():
-                self.test_runs += 1
-                self.test_commands.append(command)
-                break
 
     def print_report(self):
         logger.info("\n%s", "=" * 60)
@@ -409,6 +192,234 @@ class SessionStats:
             "output_time_ms": self.output_time_ms,
             "output_time": self._format_duration(self.output_time_ms),
         }
+
+    # ---- Private helpers ----
+
+    @staticmethod
+    def _format_time(timestamp_ms: int) -> str:
+        from datetime import datetime
+        if timestamp_ms:
+            return datetime.fromtimestamp(timestamp_ms / 1000).strftime("%Y-%m-%d %H:%M:%S")
+        return "N/A"
+
+    @staticmethod
+    def _format_duration(duration_ms: int) -> str:
+        if not duration_ms:
+            return "N/A"
+
+        seconds = duration_ms / 1000
+
+        if seconds < 60:
+            return f"{seconds:.1f}s"
+
+        minutes = int(seconds // 60)
+        remaining_seconds = seconds % 60
+
+        if minutes < 60:
+            return f"{minutes}m {remaining_seconds:.0f}s"
+
+        hours = minutes // 60
+        remaining_minutes = minutes % 60
+
+        return f"{hours}h {remaining_minutes}m {remaining_seconds:.0f}s"
+
+    @staticmethod
+    def _get_default_db_path() -> str:
+        default_path = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
+        if default_path.exists():
+            return str(default_path)
+        raise FileNotFoundError(f"OpenCode database not found at {default_path}")
+
+    @staticmethod
+    def _calc_duration(part_time: Dict) -> int:
+        """计算时间差"""
+        if not part_time:
+            return 0
+        start = part_time.get("start", 0)
+        end = part_time.get("end", 0)
+        return (end - start) if start and end else 0
+
+    @classmethod
+    def _parse_export_data(cls, data: Dict[str, Any]) -> "SessionStats":
+        info = data.get("info", {})
+        stats = cls(
+            session_id=info.get("id", ""),
+            title=info.get("title", ""),
+            directory=info.get("directory", ""),
+            time_created=info.get("time", {}).get("created", 0),
+            time_updated=info.get("time", {}).get("updated", 0),
+        )
+
+        summary = info.get("summary", {})
+        stats.files_modified = summary.get("files", 0)
+        stats.additions = summary.get("additions", 0)
+        stats.deletions = summary.get("deletions", 0)
+
+        if stats.time_created and stats.time_updated:
+            stats.duration_ms = stats.time_updated - stats.time_created
+
+        messages = data.get("messages", [])
+        for msg in messages:
+            cls._process_message(msg, stats)
+
+        return stats
+
+    @classmethod
+    def _process_message(cls, msg: Dict[str, Any], stats: "SessionStats") -> None:
+        """处理单条消息，更新统计信息"""
+        msg_info = msg.get("info", {})
+
+        if msg_info.get("role") == "assistant":
+            cls._process_assistant_info(msg_info, stats)
+
+        parts = msg.get("parts", [])
+        for part in parts:
+            cls._process_part(part, stats)
+
+    @classmethod
+    def _process_assistant_info(cls, msg_info: Dict[str, Any], stats: "SessionStats") -> None:
+        """处理 assistant 消息的元信息"""
+        tokens = msg_info.get("tokens", {})
+        if tokens:
+            stats.tokens.add(tokens)
+
+        stats.cost += msg_info.get("cost", 0)
+        stats.total_steps += 1
+
+        if msg_info.get("finish") == "stop":
+            stats.stop_reason = "stop"
+
+    @classmethod
+    def _process_part(cls, part: Dict[str, Any], stats: "SessionStats") -> None:
+        """处理消息中的单个 part"""
+        part_type = part.get("type")
+        part_time = part.get("time", {})
+
+        if part_type == "tool":
+            cls._process_tool_part(part, part_time, stats)
+        elif part_type == "reasoning":
+            stats.reasoning_time_ms += cls._calc_duration(part_time)
+        elif part_type == "text":
+            stats.output_time_ms += cls._calc_duration(part_time)
+
+    @classmethod
+    def _process_tool_part(cls, part: Dict[str, Any], part_time: Dict, stats: "SessionStats") -> None:
+        """处理 tool 类型的 part"""
+        tool_name = part.get("tool", "unknown")
+        stats.tool_calls[tool_name] = stats.tool_calls.get(tool_name, 0) + 1
+        stats.tool_time_ms += cls._calc_duration(part_time)
+
+        if tool_name == "bash":
+            state = part.get("state", {})
+            if isinstance(state.get("input"), dict):
+                command = state.get("input", {}).get("command", "")
+                stats._check_test_command(command)  # noqa: protected-access
+
+    @classmethod
+    def _query_session_info(cls, conn: sqlite3.Connection, session_id: str) -> "SessionStats":
+        """Query session row and build base stats object."""
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id, title, directory, time_created, time_updated, "
+            "summary_additions, summary_deletions, summary_files "
+            "FROM session WHERE id = ?",
+            (session_id,)
+        )
+        row = cursor.fetchone()
+
+        if not row:
+            raise ValueError(f"Session not found: {session_id}")
+
+        stats = cls(
+            session_id=row["id"],
+            title=row["title"] or "",
+            directory=row["directory"] or "",
+            time_created=row["time_created"],
+            time_updated=row["time_updated"],
+            additions=row["summary_additions"] or 0,
+            deletions=row["summary_deletions"] or 0,
+            files_modified=row["summary_files"] or 0,
+        )
+
+        if stats.time_created and stats.time_updated:
+            stats.duration_ms = stats.time_updated - stats.time_created
+
+        return stats
+
+    @classmethod
+    def _query_step_finish(cls, conn: sqlite3.Connection, session_id: str,
+                           stats: "SessionStats") -> None:
+        """Process step-finish parts for tokens, cost, and stop reason."""
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT data FROM part "
+            "WHERE session_id = ? AND json_extract(data, '$.type') = 'step-finish'",
+            (session_id,)
+        )
+        for row in cursor.fetchall():
+            part_data = json.loads(row["data"])
+            stats.total_steps += 1
+            if part_data.get("reason") == "stop":
+                stats.stop_reason = "stop"
+            tokens = part_data.get("tokens", {})
+            if tokens:
+                stats.tokens.add(tokens)
+            stats.cost += part_data.get("cost", 0)
+
+    @classmethod
+    def _query_tool_parts(cls, conn: sqlite3.Connection, session_id: str,
+                          stats: "SessionStats") -> None:
+        """Process tool parts for tool call counts and timing."""
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT json_extract(data, '$.tool') as tool_name, "
+            "json_extract(data, '$.state.input.command') as command, "
+            "json_extract(data, '$.state.time.start') as time_start, "
+            "json_extract(data, '$.state.time.end') as time_end "
+            "FROM part WHERE session_id = ? AND json_extract(data, '$.type') = 'tool'",
+            (session_id,)
+        )
+        for row in cursor.fetchall():
+            tool_name = row["tool_name"] or "unknown"
+            stats.tool_calls[tool_name] = stats.tool_calls.get(tool_name, 0) + 1
+            if row["time_start"] and row["time_end"]:
+                stats.tool_time_ms += int(row["time_end"]) - int(row["time_start"])
+            if tool_name == "bash" and row["command"]:
+                stats._check_test_command(row["command"])  # noqa: protected-access
+
+    @classmethod
+    def _accumulate_type_time(cls, conn: sqlite3.Connection, session_id: str,
+                              part_type: str, attr_name: str,
+                              stats: "SessionStats") -> None:
+        """Sum timing for a given part_type into the named attribute on stats."""
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT json_extract(data, '$.time.start') as time_start, "
+            "json_extract(data, '$.time.end') as time_end "
+            "FROM part WHERE session_id = ? AND json_extract(data, '$.type') = ?",
+            (session_id, part_type)
+        )
+        for row in cursor.fetchall():
+            if row["time_start"] and row["time_end"]:
+                setattr(stats, attr_name,
+                        getattr(stats, attr_name) + int(row["time_end"]) - int(row["time_start"]))
+
+    @classmethod
+    def _query_database(cls, conn: sqlite3.Connection, session_id: str) -> "SessionStats":
+        stats = cls._query_session_info(conn, session_id)
+        cls._query_step_finish(conn, session_id, stats)
+        cls._query_tool_parts(conn, session_id, stats)
+        cls._accumulate_type_time(conn, session_id, "reasoning", "reasoning_time_ms", stats)
+        cls._accumulate_type_time(conn, session_id, "text", "output_time_ms", stats)
+        return stats
+
+    def _check_test_command(self, command: str):
+        test_keywords = ["pytest", "test", "unittest", "npm test", "go test", "cargo test"]
+        for kw in test_keywords:
+            if kw in command.lower():
+                self.test_runs += 1
+                self.test_commands.append(command)
+                break
 
 
 if __name__ == "__main__":

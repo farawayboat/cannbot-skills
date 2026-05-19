@@ -57,11 +57,11 @@ def _patch_hydrate_data():
     except ImportError:
         return
 
-    original = BaseReport._hydrate_data
+    original = BaseReport._hydrate_data  # noqa: protected-access
 
     def patched_hydrate(self, data, cells):
         for index, cell in enumerate(cells):
-            if "sortable" in self._report.table_header[index]:
+            if "sortable" in self._report.table_header[index]:  # noqa: protected-access
                 name_match = re.search(r"col-(\w+)", cell)
                 if not name_match:
                     continue
@@ -70,7 +70,7 @@ def _patch_hydrate_data():
                 text = re.sub(r"<[^>]+>", "", cell).strip()
                 data[col_name] = text
 
-    BaseReport._hydrate_data = patched_hydrate
+    BaseReport._hydrate_data = patched_hydrate  # noqa: protected-access
 
 
 def pytest_configure(config):
@@ -89,12 +89,12 @@ def pytest_configure(config):
     if sys.platform == 'win32':
         try:
             from pytest_html.html_report import HTMLReport
-            original_save_report = HTMLReport._save_report
+            original_save_report = HTMLReport._save_report  # noqa: protected-access
 
             def patched_save_report(self, report_content):
                 self.logfile.write_text(report_content, encoding='utf-8')
 
-            HTMLReport._save_report = patched_save_report
+            HTMLReport._save_report = patched_save_report  # noqa: protected-access
         except ImportError:
             pass
 
@@ -120,11 +120,12 @@ def get_all_skills() -> List[str]:
         if not skill_dir.exists():
             continue
         for item in skill_dir.iterdir():
-            if item.is_dir():
-                if skill_whitelist and item.name not in skill_whitelist:
-                    continue
-                if (item / "SKILL.md").exists():
-                    skills.add(item.name)
+            if not item.is_dir():
+                continue
+            if skill_whitelist and item.name not in skill_whitelist:
+                continue
+            if (item / "SKILL.md").exists():
+                skills.add(item.name)
     return sorted(skills)
 
 

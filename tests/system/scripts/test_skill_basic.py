@@ -85,25 +85,30 @@ class TestEvalCaseStructure:
             assert "files" in eval_case, f"Eval case {i} missing 'files' field in skill: {skill_name}"
             assert isinstance(eval_case["files"], list), f"Eval case 'files' should be a list in skill: {skill_name}"
 
+    @staticmethod
+    def _validate_expectation(exp, exp_index, case_index, skill_name):
+        valid_types = ("contains", "not_contains", "file_exists")
+        assert isinstance(exp, dict), \
+            f"Expectation {exp_index} should be a dict in eval case {case_index} for skill: {skill_name}"
+        assert "type" in exp, \
+            f"Expectation {exp_index} missing 'type' in eval case {case_index} for skill: {skill_name}"
+        assert exp["type"] in valid_types, \
+            f"Expectation {exp_index} type '{exp['type']}' should be one of {valid_types} in skill: {skill_name}"
+        if exp["type"] in ("contains", "not_contains"):
+            assert "pattern" in exp, \
+                f"Expectation {exp_index} missing 'pattern' in eval case {case_index} for skill: {skill_name}"
+
     @pytest.mark.parametrize("skill_name", get_skills_with_evals(), indirect=False)
     def test_eval_cases_expectations_format(self, skill_name):
         data = load_evals_json(skill_name)
         assert data is not None
         for i, eval_case in enumerate(data["evals"]):
-            if "expectations" in eval_case:
-                assert isinstance(eval_case["expectations"], list), \
-                    f"Eval case 'expectations' should be a list in skill: {skill_name}"
-                valid_types = ("contains", "not_contains", "file_exists")
-                for j, exp in enumerate(eval_case["expectations"]):
-                    assert isinstance(exp, dict), \
-                        f"Expectation {j} should be a dict in eval case {i} for skill: {skill_name}"
-                    assert "type" in exp, \
-                        f"Expectation {j} missing 'type' in eval case {i} for skill: {skill_name}"
-                    assert exp["type"] in valid_types, \
-                        f"Expectation {j} type '{exp['type']}' should be one of {valid_types} in skill: {skill_name}"
-                    if exp["type"] in ("contains", "not_contains"):
-                        assert "pattern" in exp, \
-                            f"Expectation {j} missing 'pattern' in eval case {i} for skill: {skill_name}"
+            if "expectations" not in eval_case:
+                continue
+            assert isinstance(eval_case["expectations"], list), \
+                f"Eval case 'expectations' should be a list in skill: {skill_name}"
+            for j, exp in enumerate(eval_case["expectations"]):
+                self._validate_expectation(exp, j, i, skill_name)
 
 
 class TestEvalCaseLogic:
