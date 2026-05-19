@@ -159,6 +159,14 @@ operators/add_custom/
 └── gen_data.py              # 测试数据生成脚本
 ```
 
+### 开发完成后如何调用算子
+
+算子直调工程已内置 PyTorch 对接 skill。开发完成后，直接让 CANNBot 帮你调用即可：
+
+```
+进入 operators/<operator> 目录，调用 torch-ascendc-op-extension skill，帮我运行 PyTorch 通路验证
+```
+
 ## 三、可用技能
 
 | Skill | 用途 | 触发时机 |
