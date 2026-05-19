@@ -49,8 +49,7 @@ argument-hint: >
 │   │   ├── op_kernel/
 │   │   │   └── <op_name>.cpp
 │   │   └── utils/        # 固定工具（从模板复制，不生成）
-│   │       ├── torch_kernel_helper.h
-│   │       └── torch_aclnn_helper.h
+│   │       └── torch_kernel_helper.h
 │   ├── test/             # 测试目录
 │   │   ├── <op_name>-test-cases.md
 │   │   └── test_<op_name>.py

@@ -1,5 +1,5 @@
 # 定义基础目录
-BASE_DIR="/home/y00889327/AscendOpGenAgent/output_0410_l2_ziji"
+BASE_DIR="$pwd/output_performance"
 
 # 定义日志文件路径
 LOG_FILE="log_preformance.txt"
@@ -60,7 +60,7 @@ for dir in "$BASE_DIR"/*; do
             export ASCEND_RT_VISIBLE_DEVICES=$device_id
             
             # 执行任务
-            python3 /home/y00889327/AscendOpGenAgent/.claude/skills/performance-analyzer/references/performance.py --output_dir "$dir" --output "$dir" 2>&1 | \
+            python3 .claude/skills/performance-analyzer/references/performance.py --output_dir "$dir" --output "$dir" 2>&1 | \
             grep -v "tiling struct \[MC2MatmulV3TilingData\] is conflict" | \
             grep -v "tiling struct \[TileInfo\] is conflict" \
             >> "$LOG_FILE"

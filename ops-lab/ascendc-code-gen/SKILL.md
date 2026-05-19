@@ -41,8 +41,7 @@ argument-hint: >
 ├── op_kernel/
 │   └── <op_name>.cpp        # Device 端: CopyIn → Compute → CopyOut
 └── utils/                   # 固定工具文件（从模板复制，不生成）
-    ├── torch_kernel_helper.h   # EXEC_KERNEL_CMD 宏
-    └── torch_aclnn_helper.h    # EXEC_NPU_CMD 宏
+    └── torch_kernel_helper.h   # EXEC_KERNEL_CMD 宏
 ```
 
 ## Skill 参考资料

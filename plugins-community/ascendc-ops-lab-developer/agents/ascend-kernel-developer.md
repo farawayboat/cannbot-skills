@@ -151,8 +151,7 @@ Phase 7: Trace 记录            (trace-recorder)
 │   ├── op_kernel/
 │   │   └── <op_name>.cpp        # Device 端: CopyIn→Compute→CopyOut
 │   └── utils/                   # 固定工具文件（从 ascendc-operator-project-init 模板复制）
-│       ├── torch_kernel_helper.h   # EXEC_KERNEL_CMD 宏
-│       └── torch_aclnn_helper.h    # EXEC_NPU_CMD 宏
+│       └── torch_kernel_helper.h   # EXEC_KERNEL_CMD 宏
 │
 ├── test/                        # 测试目录
 │   ├── <op_name>-test-cases.md  # 统一测试用例文档
@@ -227,7 +226,6 @@ mkdir -p {output_dir}/kernel/op_kernel
 mkdir -p {output_dir}/kernel/utils
 # 从模板复制固定工具文件（不生成，内容固定）
 cp op-labs/ascendc-operator-project-init/templates/ascend-kernel/csrc/utils/torch_kernel_helper.h {output_dir}/kernel/utils/
-cp op-labs/ascendc-operator-project-init/templates/ascend-kernel/csrc/utils/torch_aclnn_helper.h {output_dir}/kernel/utils/
 ```
 
 kernel 目录结构（后续 Phase 4 由 code-gen / translator skill 填充）：
@@ -242,8 +240,7 @@ kernel 目录结构（后续 Phase 4 由 code-gen / translator skill 填充）�
 ├── op_kernel/
 │   └── <op_name>.cpp        # Device 端: CopyIn → Compute → CopyOut
 └── utils/
-    ├── torch_kernel_helper.h
-    └── torch_aclnn_helper.h
+    └── torch_kernel_helper.h
 ```
 
 ### 1.3 算子调用链（必读）
