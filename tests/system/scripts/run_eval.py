@@ -9,9 +9,13 @@
 # -----------------------------------------------------------------------------------------------------------
 
 import argparse
+import logging
 import subprocess
 import sys
 from pathlib import Path
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr)
+logger = logging.getLogger(__name__)
 
 SCRIPTS_DIR = Path(__file__).parent
 SKILLS_DIR = SCRIPTS_DIR.parent.parent
@@ -81,8 +85,8 @@ def main():
             pytest_args.append(f"--html={output_dir}/report.html")
             pytest_args.append("--self-contained-html")
         else:
-            print("Warning: pytest-html not installed, skipping HTML report")
-            print("Install with: pip install pytest-html")
+            logger.warning("pytest-html not installed, skipping HTML report")
+            logger.info("Install with: pip install pytest-html")
 
     if args.json_report:
         if check_plugin_installed("pytest-json-report"):
@@ -90,13 +94,13 @@ def main():
             pytest_args.append(f"--json-report-file={output_dir}/report.json")
             pytest_args.append("--json-report-indent=2")
         else:
-            print("Warning: pytest-json-report not installed, skipping JSON report")
-            print("Install with: pip install pytest-json-report")
+            logger.warning("pytest-json-report not installed, skipping JSON report")
+            logger.info("Install with: pip install pytest-json-report")
 
     pytest_args.append(str(SCRIPTS_DIR / "test_skill_basic.py"))
 
-    print(f"Running pytest with args: {pytest_args}")
-    print(f"Skills directory: {SKILLS_DIR}")
+    logger.info("Running pytest with args: %s", pytest_args)
+    logger.info("Skills directory: %s", SKILLS_DIR)
 
     result = subprocess.run(
         [sys.executable, "-m", "pytest"] + pytest_args,

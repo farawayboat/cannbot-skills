@@ -16,38 +16,43 @@ OpencodeRunner 启动参数示例
 """
 import argparse
 import json
+import logging
+import sys
 from pathlib import Path
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr)
+logger = logging.getLogger(__name__)
 
 from opencode_runner import OpencodeRunner
 
 
 def example_basic_run():
-    print("=" * 60)
-    print("示例1: 基本运行")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例1: 基本运行")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(verbose=True)
 
     if not runner.is_available():
-        print("[FAIL] opencode 未安装或未在系统 PATH 中")
-        print("\n解决方案:")
-        print("  方案1: 安装 opencode 并添加到 PATH")
-        print("  方案2: 指定 opencode_path 参数")
-        print("    runner = OpencodeRunner(opencode_path='D:/tools/opencode.exe')")
+        logger.info("[FAIL] opencode 未安装或未在系统 PATH 中")
+        logger.info("\n解决方案:")
+        logger.info("  方案1: 安装 opencode 并添加到 PATH")
+        logger.info("  方案2: 指定 opencode_path 参数")
+        logger.info("    runner = OpencodeRunner(opencode_path='D:/tools/opencode.exe')")
         return
 
     result = runner.run_stream("请帮我写一个简单的 Python 函数", '“')
 
-    print(f"成功: {result.success}")
-    print(f"输出: {result.output}")
+    logger.info("成功: {result.success}")
+    logger.info("输出: {result.output}")
     if result.error:
-        print(f"错误: {result.error}")
+        logger.error("错误: {result.error}")
 
 
 def example_with_opencode_path():
-    print("=" * 60)
-    print("示例2: 指定 opencode 路径 (Windows)")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例2: 指定 opencode 路径 (Windows)")
+    logger.info("=" * 60)
 
     opencode_path = "D:/tools/opencode.exe"
 
@@ -56,31 +61,31 @@ def example_with_opencode_path():
         verbose=True
     )
 
-    print(f"opencode 路径: {runner.get_opencode_path()}")
-    print(f"是否可用: {runner.is_available()}")
+    logger.info("opencode 路径: {runner.get_opencode_path()}")
+    logger.info("是否可用: {runner.is_available()}")
 
 
 def example_check_availability():
-    print("=" * 60)
-    print("示例3: 检查 opencode 是否可用")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例3: 检查 opencode 是否可用")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(verbose=True)
 
     if runner.is_available():
-        print(f"[OK] opencode 可用: {runner.get_opencode_path()}")
+        logger.info("[OK] opencode 可用: {runner.get_opencode_path()}")
     else:
-        print("[FAIL] opencode 不可用")
-        print("\n可能的解决方案:")
-        print("  1. 安装 opencode: pip install opencode")
-        print("  2. 添加到 PATH 环境变量")
-        print("  3. 使用 opencode_path 参数指定完整路径")
+        logger.info("[FAIL] opencode 不可用")
+        logger.info("\n可能的解决方案:")
+        logger.info("  1. 安装 opencode: pip install opencode")
+        logger.info("  2. 添加到 PATH 环境变量")
+        logger.info("  3. 使用 opencode_path 参数指定完整路径")
 
 
 def example_with_model():
-    print("=" * 60)
-    print("示例4: 指定模型运行")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例4: 指定模型运行")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(
         model="GLM-5",
@@ -88,43 +93,42 @@ def example_with_model():
     )
 
     if not runner.is_available():
-        print("opencode 不可用，跳过此示例")
+        logger.info("opencode 不可用，跳过此示例")
         return
 
     result = runner.run("解释什么是 pytest")
 
-    print(f"成功: {result.success}")
-    print(f"输出: {result.output}")
+    logger.info("成功: {result.success}")
+    logger.info("输出: {result.output}")
 
 
 def example_streaming():
     import sys
-    print("=" * 60, flush=True)
-    print("示例5: 流式输出", flush=True)
-    print("=" * 60, flush=True)
+    logger.info("=" * 60)
+    logger.info("示例5: 流式输出", flush=True)
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(verbose=True)
 
     if not runner.is_available():
-        print("opencode 不可用，跳过此示例", flush=True)
+        logger.info("opencode 不可用，跳过此示例", flush=True)
         return
 
-    print("\n流式输出开始:", flush=True)
+    logger.info("\n流式输出开始:", flush=True)
     for chunk in runner.run_stream("请写一个 hello world 程序"):
         if chunk["type"] == "json_output":
             data = chunk["data"]
-            print(f"[JSON] {json.dumps(data, indent=2)}", flush=True)
+            logger.debug("[JSON] {json.dumps(data, indent=2)}")
         elif chunk["type"] == "raw_output":
-            print(f"[RAW] {chunk['data']}", flush=True)
+            logger.debug("[RAW] {chunk['data']}")
         elif chunk["type"] == "complete":
-            print(f"\n完成! Session: {chunk.get('session_file')}", flush=True)
-        sys.stdout.flush()
+            logger.info("\n完成! Session: {chunk.get('session_file')}")
 
 
 def example_keep_session():
-    print("=" * 60)
-    print("示例6: 保持 Session 文件")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例6: 保持 Session 文件")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(
         keep_session=True,
@@ -132,51 +136,51 @@ def example_keep_session():
     )
 
     if not runner.is_available():
-        print("opencode 不可用，跳过此示例")
-        print("\nSession 文件管理演示 (不需要真实运行):")
-        print(f"Session 目录: {runner.session_dir}")
-        print(f"Session 列表: {runner.list_sessions()}")
+        logger.info("opencode 不可用，跳过此示例")
+        logger.info("\nSession 文件管理演示 (不需要真实运行):")
+        logger.info("Session 目录: {runner.session_dir}")
+        logger.info("Session 列表: {runner.list_sessions()}")
         return
 
     result = runner.run("第一次对话")
 
-    print(f"Session 文件: {result.session_file}")
-    print(f"Sessions 列表: {runner.list_sessions()}")
+    logger.info("Session 文件: {result.session_file}")
+    logger.info("Sessions 列表: {runner.list_sessions()}")
 
 
 def example_resume_session():
-    print("=" * 60)
-    print("示例7: 恢复 Session")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例7: 恢复 Session")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(keep_session=True, verbose=True)
 
     if not runner.is_available():
-        print("opencode 不可用，跳过此示例")
+        logger.info("opencode 不可用，跳过此示例")
         return
 
     runner1 = OpencodeRunner(keep_session=True, verbose=True)
     result1 = runner1.run("请记住我的名字是 Alice")
     session_file = result1.session_file
 
-    print(f"第一次 Session: {session_file}")
+    logger.info("第一次 Session: {session_file}")
 
     runner2 = OpencodeRunner(keep_session=True, verbose=True)
     result2 = runner2.resume_session(session_file, "你还记得我的名字吗？")
 
-    print(f"恢复成功: {result2.success}")
-    print(f"输出: {result2.output}")
+    logger.info("恢复成功: {result2.success}")
+    logger.info("输出: {result2.output}")
 
 
 def example_with_skill():
-    print("=" * 60)
-    print("示例8: 使用 Skill")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例8: 使用 Skill")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(verbose=True)
 
     if not runner.is_available():
-        print("opencode 不可用，跳过此示例")
+        logger.info("opencode 不可用，跳过此示例")
         return
 
     result = runner.run(
@@ -184,14 +188,14 @@ def example_with_skill():
         skill="ascendc-st-design"
     )
 
-    print(f"成功: {result.success}")
-    print(f"输出: {result.output}")
+    logger.info("成功: {result.success}")
+    logger.info("输出: {result.output}")
 
 
 def example_with_timeout():
-    print("=" * 60)
-    print("示例7: 设置超时")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例7: 设置超时")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(
         timeout=600,
@@ -199,15 +203,15 @@ def example_with_timeout():
     )
     result = runner.run("复杂的长时间任务")
 
-    print(f"成功: {result.success}")
+    logger.info("成功: {result.success}")
     if not result.success and "timeout" in result.error:
-        print("任务超时")
+        logger.info("任务超时")
 
 
 def example_with_workdir():
-    print("=" * 60)
-    print("示例8: 指定工作目录")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例8: 指定工作目录")
+    logger.info("=" * 60)
 
     workdir = Path(__file__).parent.parent.parent
     runner = OpencodeRunner(
@@ -216,14 +220,14 @@ def example_with_workdir():
     )
     result = runner.run("请列出当前目录的文件")
 
-    print(f"工作目录: {runner.workdir}")
-    print(f"成功: {result.success}")
+    logger.info("工作目录: {runner.workdir}")
+    logger.info("成功: {result.success}")
 
 
 def example_cleanup_sessions():
-    print("=" * 60)
-    print("示例9: 清理 Session 文件")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例9: 清理 Session 文件")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(
         keep_session=True,
@@ -233,16 +237,16 @@ def example_cleanup_sessions():
     runner._create_session_file()
     runner._create_session_file()
 
-    print(f"Session 文件数量: {len(runner.list_sessions())}")
+    logger.info("Session 文件数量: {len(runner.list_sessions())}")
 
     runner.cleanup_all_sessions()
-    print(f"清理后数量: {len(runner.list_sessions())}")
+    logger.info("清理后数量: {len(runner.list_sessions())}")
 
 
 def example_cli_usage():
-    print("=" * 60)
-    print("示例10: CLI 命令行使用方式")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例10: CLI 命令行使用方式")
+    logger.info("=" * 60)
 
     examples = [
         "# 检查 opencode 是否可用",
@@ -283,13 +287,13 @@ def example_cli_usage():
     ]
 
     for ex in examples:
-        print(f"  {ex}")
+        logger.info("  {ex}")
 
 
 def example_full_config():
-    print("=" * 60)
-    print("示例11: 完整配置")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例11: 完整配置")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(
         model="GLM-5",
@@ -306,13 +310,13 @@ def example_full_config():
         additional_args=["--max-tokens", "4000"]
     )
 
-    print(f"成功: {result.success}")
-    print(f"Session: {result.session_file}")
-    print(f"Metadata: {result.metadata}")
+    logger.info("成功: {result.success}")
+    logger.info("Session: {result.session_file}")
+    logger.info("Metadata: {result.metadata}")
 
 
 def print_usage_guide():
-    print("""
+    logger.info(""")
 OpencodeRunner 使用指南
 
 启动参数说明:
