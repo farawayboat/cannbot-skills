@@ -41,6 +41,17 @@ class EvalResult:
 
 
 @dataclass
+class EvalContext:
+    """封装评测执行所需的上下文参数"""
+    skill_name: str
+    eval_id: int
+    prompt: str
+    expected_output: str
+    expectations: List[str]
+    skill_dir: Path
+
+
+@dataclass
 class SkillEvalResult:
     eval_id: int
     passed: bool
@@ -188,9 +199,15 @@ class GateChecker:
             result.passed = True
             result.actual_output = f"No test script found for {skill_name}, skipping evaluation"
             return result
-        passed, actual_output, error = self._execute_eval_cmd(
-            skill_name, eval_id, prompt, expected_output, expectations, skill_dir,
+        ctx = EvalContext(
+            skill_name=skill_name,
+            eval_id=eval_id,
+            prompt=prompt,
+            expected_output=expected_output,
+            expectations=expectations,
+            skill_dir=skill_dir,
         )
+        passed, actual_output, error = self._execute_eval_cmd(ctx)
         result.passed = passed
         result.actual_output = actual_output
         result.error = error
@@ -199,6 +216,29 @@ class GateChecker:
         else:
             result.expectations_failed = expectations
         return result
+
+    def _check_evals_file_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测集中式 evals 文件变更"""
+        if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
+            return
+        filename = parts[-1]
+        if filename.endswith("_evals.json"):
+            skill_name = filename[:-len("_evals.json")]
+            if self.get_skill_dir(skill_name):
+                changed_skills.add(skill_name)
+
+    def _check_skill_dir_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测 skill 目录下的文件变更"""
+        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
+            dir_parts = Path(skill_dir_rel).parts
+            if len(parts) <= len(dir_parts):
+                continue
+            if parts[:len(dir_parts)] != dir_parts:
+                continue
+            skill_name = parts[len(dir_parts)]
+            skill_dir = self.repo_root / skill_dir_rel / skill_name
+            if skill_dir.exists() and skill_dir.is_dir():
+                changed_skills.add(skill_name)
 
     def identify_changed_skills(self) -> List[str]:
         changed_skills = set()
@@ -213,26 +253,8 @@ class GateChecker:
             except ValueError:
                 continue
 
-            # 检测集中式 evals 文件变更：tests/system/cases/<skill_name>_evals.json
-            if len(parts) >= 3 and parts[:3] == ("tests", "system", "cases"):
-                filename = parts[-1]
-                if filename.endswith("_evals.json"):
-                    skill_name = filename[:-len("_evals.json")]
-                    if self.get_skill_dir(skill_name):
-                        changed_skills.add(skill_name)
-
-            # 检测 skill 目录下的文件变更
-            for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
-                dir_parts = Path(skill_dir_rel).parts
-                if len(parts) <= len(dir_parts):
-                    continue
-                if parts[:len(dir_parts)] != dir_parts:
-                    continue
-                skill_name = parts[len(dir_parts)]
-                skill_dir = self.repo_root / skill_dir_rel / skill_name
-                if not (skill_dir.exists() and skill_dir.is_dir()):
-                    continue
-                changed_skills.add(skill_name)
+            self._check_evals_file_change(parts, changed_skills)
+            self._check_skill_dir_change(parts, changed_skills)
 
         # 白名单过滤：仅在白名单中的 skill 才会触发评测
         skill_whitelist = self.config.get("skill_whitelist", [])
@@ -324,20 +346,18 @@ class GateChecker:
 
         return all_passed
 
-    def _execute_eval_cmd(self, skill_name: str, eval_id: int, prompt: str,
-                          expected_output: str, expectations: List[str],
-                          skill_dir: Path) -> tuple:
+    def _execute_eval_cmd(self, ctx: EvalContext) -> tuple:
         """Execute eval pytest command, return (passed, actual_output, error)."""
         skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
         env = os.environ.copy()
-        env["EVAL_PROMPT"] = prompt
-        env["EVAL_EXPECTED"] = expected_output
-        env["EVAL_EXPECTATIONS"] = json.dumps(expectations)
-        env["SKILL_DIR"] = str(skill_dir)
+        env["EVAL_PROMPT"] = ctx.prompt
+        env["EVAL_EXPECTED"] = ctx.expected_output
+        env["EVAL_EXPECTATIONS"] = json.dumps(ctx.expectations)
+        env["SKILL_DIR"] = str(ctx.skill_dir)
         cmd = [
             sys.executable, "-m", "pytest", str(skill_test_script),
-            "--skill", skill_name, "--eval-id", str(eval_id),
-            "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
+            "--skill", ctx.skill_name, "--eval-id", str(ctx.eval_id),
+            "--html=" + str(self.results_dir / (ctx.skill_name + "_evals_validation.html")),
             "--self-contained-html",
         ]
         if self.parallel != "1":
@@ -346,7 +366,7 @@ class GateChecker:
             proc = subprocess.run(
                 cmd, capture_output=True, text=True,
                 encoding='utf-8', errors='replace',
-                env=env, timeout=300, cwd=str(skill_dir),
+                env=env, timeout=300, cwd=str(ctx.skill_dir),
             )
             if proc.returncode == 0:
                 return (True, proc.stdout, "")

@@ -57,11 +57,14 @@ def _patch_hydrate_data():
     except ImportError:
         return
 
-    original = BaseReport._hydrate_data
+    original = getattr(BaseReport, '_hydrate_data', None)
 
     def patched_hydrate(self, data, cells):
         for index, cell in enumerate(cells):
-            if "sortable" in self._report.table_header[index]:
+            table_header = getattr(self, '_report', None)
+            if table_header is None:
+                continue
+            if "sortable" in table_header.table_header[index]:
                 name_match = re.search(r"col-(\w+)", cell)
                 if not name_match:
                     continue
@@ -70,7 +73,7 @@ def _patch_hydrate_data():
                 text = re.sub(r"<[^>]+>", "", cell).strip()
                 data[col_name] = text
 
-    BaseReport._hydrate_data = patched_hydrate
+    setattr(BaseReport, '_hydrate_data', patched_hydrate)
 
 
 def pytest_configure(config):
@@ -89,12 +92,12 @@ def pytest_configure(config):
     if sys.platform == 'win32':
         try:
             from pytest_html.html_report import HTMLReport
-            original_save_report = HTMLReport._save_report
+            original_save_report = getattr(HTMLReport, '_save_report', None)
 
             def patched_save_report(self, report_content):
                 self.logfile.write_text(report_content, encoding='utf-8')
 
-            HTMLReport._save_report = patched_save_report
+            setattr(HTMLReport, '_save_report', patched_save_report)
         except ImportError:
             pass
 
@@ -746,74 +749,99 @@ def _load_json_file(file_path: Path) -> Dict[str, Any]:
         return {}
 
 
+def _extract_expected_points_block(review_messages: List[Dict]) -> Optional[str]:
+    """从评测消息中提取预期要点块"""
+    if not review_messages:
+        return None
+    user_parts = review_messages[0].get("parts", [])
+    review_prompt_text = _get_text_from_parts(user_parts)
+    m = re.search(
+        r'###\s+预期回复应覆盖的要点\s*\n(.*?)(?:\n###|\Z)',
+        review_prompt_text, re.DOTALL
+    )
+    if m and m.group(1).strip():
+        return _build_log_block("预期要点", m.group(1), "log-expected-output")
+    return None
+
+
+def _extract_review_result_block(part: Dict) -> Optional[tuple]:
+    """从单个 part 中提取评测结果，返回 (block, score) 或 None"""
+    if part.get("type") != "text":
+        return None
+    text = get_opencode_text(part)
+    result = extract_review_json(text)
+    if not result:
+        return None
+    status = result.get("status", "fail")
+    score = result.get("score")
+    reason = result.get("reason", "")
+    cls = "log-review-pass" if status == "pass" else "log-review-fail"
+    label = "评测通过" if status == "pass" else "评测未通过"
+    if score is not None:
+        label += f" ({score}/100)"
+    block = _build_log_block(label, reason if reason else status, cls)
+    return block, score
+
+
 def _extract_review_blocks(review_messages: List[Dict]) -> tuple:
     """从评测 session 消息中提取预期要点和评测结果，返回 (blocks, score)"""
     blocks = []
     score = None
 
-    if review_messages:
-        user_parts = review_messages[0].get("parts", [])
-        review_prompt_text = _get_text_from_parts(user_parts)
-        m = re.search(
-            r'###\s+预期回复应覆盖的要点\s*\n(.*?)(?:\n###|\Z)',
-            review_prompt_text, re.DOTALL
-        )
-        if m and m.group(1).strip():
-            blocks.append(_build_log_block(
-                "预期要点", m.group(1), "log-expected-output"
-            ))
+    expected_block = _extract_expected_points_block(review_messages)
+    if expected_block:
+        blocks.append(expected_block)
 
     for msg in review_messages[1:]:
         for part in msg.get("parts", []):
-            if part.get("type") != "text":
-                continue
-            text = get_opencode_text(part)
-            result = extract_review_json(text)
+            result = _extract_review_result_block(part)
             if result:
-                status = result.get("status", "fail")
-                score = result.get("score")
-                reason = result.get("reason", "")
-                cls = ("log-review-pass" if status == "pass"
-                       else "log-review-fail")
-                label = "评测通过" if status == "pass" else "评测未通过"
-                if score is not None:
-                    label += f" ({score}/100)"
-                blocks.append(_build_log_block(
-                    label, reason if reason else status, cls
-                ))
-                return blocks, score
+                blocks.append(result[0])
+                return blocks, result[1]
 
     return blocks, score
+
+
+def _extract_prompt_block(ses_messages: List[Dict]) -> Optional[str]:
+    """从执行消息中提取输入 Prompt 块"""
+    if not ses_messages:
+        return None
+    user_parts = ses_messages[0].get("parts", [])
+    prompt_text = _get_text_from_parts(user_parts)
+    if prompt_text.strip():
+        return _build_log_block("输入 Prompt", prompt_text, "log-input-prompt")
+    return None
+
+
+def _collect_reasoning_and_response_texts(ses_messages: List[Dict]) -> tuple:
+    """从执行消息中收集思考过程和回复文本，返回 (reasoning_texts, response_texts)"""
+    reasoning_texts = []
+    response_texts = []
+    for msg in ses_messages[1:]:
+        for part in msg.get("parts", []):
+            ptype = part.get("type")
+            t = get_opencode_text(part)
+            if not t.strip():
+                continue
+            if ptype == "reasoning":
+                reasoning_texts.append(t)
+            elif ptype == "text":
+                response_texts.append(t)
+    return reasoning_texts, response_texts
 
 
 def _extract_session_blocks(ses_messages: List[Dict]) -> List[str]:
     """从执行 session 消息中提取 Prompt、思考过程和回复"""
     blocks = []
 
-    if ses_messages:
-        user_parts = ses_messages[0].get("parts", [])
-        prompt_text = _get_text_from_parts(user_parts)
-        if prompt_text.strip():
-            blocks.append(_build_log_block(
-                "输入 Prompt", prompt_text, "log-input-prompt"
-            ))
+    prompt_block = _extract_prompt_block(ses_messages)
+    if prompt_block:
+        blocks.append(prompt_block)
 
     if len(ses_messages) <= 1:
         return blocks
 
-    reasoning_texts = []
-    response_texts = []
-    for msg in ses_messages[1:]:
-        for part in msg.get("parts", []):
-            ptype = part.get("type")
-            if ptype == "reasoning":
-                t = get_opencode_text(part)
-                if t.strip():
-                    reasoning_texts.append(t)
-            elif ptype == "text":
-                t = get_opencode_text(part)
-                if t.strip():
-                    response_texts.append(t)
+    reasoning_texts, response_texts = _collect_reasoning_and_response_texts(ses_messages)
 
     if reasoning_texts:
         blocks.append(_build_log_block(
@@ -949,7 +977,7 @@ def pytest_runtest_logreport(report):
             extra_items.append(extras.html(phase2_html))
 
         if score is not None and getattr(report, '_eval_score', None) is None:
-            report._eval_score = score
+            setattr(report, '_eval_score', score)
             if not hasattr(report, 'user_properties'):
                 report.user_properties = []
             report.user_properties.append(("eval_score", score))
