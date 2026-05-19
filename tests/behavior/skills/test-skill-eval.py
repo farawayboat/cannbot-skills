@@ -207,8 +207,13 @@ def run_simple_llm(platform: str, prompt: str, timeout: int = 120, cwd: Path = N
             cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd
         )
         stdout = result.stdout
-        if platform == "opencode" and result.returncode == 0:
-            stdout = extract_text_from_opencode_json(stdout)
+        if platform == "opencode":
+            if result.returncode != 0:
+                print_warn(f"[DEBUG] run_simple_llm opencode failed: rc={result.returncode} stderr={result.stderr[:300]}")
+            elif not stdout.strip():
+                print_warn(f"[DEBUG] run_simple_llm opencode: empty stdout, stderr={result.stderr[:300]}")
+            else:
+                stdout = extract_text_from_opencode_json(stdout)
         return result.returncode == 0, stdout, result.stderr
     except subprocess.TimeoutExpired:
         return False, "", "Timeout"
@@ -877,6 +882,10 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
         cmd.append(prompt_text)
 
     try:
+        # Debug: log the command being run
+        debug_cmd = cmd if isinstance(cmd, list) else cmd[:200]
+        print_info(f"[DEBUG] eval-{eval_id} {config}: cmd={' '.join(str(c)[:50] for c in debug_cmd) if isinstance(debug_cmd, list) else debug_cmd}")
+
         process = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
@@ -966,6 +975,15 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
             stderr_output = process.stderr.read().decode("utf-8", errors="replace") if process.stderr else ""
         except Exception:
             pass
+
+        # Debug: log returncode, output size, and first bytes of stderr/stdout
+        returncode = process.returncode
+        print_info(f"[DEBUG] eval-{eval_id} {config}: returncode={returncode} output_chars={len(output_content)} stderr_len={len(stderr_output)}")
+        if stderr_output:
+            print_info(f"[DEBUG] eval-{eval_id} {config}: stderr_first200={stderr_output[:200]}")
+        if not output_content.strip() and not buffer.strip():
+            print_info(f"[DEBUG] eval-{eval_id} {config}: no output received (process may have failed to start)")
+
         if stderr_output and not output_content.strip():
             transcript_parts.append(f"## stderr\n{stderr_output[:1000]}")
 
