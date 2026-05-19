@@ -920,10 +920,10 @@ def pytest_runtest_logreport(report):
         eval_id = bracket_match.group(1)
 
     if skill_name and eval_id:
-        # 去重：xdist 并行时 worker 和 master 各触发一次此钩子，
-        # 若 extras 已包含 log-block 则跳过追加。
+        # 去重：xdist 并行时 worker 和 master 各触发一次此钩子。
+        # master 侧 extras 已反序列化为 dict，需同时兼容 dict 和 Extra 对象。
         has_phase2 = any(
-            'log-block' in getattr(item, 'content', '')
+            'log-block' in (item.get('content', '') if isinstance(item, dict) else getattr(item, 'content', ''))
             for item in extra_items
         )
         if not has_phase2:
