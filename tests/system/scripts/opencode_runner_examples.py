@@ -285,7 +285,7 @@ def example_cli_usage():
         "python opencode_runner.py \"你的提示\" --cleanup",
     ]
 
-    for ex in examples:
+    for _ex in examples:
         logger.info("  {ex}")
 
 
