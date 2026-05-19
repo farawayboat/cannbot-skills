@@ -67,12 +67,12 @@ class GateChecker:
                 return candidate
         return None
 
-    def run_basic_validation(self, skills: List[str]) -> bool:
+    def run_basic_validation(self, skill_name: str) -> bool:
         """
         skill基本拦截，用例检查
         """
         logger.info("=" * 60)
-        logger.info("Phase 1: 基础验证 (evals.json 结构检查)")
+        logger.info("基础验证 (evals.json 结构检查)")
         logger.info("=" * 60)
 
         test_basic_script = self.test_skill_dir / "scripts" / "test_skill_basic.py"
@@ -81,7 +81,6 @@ class GateChecker:
             return True
 
         t0 = time.time()
-        skill_pattern = "|".join(skills)
 
         try:
             proc = subprocess.run(
@@ -90,9 +89,7 @@ class GateChecker:
                     str(test_basic_script),
                     "-v",
                     "--tb=short",
-                    "-k", skill_pattern,
-                    "--html=" + str(self.results_dir / "basic_validation.html"),
-                    "--self-contained-html"
+                    "-k", skill_name,
                 ],
                 capture_output=True,
                 text=True,
@@ -320,22 +317,21 @@ class GateChecker:
 
         logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
 
-        # ── Phase 1 ──
-        all_passed = self.run_basic_validation(changed_skills)
-
-        if not all_passed:
-            logger.info("总耗时 %.1fs", time.time() - t_total)
-            return False
-
-        # ── Phase 2 ──
+        # ── AI 语义评测 ──
         logger.info("=" * 60)
-        logger.info("Phase 2: AI 语义评测")
+        logger.info("AI 语义评测")
         logger.info("=" * 60)
 
-        phase2_passed = 0
-        phase2_total = 0
+        eval_passed = 0
+        eval_total = 0
 
         for idx, skill_name in enumerate(changed_skills, 1):
+            # 基础验证（前置校验）
+            logger.info("[%d/%d] %s — 基础验证", idx, len(changed_skills), skill_name)
+            if not self.run_basic_validation(skill_name):
+                logger.info("基础验证失败，终止流程 (%.1fs)", time.time() - t_total)
+                return False
+
             evals_data = self.load_evals(skill_name)
             eval_cases = evals_data.get("evals", []) if evals_data else []
 
@@ -343,7 +339,7 @@ class GateChecker:
                 logger.info("[%d/%d] %s — 无评测用例，跳过", idx, len(changed_skills), skill_name)
                 continue
 
-            phase2_total += 1
+            eval_total += 1
             logger.info("[%d/%d] %s — %d 个评测用例", idx, len(changed_skills), skill_name, len(eval_cases))
 
             skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
@@ -358,22 +354,18 @@ class GateChecker:
             elapsed = time.time() - t_skill
 
             if result.passed:
-                phase2_passed += 1
+                eval_passed += 1
             status = "✓ 通过" if result.passed else "✗ 失败"
             logger.info("  %s (%.1fs)", status, elapsed)
 
-        phase2_all_passed = (phase2_passed == phase2_total and phase2_total > 0)
-        all_passed = all_passed and (phase2_passed == phase2_total)
+        all_passed = eval_total == 0 or eval_passed == eval_total
 
         logger.info("=" * 60)
         if all_passed:
-            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", phase2_total, time.time() - t_total)
+            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, time.time() - t_total)
         else:
-            if not phase2_all_passed and phase2_total > 0:
-                logger.info("Phase 2 存在失败 — %d 个 skill, %d 通过 (%.1fs)",
-                            phase2_total, phase2_passed, time.time() - t_total)
-            else:
-                logger.info("Phase 1 存在失败 (%.1fs)", time.time() - t_total)
+            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
+                        eval_total, eval_passed, time.time() - t_total)
         logger.info("=" * 60)
 
         return all_passed
