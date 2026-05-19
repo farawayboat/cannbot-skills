@@ -97,97 +97,6 @@ lcov --list ops.info_filtered | head -50
 2. **分析分支条件** — 识别进入该分支需要的参数组合
 3. **设计测试用例** — 参考 [test-implementation.md](../coverage-guide/test-implementation.md)
 
-### Step 4.4.5: Dtype 排列组合校验（仅 op_api）
-
-**当 `${test_model}` 包含 `opapi` 时，执行本步骤**
-
-本步骤用于确保所有支持的 dtype 组合都被覆盖，通过解析算子定义文件自动生成 dtype 组合测试用例。
-
-#### 4.4.5.1 定位算子定义文件
-
-```bash
-# 在算子目录下查找 def 文件
-find ${op_path}/op_host -name "*_def.cpp"
-```
-
-典型路径：`${op_path}/op_host/${op_name}_def.cpp`
-
-#### 4.4.5.2 使用辅助工具生成 dtype 组合
-
-```bash
-# 生成 dtype 组合
-python scripts/generate_dtype_combinations.py ${op_path}/op_host/${op_name}_def.cpp --output-dir /tmp/cannbot_${op_name}
-```
-
-工具输出：
-- `/tmp/cannbot_${op_name}/${op_name}_dtype_combinations.txt` - 测试用例模板代码
-- `/tmp/cannbot_${op_name}/${op_name}_dtype_combinations.json` - dtype 组合 JSON 数据
-
-#### 4.4.5.3 分析 dtype 组合结果
-
-查看生成的 JSON 文件，确认：
-
-```bash
-cat /tmp/cannbot_${op_name}/${op_name}_dtype_combinations.json
-```
-
-关键信息：
-- `constraint_type`: dtype 约束类型（`consistent`/`independent`/`single`）
-- `valid_combinations`: 合法的 dtype 组合列表
-- `invalid_combinations`: 非法的 dtype 组合列表（用于异常用例）
-
-#### 4.4.5.4 补充 dtype 组合测试用例
-
-根据生成的测试用例模板，补充到 `test_aclnn_${op_name}.cpp`：
-
-**补充原则**：
-- 合法组合：添加 `EXPECT_EQ(..., ACL_SUCCESS)` 用例
-- 非法组合：添加 `EXPECT_EQ(..., ACLNN_ERR_PARAM_INVALID)` 用例
-- 每种 dtype 组合至少一个测试用例
-- 优先补充覆盖率报告中标记为 `:0` 的 dtype 分支
-
-**示例**：
-
-```cpp
-// 合法 dtype 组合
-TEST_F(l2_add_test, case_add_float) {
-    auto x = TensorDesc({2, 3}, ACL_FLOAT, ACL_FORMAT_ND);
-    auto y = TensorDesc({2, 3}, ACL_FLOAT, ACL_FORMAT_ND);
-    auto out = TensorDesc({2, 3}, ACL_FLOAT, ACL_FORMAT_ND);
-    auto ut = OP_API_UT(aclnnAdd, INPUT(x, y), OUTPUT(out));
-    uint64_t workspace_size = 0;
-    EXPECT_EQ(ut.TestGetWorkspaceSize(&workspace_size), ACL_SUCCESS);
-}
-
-// 非法 dtype 组合
-TEST_F(l2_add_test, case_add_dtype_mismatch) {
-    auto x = TensorDesc({2, 3}, ACL_FLOAT, ACL_FORMAT_ND);
-    auto y = TensorDesc({2, 3}, ACL_FLOAT16, ACL_FORMAT_ND);
-    auto out = TensorDesc({2, 3}, ACL_FLOAT, ACL_FORMAT_ND);
-    auto ut = OP_API_UT(aclnnAdd, INPUT(x, y), OUTPUT(out));
-    uint64_t workspace_size = 0;
-    EXPECT_EQ(ut.TestGetWorkspaceSize(&workspace_size), ACLNN_ERR_PARAM_INVALID);
-}
-```
-
-#### 4.4.5.5 验证 dtype 覆盖率
-
-补充用例后，重新编译并验证 dtype 相关分支覆盖率：
-
-```bash
-# 编译并生成覆盖率
-bash build.sh -u --opapi --ops=${op_name} --soc=${soc_type} --cov
-
-# 检查 dtype 相关分支覆盖率
-lcov --list ops.info_filtered | grep -E "dtype|DataType|GetDataType"
-```
-
-**覆盖率目标**：
-- dtype 分支覆盖率 ≥ 90%
-- 所有支持的数据类型都有对应的测试用例
-
-详细指南见 [op-api-ut-guide.md](../ut-guide/op-api-ut-guide.md#dtype-排列组合校验)
-
 ### Step 4.5: 迭代补充用例
 
 **用例来源**：
@@ -201,9 +110,17 @@ lcov --list ops.info_filtered | grep -E "dtype|DataType|GetDataType"
 | 缺口类型 | 补充策略 |
 |---------|---------|
 | 异常分支 | 添加 ACLNN_ERR_*/GRAPH_FAILED 用例 |
-| dtype分支 | 确保每个 dtype 都有测试 |
+| dtype分支 | 根据测试模块参考对应 guide 文档 |
 | 边界条件 | 添加空tensor、大shape用例 |
 | 格式分支 | 添加各 format 的测试用例 |
+
+**dtype 分支补充策略（按测试模块）**：
+
+| 测试模块 | 补充方法 | 参考 |
+|---------|---------|------|
+| opapi | 使用脚本提取 def 文件中的 dtype 组合 | [op-api-ut-guide.md](../ut-guide/op-api-ut-guide.md#dtype-排列组合校验) |
+| ophost | 分析 tiling 实现中的 dtype 分支逻辑 | [op-host-ut-guide.md](../ut-guide/op-host-ut-guide.md) |
+| opkernel | 分析 kernel 实现中的 dtype 分支逻辑 | [op-kernel-ut-guide.md](../ut-guide/op-kernel-ut-guide.md) |
 
 **完成检查**：
 - [ ] 所有新增测例通过
