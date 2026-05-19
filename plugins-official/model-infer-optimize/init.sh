@@ -23,6 +23,30 @@ warn() { echo -e "  ${YELLOW}⚠${NC}${DIM} $*${NC}"; }
 err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
 
+# Detect TRAE variant and return appropriate config root.
+# Usage: resolve_trae_config_root <base_dir>
+# Sets global: TRAE_VARIANT=(ide|plugin|unknown)
+# Prints: resolved config root path
+resolve_trae_config_root() {
+    local base="$1"
+    local traepath="$base/.trae"
+    local pluginpath="$base/.marscode"
+
+    if [ -d "$traepath" ] && [ -d "$pluginpath" ]; then
+        TRAE_VARIANT="ide"
+        TRAE_CONFIG_ROOT="$traepath"
+    elif [ -d "$traepath" ]; then
+        TRAE_VARIANT="ide"
+        TRAE_CONFIG_ROOT="$traepath"
+    elif [ -d "$pluginpath" ]; then
+        TRAE_VARIANT="plugin"
+        TRAE_CONFIG_ROOT="$pluginpath"
+    else
+        TRAE_VARIANT="unknown"
+        TRAE_CONFIG_ROOT="$traepath"
+    fi
+}
+
 BRAND="cannbot"
 VERSION="1.0.0"
 
@@ -101,7 +125,12 @@ else
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae"
+        resolve_trae_config_root "$HOME"
+        if [ "$TRAE_VARIANT" = "plugin" ]; then
+            CONFIG_ROOT="$CONFIG_ROOT_BASE/.marscode"
+        else
+            CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae"
+        fi
     elif [ "$TOOL" = "cursor" ]; then
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
     else
@@ -288,6 +317,22 @@ echo "  Tool:      $TOOL"
 echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
 echo ""
+
+if [ "$TOOL" = "trae" ]; then
+    case "$TRAE_VARIANT" in
+        ide)
+            echo -e "  ${DIM}${CYAN}→${NC}${DIM} Detected: TRAE IDE (.trae)${NC}"
+            ;;
+        plugin)
+            echo -e "  ${DIM}${CYAN}→${NC}${DIM} Detected: TRAE Plugin (.marscode)${NC}"
+            ;;
+        unknown)
+            echo -e "  ${YELLOW}⚠${NC}${DIM} TRAE variant not detected; defaulting to .trae (IDE path)${NC}"
+            echo -e "  ${YELLOW}⚠${NC}${DIM} If you use TRAE Plugin, ensure ~/.marscode exists before re-running${NC}"
+            ;;
+    esac
+    echo ""
+fi
 
 step "[1/5] Installing skills and agents..."
 mkdir -p "$CANNBOT_DIR"

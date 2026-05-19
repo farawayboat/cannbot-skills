@@ -41,6 +41,7 @@ EXCLUDE_DIRS=(
     ".opencode"
     ".claude"
     ".trae"
+    ".marscode"
     ".cursor"
 )
 
@@ -97,6 +98,7 @@ done < <(find "$SKILLS_DIR" \( \
     -name ".opencode" -o \
     -name ".claude" -o \
     -name ".trae" -o \
+    -name ".marscode" -o \
     -name ".cursor" \
 \) -prune -o -type f -print 2>/dev/null)
 
