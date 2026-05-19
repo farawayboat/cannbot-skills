@@ -20,10 +20,10 @@ import logging
 import sys
 from pathlib import Path
 
+from opencode_runner import OpencodeRunner
+
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr)
 logger = logging.getLogger(__name__)
-
-from opencode_runner import OpencodeRunner
 
 
 def example_basic_run():
