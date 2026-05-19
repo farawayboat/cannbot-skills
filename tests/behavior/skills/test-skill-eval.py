@@ -767,6 +767,32 @@ Save your final output to the specified output directory."""
         })
 
     print_info(f"Launching {len(tasks)} subagents...")
+
+    # Pre-flight check: verify OpenCode can actually run
+    if platform == "opencode":
+        try:
+            check_result = subprocess.run(
+                ["opencode", "run", "--format", "json", "reply OK"],
+                capture_output=True, text=True, timeout=15,
+                cwd=str(project_root), env={k: v for k, v in os.environ.items() if k != "CLAUDECODE"},
+            )
+            if check_result.returncode != 0:
+                print_fail(f"[PREFLIGHT] OpenCode test run failed (rc={check_result.returncode})")
+                print_fail(f"[PREFLIGHT] stderr: {check_result.stderr[:500]}")
+                print_fail("OpenCode cannot call LLM. Ensure a provider is configured.")
+            else:
+                # Verify we got valid JSON events
+                lines = [l for l in check_result.stdout.strip().split("\n") if l.strip()]
+                has_text = any('"type":"text"' in l for l in lines)
+                if has_text:
+                    print_info("[PREFLIGHT] OpenCode LLM access verified")
+                else:
+                    print_warn(f"[PREFLIGHT] OpenCode returned {len(lines)} events but no text output")
+        except subprocess.TimeoutExpired:
+            print_fail("[PREFLIGHT] OpenCode test run timed out (15s) - may be stuck")
+        except Exception as e:
+            print_warn(f"[PREFLIGHT] OpenCode check failed: {e}")
+
     start_time = time.time()
 
     # Run all subagents in parallel
@@ -877,8 +903,9 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
             "--format", "json",
             "--dir", str(project_root),
         ]
-        if config == "without_skill":
-            cmd.append("--pure")
+        # Don't use --pure for without_skill: it disables the LLM provider
+        # in CI environments that rely on plugin-based providers.
+        # The without_skill prompt already forbids reading skill files.
         cmd.append(prompt_text)
 
     try:
