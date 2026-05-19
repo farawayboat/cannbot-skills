@@ -164,7 +164,11 @@ operators/add_custom/
 算子直调工程已内置 PyTorch 对接 skill。开发完成后，直接让 CANNBot 帮你调用即可：
 
 ```
-进入 operators/<operator> 目录，调用 torch-ascendc-op-extension skill，帮我运行 PyTorch 通路验证
+示例一（调用算子）：
+进入 operators/<operator_name> 目录，调用 torch-ascendc-op-extension skill，帮我展示如何用 PyTorch 调用该算子并给出示例代码
+
+示例二（运行验证）：
+进入 operators/<operator_name> 目录，调用 torch-ascendc-op-extension skill，帮我运行 PyTorch 通路验证
 ```
 
 ## 三、可用技能
