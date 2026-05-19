@@ -7,7 +7,7 @@
       "name": "baiduqianfancodingplan",
       "options": {
         "baseURL": "https://qianfan.baidubce.com/v2/coding",
-        "apiKey": "${QIANFAN_API_KEY}"
+        "apiKey": "bce-v3/ALTAKSP-6Ivx9NhH3ZBsqB1egRiQS/2eb041c4e0e61d891b58c6283e4cf65e20ab1249"
       },
       "models": {
         "qianfan-code-latest": {
