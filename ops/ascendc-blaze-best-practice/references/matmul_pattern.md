@@ -24,11 +24,12 @@
 | 跨核切分 | M、N 双向 serpentine | 仅 N 切；mCnt=1 | 仅 M 切；nCnt=1 |
 | 尾块约束 | 无 | `mTailTile=1` | `nTailTile=1` |
 | 适用 shape | 通用 | M·K·sizeof(A) ≤ ~256KB，N ≫ M | N·K·sizeof(B) ≤ ~256KB，M ≫ N |
-| 关键文件 | `matmul_block_mmad.h` | `matmul_block_mmad_a_full_load.h` + `MatmulTilingAFullLoad` | `matmul_block_mmad_b_full_load.h` + `MatmulTilingBFullLoad` |
+| 关键文件 | `matmul_block_mmad.h` | `matmul_block_mmad_a_full_load.h` + `MatmulTilingAFullLoad` | `matmul_block_mmad_b_full_load.h` + `MatmulTilingBFullLoad`（**草案**） |
+| 交付状态 | **已交付** | **已交付** | **草案**（对称设计，工程模板尚未交付） |
 
 **选 A 全载**：当 `Align(m,16)·Align(k,16)·sizeof(A) ≤ ~256KB`（bf16，dav-3510 L1=512KB）且 `N ≥ 1024`。
 
-**选 B 全载**：当 `Align(n,16)·Align(k,16)·sizeof(B) ≤ ~256KB` 且 `M ≥ 1024`（A 全载的对称情形）。
+**选 B 全载**：当 `Align(n,16)·Align(k,16)·sizeof(B) ≤ ~256KB` 且 `M ≥ 1024`（A 全载的对称情形）。**B_FULL_LOAD 当前为设计草案，工程模板尚未交付，需按 `matmul_full_load.md` 自行搭建。**
 
 不满足则保持 NO_FULL_LOAD_MODE。
 
@@ -303,11 +304,11 @@ bash run.sh --skip-build 256 256 256     # 跳过编译，复用 build/ 产物
 
 ### 10.1 三模板总览
 
-| 模板 | AIC 职责 | AIV 职责 | 执行模式 |
-|------|---------|---------|---------|
-| **纯AIC** (`matmul_custom/`) | 搬运+计算+写回 全流程 | 直接 `return`（不参与） | `__aicore__ __cube__`，AIV 空转 |
-| **StreamK** | K-split MMA + workspace 写入 | workspace 归约 + cast + 写回 | AIC+AIV 混合，CrossCore 同步 |
-| **FixpOpti** | MMA + Fixpipe L0C→UB | epilogue 处理 + MTE3 写回 | AIC+AIV 混合，CV 同步 |
+| 模板 | AIC 职责 | AIV 职责 | 执行模式 | 交付状态 |
+|------|---------|---------|---------|---------|
+| **纯AIC** (`matmul_custom/`) | 搬运+计算+写回 全流程 | 直接 `return`（不参与） | `__aicore__ __cube__`，AIV 空转 | **已交付** |
+| **StreamK** | K-split MMA + workspace 写入 | workspace 归约 + cast + 写回 | AIC+AIV 混合，CrossCore 同步 | **设计文档** |
+| **FixpOpti** | MMA + Fixpipe L0C→UB | epilogue 处理 + MTE3 写回 | AIC+AIV 混合，CV 同步 | **设计文档** |
 
 ```
 纯AIC:                       StreamK:                       FixpOpti:
@@ -319,6 +320,8 @@ bash run.sh --skip-build 256 256 256     # 跳过编译，复用 build/ 产物
 │ AIV  │ return             │入    │   │cast  │           │      │   │      │
 └──────┘                    └──────┘   └──────┘           └──────┘   └──────┘
 ```
+
+> **注意**：StreamK 和 FixpOpti 的 "混合" 指 **Matmul 计算本身由 AIC 和 AIV 协作完成**（K 分段归约、Fixpipe→MT3 分流），而非 Cube 之后追加激活/残差/scale 等 Vector 后处理。激活融合等场景需要在相应模板的 epilogue 中自行扩展。
 
 ### 10.2 模板选择决策
 
@@ -346,6 +349,7 @@ Matmul 单算子需求
 | **输出路径** | AIC Fixpipe→GM | AIC→workspace(FP32)→AIV 归约→GM | AIC Fixpipe→UB→AIV MT3→GM |
 | **Workspace** | 不需要 | **必需**（~3MB+） | 不需要（直接用 UB 做中间层） |
 | **基础代码量** | ~250 行 launcher + ~600 行 kernel | + scheduler + epilogue + tiling 变更 | + epilogue 类 + CV sync |
+| **交付状态** | **已交付** | **设计文档** | **设计文档** |
 | **参考文档** | 本文 + `matmul_basic.md` | `matmul_streamk.md` + `streamk_design.md` | `matmul_fixpopti.md` |
 
 > StreamK 详细设计见 `references/matmul_streamk.md` 以及 skill `ascendc-performance-best-practices` 的 `reference/matmul/streamk_design.md`。

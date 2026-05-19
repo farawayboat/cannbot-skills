@@ -7,22 +7,9 @@ description: Matmul 单算子生成。当需要基于 Blaze/tensor_api 路径生
 
 该能力解决 Matmul 单算子生成场景下的问题：tensor_api/Blaze API 约束确认、三模板选型（纯AIC / StreamK / FixpOpti）、统一工程模板复用、SWAT/全载 Tiling 改造、流水与排错。
 
-> **架构限定**：核心验证在 `DAV_3510`（CANN 9.0.0-beta.2）。其他架构必须在 DESIGN.md 中显式说明差异并给出适配方案。
+> **架构限定**：核心验证在 `DAV_3510`。其他架构必须在 DESIGN.md 中显式说明差异并给出适配方案。
 
-## 环境准备（首次必做）
-
-`matmul_custom/` 模板依赖 `tensor_api/`（不在本 skill 仓内提交），首次使用前必须拉取：
-
-```bash
-cp -r references/matmul_custom <your_project_name>
-cd <your_project_name>
-git clone --depth 1 https://gitcode.com/cann/ops-tensor.git /tmp/ops-tensor
-cp -r /tmp/ops-tensor/include/tensor_api third_party/
-rm -rf /tmp/ops-tensor
-# 验证：third_party/tensor_api/include/tensor_api/tensor.h 应存在
-```
-
-> CMakeLists.txt 已把 `third_party/tensor_api` 加入 include path。忘拉这一步编译直接报 `file not found`。
+> **首次使用**：`matmul_custom/` 依赖 `tensor_api/`，首次需拉取外部依赖。步骤见 [`matmul_pattern.md`](references/matmul_pattern.md) §0.5.0。
 
 ## 何时使用
 
@@ -36,19 +23,13 @@ rm -rf /tmp/ops-tensor
 
 ## 三模板速览
 
-Matmul 单算子生成提供 3 种模板，对应不同 AIC/AIV 执行模式：
-
-| 模板 | 执行模式 | 典型场景 |
+| 模板 | 典型场景 | 交付状态 |
 |------|---------|---------|
-| **纯AIC** (`matmul_custom/`) | `__aicore__ __cube__`，AIV 直接 return | 通用场景（默认） |
-| **StreamK** | AIC+AIV 混合，CrossCore 同步，workspace 归约 | MN 欠并行（`mCnt·nCnt < aicNum`）+ 长 K（≥4096） |
-| **FixpOpti** | AIC+AIV 混合，Fixpipe→UB→MTE3，CV 同步 | 需 AIC/AIV 流水重叠或可定制 epilogue |
+| **纯AIC** (`matmul_custom/`) | 通用场景（默认） | **已交付** |
+| **StreamK** | MN 欠并行 + 长 K（≥4096） | **设计文档** |
+| **FixpOpti** | AIC/AIV 流水重叠、可定制 epilogue | **设计文档** |
 
-> 三模板详细对比（AIC/AIV 职责、调度器、同步、Workspace、ASCII 数据流图、决策树）见 [`references/matmul_pattern.md`](references/matmul_pattern.md) §10，唯一权威。
->
-> **注意**：StreamK 和 FixpOpti 的 "混合" 指 **Matmul 计算本身由 AIC 和 AIV 协作完成**，而非 Cube 之后追加激活/残差/scale 等 Vector 后处理。激活融合等场景需要在相应模板的 epilogue 中自行扩展。
->
-> **实现完备度**：纯AIC 模板（`matmul_custom/`）含 NO_FULL_LOAD_MODE + A_FULL_LOAD_MODE 完整代码；StreamK / FixpOpti 当前仅有设计文档，工程模板尚未交付，按文档自行搭建。
+> 详细对比（执行模式、调度器、同步机制、Workspace、ASCII 数据流图、决策树）见 [`matmul_pattern.md`](references/matmul_pattern.md) §10，此处不重复。
 
 ## 按角色/阶段查阅
 
@@ -66,7 +47,7 @@ Matmul 单算子生成提供 3 种模板，对应不同 AIC/AIV 执行模式：
 
 ## 约束
 
-- 模板核心验证在 `DAV_3510`（CANN 9.0.0-beta.2）。其他架构（dav-2201/2202/A2）因 `tensor_api` 依赖和 L1/L0 容量差异，需要额外适配评估。如目标架构非 `DAV_3510`，必须在 DESIGN.md 中显式说明差异并给出适配方案。
+- 模板核心验证在 `DAV_3510`。其他架构（dav-2201/2202/A2）因 `tensor_api` 依赖和 L1/L0 容量差异，需要额外适配评估。如目标架构非 `DAV_3510`，必须在 DESIGN.md 中显式说明差异并给出适配方案。
 - 引用 API 前必须查阅 `references/tensor_api_user_guide.md` 或官方文档；不要凭函数名猜测 `AscendC::Te::` 系列接口的签名与重载。
 - 设计伪代码不能直接当作可编译实现；写代码时必须回到对应模板工程和 API 签名。
 - 编写新 Matmul 算子前，若对应模板已交付（当前仅纯AIC），必须基于模板复制并按 `[MODIFY]` 三档（N/C/A）标记改造，禁止从零搭建；StreamK/FixpOpti 在模板未交付前，按对应深度文档（`matmul_streamk.md` / `matmul_fixpopti.md`）搭建。
