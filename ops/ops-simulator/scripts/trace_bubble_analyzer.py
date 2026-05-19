@@ -1,3 +1,16 @@
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 #!/usr/bin/env python3
 """
 trace_bubble_analyzer.py — Simulator Trace 空泡分析器
@@ -80,6 +93,8 @@ BARRIER_OPS = frozenset({"BAR", "PipeBarrier", "PIPE_BARRIER"})
 THRESHOLD_A_MAX_PS = 1.0
 THRESHOLD_B_DRAIN_PS = 30.0
 THRESHOLD_C_MAX_PS = 500.0
+
+_DIR_PATTERN = re.compile(r"^core\d+\.(veccore\d+|cubecore\d+)$")
 
 
 # ── 数据结构 ───────────────────────────────────────────────
@@ -262,6 +277,18 @@ class CoreReport:
     top_bottleneck: Optional[str] = None
 
 
+@dataclass
+class GapContext:
+    gap_ps: float
+    op_before: Optional[TraceEvent]
+    op_after: Optional[TraceEvent]
+    cs: ConcurrentState
+    has_wait_flag: bool = False
+    wait_flag_event: Optional[TraceEvent] = None
+    iteration_index: Optional[int] = None
+    total_iterations: Optional[int] = None
+
+
 # ── Trace 解析 ─────────────────────────────────────────────
 
 def _parse_event(raw: dict) -> Optional[TraceEvent]:
@@ -330,66 +357,78 @@ def load_core_trace(trace_path: str) -> dict[int, list[TraceEvent]]:
     return pipelines
 
 
-def get_all_core_paths(simulator_dir: str, core_type: str = "all") -> dict[str, str]:
+# ── 路径扫描 ───────────────────────────────────────────────
+
+def _should_include_dir(entry: str, core_type: str) -> bool:
+    if not _DIR_PATTERN.match(entry):
+        return False
+    if core_type == "veccore":
+        return ".veccore" in entry
+    if core_type == "cubecore":
+        return ".cubecore" in entry
+    return True
+
+
+def _scan_flat_directory(simulator_dir: str, core_type: str) -> dict[str, str]:
     result: dict[str, str] = {}
-
-    # --- msprof style: core0.veccore0/trace.json ---
-    dir_pattern = re.compile(r"^core\d+\.(veccore\d+|cubecore\d+)$")
-
-    def _should_include_dir(entry: str) -> bool:
-        if not dir_pattern.match(entry):
-            return False
-        if core_type == "veccore":
-            return ".veccore" in entry
-        if core_type == "cubecore":
-            return ".cubecore" in entry
-        return True
-
-    if os.path.isdir(simulator_dir):
-        # Direct children
-        for entry in os.listdir(simulator_dir):
-            entry_path = os.path.join(simulator_dir, entry)
-            if os.path.isdir(entry_path) and _should_include_dir(entry):
-                trace_path = os.path.join(entry_path, "trace.json")
-                if os.path.isfile(trace_path):
-                    result[entry] = trace_path
-            # cannsim flat file: trace_core0.json
-            elif os.path.isfile(entry_path):
-                m = re.match(r"^trace_(core\d+)\.json$", entry)
-                if m:
-                    cid = m.group(1)
-                    if core_type == "veccore" and "veccore" not in cid:
-                        # Flat files don't indicate type in filename; accept all
-                        pass
-                    result[cid] = entry_path
-
-    if result:
-        return result
-
-    # Deep search for msprof simulator/ subdirectory
-    for root, dirs, files in os.walk(simulator_dir):
-        if os.path.basename(root) == "simulator":
-            for d in dirs:
-                if _should_include_dir(d):
-                    trace_path = os.path.join(root, d, "trace.json")
-                    if os.path.isfile(trace_path):
-                        result[d] = trace_path
-            if result:
-                break
-
-    # Deep search for cannsim report/ subdirectory
-    for root, dirs, files in os.walk(simulator_dir):
-        if os.path.basename(root) == "report":
-            for f in files:
-                m = re.match(r"^trace_(core\d+)\.json$", f)
-                if m:
-                    cid = m.group(1)
-                    result[cid] = os.path.join(root, f)
-            if result:
-                break
-
+    for entry in os.listdir(simulator_dir):
+        entry_path = os.path.join(simulator_dir, entry)
+        if os.path.isdir(entry_path) and _should_include_dir(entry, core_type):
+            trace_path = os.path.join(entry_path, "trace.json")
+            if os.path.isfile(trace_path):
+                result[entry] = trace_path
+        elif os.path.isfile(entry_path):
+            m = re.match(r"^trace_(core\d+)\.json$", entry)
+            if m:
+                cid = m.group(1)
+                if core_type == "veccore" and "veccore" not in cid:
+                    pass
+                result[cid] = entry_path
     return result
 
+
+def _scan_deep_msprof(simulator_dir: str, core_type: str) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for root, dirs, _ in os.walk(simulator_dir):
+        if os.path.basename(root) != "simulator":
+            continue
+        for d in dirs:
+            if not _should_include_dir(d, core_type):
+                continue
+            trace_path = os.path.join(root, d, "trace.json")
+            if os.path.isfile(trace_path):
+                result[d] = trace_path
+        break
+    return result
+
+
+def _scan_deep_cannsim(simulator_dir: str, core_type: str) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for root, _, files in os.walk(simulator_dir):
+        if os.path.basename(root) != "report":
+            continue
+        for f in files:
+            m = re.match(r"^trace_(core\d+)\.json$", f)
+            if m:
+                cid = m.group(1)
+                result[cid] = os.path.join(root, f)
+        break
+    return result
+
+
+def get_all_core_paths(simulator_dir: str, core_type: str = "all") -> dict[str, str]:
+    if not os.path.isdir(simulator_dir):
+        return {}
+    result = _scan_flat_directory(simulator_dir, core_type)
+    if result:
+        return result
+    result = _scan_deep_msprof(simulator_dir, core_type)
+    if result:
+        return result
+    return _scan_deep_cannsim(simulator_dir, core_type)
+
+
+# ── 覆盖计算 ───────────────────────────────────────────────
 
 def compute_core_duration(pipelines: dict[int, list[TraceEvent]]) -> float:
     min_ts = float("inf")
@@ -405,7 +444,8 @@ def compute_core_duration(pipelines: dict[int, list[TraceEvent]]) -> float:
 
 
 def compute_pipeline_coverage(
-    pipelines: dict[int, list[TraceEvent]], pid: int, window_start: float, window_end: float
+    pipelines: dict[int, list[TraceEvent]], pid: int,
+    window_start: float, window_end: float,
 ) -> float:
     window_dur = window_end - window_start
     if window_dur <= 0:
@@ -423,7 +463,10 @@ def compute_pipeline_coverage(
     return min(covered / window_dur, 1.0)
 
 
-def has_event_in_window(pipelines: dict[int, list[TraceEvent]], pid: int, window_start: float, window_end: float) -> bool:
+def has_event_in_window(
+    pipelines: dict[int, list[TraceEvent]],
+    pid: int, window_start: float, window_end: float,
+) -> bool:
     for e in pipelines.get(pid, []):
         if e.ts >= window_end:
             break
@@ -433,7 +476,8 @@ def has_event_in_window(pipelines: dict[int, list[TraceEvent]], pid: int, window
 
 
 def find_concurrent_events(
-    pipelines: dict[int, list[TraceEvent]], ts: float, end_ts: float, exclude_pid: Optional[int] = None
+    pipelines: dict[int, list[TraceEvent]],
+    ts: float, end_ts: float, exclude_pid: Optional[int] = None,
 ) -> dict[int, list[TraceEvent]]:
     result: dict[int, list[TraceEvent]] = {}
     for pid, events in pipelines.items():
@@ -450,307 +494,315 @@ def find_concurrent_events(
     return result
 
 
-# ── 空泡分类 ───────────────────────────────────────────────
+# ── 并发状态 ───────────────────────────────────────────────
 
 def build_concurrent_state(
-    pipelines: dict[int, list[TraceEvent]], window_start: float, window_end: float, core_type: str
+    pipelines: dict[int, list[TraceEvent]],
+    window_start: float, window_end: float, core_type: str,
 ) -> ConcurrentState:
     state = ConcurrentState()
-    state.scalar_coverage = compute_pipeline_coverage(pipelines, PID_SCALAR, window_start, window_end)
-    state.scalarldst_coverage = compute_pipeline_coverage(pipelines, PID_SCALARLDST, window_start, window_end)
-    state.mte2_coverage = compute_pipeline_coverage(pipelines, PID_MTE2, window_start, window_end)
-    state.cachemiss_active = has_event_in_window(pipelines, PID_CACHEMISS, window_start, window_end)
-    state.flowctrl_active = has_event_in_window(pipelines, PID_FLOWCTRL, window_start, window_end)
+    state.scalar_coverage = compute_pipeline_coverage(
+        pipelines, PID_SCALAR, window_start, window_end)
+    state.scalarldst_coverage = compute_pipeline_coverage(
+        pipelines, PID_SCALARLDST, window_start, window_end)
+    state.mte2_coverage = compute_pipeline_coverage(
+        pipelines, PID_MTE2, window_start, window_end)
+    state.cachemiss_active = has_event_in_window(
+        pipelines, PID_CACHEMISS, window_start, window_end)
+    state.flowctrl_active = has_event_in_window(
+        pipelines, PID_FLOWCTRL, window_start, window_end)
 
     if core_type == "veccore":
-        state.mte3_coverage = compute_pipeline_coverage(pipelines, PID_MTE3, window_start, window_end)
+        state.mte3_coverage = compute_pipeline_coverage(
+            pipelines, PID_MTE3, window_start, window_end)
     elif core_type == "cubecore":
-        state.mte1_coverage = compute_pipeline_coverage(pipelines, PID_MTE1, window_start, window_end)
-        state.cube_coverage = compute_pipeline_coverage(pipelines, PID_CUBE, window_start, window_end)
-        state.fixpipe_coverage = compute_pipeline_coverage(pipelines, PID_FIXPIPE, window_start, window_end)
+        state.mte1_coverage = compute_pipeline_coverage(
+            pipelines, PID_MTE1, window_start, window_end)
+        state.cube_coverage = compute_pipeline_coverage(
+            pipelines, PID_CUBE, window_start, window_end)
+        state.fixpipe_coverage = compute_pipeline_coverage(
+            pipelines, PID_FIXPIPE, window_start, window_end)
 
     return state
 
 
-def classify_gap(
-    gap_ps: float,
-    op_before: Optional[TraceEvent],
-    op_after: Optional[TraceEvent],
-    concurrent_state: ConcurrentState,
-    has_wait_flag: bool = False,
-    wait_flag_event: Optional[TraceEvent] = None,
-    iteration_index: Optional[int] = None,
-    total_iterations: Optional[int] = None,
-    core_type: str = "veccore",
-) -> BubbleResult:
-    if core_type == "cubecore":
-        return _classify_gap_cube(gap_ps, op_before, op_after, concurrent_state,
-                                  has_wait_flag, wait_flag_event, iteration_index, total_iterations)
-    return _classify_gap_vec(gap_ps, op_before, op_after, concurrent_state,
-                             has_wait_flag, wait_flag_event, iteration_index, total_iterations)
+# ── 空泡分类辅助函数 ───────────────────────────────────────
+
+def _check_threshold_a(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.gap_ps > THRESHOLD_A_MAX_PS:
+        return None
+    return BubbleResult("n_issue_gap", "normal", ctx.gap_ps, ctx.gap_ps / 1e6,
+                        "Normal issue gap", False)
 
 
-def _classify_gap_vec(
-    gap_ps: float, op_before: Optional[TraceEvent], op_after: Optional[TraceEvent],
-    cs: ConcurrentState, has_wait_flag: bool = False,
-    wait_flag_event: Optional[TraceEvent] = None,
-    iteration_index: Optional[int] = None, total_iterations: Optional[int] = None,
-) -> BubbleResult:
-    if gap_ps <= THRESHOLD_A_MAX_PS:
-        return BubbleResult("n_issue_gap", "normal", gap_ps, gap_ps / 1e6,
-                            "Normal issue gap", False)
+def _check_threshold_b(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.gap_ps > THRESHOLD_B_DRAIN_PS:
+        return None
+    if ctx.op_before and ctx.op_before.is_drain_op():
+        if ctx.op_before.name in BARRIER_OPS:
+            return BubbleResult("s_barrier", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                                f"PipeBarrier sync after {ctx.op_before.name}", False)
+        return BubbleResult("s_drain", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"Pipeline drain after {ctx.op_before.name}", False)
+    return BubbleResult("n_issue_gap", "normal", ctx.gap_ps, ctx.gap_ps / 1e6,
+                        "Small gap, non-drain", False)
 
-    if gap_ps <= THRESHOLD_B_DRAIN_PS:
-        if op_before and op_before.is_drain_op():
-            if op_before.name in BARRIER_OPS:
-                return BubbleResult("s_barrier", "structural", gap_ps, gap_ps / 1e6,
-                                    f"PipeBarrier sync after {op_before.name}", False)
-            return BubbleResult("s_drain", "structural", gap_ps, gap_ps / 1e6,
-                                f"Pipeline drain after {op_before.name}", False)
-        return BubbleResult("n_issue_gap", "normal", gap_ps, gap_ps / 1e6,
-                            "Small gap, non-drain", False)
 
-    if gap_ps <= THRESHOLD_C_MAX_PS:
-        if cs.cachemiss_active:
-            return BubbleResult("s_icache_miss", "structural", gap_ps, gap_ps / 1e6,
-                                "Instruction cache miss detected", False)
-        if cs.flowctrl_active:
-            return BubbleResult("s_flowctrl", "structural", gap_ps, gap_ps / 1e6,
-                                "Flow control instruction overhead", False)
-        if cs.scalarldst_coverage > 0.3:
-            return BubbleResult("sc_ldst_block", "scalar_overhead", gap_ps, gap_ps / 1e6,
-                                f"SCALARLDST busy (coverage={cs.scalarldst_coverage:.0%})", True,
-                                "Parameter prefetch: preload next tile params during compute", "SCALARLDST")
-        if cs.scalar_coverage > 0.3:
-            return BubbleResult("sc_compute_block", "scalar_overhead", gap_ps, gap_ps / 1e6,
-                                f"SCALAR busy (coverage={cs.scalar_coverage:.0%})", True,
-                                "Reduce address computation: simplify tiling or precompute offsets", "SCALAR")
-        if cs.all_idle:
-            return BubbleResult("s_drain", "structural", gap_ps, gap_ps / 1e6,
-                                "Extended drain / all pipelines idle", False)
-        if cs.mte2_coverage > 0.3:
-            return BubbleResult("d_mte2_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                                f"MTE2 busy in mid-range gap (coverage={cs.mte2_coverage:.0%})", True,
-                                "Enable double buffering to overlap MTE2 with VEC", "MTE2")
-        if cs.mte3_coverage > 0.3:
-            return BubbleResult("d_mte3_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                                f"MTE3 busy in mid-range gap (coverage={cs.mte3_coverage:.0%})", True,
-                                "Enable double buffering to overlap MTE3 with VEC", "MTE3")
-        return BubbleResult("s_drain", "structural", gap_ps, gap_ps / 1e6,
-                            "Mid-range gap, non-scalar cause", False)
+def _check_threshold_c_common(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.gap_ps > THRESHOLD_C_MAX_PS:
+        return None
+    if ctx.cs.cachemiss_active:
+        return BubbleResult("s_icache_miss", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "Instruction cache miss detected", False)
+    if ctx.cs.flowctrl_active:
+        return BubbleResult("s_flowctrl", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "Flow control instruction overhead", False)
+    if ctx.cs.scalarldst_coverage > 0.3:
+        return BubbleResult("sc_ldst_block", "scalar_overhead", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"SCALARLDST busy (coverage={ctx.cs.scalarldst_coverage:.0%})", True,
+                            "Parameter prefetch: preload next tile params during compute", "SCALARLDST")
+    if ctx.cs.scalar_coverage > 0.3:
+        return BubbleResult("sc_compute_block", "scalar_overhead", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"SCALAR busy (coverage={ctx.cs.scalar_coverage:.0%})", True,
+                            "Reduce address computation: simplify tiling or precompute offsets", "SCALAR")
+    if ctx.cs.all_idle:
+        return BubbleResult("s_drain", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "Extended drain / all pipelines idle", False)
+    return None
 
-    # 大间隙 (>500ps)
-    if iteration_index is not None and total_iterations is not None:
-        if iteration_index == 0 and total_iterations > 1:
-            return BubbleResult("s_cold_start", "structural", gap_ps, gap_ps / 1e6,
-                                "First tile pipeline fill (cold start)", False)
-        if iteration_index == total_iterations - 1 and total_iterations > 1:
-            return BubbleResult("s_tail_drain", "structural", gap_ps, gap_ps / 1e6,
-                                "Last tile pipeline drain (tail)", False)
 
-    if has_wait_flag and wait_flag_event:
-        waited = wait_flag_event.waited_pipeline()
-        if waited == "MTE2" or (waited is None and cs.mte2_busy):
-            return BubbleResult("d_mte2_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                                "WAIT_FLAG for MTE2 (data load stall)", True,
-                                "Enable double buffering to overlap MTE2 with VEC", "MTE2")
-        if waited == "MTE3" or (waited is None and cs.mte3_busy):
-            return BubbleResult("d_mte3_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                                "WAIT_FLAG for MTE3 (write-back stall)", True,
-                                "Enable double buffering to overlap MTE3 with VEC", "MTE3")
-        if waited == "SCALAR":
-            return BubbleResult("sc_compute_block", "scalar_overhead", gap_ps, gap_ps / 1e6,
-                                "WAIT_FLAG for SCALAR", True,
-                                "Reduce scalar dependency: simplify control flow or precompute", "SCALAR")
-        return BubbleResult("d_mte2_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                            f"WAIT_FLAG for {waited or 'unknown'}", True)
-
-    if has_wait_flag:
-        return BubbleResult("d_mte2_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                            "WAIT_FLAG (detail unavailable)", True,
-                            "Enable double buffering to overlap data transfer with compute")
-
-    if cs.mte2_coverage > 0.5:
-        return BubbleResult("d_mte2_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                            f"Implicit MTE2 stall (coverage={cs.mte2_coverage:.0%})", True,
+def _check_threshold_c_vec(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.gap_ps > THRESHOLD_C_MAX_PS:
+        return None
+    if ctx.cs.mte2_coverage > 0.3:
+        return BubbleResult("d_mte2_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"MTE2 busy in mid-range gap (coverage={ctx.cs.mte2_coverage:.0%})", True,
                             "Enable double buffering to overlap MTE2 with VEC", "MTE2")
-    if cs.mte3_coverage > 0.5:
-        return BubbleResult("d_mte3_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                            f"Implicit MTE3 stall (coverage={cs.mte3_coverage:.0%})", True,
+    if ctx.cs.mte3_coverage > 0.3:
+        return BubbleResult("d_mte3_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"MTE3 busy in mid-range gap (coverage={ctx.cs.mte3_coverage:.0%})", True,
                             "Enable double buffering to overlap MTE3 with VEC", "MTE3")
-    if cs.all_idle and cs.cachemiss_active:
-        return BubbleResult("s_icache_miss", "structural", gap_ps, gap_ps / 1e6,
-                            "All idle + icache miss", False)
-
-    return BubbleResult("d_no_overlap", "data_stall", gap_ps, gap_ps / 1e6,
-                        "Large gap without explicit WAIT_FLAG (implicit sync, no overlap)", True,
-                        "Investigate pipeline dependency for root cause")
+    return BubbleResult("s_drain", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                        "Mid-range gap, non-scalar cause", False)
 
 
-def _classify_gap_cube(
-    gap_ps: float, op_before: Optional[TraceEvent], op_after: Optional[TraceEvent],
-    cs: ConcurrentState, has_wait_flag: bool = False,
-    wait_flag_event: Optional[TraceEvent] = None,
-    iteration_index: Optional[int] = None, total_iterations: Optional[int] = None,
-) -> BubbleResult:
-    if gap_ps <= THRESHOLD_A_MAX_PS:
-        return BubbleResult("n_issue_gap", "normal", gap_ps, gap_ps / 1e6,
-                            "Normal issue gap", False)
+def _check_threshold_c_cube(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.gap_ps > THRESHOLD_C_MAX_PS:
+        return None
+    if ctx.cs.fixpipe_coverage > 0.3:
+        return BubbleResult("cv_handoff", "cube_vector", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"FIXPIPE busy (coverage={ctx.cs.fixpipe_coverage:.0%}), L0C->UB conversion",
+                            False, None, "FIXPIPE")
+    if ctx.cs.mte1_coverage > 0.3:
+        return BubbleResult("d_mte2_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"MTE1 busy (L1->L0 load, coverage={ctx.cs.mte1_coverage:.0%})", True,
+                            "Overlap MTE1 data load with CUBE compute via double buffering", "MTE1")
+    if ctx.cs.mte2_coverage > 0.3:
+        return BubbleResult("d_mte2_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"MTE2 busy (GM->L1 load, coverage={ctx.cs.mte2_coverage:.0%})", True,
+                            "Enable double buffering to overlap MTE2 GM->L1 with compute", "MTE2")
+    return BubbleResult("s_drain", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                        "Mid-range gap, non-scalar cause", False)
 
-    if gap_ps <= THRESHOLD_B_DRAIN_PS:
-        if op_before and op_before.is_drain_op():
-            if op_before.name in BARRIER_OPS:
-                return BubbleResult("s_barrier", "structural", gap_ps, gap_ps / 1e6,
-                                    f"PipeBarrier sync after {op_before.name}", False)
-            return BubbleResult("s_drain", "structural", gap_ps, gap_ps / 1e6,
-                                f"Pipeline drain after {op_before.name}", False)
-        return BubbleResult("n_issue_gap", "normal", gap_ps, gap_ps / 1e6,
-                            "Small gap, non-drain", False)
 
-    if gap_ps <= THRESHOLD_C_MAX_PS:
-        if cs.cachemiss_active:
-            return BubbleResult("s_icache_miss", "structural", gap_ps, gap_ps / 1e6,
-                                "Instruction cache miss detected", False)
-        if cs.flowctrl_active:
-            return BubbleResult("s_flowctrl", "structural", gap_ps, gap_ps / 1e6,
-                                "Flow control instruction overhead", False)
-        if cs.fixpipe_coverage > 0.3:
-            return BubbleResult("cv_handoff", "cube_vector", gap_ps, gap_ps / 1e6,
-                                f"FIXPIPE busy (coverage={cs.fixpipe_coverage:.0%}), L0C->UB conversion",
-                                False, None, "FIXPIPE")
-        if cs.scalarldst_coverage > 0.3:
-            return BubbleResult("sc_ldst_block", "scalar_overhead", gap_ps, gap_ps / 1e6,
-                                f"SCALARLDST busy (coverage={cs.scalarldst_coverage:.0%})", True,
-                                "Parameter prefetch: preload next tile params during compute", "SCALARLDST")
-        if cs.scalar_coverage > 0.3:
-            return BubbleResult("sc_compute_block", "scalar_overhead", gap_ps, gap_ps / 1e6,
-                                f"SCALAR busy (coverage={cs.scalar_coverage:.0%})", True,
-                                "Reduce address computation: simplify tiling or precompute offsets", "SCALAR")
-        if cs.all_idle:
-            return BubbleResult("s_drain", "structural", gap_ps, gap_ps / 1e6,
-                                "Extended drain / all pipelines idle", False)
-        if cs.mte1_coverage > 0.3:
-            return BubbleResult("d_mte2_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                                f"MTE1 busy (L1->L0 load, coverage={cs.mte1_coverage:.0%})", True,
-                                "Overlap MTE1 data load with CUBE compute via double buffering", "MTE1")
-        if cs.mte2_coverage > 0.3:
-            return BubbleResult("d_mte2_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                                f"MTE2 busy (GM->L1 load, coverage={cs.mte2_coverage:.0%})", True,
-                                "Enable double buffering to overlap MTE2 GM->L1 with compute", "MTE2")
-        return BubbleResult("s_drain", "structural", gap_ps, gap_ps / 1e6,
-                            "Mid-range gap, non-scalar cause", False)
+def _check_iteration_boundary(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.iteration_index is None or ctx.total_iterations is None:
+        return None
+    if ctx.iteration_index == 0 and ctx.total_iterations > 1:
+        return BubbleResult("s_cold_start", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "First tile pipeline fill (cold start)", False)
+    if ctx.iteration_index == ctx.total_iterations - 1 and ctx.total_iterations > 1:
+        return BubbleResult("s_tail_drain", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "Last tile pipeline drain (tail)", False)
+    return None
 
-    if iteration_index is not None and total_iterations is not None:
-        if iteration_index == 0 and total_iterations > 1:
-            return BubbleResult("s_cold_start", "structural", gap_ps, gap_ps / 1e6,
-                                "First tile pipeline fill (cold start)", False)
-        if iteration_index == total_iterations - 1 and total_iterations > 1:
-            return BubbleResult("s_tail_drain", "structural", gap_ps, gap_ps / 1e6,
-                                "Last tile pipeline drain (tail)", False)
 
-    if has_wait_flag and wait_flag_event:
-        waited = wait_flag_event.waited_pipeline()
-        if waited == "MTE1" or (waited is None and cs.mte1_busy):
-            return BubbleResult("d_mte2_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                                "WAIT_FLAG for MTE1 (L1->L0 data load stall)", True,
-                                "Enable double buffering to overlap MTE1 with CUBE", "MTE1")
-        if waited == "MTE2" or (waited is None and cs.mte2_busy):
-            return BubbleResult("d_mte2_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                                "WAIT_FLAG for MTE2 (GM->L1 data load stall)", True,
-                                "Enable double buffering to overlap MTE2 with CUBE", "MTE2")
-        if waited == "FIXPIPE" or (waited is None and cs.fixpipe_busy):
-            return BubbleResult("cv_handoff", "cube_vector", gap_ps, gap_ps / 1e6,
-                                "WAIT_FLAG for FIXPIPE (L0C->UB conversion)", False,
-                                None, "FIXPIPE")
-        if waited == "SCALAR":
-            return BubbleResult("sc_compute_block", "scalar_overhead", gap_ps, gap_ps / 1e6,
-                                "WAIT_FLAG for SCALAR", True,
-                                "Reduce scalar dependency: simplify control flow or precompute", "SCALAR")
-        return BubbleResult("d_mte2_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                            f"WAIT_FLAG for {waited or 'unknown'}", True)
+def _check_wait_flag_vec(ctx: GapContext) -> Optional[BubbleResult]:
+    if not ctx.has_wait_flag or not ctx.wait_flag_event:
+        return None
+    waited = ctx.wait_flag_event.waited_pipeline()
+    if waited == "MTE2" or (waited is None and ctx.cs.mte2_busy):
+        return BubbleResult("d_mte2_wait", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "WAIT_FLAG for MTE2 (data load stall)", True,
+                            "Enable double buffering to overlap MTE2 with VEC", "MTE2")
+    if waited == "MTE3" or (waited is None and ctx.cs.mte3_busy):
+        return BubbleResult("d_mte3_wait", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "WAIT_FLAG for MTE3 (write-back stall)", True,
+                            "Enable double buffering to overlap MTE3 with VEC", "MTE3")
+    if waited == "SCALAR":
+        return BubbleResult("sc_compute_block", "scalar_overhead", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "WAIT_FLAG for SCALAR", True,
+                            "Reduce scalar dependency: simplify control flow or precompute", "SCALAR")
+    return BubbleResult("d_mte2_wait", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                        f"WAIT_FLAG for {waited or 'unknown'}", True)
 
-    if has_wait_flag:
-        return BubbleResult("d_mte2_wait", "data_stall", gap_ps, gap_ps / 1e6,
-                            "WAIT_FLAG (detail unavailable)", True)
 
-    if cs.mte1_coverage > 0.5:
-        return BubbleResult("d_mte2_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                            f"Implicit MTE1 stall (L1->L0, coverage={cs.mte1_coverage:.0%})", True,
+def _check_wait_flag_cube(ctx: GapContext) -> Optional[BubbleResult]:
+    if not ctx.has_wait_flag or not ctx.wait_flag_event:
+        return None
+    waited = ctx.wait_flag_event.waited_pipeline()
+    if waited == "MTE1" or (waited is None and ctx.cs.mte1_busy):
+        return BubbleResult("d_mte2_wait", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "WAIT_FLAG for MTE1 (L1->L0 data load stall)", True,
                             "Enable double buffering to overlap MTE1 with CUBE", "MTE1")
-    if cs.mte2_coverage > 0.5:
-        return BubbleResult("d_mte2_implicit", "data_stall", gap_ps, gap_ps / 1e6,
-                            f"Implicit MTE2 stall (GM->L1, coverage={cs.mte2_coverage:.0%})", True,
+    if waited == "MTE2" or (waited is None and ctx.cs.mte2_busy):
+        return BubbleResult("d_mte2_wait", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "WAIT_FLAG for MTE2 (GM->L1 data load stall)", True,
                             "Enable double buffering to overlap MTE2 with CUBE", "MTE2")
-    if cs.fixpipe_coverage > 0.5:
-        return BubbleResult("cv_handoff", "cube_vector", gap_ps, gap_ps / 1e6,
-                            f"Implicit FIXPIPE stall (coverage={cs.fixpipe_coverage:.0%})", False,
+    if waited == "FIXPIPE" or (waited is None and ctx.cs.fixpipe_busy):
+        return BubbleResult("cv_handoff", "cube_vector", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "WAIT_FLAG for FIXPIPE (L0C->UB conversion)", False,
                             None, "FIXPIPE")
-    if cs.all_idle and cs.cachemiss_active:
-        return BubbleResult("s_icache_miss", "structural", gap_ps, gap_ps / 1e6,
-                            "All idle + icache miss", False)
+    if waited == "SCALAR":
+        return BubbleResult("sc_compute_block", "scalar_overhead", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "WAIT_FLAG for SCALAR", True,
+                            "Reduce scalar dependency: simplify control flow or precompute", "SCALAR")
+    return BubbleResult("d_mte2_wait", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                        f"WAIT_FLAG for {waited or 'unknown'}", True)
 
-    return BubbleResult("d_no_overlap", "data_stall", gap_ps, gap_ps / 1e6,
+
+def _check_wait_flag_unavailable(ctx: GapContext) -> Optional[BubbleResult]:
+    if not ctx.has_wait_flag:
+        return None
+    return BubbleResult("d_mte2_wait", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                        "WAIT_FLAG (detail unavailable)", True,
+                        "Enable double buffering to overlap data transfer with compute")
+
+
+def _check_implicit_vec(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.cs.mte2_coverage > 0.5:
+        return BubbleResult("d_mte2_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"Implicit MTE2 stall (coverage={ctx.cs.mte2_coverage:.0%})", True,
+                            "Enable double buffering to overlap MTE2 with VEC", "MTE2")
+    if ctx.cs.mte3_coverage > 0.5:
+        return BubbleResult("d_mte3_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"Implicit MTE3 stall (coverage={ctx.cs.mte3_coverage:.0%})", True,
+                            "Enable double buffering to overlap MTE3 with VEC", "MTE3")
+    return None
+
+
+def _check_implicit_cube(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.cs.mte1_coverage > 0.5:
+        return BubbleResult("d_mte2_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"Implicit MTE1 stall (L1->L0, coverage={ctx.cs.mte1_coverage:.0%})", True,
+                            "Enable double buffering to overlap MTE1 with CUBE", "MTE1")
+    if ctx.cs.mte2_coverage > 0.5:
+        return BubbleResult("d_mte2_implicit", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"Implicit MTE2 stall (GM->L1, coverage={ctx.cs.mte2_coverage:.0%})", True,
+                            "Enable double buffering to overlap MTE2 with CUBE", "MTE2")
+    if ctx.cs.fixpipe_coverage > 0.5:
+        return BubbleResult("cv_handoff", "cube_vector", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            f"Implicit FIXPIPE stall (coverage={ctx.cs.fixpipe_coverage:.0%})", False,
+                            None, "FIXPIPE")
+    return None
+
+
+def _check_all_idle_cachemiss(ctx: GapContext) -> Optional[BubbleResult]:
+    if ctx.cs.all_idle and ctx.cs.cachemiss_active:
+        return BubbleResult("s_icache_miss", "structural", ctx.gap_ps, ctx.gap_ps / 1e6,
+                            "All idle + icache miss", False)
+    return None
+
+
+def _default_result(ctx: GapContext) -> BubbleResult:
+    return BubbleResult("d_no_overlap", "data_stall", ctx.gap_ps, ctx.gap_ps / 1e6,
                         "Large gap without explicit WAIT_FLAG (implicit sync, no overlap)", True,
                         "Investigate pipeline dependency for root cause")
+
+
+# ── 空泡分类主函数 ─────────────────────────────────────────
+
+def classify_gap(ctx: GapContext, core_type: str) -> BubbleResult:
+    if core_type == "cubecore":
+        return _classify_gap_cube(ctx)
+    return _classify_gap_vec(ctx)
+
+
+def _classify_gap_vec(ctx: GapContext) -> BubbleResult:
+    for checker in (
+        _check_threshold_a, _check_threshold_b,
+        _check_threshold_c_common, _check_threshold_c_vec,
+        _check_iteration_boundary, _check_wait_flag_vec,
+        _check_wait_flag_unavailable, _check_implicit_vec,
+        _check_all_idle_cachemiss,
+    ):
+        result = checker(ctx)
+        if result is not None:
+            return result
+    return _default_result(ctx)
+
+
+def _classify_gap_cube(ctx: GapContext) -> BubbleResult:
+    for checker in (
+        _check_threshold_a, _check_threshold_b,
+        _check_threshold_c_common, _check_threshold_c_cube,
+        _check_iteration_boundary, _check_wait_flag_cube,
+        _check_wait_flag_unavailable, _check_implicit_cube,
+        _check_all_idle_cachemiss,
+    ):
+        result = checker(ctx)
+        if result is not None:
+            return result
+    return _default_result(ctx)
 
 
 # ── 分析主流程 ─────────────────────────────────────────────
 
-def analyze_core(trace_path: str, core_id: str) -> CoreReport:
-    pipelines = load_core_trace(trace_path)
-    core_type = "cubecore" if ".cubecore" in core_id else "veccore"
-    main_pid = PID_CUBE if core_type == "cubecore" else PID_VECTOR
-    main_pipeline_name = "CUBE" if core_type == "cubecore" else "VECTOR"
+def _extract_wait_flags(
+    concurrent: dict[int, list[TraceEvent]],
+) -> tuple[bool, Optional[TraceEvent]]:
+    wait_flag_events = []
+    for _, events in concurrent.items():
+        for e in events:
+            if e.is_wait_flag():
+                wait_flag_events.append(e)
+    has_wait_flag = len(wait_flag_events) > 0
+    wait_flag_event = wait_flag_events[0] if wait_flag_events else None
+    return has_wait_flag, wait_flag_event
 
-    main_events = pipelines.get(main_pid, [])
-    if not main_events:
-        return CoreReport(core_id, core_type, compute_core_duration(pipelines) / 1e6,
-                          main_pipeline_name, 0, [], {}, "no_main_pipeline_events")
 
-    total_duration = compute_core_duration(pipelines)
-
-    # 估算 tile 数：用 main pipeline 事件数 / 典型每 tile 指令数（粗略估计）
-    # 更精确的方法需要识别迭代模式，这里用事件数做简单估计
-    total_iterations = max(1, len(main_events) // 2)
-
+def _analyze_bubbles(
+    main_events: list[TraceEvent],
+    pipelines: dict[int, list[TraceEvent]],
+    core_type: str,
+    total_iterations: int,
+) -> list[BubbleResult]:
     bubbles: list[BubbleResult] = []
+    main_pid = PID_CUBE if core_type == "cubecore" else PID_VECTOR
     for i in range(len(main_events) - 1):
         current = main_events[i]
         next_evt = main_events[i + 1]
         gap_ps = next_evt.ts - current.end_ts
-
         if gap_ps <= 0:
             continue
 
         window_start = current.end_ts
         window_end = next_evt.ts
-
-        concurrent = find_concurrent_events(pipelines, window_start, window_end, exclude_pid=main_pid)
-
-        # 检查 WAIT_FLAG
-        wait_flag_events = []
-        for pid, events in concurrent.items():
-            for e in events:
-                if e.is_wait_flag():
-                    wait_flag_events.append(e)
-
-        has_wait_flag = len(wait_flag_events) > 0
-        wait_flag_event = wait_flag_events[0] if wait_flag_events else None
-
+        concurrent = find_concurrent_events(
+            pipelines, window_start, window_end, exclude_pid=main_pid)
+        has_wait_flag, wait_flag_event = _extract_wait_flags(concurrent)
         cs = build_concurrent_state(pipelines, window_start, window_end, core_type)
-
-        # 估算 iteration_index（基于事件在总事件中的位置比例）
         iteration_index = int((i / max(1, len(main_events) - 1)) * total_iterations)
 
-        result = classify_gap(
-            gap_ps, current, next_evt, cs,
-            has_wait_flag, wait_flag_event,
-            iteration_index, total_iterations,
-            core_type,
+        ctx = GapContext(
+            gap_ps=gap_ps,
+            op_before=current,
+            op_after=next_evt,
+            cs=cs,
+            has_wait_flag=has_wait_flag,
+            wait_flag_event=wait_flag_event,
+            iteration_index=iteration_index,
+            total_iterations=total_iterations,
         )
+        result = classify_gap(ctx, core_type)
         bubbles.append(result)
+    return bubbles
 
-    # 统计
+
+def _build_core_report(
+    core_id: str, core_type: str, main_pipeline_name: str,
+    total_duration: float, bubbles: list[BubbleResult],
+) -> CoreReport:
     subtype_counts: dict[str, int] = {}
     category_durations: dict[str, float] = {}
     for b in bubbles:
@@ -772,6 +824,27 @@ def analyze_core(trace_path: str, core_id: str) -> CoreReport:
         top_bottleneck=top_bottleneck,
     )
 
+
+def analyze_core(trace_path: str, core_id: str) -> CoreReport:
+    pipelines = load_core_trace(trace_path)
+    core_type = "cubecore" if ".cubecore" in core_id else "veccore"
+    main_pid = PID_CUBE if core_type == "cubecore" else PID_VECTOR
+    main_pipeline_name = "CUBE" if core_type == "cubecore" else "VECTOR"
+
+    main_events = pipelines.get(main_pid, [])
+    if not main_events:
+        return CoreReport(core_id, core_type, compute_core_duration(pipelines) / 1e6,
+                          main_pipeline_name, 0, [], {}, "no_main_pipeline_events")
+
+    total_duration = compute_core_duration(pipelines)
+    total_iterations = max(1, len(main_events) // 2)
+    bubbles = _analyze_bubbles(main_events, pipelines, core_type, total_iterations)
+
+    return _build_core_report(core_id, core_type, main_pipeline_name,
+                              total_duration, bubbles)
+
+
+# ── 输出 ───────────────────────────────────────────────────
 
 def print_report(report: CoreReport):
     print(f"\n{'='*60}")
@@ -805,6 +878,8 @@ def to_dict(obj):
         return {k: to_dict(v) for k, v in obj.items()}
     return obj
 
+
+# ── 主函数 ─────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(
