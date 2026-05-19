@@ -6,6 +6,7 @@ skills:
   - ascendc-env-check
   - ascendc-tiling-design
   - ascendc-api-best-practices
+  - ascendc-regbase-best-practice
   - ascendc-docs-search
   - ascendc-precision-debug
   - ops-profiling

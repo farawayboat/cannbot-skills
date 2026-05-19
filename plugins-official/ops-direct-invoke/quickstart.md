@@ -50,15 +50,14 @@ bash init.sh global opencode    # 全局级
 
 ### Trae
 
-仅支持项目级安装。
-
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
 cd cannbot-skills/plugins-official/ops-direct-invoke
-bash init.sh project trae
+bash init.sh project trae       # 项目级
+bash init.sh global trae        # 全局级
 ```
 
-安装后在项目根目录生成 `.trae/` 目录，结构与 Claude/OpenCode 基本一致。
+安装后自动检测 TRAE 环境，生成 `.trae/`（TRAE IDE）、`.marscode/`（TRAE Plugin）或 `.traecli/`（TRAE CLI）目录，结构与 Claude/OpenCode 基本一致。
 
 ### Cursor
 
@@ -71,24 +70,42 @@ bash init.sh global cursor      # 全局级
 
 安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
 
+### 在其他目录执行
+
+`init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
+
+```bash
+# 安装到当前目录
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude
+
+# 安装到指定项目
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude /path/to/your_project_path
+```
+
 ### 验证安装
 
 ```bash
 # Claude Code
 claude plugin list
 # 应看到 ops-direct-invoke@cannbot ✔ enabled
+ls .
+# 应看到 CLAUDE.md 位于项目根目录
 
 # OpenCode
 opencode agent list
 # 应看到 ascendc-kernel-architect / ascendc-kernel-developer / ascendc-kernel-reviewer
 
 # Trae
-ls .trae/
-# 应看到 skills/ agents/ AGENTS.md cannbot-manifest.json
+ls .trae/      # TRAE IDE
+ls .marscode/  # TRAE Plugin（init.sh 自动检测）
+ls .traecli/   # TRAE CLI（init.sh 自动检测）
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 
 # Cursor
 ls .cursor/
-# 应看到 skills/ agents/ AGENTS.md cannbot-manifest.json
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 ```
 
 ## 二、快速上手
@@ -103,7 +120,7 @@ claude
 opencode
 ```
 
-> **Trae 用户**：Trae 通过 IDE 启动，`.trae/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
+> **Trae 用户**：Trae 通过 IDE、VS Code 插件或 CLI 启动。init.sh 会自动检测 TRAE IDE（`~/.trae-cn`）、Plugin（`~/.marscode`）或 CLI（`~/.traecli`）并安装到对应目录。安装完成后在 IDE 中直接打开项目即可。
 >
 > **Cursor 用户**：Cursor 通过 IDE 启动，`.cursor/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
 
@@ -150,7 +167,7 @@ operators/add_custom/
 | `ascendc-docs-search` | 文档资源索引 | 查找 API 文档和示例 |
 | `ascendc-api-best-practices` | API 使用最佳实践 | 调用任何 AscendC API 前 |
 | `ascendc-tiling-design` | Tiling 设计 | 多核切分、UB切分、Buffer规划 |
-| `ascendc-npu-arch` | NPU 架构知识 | 查询芯片特性 |
+| `npu-arch` | NPU 架构知识 | 查询芯片特性 |
 | `ascendc-precision-debug` | 精度调试 | 算子精度问题 |
 | `ascendc-runtime-debug` | 运行时错误调试 | 错误码 |
 | `ascendc-crash-debug` | 卡死/崩溃调试 | 挂起、超时、崩溃 |
