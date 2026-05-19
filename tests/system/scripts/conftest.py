@@ -12,11 +12,11 @@ import html as html_mod
 import json
 import logging
 import re
-import pytest
 import sys
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
+import pytest
 import yaml
 
 if sys.platform == 'win32':
