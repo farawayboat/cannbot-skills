@@ -223,7 +223,7 @@ def _check_file_exists(
     assert file_path.exists(), f"Eval {eval_id}: expected file not found: {file_path}"
 
 
-def _validate_expectation(  # noqa: huawei-too-many-arguments
+def _validate_expectation(
         exp: Dict[str, Any], full_output: str, ai_text: str,
         skill_dir: Optional[Path], eval_id: Optional[str], truncate_len: int
 ) -> None:
@@ -237,7 +237,7 @@ def _validate_expectation(  # noqa: huawei-too-many-arguments
         _check_not_contains_pattern(full_output, ai_text, exp.get("pattern", ""), eval_id, truncate_len)
 
 
-def validate_output(  # noqa: huawei-too-many-arguments
+def validate_output(
         opencode_runner: OpencodeRunner,
         session_name: str,
         full_output: str,
@@ -278,7 +278,7 @@ def validate_output(  # noqa: huawei-too-many-arguments
             _validate_expectation(exp, full_output, ai_text, skill_dir, eval_id, truncate_len)
 
 
-def _validate_expected_output(  # noqa: huawei-too-many-arguments
+def _validate_expected_output(
         opencode_runner: OpencodeRunner,
         session_name: str,
         original_prompt: str,
