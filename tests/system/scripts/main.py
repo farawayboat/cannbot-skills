@@ -10,6 +10,7 @@
 
 import argparse
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -21,6 +22,9 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 
 import yaml
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr)
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -74,13 +78,13 @@ class GateChecker:
         """
         skill基本拦截，用例检查
         """
-        print(f"\n{'=' * 60}")
-        print(f"Phase 1: 基础验证 (evals.json 结构检查)")
-        print(f"{'=' * 60}")
+        logger.info("=" * 60)
+        logger.info("Phase 1: 基础验证 (evals.json 结构检查)")
+        logger.info("=" * 60)
 
         test_basic_script = self.test_skill_dir / "scripts" / "test_skill_basic.py"
         if not test_basic_script.exists():
-            print("Warning: test_skill_basic.py not found, skipping basic validation")
+            logger.warning("test_skill_basic.py not found, skipping basic validation")
             return True
 
         t0 = time.time()
@@ -105,22 +109,22 @@ class GateChecker:
                 cwd=str(self.test_skill_dir / "scripts")
             )
 
-            print(proc.stdout)
+            logger.info(proc.stdout)
 
             if proc.returncode != 0:
-                print(f"基础验证失败 ✗ ({time.time() - t0:.1f}s)")
+                logger.error("基础验证失败 ✗ (%.1fs)", time.time() - t0)
                 if proc.stderr:
-                    print(proc.stderr)
+                    logger.error(proc.stderr)
                 return False
 
-            print(f"基础验证通过 ✓ ({time.time() - t0:.1f}s)")
+            logger.info("基础验证通过 ✓ (%.1fs)", time.time() - t0)
             return True
 
         except subprocess.TimeoutExpired:
-            print("Basic validation timed out")
+            logger.error("Basic validation timed out")
             return False
         except Exception as e:
-            print(f"Basic validation error: {e}")
+            logger.error("Basic validation error: %s", e)
             return False
 
     def run_skill_eval(self, skill_name: str) -> EvalResult:
@@ -278,7 +282,7 @@ class GateChecker:
         if skill_whitelist:
             skipped = sorted(changed_skills - set(skill_whitelist))
             if skipped:
-                print(f"\n白名单过滤 — 跳过的 skill (不在 skill_whitelist 中): {', '.join(skipped)}")
+                logger.info("白名单过滤 — 跳过的 skill (不在 skill_whitelist 中): %s", ', '.join(skipped))
             changed_skills = changed_skills & set(skill_whitelist)
 
         return sorted(list(changed_skills))
@@ -291,7 +295,7 @@ class GateChecker:
             with open(evals_path, 'r', encoding='utf-8') as f:
                 return json.load(f)
         except (json.JSONDecodeError, IOError) as e:
-            print(f"Error loading evals for {skill_name}: {e}")
+            logger.error("Error loading evals for %s: %s", skill_name, e)
             return None
 
     def _cleanup_previous_run(self):
@@ -302,12 +306,12 @@ class GateChecker:
             if target.exists():
                 shutil.rmtree(target)
                 target.mkdir()
-                print(f"[清理] {dir_rel}/ ({target})")
+                logger.info("[清理] %s/ (%s)", dir_rel, target)
 
     def run_checks(self) -> bool:
         t_total = time.time()
-        print(f"Repository root: {self.repo_root}")
-        print(f"Changed files: {len(self.changed_files)}")
+        logger.info("Repository root: %s", self.repo_root)
+        logger.info("Changed files: %d", len(self.changed_files))
 
         self._cleanup_previous_run()
         self.results_dir.mkdir(parents=True, exist_ok=True)
@@ -315,22 +319,22 @@ class GateChecker:
         changed_skills = self.identify_changed_skills()
 
         if not changed_skills:
-            print("\n没有受影响的 skill，跳过测试。")
+            logger.info("没有受影响的 skill，跳过测试。")
             return True
 
-        print(f"\n受影响的 skill ({len(changed_skills)}): {', '.join(changed_skills)}")
+        logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
 
         # ── Phase 1 ──
         all_passed = self.run_basic_validation(changed_skills)
 
         if not all_passed:
-            print(f"\n总耗时 {time.time() - t_total:.1f}s")
+            logger.info("总耗时 %.1fs", time.time() - t_total)
             return False
 
         # ── Phase 2 ──
-        print(f"\n{'=' * 60}")
-        print("Phase 2: AI 语义评测")
-        print(f"{'=' * 60}")
+        logger.info("=" * 60)
+        logger.info("Phase 2: AI 语义评测")
+        logger.info("=" * 60)
 
         phase2_passed = 0
         phase2_total = 0
@@ -340,15 +344,15 @@ class GateChecker:
             eval_cases = evals_data.get("evals", []) if evals_data else []
 
             if not eval_cases:
-                print(f"\n[{idx}/{len(changed_skills)}] {skill_name} — 无评测用例，跳过")
+                logger.info("[%d/%d] %s — 无评测用例，跳过", idx, len(changed_skills), skill_name)
                 continue
 
             phase2_total += 1
-            print(f"\n[{idx}/{len(changed_skills)}] {skill_name} — {len(eval_cases)} 个评测用例")
+            logger.info("[%d/%d] %s — %d 个评测用例", idx, len(changed_skills), skill_name, len(eval_cases))
 
             skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
             if not skill_test_script.exists():
-                print(f"  test_skill_evals.py 不存在，跳过")
+                logger.info("  test_skill_evals.py 不存在，跳过")
                 continue
 
             self.results = []
@@ -360,20 +364,20 @@ class GateChecker:
             if result.passed:
                 phase2_passed += 1
             status = "✓ 通过" if result.passed else "✗ 失败"
-            print(f"  {status} ({elapsed:.1f}s)")
+            logger.info("  %s (%.1fs)", status, elapsed)
 
         phase2_all_passed = (phase2_passed == phase2_total and phase2_total > 0)
         all_passed = all_passed and (phase2_passed == phase2_total)
 
-        print(f"\n{'=' * 60}")
+        logger.info("=" * 60)
         if all_passed:
-            print(f"全部通过 — {phase2_total} 个 skill 验证完成 ({time.time() - t_total:.1f}s)")
+            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", phase2_total, time.time() - t_total)
         else:
             if not phase2_all_passed and phase2_total > 0:
-                print(f"Phase 2 存在失败 — {phase2_total} 个 skill, {phase2_passed} 通过 ({time.time() - t_total:.1f}s)")
+                logger.info("Phase 2 存在失败 — %d 个 skill, %d 通过 (%.1fs)", phase2_total, phase2_passed, time.time() - t_total)
             else:
-                print(f"Phase 1 存在失败 ({time.time() - t_total:.1f}s)")
-        print(f"{'=' * 60}")
+                logger.info("Phase 1 存在失败 (%.1fs)", time.time() - t_total)
+        logger.info("=" * 60)
 
         return all_passed
 
@@ -429,7 +433,7 @@ def archive_logs_and_results(repo_root: str):
     results_dir = skill_test_framework_dir / "results"
     
     if not logs_dir.exists() and not results_dir.exists():
-        print("No logs or results directory found, skipping archive")
+        logger.info("No logs or results directory found, skipping archive")
         return
     
     logs_dir.mkdir(parents=True, exist_ok=True)
@@ -438,9 +442,9 @@ def archive_logs_and_results(repo_root: str):
     archive_name = f"test_results_{timestamp}.zip"
     archive_path = logs_dir / archive_name
     
-    print(f"\n{'=' * 60}")
-    print("Archiving logs and results...")
-    print(f"{'=' * 60}")
+    logger.info("=" * 60)
+    logger.info("Archiving logs and results...")
+    logger.info("=" * 60)
     
     try:
         with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
@@ -449,22 +453,22 @@ def archive_logs_and_results(repo_root: str):
                     if file_path.is_file() and file_path != archive_path:
                         rel_path = file_path.relative_to(skill_test_framework_dir)
                         zipf.write(file_path, rel_path)
-                print(f"  Added logs directory: {logs_dir}")
+                logger.info("  Added logs directory: %s", logs_dir)
             
             if results_dir.exists():
                 for file_path in results_dir.rglob("*"):
                     if file_path.is_file():
                         rel_path = file_path.relative_to(skill_test_framework_dir)
                         zipf.write(file_path, rel_path)
-                print(f"  Added results directory: {results_dir}")
+                logger.info("  Added results directory: %s", results_dir)
         
         archive_size = archive_path.stat().st_size
         size_mb = archive_size / (1024 * 1024)
-        print(f"  Archive created: {archive_path}")
-        print(f"  Archive size: {size_mb:.2f} MB")
+        logger.info("  Archive created: %s", archive_path)
+        logger.info("  Archive size: %.2f MB", size_mb)
         
     except Exception as e:
-        print(f"  Error creating archive: {e}")
+        logger.error("  Error creating archive: %s", e)
 
 
 if __name__ == "__main__":

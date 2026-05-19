@@ -9,9 +9,13 @@
 # -----------------------------------------------------------------------------------------------------------
 
 import json
+import logging
 import pytest
 import sys
 from pathlib import Path
+
+logging.basicConfig(level=logging.DEBUG, format="%(levelname)s: %(message)s", stream=sys.stderr)
+logger = logging.getLogger(__name__)
 from typing import Dict, Any, List, Optional
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_json, REPO_ROOT,
@@ -219,9 +223,9 @@ def validate_output(
     if expected_output:
         reasoning = extract_reasoning(full_output)
 
-        print("--- AI REASONING ---")
-        print(reasoning[:2000] if reasoning else "(无思考过程)")
-        print("--- END AI REASONING ---")
+        logger.debug("--- AI REASONING ---")
+        logger.debug(reasoning[:2000] if reasoning else "(无思考过程)")
+        logger.debug("--- END AI REASONING ---")
 
         review_prompt = create_review_prompt(
             original_prompt=original_prompt,
@@ -231,9 +235,9 @@ def validate_output(
         )
 
         # 启动独立评测 session（不传 resume_session_id）
-        print("--- REVIEW PROMPT ---")
-        print(review_prompt)
-        print("--- END REVIEW PROMPT ---")
+        logger.debug("--- REVIEW PROMPT ---")
+        logger.debug(review_prompt)
+        logger.debug("--- END REVIEW PROMPT ---")
 
         review_lines = []
         review_error = ""
@@ -252,10 +256,10 @@ def validate_output(
                 review_lines.append(chunk.get("text", ""))
             elif chunk_type == "error":
                 review_error = chunk.get("data", "")
-                print(f"[REVIEW ERROR] {review_error}")
+                logger.error("[REVIEW ERROR] %s", review_error)
             elif chunk_type == "exception":
                 review_error = chunk.get("data", "")
-                print(f"[REVIEW EXCEPTION] {review_error}")
+                logger.error("[REVIEW EXCEPTION] %s", review_error)
 
         assert not review_error, f"Eval {eval_id}: review session error - {review_error}"
 
@@ -264,7 +268,7 @@ def validate_output(
         )
 
         result = parse_check_response(review_lines)
-        print(f"[REVIEW RESULT] {json.dumps(result, ensure_ascii=False)}")
+        logger.info("[REVIEW RESULT] %s", json.dumps(result, ensure_ascii=False))
 
         if not result.get("reason"):
             assert False, (
@@ -371,17 +375,17 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
 
     assert prompt, f"Eval {eval_id}: prompt is required"
 
-    print(f"\n{'=' * 60}")
-    print(f"[{skill_name}] 评测用例 {eval_id} 开始执行")
-    print(f"{'=' * 60}")
+    logger.info("=" * 60)
+    logger.info("[%s] 评测用例 %s 开始执行", skill_name, eval_id)
+    logger.info("=" * 60)
 
-    print("--- INPUT PROMPT ---")
-    print(prompt)
-    print("--- END INPUT PROMPT ---")
+    logger.debug("--- INPUT PROMPT ---")
+    logger.debug(prompt)
+    logger.debug("--- END INPUT PROMPT ---")
     if expected_output:
-        print("--- EXPECTED OUTPUT ---")
-        print(expected_output)
-        print("--- END EXPECTED OUTPUT ---")
+        logger.debug("--- EXPECTED OUTPUT ---")
+        logger.debug(expected_output)
+        logger.debug("--- END EXPECTED OUTPUT ---")
 
     session_name = f"{skill_name}_case_{eval_id}"
 
@@ -404,7 +408,7 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
             output_lines.append(chunk.get("data", ""))
         elif chunk_type == "error":
             error_msg = chunk.get("data", "")
-            print(f"[ERROR] {error_msg}")
+            logger.error("[ERROR] %s", error_msg)
             error_output = error_msg
             success = False
         elif chunk_type == "complete":
@@ -412,7 +416,7 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
             success = chunk.get("returncode", 0) == 0
         elif chunk_type == "exception":
             error_output = chunk.get("data", "")
-            print(f"[EXCEPTION] {error_output}")
+            logger.error("[EXCEPTION] %s", error_output)
             success = False
 
     full_output = "\n".join(output_lines)
@@ -420,9 +424,9 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
     assert success, f"Eval {eval_id}: opencode run failed - {error_output}"
 
     ai_text = extract_ai_text(full_output)
-    print(f"--- AI Response (eval {eval_id}) ---")
-    print(ai_text[:1000])
-    print("--- End AI Response ---")
+    logger.debug("--- AI Response (eval %s) ---", eval_id)
+    logger.debug(ai_text[:1000])
+    logger.debug("--- End AI Response ---")
 
     # 导出执行 session 完整对话
     opencode_runner.export_session_data(
@@ -440,4 +444,4 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
         eval_id=eval_id,
         ai_text=ai_text
     )
-    print(f"Session file: {session_file}")
+    logger.info("Session file: %s", session_file)
