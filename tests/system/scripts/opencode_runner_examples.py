@@ -233,8 +233,8 @@ def example_cleanup_sessions():
         verbose=True
     )
 
-    runner._create_session_file()
-    runner._create_session_file()
+    runner._create_session_file()  # noqa: protected-access
+    runner._create_session_file()  # noqa: protected-access
 
     logger.info("Session 文件数量: {len(runner.list_sessions())}")
 
@@ -371,85 +371,64 @@ Python API 使用:
 """)
 
 
+EXAMPLE_DISPATCH = {
+    "basic": example_basic_run,
+    "check": example_check_availability,
+    "path": example_with_opencode_path,
+    "model": example_with_model,
+    "stream": example_streaming,
+    "session": example_keep_session,
+    "resume": example_resume_session,
+    "skill": example_with_skill,
+    "timeout": example_with_timeout,
+    "workdir": example_with_workdir,
+    "cleanup": example_cleanup_sessions,
+    "cli": example_cli_usage,
+    "full": example_full_config,
+}
+
+ALL_EXAMPLES = list(EXAMPLE_DISPATCH.values())
+
+
+def _run_example(example_name):
+    if example_name == "all":
+        for fn in ALL_EXAMPLES:
+            fn()
+    elif example_name in EXAMPLE_DISPATCH:
+        EXAMPLE_DISPATCH[example_name]()
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="OpencodeRunner 启动示例",
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
-
     parser.add_argument(
         "--example",
-        choices=[
-            "basic", "check", "path", "model", "stream", "session",
-            "resume", "skill", "timeout", "workdir",
-            "cleanup", "cli", "full", "all"
-        ],
+        choices=list(EXAMPLE_DISPATCH.keys()) + ["all"],
         default="basic",
         help="运行指定示例"
     )
-
     parser.add_argument(
         "--prompt",
         default="请帮我写一个简单的 Python 函数",
         help="测试提示"
     )
-
     parser.add_argument(
         "--opencode-path",
         help="opencode 可执行文件路径"
     )
-
     parser.add_argument(
         "--guide",
         action="store_true",
         help="显示使用指南"
     )
-
     args = parser.parse_args()
     example_with_skill()
     if args.guide:
         print_usage_guide()
         return
-
-    if args.example == "all":
-        example_check_availability()
-        example_basic_run()
-        example_with_opencode_path()
-        example_with_model()
-        example_streaming()
-        example_keep_session()
-        example_with_skill()
-        example_with_timeout()
-        example_with_workdir()
-        example_cleanup_sessions()
-        example_cli_usage()
-        example_full_config()
-    elif args.example == "basic":
-        example_basic_run()
-    elif args.example == "check":
-        example_check_availability()
-    elif args.example == "path":
-        example_with_opencode_path()
-    elif args.example == "model":
-        example_with_model()
-    elif args.example == "stream":
-        example_streaming()
-    elif args.example == "session":
-        example_keep_session()
-    elif args.example == "resume":
-        example_resume_session()
-    elif args.example == "skill":
-        example_with_skill()
-    elif args.example == "timeout":
-        example_with_timeout()
-    elif args.example == "workdir":
-        example_with_workdir()
-    elif args.example == "cleanup":
-        example_cleanup_sessions()
-    elif args.example == "cli":
-        example_cli_usage()
-    elif args.example == "full":
-        example_full_config()
+    _run_example(args.example)
 
 
 if __name__ == "__main__":

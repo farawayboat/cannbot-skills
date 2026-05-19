@@ -167,6 +167,38 @@ class GateChecker:
             result.actual_output = f"No test script found for {skill_name}, skipping evaluation"
         return result
 
+    def _execute_eval_cmd(self, skill_name: str, eval_id: int, prompt: str,
+                          expected_output: str, expectations: List[str],
+                          skill_dir: Path) -> tuple:
+        """Execute eval pytest command, return (passed, actual_output, error)."""
+        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
+        env = os.environ.copy()
+        env["EVAL_PROMPT"] = prompt
+        env["EVAL_EXPECTED"] = expected_output
+        env["EVAL_EXPECTATIONS"] = json.dumps(expectations)
+        env["SKILL_DIR"] = str(skill_dir)
+        cmd = [
+            sys.executable, "-m", "pytest", str(skill_test_script),
+            "--skill", skill_name, "--eval-id", str(eval_id),
+            "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
+            "--self-contained-html",
+        ]
+        if self.parallel != "1":
+            cmd.extend(["-n", self.parallel])
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True,
+                encoding='utf-8', errors='replace',
+                env=env, timeout=300, cwd=str(skill_dir),
+            )
+            if proc.returncode == 0:
+                return (True, proc.stdout, "")
+            return (False, proc.stdout, proc.stderr or f"Exit code: {proc.returncode}")
+        except subprocess.TimeoutExpired:
+            return (False, "", "Test execution timed out")
+        except Exception as exc:
+            return (False, "", str(exc))
+
     def run_single_eval(self, skill_name: str, eval_case: Dict[str, Any]) -> EvalResult:
         """
         按用例级别验证
@@ -175,68 +207,29 @@ class GateChecker:
         prompt = eval_case.get("prompt", "")
         expected_output = eval_case.get("expected_output", "")
         expectations = eval_case.get("expectations", [])
-
         result = EvalResult(
-            eval_id=eval_id,
-            passed=False,
-            prompt=prompt,
-            expected_output=expected_output,
-            expectations=expectations
+            eval_id=eval_id, passed=False, prompt=prompt,
+            expected_output=expected_output, expectations=expectations,
         )
-
         skill_dir = self.get_skill_dir(skill_name)
         if not skill_dir:
-            result = EvalResult(
-                eval_id=eval_id, passed=False, prompt=prompt,
-                expected_output=expected_output, expectations=expectations
-            )
             result.error = f"Skill directory not found: {skill_name}"
             return result
         skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-
-        if skill_test_script.exists():
-            try:
-                env = os.environ.copy()
-                env["EVAL_PROMPT"] = prompt
-                env["EVAL_EXPECTED"] = expected_output
-                env["EVAL_EXPECTATIONS"] = json.dumps(expectations)
-                env["SKILL_DIR"] = str(skill_dir)
-
-                cmd = [sys.executable, "-m", "pytest", str(skill_test_script), "--skill", skill_name, "--eval-id",
-                     str(eval_id), "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
-                     "--self-contained-html"]
-                if self.parallel != "1":
-                    cmd.extend(["-n", self.parallel])
-                proc = subprocess.run(
-                    cmd,
-                    capture_output=True,
-                    text=True,
-                    encoding='utf-8',
-                    errors='replace',
-                    env=env,
-                    timeout=300,
-                    cwd=str(skill_dir)
-                )
-
-                result.actual_output = proc.stdout
-                if proc.returncode == 0:
-                    result.passed = True
-                    result.expectations_met = expectations
-                else:
-                    result.error = proc.stderr or f"Exit code: {proc.returncode}"
-                    result.expectations_failed = expectations
-            except subprocess.TimeoutExpired:
-                result.error = "Test execution timed out"
-                result.expectations_failed = expectations
-            except Exception as e:
-                result.error = str(e)
-                result.expectations_failed = expectations
-        else:
+        if not skill_test_script.exists():
             result.passed = True
             result.actual_output = f"No test script found for {skill_name}, skipping evaluation"
-            result.expectations_met = []
-            result.expectations_failed = []
-
+            return result
+        passed, actual_output, error = self._execute_eval_cmd(
+            skill_name, eval_id, prompt, expected_output, expectations, skill_dir,
+        )
+        result.passed = passed
+        result.actual_output = actual_output
+        result.error = error
+        if passed:
+            result.expectations_met = expectations
+        else:
+            result.expectations_failed = expectations
         return result
 
     def identify_changed_skills(self) -> List[str]:
@@ -247,28 +240,31 @@ class GateChecker:
                 abs_path = Path(file_path)
                 if not abs_path.is_absolute():
                     abs_path = self.repo_root / file_path
-
                 rel_path = abs_path.relative_to(self.repo_root)
                 parts = rel_path.parts
-
-                # 检测集中式 evals 文件变更：tests/system/cases/<skill_name>_evals.json
-                if len(parts) >= 3 and parts[:3] == ("tests", "system", "cases"):
-                    filename = parts[-1]
-                    if filename.endswith("_evals.json"):
-                        skill_name = filename[:-len("_evals.json")]
-                        if self.get_skill_dir(skill_name):
-                            changed_skills.add(skill_name)
-
-                # 检测 skill 目录下的文件变更
-                for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
-                    dir_parts = Path(skill_dir_rel).parts
-                    if len(parts) > len(dir_parts) and parts[:len(dir_parts)] == dir_parts:
-                        skill_name = parts[len(dir_parts)]
-                        skill_dir = self.repo_root / skill_dir_rel / skill_name
-                        if skill_dir.exists() and skill_dir.is_dir():
-                            changed_skills.add(skill_name)
             except ValueError:
                 continue
+
+            # 检测集中式 evals 文件变更：tests/system/cases/<skill_name>_evals.json
+            if len(parts) >= 3 and parts[:3] == ("tests", "system", "cases"):
+                filename = parts[-1]
+                if filename.endswith("_evals.json"):
+                    skill_name = filename[:-len("_evals.json")]
+                    if self.get_skill_dir(skill_name):
+                        changed_skills.add(skill_name)
+
+            # 检测 skill 目录下的文件变更
+            for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
+                dir_parts = Path(skill_dir_rel).parts
+                if len(parts) <= len(dir_parts):
+                    continue
+                if parts[:len(dir_parts)] != dir_parts:
+                    continue
+                skill_name = parts[len(dir_parts)]
+                skill_dir = self.repo_root / skill_dir_rel / skill_name
+                if not (skill_dir.exists() and skill_dir.is_dir()):
+                    continue
+                changed_skills.add(skill_name)
 
         # 白名单过滤：仅在白名单中的 skill 才会触发评测
         skill_whitelist = self.config.get("skill_whitelist", [])
@@ -290,16 +286,6 @@ class GateChecker:
         except (json.JSONDecodeError, IOError) as e:
             logger.error("Error loading evals for %s: %s", skill_name, e)
             return None
-
-    def _cleanup_previous_run(self):
-        """清除上次运行的 logs 和 results 目录"""
-        import shutil
-        for dir_rel in ("logs", "results"):
-            target = self.test_skill_dir / dir_rel
-            if target.exists():
-                shutil.rmtree(target)
-                target.mkdir()
-                logger.info("[清理] %s/ (%s)", dir_rel, target)
 
     def run_checks(self) -> bool:
         t_total = time.time()
@@ -370,6 +356,16 @@ class GateChecker:
 
         return all_passed
 
+    def _cleanup_previous_run(self):
+        """清除上次运行的 logs 和 results 目录"""
+        import shutil
+        for dir_rel in ("logs", "results"):
+            target = self.test_skill_dir / dir_rel
+            if target.exists():
+                shutil.rmtree(target)
+                target.mkdir()
+                logger.info("[清理] %s/ (%s)", dir_rel, target)
+
     def _load_config(self) -> Dict[str, Any]:
         config_path = self.test_skill_dir / "config" / "skill-test.config"
         if config_path.exists():
@@ -415,54 +411,55 @@ def main():
     sys.exit(0 if success else 1)
 
 
+def _add_directory_to_zip(zipf, directory, archive_path, base_dir):
+    """Add all files in a directory to the zip archive."""
+    if not directory.exists():
+        return
+    for file_path in directory.rglob("*"):
+        if not file_path.is_file() or file_path == archive_path:
+            continue
+        rel_path = file_path.relative_to(base_dir)
+        zipf.write(file_path, rel_path)
+    logger.info("  Added %s directory: %s", directory.name, directory)
+
+
 def archive_logs_and_results(repo_root: str):
     """
     将 logs 和 results 目录打包成压缩文件，放在 logs 目录下，供流水线下载
-    
+
     Args:
         repo_root: 仓库根目录路径
     """
     repo_path = Path(repo_root).resolve()
     skill_test_framework_dir = repo_path / "tests" / "system"
-    
+
     logs_dir = skill_test_framework_dir / "logs"
     results_dir = skill_test_framework_dir / "results"
-    
+
     if not logs_dir.exists() and not results_dir.exists():
         logger.info("No logs or results directory found, skipping archive")
         return
-    
+
     logs_dir.mkdir(parents=True, exist_ok=True)
-    
+
     timestamp = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
     archive_name = f"test_results_{timestamp}.zip"
     archive_path = logs_dir / archive_name
-    
+
     logger.info("=" * 60)
     logger.info("Archiving logs and results...")
     logger.info("=" * 60)
-    
+
     try:
         with zipfile.ZipFile(archive_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
-            if logs_dir.exists():
-                for file_path in logs_dir.rglob("*"):
-                    if file_path.is_file() and file_path != archive_path:
-                        rel_path = file_path.relative_to(skill_test_framework_dir)
-                        zipf.write(file_path, rel_path)
-                logger.info("  Added logs directory: %s", logs_dir)
-            
-            if results_dir.exists():
-                for file_path in results_dir.rglob("*"):
-                    if file_path.is_file():
-                        rel_path = file_path.relative_to(skill_test_framework_dir)
-                        zipf.write(file_path, rel_path)
-                logger.info("  Added results directory: %s", results_dir)
-        
+            _add_directory_to_zip(zipf, logs_dir, archive_path, skill_test_framework_dir)
+            _add_directory_to_zip(zipf, results_dir, archive_path, skill_test_framework_dir)
+
         archive_size = archive_path.stat().st_size
         size_mb = archive_size / (1024 * 1024)
         logger.info("  Archive created: %s", archive_path)
         logger.info("  Archive size: %.2f MB", size_mb)
-        
+
     except Exception as e:
         logger.error("  Error creating archive: %s", e)
 
