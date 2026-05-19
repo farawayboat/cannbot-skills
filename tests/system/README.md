@@ -125,14 +125,14 @@ python tests/system/scripts/main.py \
 # 方式1：手动指定变更文件
 export CHANGED_FILES="ops/ascendc-st-design/SKILL.md"
 export REPO_ROOT="/path/to/repo"
-./gate/gate_check.sh
+./tests/gate_check.sh
 
 # 方式2：Git 自动检测（对比 origin/master HEAD 变更）
-./gate/gate_check.sh
+./tests/gate_check.sh
 
 # 方式3：指定目标分支对比
 export CI_MERGE_REQUEST_TARGET_BRANCH_NAME="main"
-./gate/gate_check.sh
+./tests/gate_check.sh
 ```
 
 ### 并行执行

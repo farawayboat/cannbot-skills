@@ -159,10 +159,10 @@ python ops/skill-test-framework/scripts/main.py \
 
 ```bash
 # 自动检测 HEAD 变更
-./gate/gate_check.sh
+./tests/gate_check.sh
 
 # 指定变更文件
-CHANGED_FILES="ops/cann-env-setup/SKILL.md" ./gate/gate_check.sh
+CHANGED_FILES="ops/cann-env-setup/SKILL.md" ./tests/gate_check.sh
 ```
 
 ## 结果解读
