@@ -11,12 +11,10 @@
 3. [典型硬件参数与获取方式](#典型硬件参数与获取方式)
 4. [DAV_3510 微架构与编程影响](#dav_3510-微架构与编程影响)
 5. [SIMT vs SIMD 硬件能力差异](#simt-vs-simd-硬件能力差异)
-6. [SIMD-Regbase 架构](#simd-regbase-架构)
-7. [DAV_3510 数据格式扩展](#dav_3510-数据格式扩展)
-8. [NDDMA 高维 DMA 指令](#nddma-高维-dma-指令)
-9. [CCU 通算融合开发模型](#ccu-通算融合开发模型)
-10. [架构兼容性检查清单](#架构兼容性检查清单)
-11. [参考信息来源](#参考信息来源)
+6. [DAV_3510 数据格式扩展](#dav_3510-数据格式扩展)
+7. [CCU 通算融合开发模型](#ccu-通算融合开发模型)
+8. [架构兼容性检查清单](#架构兼容性检查清单)
+9. [参考信息来源](#参考信息来源)
 
 ---
 
@@ -26,14 +24,10 @@
 
 | 概念 | 说明 |
 |-----|------|
-| **NpuArch** | 芯片架构号，定义指令集和微架构，运行时通过 `GetCurNpuArch()` 获取 |
-| **SocVersion** | 片上系统版本，软件命名标识，运行时通过 `GetSocVersion()` 获取 |
 | **__NPU_ARCH__** | Device 侧编译宏，四位数值，用于条件编译 |
 | **archXX** | 算子仓架构目录简写，取 DAV 编号前两位，如 arch22、arch35 |
 
 ### 架构目录简写（archXX）
-
-算子仓中按架构划分的目录使用 `archXX` 命名，取 `DAV_XXXX` 前两位数字：
 
 | 目录 | 对应 NpuArch | 芯片 |
 |------|-------------|------|
@@ -58,7 +52,6 @@
 
 ### 关键细节
 
-- `DAV_RESV` 是 `GetCurNpuArch()` 的错误返回值：获取失败、字符串转换失败或值 <= 0 时返回
 - `Ascend910_93` 的运行时映射关系详见 [`npu-hardware-params.md` §0](npu-hardware-params.md#0-产品映射表)
 
 ---
@@ -183,14 +176,8 @@ TFLOPS = vec_calc_size × vector_core_cnt × vec_freq(MHz) × 2(FMA) ÷ 10⁶
 | **BT** (biasSize) | 1 KB | **4 KB** | FixPipe Bias 表 |
 | **SSBuffer** | — | 256 KB [¹](#unverified) | **DAV_3510 新增** AIC↔AIV 核间消息通路 |
 
->  L1/L0A/L0B/L0C/UB/BT 通常在同代架构中一致，L2 和 Memory 可能因子型号而异。运行时一律以 `GetCoreMemSize` 为准。
-
-**关于 UB 容量**：表内 192 KB / 248 KB 为 `GetCoreMemSize(CoreMemType::UB, ...)` 在族系典型 SKU 上的返回值。具体数值**以接口返回为准**，避免硬编码。
-
 
 ## DAV_3510 微架构与编程影响
-
-> 仅收录对 Triton 算子编程产生直接影响的硬件能力。
 
 ### AI Core Buffer 层级
 
@@ -256,24 +243,6 @@ DAV_3510 上各执行单元拥有独立指令队列：Cube / FixPipe / MTE1 / MT
 - 长向量顺序计算 — SIMD 矢量化指令吞吐更高
 - DAV_3510 之前架构 — SIMT 硬件不存在，无法使用
 
-DAV_3510 上 SIMT 提供 `__global__` 核函数语法和 `<<<...>>>` 启动方式（等价 CUDA 风格），纯 SIMT 模式可直接调度；在同一核函数内通过 `__global__ __aicore__` 可混合调用 SIMD VF 和 SIMT VF。内联 SIMT 函数使用 `__simt_vf__` 声明。
-
----
-
-## SIMD-Regbase 架构
-
-DAV_3510 在 Vector 单元上引入 Regbase 架构，与传统 Membase 并存。
-
-**新增寄存器组**：VFScalar / 地址寄存器 / 对齐寄存器 / 掩码寄存器 / 向量寄存器
-
-**核心优势**：
-- **寄存器内计算** — 减少 UB 访问带宽
-- **OOO 指令双发** — Vector 性能提升
-- 支持 LB **非 32B 对齐**数据处理
-
-**代码形态变化**：Membase 的 `block` / `repeat` 参数 → Regbase 的 for-loop 显式循环。
-
-
 ---
 
 ## DAV_3510 数据格式扩展
@@ -304,49 +273,6 @@ DAV_3510 上 Cube MMAD 计算单元支持的数据类型（黑体为 DAV_3510 �
 ### MXFP 类型对 Tiling 的特殊要求
 
 32 个 Data 共享 1 个 Scale，若 Scale 采用与 Data 相同的 StepK 会导致 Scale 的 TileSize 过小、带宽利用率低，需采用独立的 `scaleFactor` 缓存。
-
----
-
-## NDDMA 高维 DMA 指令
-
-配合 ND-DMA Cache 提升离散访问与转置效率。
-
-**典型用法**：last-axis 长度 < 128B 时（如 D=16、FP32 计算效率仅 16/64 = 25%），通过 NDDMA 将 D 轴转置到高轴凑足并行度后再计算，最后通过 Transpose / DataCopyPad 搬出。
-
-```text
-搬入 (NDDMA) → 计算 (last 轴 reduce 变非 last 轴 reduce) → 搬出 (Transpose + DataCopyPad)
-```
-
----
-
-## CCU 通算融合开发模型
-
-DAV_3510 在 IO-Die 上新增 CCU（Collective Communication Unit）专用通信引擎。**对算子开发者的影响：通算融合算子有了新的开发选型。**
-
-### 三种通信范式
-
-| 方式 | 说明 | 计算核占用 |
-|-----|------|----------|
-| AIV + UBMem | 经典方式，AIV 写 UB Mem 触发通信 | 占用 |
-| AIV 直驱 URMA | 异步通信，AIV 直接发起 URMA | 占用 |
-| **AIV + CCU** | CCU 完成同步/Reduce/搬运 | **不占用** |
-
-### KFC 调度模型变化
-
-- 原：`AICore (KFC) ↔ AICPU (KFC) → SDMA`
-- 新：`AICore (KFC) ↔ CCU (KFC) → URMA`
-
-### CCU 对算子开发的优势
-
-- 通信不占用 AI Core 计算算力
-- 通信任务展开更快，AICore 发起到通信开始的静态时延更小
-- 片上 buffer + Reduce 单元保序，天然零拷贝
-
-### CCU 使用前置条件
-
-- **架构**：仅 DAV_3510（IO-Die 上配备 CCU）；前代架构无此选项
-- **算法**：通算融合算子（如 AllReduce / AllGather 与 MatMul 融合）
-- **拓扑**：集群间通信需支持 URMA 的硬件互联
 
 ---
 
