@@ -60,13 +60,6 @@ class GateChecker:
         self.config = self._load_config()
         self.results: List[EvalResult] = []
 
-    def _load_config(self) -> Dict[str, Any]:
-        config_path = self.test_skill_dir / "config" / "skill-test.config"
-        if config_path.exists():
-            with open(config_path, 'r', encoding='utf-8') as f:
-                return yaml.safe_load(f)
-        return {"skill_dirs": ["skills"]}
-
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -384,6 +377,13 @@ class GateChecker:
         logger.info("=" * 60)
 
         return all_passed
+
+    def _load_config(self) -> Dict[str, Any]:
+        config_path = self.test_skill_dir / "config" / "skill-test.config"
+        if config_path.exists():
+            with open(config_path, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        return {"skill_dirs": ["skills"]}
 
 
 def main():

@@ -95,60 +95,8 @@ class OpencodeRunner:
         self._session_name: Optional[str] = None
         self._detect_opencode()
 
-    def _detect_opencode(self) -> bool:
-        if self.opencode_path:
-            if Path(self.opencode_path).exists():
-                self._detected_opencode_path = self.opencode_path
-                if self.verbose:
-                    self.logger.debug("Using specified opencode path: %s", self.opencode_path)
-                return True
-            else:
-                if self.verbose:
-                    self.logger.debug("Specified opencode path not found: %s", self.opencode_path)
-
-        for cmd in self.OPENCODE_COMMANDS:
-            try:
-                result = subprocess.run(
-                    [cmd, "--version"],
-                    capture_output=True,
-                    text=True,
-                    timeout=5
-                )
-                if result.returncode == 0 or result.returncode == 1:
-                    self._detected_opencode_path = cmd
-                    if self.verbose:
-                        self.logger.debug("Detected opencode command: %s", cmd)
-                    return True
-            except FileNotFoundError:
-                continue
-            except subprocess.TimeoutExpired:
-                continue
-            except Exception as e:
-                if self.verbose:
-                    self.logger.debug("Error checking for opencode at %s: %s", path, e)
-                continue
-
-        if self.verbose:
-            self.logger.debug("opencode command not found in system PATH")
-
-        return False
-
     def is_available(self) -> bool:
         return self._detected_opencode_path is not None
-
-    def _run_subprocess(self, cmd: list, description: str = "") -> subprocess.CompletedProcess:
-        """Run an opencode subcommand with common timeout and encoding settings."""
-        if self.verbose and description:
-            self.logger.debug("%s command: %s", description, cmd)
-        return subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            cwd=str(self.workdir),
-            encoding='utf-8',
-            errors='replace'
-        )
 
     def get_opencode_path(self) -> Optional[str]:
         return self._detected_opencode_path or self.opencode_path
@@ -803,6 +751,65 @@ class OpencodeRunner:
         self._session_name = Path(session_file).stem
 
         yield from self._run_streaming(prompt, skill, additional_args, None, resume_session_id)
+
+    def _detect_opencode(self) -> bool:
+        if self.opencode_path:
+            return self._check_specified_path()
+
+        for cmd in self.OPENCODE_COMMANDS:
+            if self._try_command(cmd):
+                return True
+
+        if self.verbose:
+            self.logger.debug("opencode command not found in system PATH")
+
+        return False
+
+    def _check_specified_path(self) -> bool:
+        """检查用户指定的 opencode 路径"""
+        if Path(self.opencode_path).exists():
+            self._detected_opencode_path = self.opencode_path
+            if self.verbose:
+                self.logger.debug("Using specified opencode path: %s", self.opencode_path)
+            return True
+        if self.verbose:
+            self.logger.debug("Specified opencode path not found: %s", self.opencode_path)
+        return False
+
+    def _try_command(self, cmd: str) -> bool:
+        """尝试执行单个命令检测 opencode"""
+        try:
+            result = subprocess.run(
+                [cmd, "--version"],
+                capture_output=True,
+                text=True,
+                timeout=5
+            )
+            if result.returncode in (0, 1):
+                self._detected_opencode_path = cmd
+                if self.verbose:
+                    self.logger.debug("Detected opencode command: %s", cmd)
+                return True
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            pass
+        except Exception as e:
+            if self.verbose:
+                self.logger.debug("Error checking for opencode at %s: %s", cmd, e)
+        return False
+
+    def _run_subprocess(self, cmd: list, description: str = "") -> subprocess.CompletedProcess:
+        """Run an opencode subcommand with common timeout and encoding settings."""
+        if self.verbose and description:
+            self.logger.debug("%s command: %s", description, cmd)
+        return subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            cwd=str(self.workdir),
+            encoding='utf-8',
+            errors='replace'
+        )
 
 
 def main():

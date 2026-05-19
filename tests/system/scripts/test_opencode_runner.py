@@ -34,36 +34,43 @@ from opencode_runner import OpencodeRunner, OpencodeResult
 class TestOpencodeRunnerInit:
     """测试 OpencodeRunner 初始化"""
 
-    def test_default_init(self):
+    @staticmethod
+    def test_default_init():
         runner = OpencodeRunner()
         assert runner.model is None
         assert runner.keep_session is False
         assert runner.timeout == 300
         assert runner.verbose is False
 
-    def test_init_with_model(self):
+    @staticmethod
+    def test_init_with_model():
         runner = OpencodeRunner(model="gpt-4")
         assert runner.model == "gpt-4"
 
-    def test_init_with_keep_session(self):
+    @staticmethod
+    def test_init_with_keep_session():
         runner = OpencodeRunner(keep_session=True)
         assert runner.keep_session is True
 
-    def test_init_with_session_dir(self):
+    @staticmethod
+    def test_init_with_session_dir():
         temp_dir = tempfile.mkdtemp()
         runner = OpencodeRunner(session_dir=temp_dir)
         assert runner.session_dir == Path(temp_dir)
         shutil.rmtree(temp_dir)
 
-    def test_init_with_timeout(self):
+    @staticmethod
+    def test_init_with_timeout():
         runner = OpencodeRunner(timeout=600)
         assert runner.timeout == 600
 
-    def test_init_with_verbose(self):
+    @staticmethod
+    def test_init_with_verbose():
         runner = OpencodeRunner(verbose=True)
         assert runner.verbose is True
 
-    def test_init_with_workdir(self):
+    @staticmethod
+    def test_init_with_workdir():
         temp_dir = tempfile.mkdtemp()
         runner = OpencodeRunner(workdir=temp_dir)
         assert runner.workdir == Path(temp_dir)
@@ -73,19 +80,22 @@ class TestOpencodeRunnerInit:
 class TestOpencodeRunnerSession:
     """测试 Session 文件管理"""
 
-    def test_create_session_file(self):
+    @staticmethod
+    def test_create_session_file():
         runner = OpencodeRunner(keep_session=True)
         session_file = runner._create_session_file()
         assert Path(session_file).exists()
         runner.cleanup_session(session_file)
 
-    def test_cleanup_session(self):
+    @staticmethod
+    def test_cleanup_session():
         runner = OpencodeRunner(keep_session=True)
         session_file = runner._create_session_file()
         runner.cleanup_session(session_file)
         assert not Path(session_file).exists()
 
-    def test_cleanup_all_sessions(self):
+    @staticmethod
+    def test_cleanup_all_sessions():
         runner = OpencodeRunner(keep_session=True)
         runner._create_session_file()
         runner._create_session_file()
@@ -95,7 +105,8 @@ class TestOpencodeRunnerSession:
         runner.cleanup_all_sessions()
         assert len(runner.list_sessions()) == 0
 
-    def test_list_sessions(self):
+    @staticmethod
+    def test_list_sessions():
         runner = OpencodeRunner(keep_session=True)
         runner._create_session_file()
         runner._create_session_file()
@@ -107,7 +118,8 @@ class TestOpencodeRunnerSession:
 class TestOpencodeRunnerCommand:
     """测试命令构建"""
 
-    def test_build_basic_command(self):
+    @staticmethod
+    def test_build_basic_command():
         runner = OpencodeRunner()
         cmd = runner._build_command("test prompt")
         assert "opencode" in cmd
@@ -116,25 +128,29 @@ class TestOpencodeRunnerCommand:
         assert "json" in cmd
         assert "test prompt" in cmd
 
-    def test_build_command_with_model(self):
+    @staticmethod
+    def test_build_command_with_model():
         runner = OpencodeRunner(model="gpt-4")
         cmd = runner._build_command("test prompt")
         assert "--model" in cmd
         assert "gpt-4" in cmd
 
-    def test_build_command_with_session(self):
+    @staticmethod
+    def test_build_command_with_session():
         runner = OpencodeRunner()
         cmd = runner._build_command("test prompt", session_file="session.json")
         assert "--session" in cmd
         assert "session.json" in cmd
 
-    def test_build_command_with_skill(self):
+    @staticmethod
+    def test_build_command_with_skill():
         runner = OpencodeRunner()
         cmd = runner._build_command("test prompt", skill="test-skill")
         assert "--skill" in cmd
         assert "test-skill" in cmd
 
-    def test_build_command_with_additional_args(self):
+    @staticmethod
+    def test_build_command_with_additional_args():
         runner = OpencodeRunner()
         cmd = runner._build_command("test prompt", additional_args=["--verbose", "--debug"])
         assert "--verbose" in cmd

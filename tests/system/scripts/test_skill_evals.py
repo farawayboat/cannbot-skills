@@ -29,18 +29,23 @@ if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 
+def _parse_json_line(line: str) -> Optional[Dict[str, Any]]:
+    """安全解析单行 JSON"""
+    try:
+        return json.loads(line)
+    except json.JSONDecodeError:
+        return None
+
+
 def extract_ai_text(full_output: str) -> str:
     """从 full_output 的 JSON 行中提取 AI 文本回复，便于问题定位"""
     texts = []
     for line in full_output.split("\n"):
-        try:
-            data = json.loads(line)
-            if data.get("type") == "text":
-                text = _get_opencode_text(data)
-                if text:
-                    texts.append(text)
-        except json.JSONDecodeError:
-            pass
+        data = _parse_json_line(line)
+        if data and data.get("type") == "text":
+            text = _get_opencode_text(data)
+            if text:
+                texts.append(text)
     return "\n".join(texts) if texts else "(no text output extracted)"
 
 
@@ -48,19 +53,18 @@ def extract_reasoning(full_output: str) -> str:
     """从 full_output 的 JSON 事件中提取 AI 思考过程和工具调用"""
     parts = []
     for line in full_output.split("\n"):
-        try:
-            data = json.loads(line)
-            if data.get("type") == "tool_use":
-                tool = data.get("part", {}).get("tool", "")
-                state = data.get("part", {}).get("state", {})
-                status = state.get("status", "completed")
-                parts.append(f"[调用工具: {tool}, 状态: {status}]")
-            elif data.get("type") == "reasoning":
-                text = _get_opencode_text(data)
-                if text:
-                    parts.append(f"[思考] {text[:500]}")
-        except (json.JSONDecodeError, KeyError):
-            pass
+        data = _parse_json_line(line)
+        if not data:
+            continue
+        if data.get("type") == "tool_use":
+            tool = data.get("part", {}).get("tool", "")
+            state = data.get("part", {}).get("state", {})
+            status = state.get("status", "completed")
+            parts.append(f"[调用工具: {tool}, 状态: {status}]")
+        elif data.get("type") == "reasoning":
+            text = _get_opencode_text(data)
+            if text:
+                parts.append(f"[思考] {text[:500]}")
     return "\n".join(parts) if parts else "(无工具调用)"
 
 
@@ -121,30 +125,30 @@ def create_review_prompt(
 {{"status": "fail", "score": 35, "reason": "覆盖度(10/40): 遗漏要点...; 准确性(10/30): ...; 质量(10/20): ...; Token(5/10): ..."}}"""
 
 
+def _extract_text_from_line(line: str) -> str:
+    """从单行 JSON 中提取文本"""
+    data = _parse_json_line(line)
+    if not data:
+        return ""
+    return _get_opencode_text(data) or ""
+
+
 def parse_check_response(lines: List[str]) -> Dict[str, Any]:
     """从评测 session 的输出行中提取 status/reason，兼容 markdown 代码块包裹"""
     # 第一轮：按原有方式逐行解析
     for line in reversed(lines):
-        try:
-            data = json.loads(line)
-            text = _get_opencode_text(data)
-            if text and ("pass" in text or "fail" in text):
-                result = _extract_review_json(text)
-                if result:
-                    return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            continue
+        text = _extract_text_from_line(line)
+        if text and ("pass" in text or "fail" in text):
+            result = _extract_review_json(text)
+            if result:
+                return result
 
     # 第二轮：汇总所有文本行后整体搜索 JSON
     all_text = ""
     for line in reversed(lines):
-        try:
-            data = json.loads(line)
-            text = _get_opencode_text(data)
-            if text:
-                all_text = text + "\n" + all_text
-        except (json.JSONDecodeError, KeyError, TypeError):
-            continue
+        text = _extract_text_from_line(line)
+        if text:
+            all_text = text + "\n" + all_text
 
     if all_text:
         result = _extract_review_json(all_text)
@@ -152,6 +156,85 @@ def parse_check_response(lines: List[str]) -> Dict[str, Any]:
             return result
 
     return {"status": "error", "reason": "无法从评测 session 输出中解析判定结果"}
+
+
+def _run_review_session(
+        opencode_runner: OpencodeRunner,
+        review_prompt: str,
+        session_name: str,
+) -> tuple:
+    """运行评测 session 并返回 (review_lines, review_error)"""
+    review_lines = []
+    review_error = ""
+
+    for chunk in opencode_runner.run_streaming(
+            prompt=review_prompt,
+            session_name=f"{session_name}_review"
+    ):
+        chunk_type = chunk.get("type")
+        if chunk_type == "json_output":
+            data = chunk.get("data", {})
+            review_lines.append(json.dumps(data, ensure_ascii=False))
+        elif chunk_type == "raw_output":
+            review_lines.append(chunk.get("data", ""))
+        elif chunk_type == "text":
+            review_lines.append(chunk.get("text", ""))
+        elif chunk_type in ("error", "exception"):
+            review_error = chunk.get("data", "")
+            logger.error("[REVIEW %s] %s", chunk_type.upper(), review_error)
+
+    return review_lines, review_error
+
+
+def _check_contains_pattern(
+        full_output: str, ai_text: str, pattern: str,
+        eval_id: Optional[str], truncate_len: int) -> None:
+    """检查输出是否包含指定模式"""
+    if pattern not in full_output:
+        msg = (
+            f"Eval {eval_id}: expected pattern not found: '{pattern}'\n"
+            f"--- AI Response ---\n"
+            f"{ai_text[:truncate_len]}\n"
+            f"--- End AI Response ---"
+        )
+        assert False, msg
+
+
+def _check_not_contains_pattern(
+        full_output: str, ai_text: str, pattern: str,
+        eval_id: Optional[str], truncate_len: int) -> None:
+    """检查输出不应包含指定模式"""
+    if pattern in full_output:
+        msg = (
+            f"Eval {eval_id}: unexpected pattern found: '{pattern}'\n"
+            f"--- AI Response ---\n"
+            f"{ai_text[:truncate_len]}\n"
+            f"--- End AI Response ---"
+        )
+        assert False, msg
+
+
+def _check_file_exists(
+        skill_dir: Optional[Path], path: str, eval_id: Optional[str]) -> None:
+    """检查文件是否存在"""
+    if skill_dir is None:
+        raise ValueError("skill_dir is required for file_exists expectation")
+    file_path = skill_dir / path
+    assert file_path.exists(), f"Eval {eval_id}: expected file not found: {file_path}"
+
+
+def _validate_expectation(
+        exp: Dict[str, Any], full_output: str, ai_text: str,
+        skill_dir: Optional[Path], eval_id: Optional[str], truncate_len: int
+) -> None:
+    """验证单个期望"""
+    exp_type = exp.get("type")
+    if exp_type == "contains":
+        _check_contains_pattern(full_output, ai_text, exp.get("pattern", ""), eval_id, truncate_len)
+    elif exp_type == "file_exists":
+        _check_file_exists(skill_dir, exp.get("path", ""), eval_id)
+    elif exp_type == "not_contains":
+        _check_not_contains_pattern(full_output, ai_text, exp.get("pattern", ""), eval_id, truncate_len)
 
 
 def validate_output(
@@ -185,100 +268,72 @@ def validate_output(
         ai_text = extract_ai_text(full_output)
 
     if expected_output:
-        reasoning = extract_reasoning(full_output)
-
-        logger.debug("--- AI REASONING ---")
-        logger.debug(reasoning[:2000] if reasoning else "(无思考过程)")
-        logger.debug("--- END AI REASONING ---")
-
-        review_prompt = create_review_prompt(
-            original_prompt=original_prompt,
-            ai_response=ai_text[:truncate_len],
-            reasoning=reasoning[:truncate_len],
-            expected_output=expected_output
+        _validate_expected_output(
+            opencode_runner, session_name, original_prompt,
+            full_output, ai_text, expected_output, eval_id, truncate_len
         )
-
-        # 启动独立评测 session（不传 resume_session_id）
-        logger.debug("--- REVIEW PROMPT ---")
-        logger.debug(review_prompt)
-        logger.debug("--- END REVIEW PROMPT ---")
-
-        review_lines = []
-        review_error = ""
-
-        for chunk in opencode_runner.run_streaming(
-                prompt=review_prompt,
-                session_name=f"{session_name}_review"
-        ):
-            chunk_type = chunk.get("type")
-            if chunk_type == "json_output":
-                data = chunk.get("data", {})
-                review_lines.append(json.dumps(data, ensure_ascii=False))
-            elif chunk_type == "raw_output":
-                review_lines.append(chunk.get("data", ""))
-            elif chunk_type == "text":
-                review_lines.append(chunk.get("text", ""))
-            elif chunk_type == "error":
-                review_error = chunk.get("data", "")
-                logger.error("[REVIEW ERROR] %s", review_error)
-            elif chunk_type == "exception":
-                review_error = chunk.get("data", "")
-                logger.error("[REVIEW EXCEPTION] %s", review_error)
-
-        assert not review_error, f"Eval {eval_id}: review session error - {review_error}"
-
-        opencode_runner.export_session_data(
-            output_file=str(opencode_runner.session_dir / f"{session_name}_review_ses.json")
-        )
-
-        result = parse_check_response(review_lines)
-        logger.info("[REVIEW RESULT] %s", json.dumps(result, ensure_ascii=False))
-
-        if not result.get("reason"):
-            assert False, (
-                f"Eval {eval_id}: review result missing reason\n"
-                f"Review output: {json.dumps(result, ensure_ascii=False)}"
-            )
-
-        if result.get("status") != "pass":
-            reason = result["reason"]
-            assert False, (
-                f"Eval {eval_id}: expected_output check failed\n"
-                f"Reviewer reason: {reason}\n"
-                f"--- AI Response (by execution session) ---\n"
-                f"{ai_text[:truncate_len]}\n"
-                f"--- End AI Response ---"
-            )
 
     if expectations:
         for exp in expectations:
-            exp_type = exp.get("type")
-            if exp_type == "contains":
-                pattern = exp.get("pattern", "")
-                if pattern not in full_output:
-                    msg = (
-                        f"Eval {eval_id}: expected pattern not found: '{pattern}'\n"
-                        f"--- AI Response ---\n"
-                        f"{ai_text[:truncate_len]}\n"
-                        f"--- End AI Response ---"
-                    )
-                    assert False, msg
-            elif exp_type == "file_exists":
-                if skill_dir is None:
-                    raise ValueError("skill_dir is required for file_exists expectation")
-                file_path = skill_dir / exp.get("path", "")
-                assert file_path.exists(), \
-                    f"Eval {eval_id}: expected file not found: {file_path}"
-            elif exp_type == "not_contains":
-                pattern = exp.get("pattern", "")
-                if pattern in full_output:
-                    msg = (
-                        f"Eval {eval_id}: unexpected pattern found: '{pattern}'\n"
-                        f"--- AI Response ---\n"
-                        f"{ai_text[:truncate_len]}\n"
-                        f"--- End AI Response ---"
-                    )
-                    assert False, msg
+            _validate_expectation(exp, full_output, ai_text, skill_dir, eval_id, truncate_len)
+
+
+def _validate_expected_output(
+        opencode_runner: OpencodeRunner,
+        session_name: str,
+        original_prompt: str,
+        full_output: str,
+        ai_text: str,
+        expected_output: str,
+        eval_id: Optional[str],
+        truncate_len: int
+) -> None:
+    """验证 AI 回复是否符合预期输出"""
+    reasoning = extract_reasoning(full_output)
+
+    logger.debug("--- AI REASONING ---")
+    logger.debug(reasoning[:2000] if reasoning else "(无思考过程)")
+    logger.debug("--- END AI REASONING ---")
+
+    review_prompt = create_review_prompt(
+        original_prompt=original_prompt,
+        ai_response=ai_text[:truncate_len],
+        reasoning=reasoning[:truncate_len],
+        expected_output=expected_output
+    )
+
+    logger.debug("--- REVIEW PROMPT ---")
+    logger.debug(review_prompt)
+    logger.debug("--- END REVIEW PROMPT ---")
+
+    review_lines, review_error = _run_review_session(
+        opencode_runner, review_prompt, session_name
+    )
+
+    assert not review_error, f"Eval {eval_id}: review session error - {review_error}"
+
+    opencode_runner.export_session_data(
+        output_file=str(opencode_runner.session_dir / f"{session_name}_review_ses.json")
+    )
+
+    result = parse_check_response(review_lines)
+    logger.info("[REVIEW RESULT] %s", json.dumps(result, ensure_ascii=False))
+
+    if not result.get("reason"):
+        assert False, (
+            f"Eval {eval_id}: review result missing reason\n"
+            f"Review output: {json.dumps(result, ensure_ascii=False)}"
+        )
+
+    if result.get("status") != "pass":
+        reason = result["reason"]
+        assert False, (
+            f"Eval {eval_id}: expected_output check failed\n"
+            f"Reviewer reason: {reason}\n"
+            f"--- AI Response (by execution session) ---\n"
+            f"{ai_text[:truncate_len]}\n"
+            f"--- End AI Response ---"
+        )
 
 
 def pytest_generate_tests(metafunc):
