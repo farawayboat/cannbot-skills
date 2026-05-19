@@ -31,6 +31,7 @@ OpencodeRunner - 封装 opencode run --format json 运行方式
 """
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -38,6 +39,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Iterator
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr)
+logger = logging.getLogger(__name__)
 
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -78,6 +82,9 @@ class OpencodeRunner:
         self.timeout = timeout
         self.verbose = verbose
         self.workdir = Path(workdir) if workdir else Path.cwd()
+        self.logger = logging.getLogger(f"{__name__}.OpencodeRunner")
+        if self.verbose:
+            self.logger.setLevel(logging.DEBUG)
 
         # self.opencode_path = opencode_path
         self.opencode_path = "D:\\Program Files\\OpenCode\\opencode-cli.exe"
@@ -93,11 +100,11 @@ class OpencodeRunner:
             if Path(self.opencode_path).exists():
                 self._detected_opencode_path = self.opencode_path
                 if self.verbose:
-                    print(f"[INFO] Using specified opencode path: {self.opencode_path}", flush=True)
+                    self.logger.debug("Using specified opencode path: %s", self.opencode_path)
                 return True
             else:
                 if self.verbose:
-                    print(f"[WARN] Specified opencode path not found: {self.opencode_path}", flush=True)
+                    self.logger.debug("Specified opencode path not found: %s", self.opencode_path)
 
         for cmd in self.OPENCODE_COMMANDS:
             try:
@@ -110,7 +117,7 @@ class OpencodeRunner:
                 if result.returncode == 0 or result.returncode == 1:
                     self._detected_opencode_path = cmd
                     if self.verbose:
-                        print(f"[INFO] Detected opencode command: {cmd}", flush=True)
+                        self.logger.debug("Detected opencode command: %s", cmd)
                     return True
             except FileNotFoundError:
                 continue
@@ -120,7 +127,7 @@ class OpencodeRunner:
                 continue
 
         if self.verbose:
-            print(f"[WARN] opencode command not found in system PATH", flush=True)
+            self.logger.debug("opencode command not found in system PATH")
 
         return False
 
@@ -209,8 +216,8 @@ class OpencodeRunner:
             )
 
         if self.verbose:
-            print(f"[INFO] Running command: {cmd}", flush=True)
-            print(f"[INFO] Working directory: {self.workdir}", flush=True)
+            self.logger.debug("Running command: %s", cmd)
+            self.logger.debug("Working directory: %s", self.workdir)
         try:
             result = subprocess.run(
                 cmd,
@@ -330,8 +337,8 @@ class OpencodeRunner:
             return
 
         if self.verbose:
-            print(f"[INFO] Running command (streaming): {cmd}", flush=True)
-            print(f"[INFO] Working directory: {self.workdir}", flush=True)
+            self.logger.debug("Running command (streaming): %s", cmd)
+            self.logger.debug("Working directory: %s", self.workdir)
 
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
@@ -475,7 +482,7 @@ class OpencodeRunner:
         self._current_session_file = str(session_path)
 
         if self.verbose:
-            print(f"[INFO] Saved session info: {session_path} (session_id: {session_id})", flush=True)
+            self.logger.debug("Saved session info: %s (session_id: %s)", session_path, session_id)
 
     def export_session_data(self, output_file: Optional[str] = None) -> Dict[str, Any]:
         if not self.opencode_session_id:
@@ -503,8 +510,8 @@ class OpencodeRunner:
         cmd = [opencode_cmd, "export", self.opencode_session_id]
 
         if self.verbose:
-            print(f"[INFO] Exporting session: {self.opencode_session_id}", flush=True)
-            print(f"[INFO] Export command: {cmd}", flush=True)
+            self.logger.debug("Exporting session: %s", self.opencode_session_id)
+            self.logger.debug("Export command: %s", cmd)
 
         try:
             result = subprocess.run(
@@ -534,7 +541,7 @@ class OpencodeRunner:
                 json.dump(session_data, f, ensure_ascii=False, indent=2)
 
             if self.verbose:
-                print(f"[INFO] Session data exported to: {export_file}", flush=True)
+                self.logger.debug("Session data exported to: %s", export_file)
 
             return {
                 "success": True,
@@ -576,8 +583,8 @@ class OpencodeRunner:
         cmd = [opencode_cmd, "import", file_path]
 
         if self.verbose:
-            print(f"[INFO] Importing session from: {file_path}", flush=True)
-            print(f"[INFO] Import command: {cmd}", flush=True)
+            self.logger.debug("Importing session from: %s", file_path)
+            self.logger.debug("Import command: %s", cmd)
 
         try:
             result = subprocess.run(
@@ -608,9 +615,9 @@ class OpencodeRunner:
                 self._save_session_info(self.opencode_session_id)
 
             if self.verbose:
-                print(f"[INFO] Session imported successfully", flush=True)
+                self.logger.debug("Session imported successfully")
                 if self.opencode_session_id:
-                    print(f"[INFO] New session ID: {self.opencode_session_id}", flush=True)
+                    self.logger.debug("New session ID: %s", self.opencode_session_id)
 
             return {
                 "success": True,
@@ -698,7 +705,7 @@ class OpencodeRunner:
         if target_file and Path(target_file).exists():
             Path(target_file).unlink()
             if self.verbose:
-                print(f"[INFO] Cleaned up session file: {target_file}", flush=True)
+                self.logger.debug("Cleaned up session file: %s", target_file)
             self._current_session_file = None
 
     def cleanup_all_sessions(self):
@@ -707,7 +714,7 @@ class OpencodeRunner:
                 continue
             session_file.unlink()
             if self.verbose:
-                print(f"[INFO] Cleaned up session file: {session_file}", flush=True)
+                self.logger.debug("Cleaned up session file: %s", session_file)
 
     def list_sessions(self) -> List[str]:
         return [
@@ -832,17 +839,17 @@ def main():
 
     if args.check:
         if runner.is_available():
-            print(f"[OK] opencode is available: {runner.get_opencode_path()}")
+            logger.info("opencode is available: %s", runner.get_opencode_path())
         else:
-            print("[FAIL] opencode not found")
-            print("\n解决方案:")
-            print("  1. 安装 opencode 并添加到系统 PATH")
-            print("  2. 使用 --opencode-path 参数指定路径")
-            print(f"     示例: --opencode-path D:/tools/opencode.exe")
+            logger.error("opencode not found")
+            logger.info("解决方案:")
+            logger.info("  1. 安装 opencode 并添加到系统 PATH")
+            logger.info("  2. 使用 --opencode-path 参数指定路径")
+            logger.info("     示例: --opencode-path D:/tools/opencode.exe")
         return
 
     if not args.prompt:
-        print("ERROR: prompt is required when not using --check")
+        logger.error("prompt is required when not using --check")
         parser.print_help()
         sys.exit(1)
 
@@ -850,66 +857,66 @@ def main():
         if args.stream:
             for chunk in runner.resume_session_stream(args.resume_session, args.prompt, args.skill):
                 if chunk["type"] == "json_output":
-                    print(json.dumps(chunk["data"], indent=2))
+                    logger.info(json.dumps(chunk["data"], indent=2))
                 elif chunk["type"] == "raw_output":
-                    print(chunk["data"])
+                    logger.info(chunk["data"])
                 elif chunk["type"] == "error":
-                    print(f"ERROR: {chunk['data']}", file=sys.stderr)
+                    logger.error("ERROR: %s", chunk['data'])
                 elif chunk["type"] == "complete":
-                    print(f"COMPLETE (returncode={chunk['returncode']})")
+                    logger.info("COMPLETE (returncode=%s)", chunk['returncode'])
         else:
             result = runner.resume_session(args.resume_session, args.prompt, args.skill)
             if result.success:
-                print(result.output)
+                logger.info(result.output)
             else:
-                print(f"ERROR: {result.error}", file=sys.stderr)
+                logger.error("ERROR: %s", result.error)
                 sys.exit(1)
     else:
         if args.stream:
             for chunk in runner.run_stream(args.prompt, args.skill):
                 if chunk["type"] == "json_output":
-                    print(json.dumps(chunk["data"], indent=2))
+                    logger.info(json.dumps(chunk["data"], indent=2))
                 elif chunk["type"] == "raw_output":
-                    print(chunk["data"])
+                    logger.info(chunk["data"])
                 elif chunk["type"] == "error":
-                    print(f"ERROR: {chunk['data']}", file=sys.stderr)
+                    logger.error("ERROR: %s", chunk['data'])
                 elif chunk["type"] == "complete":
-                    print(f"COMPLETE (returncode={chunk['returncode']})")
+                    logger.info("COMPLETE (returncode=%s)", chunk['returncode'])
                     if args.keep_session and chunk.get("session_file"):
-                        print(f"Session file: {chunk['session_file']}")
+                        logger.info("Session file: %s", chunk['session_file'])
         else:
             result = runner.run(args.prompt, args.skill)
             if result.success:
-                print(result.output)
+                logger.info(result.output)
                 if args.keep_session and result.session_file:
-                    print(f"Session file: {result.session_file}")
+                    logger.info("Session file: %s", result.session_file)
             else:
-                print(f"ERROR: {result.error}", file=sys.stderr)
+                logger.error("ERROR: %s", result.error)
                 sys.exit(1)
 
     if args.cleanup:
         runner.cleanup_all_sessions()
-        print("All session files cleaned up.")
+        logger.info("All session files cleaned up.")
 
 
 if __name__ == "__main__":
-    print("=" * 60)
-    print("示例5: 流式输出")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("示例5: 流式输出")
+    logger.info("=" * 60)
 
     runner = OpencodeRunner(verbose=True)
 
     if not runner.is_available():
-        print("opencode 不可用，跳过此示例")
+        logger.info("opencode 不可用，跳过此示例")
 
-    print("\n流式输出开始:")
+    logger.info("流式输出开始:")
     for chunk in runner.run_stream("请写一个 hello world 程序"):
         if chunk["type"] == "json_output":
             data = chunk["data"]
-            print(f"[JSON] {json.dumps(data, indent=2)}")
+            logger.debug("[JSON] %s", json.dumps(data, indent=2))
         elif chunk["type"] == "raw_output":
-            print(f"[RAW] {chunk['data']}")
+            logger.debug("[RAW] %s", chunk['data'])
         elif chunk["type"] == "complete":
-            print(f"\n完成! Session: {chunk.get('session_file')}")
+            logger.info("完成! Session: %s", chunk.get('session_file'))
 
     # main()
