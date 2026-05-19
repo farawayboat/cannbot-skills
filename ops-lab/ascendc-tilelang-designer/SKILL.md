@@ -1,5 +1,5 @@
 ---
-name: tilelang-designer
+name: ascendc-tilelang-designer
 description: >
   TileLang kernel 设计与实现专家 Skill。为 PyTorch Model 设计并实现自定义 TileLang kernel：
   完成 block-level 设计、tile-level 设计，并生成 model_new_tilelang.py 调用自定义 TileLang kernel。
@@ -22,7 +22,7 @@ argument-hint: >
 - Sort: Sort, TopK
 - 多输入融合: Concat, multi-tensor fused ops
 
-**简单算子**（Elementwise, Index 等）走 `design-doc-generator` → `ascendc-code-gen` 路径，不使用本 skill。
+**简单算子**（Elementwise, Index 等）走 `ascendc-case-simplifier` → `ascendc-code-gen` 路径，不使用本 skill。
 
 ## 关键限制
 - 必须将核心计算融合成单个算子实现，不要拆分成多个独立算子。

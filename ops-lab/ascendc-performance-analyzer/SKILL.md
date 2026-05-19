@@ -1,5 +1,5 @@
 ---
-name: performance-analyzer
+name: ascendc-performance-analyzer
 description: >
   性能分析专家 Skill。对已通过正确性验证的算子实现进行性能测试，
   对比参考实现以及可用优化实现（通常为 AscendC）的性能表现。

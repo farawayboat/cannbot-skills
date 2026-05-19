@@ -1,5 +1,5 @@
 ---
-name: case-simplifier
+name: ascendc-case-simplifier
 description: >
   测试用例精简专家 Skill。读取 `{output_dir}` 中与算子对应的 `.json` 文件，
   对其中的输入 cases（JSON Lines 格式，每行一个 `{"inputs": [...]}` 对象）进行精简，

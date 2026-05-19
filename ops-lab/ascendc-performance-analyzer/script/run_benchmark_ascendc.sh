@@ -7,10 +7,10 @@
 #
 # 用法:
 #   # 单 NPU 模式
-#   bash .claude/skills/performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 41-53 --npu 0 --output /path/to/output
+#   bash .claude/skills/ascendc-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 41-53 --npu 0 --output /path/to/output
 #
 #   # 多 NPU 并行模式
-#   bash .claude/skills/performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list "0,1,2,3,4,5" --output /path/to/output
+#   bash .claude/skills/ascendc-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list "0,1,2,3,4,5" --output /path/to/output
 
 # ── 环境变量 ──
 # export ANTHROPIC_AUTH_TOKEN=sk-  # 替换为您的实际令牌
@@ -39,7 +39,7 @@ while [[ $# -gt 0 ]]; do
         --npu-list)      NPU_LIST="$2"; shift 2 ;;
         --output)        OUTPUT_DIR="$2"; shift 2 ;;
         -h|--help)
-            echo "用法: bash .claude/skills/performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir <path> --level <N> [--range <start-end> | --ids <id_list>] [--npu <id> | --npu-list <list>] --output <path>"
+            echo "用法: bash .claude/skills/ascendc-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir <path> --level <N> [--range <start-end> | --ids <id_list>] [--npu <id> | --npu-list <list>] --output <path>"
             echo ""
             echo "参数:"
             echo "  --benchmark-dir  KernelBench 根目录路径 (必填)"
@@ -52,10 +52,10 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "示例:"
             echo "  # 单 NPU 串行模式"
-            echo "  bash .claude/skills/performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu 0 --output /path/to/output"
+            echo "  bash .claude/skills/ascendc-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu 0 --output /path/to/output"
             echo ""
             echo "  # 多 NPU 并行模式"
-            echo "  bash .claude/skills/performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list \"0,1,2,3,4,5\" --output /path/to/output"
+            echo "  bash .claude/skills/ascendc-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list \"0,1,2,3,4,5\" --output /path/to/output"
             exit 0
             ;;
         *) echo "未知参数: $1"; exit 1 ;;
@@ -369,7 +369,7 @@ echo "================================================================"
 echo "正在调用 generate_report_dynamic.py 生成详细报告..."
 echo "================================================================"
 # 请根据你的文件实际路径调整下面这一行
-python3 .claude/skills/performance-analyzer/script/generate_report_dynamic.py -i "$OUTPUT_DIR" -o "$OUTPUT_DIR/final_batch_report.md"
+python3 .claude/skills/ascendc-performance-analyzer/script/generate_report_dynamic.py -i "$OUTPUT_DIR" -o "$OUTPUT_DIR/final_batch_report.md"
 
 
 # 最后的结束语

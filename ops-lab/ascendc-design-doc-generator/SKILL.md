@@ -1,5 +1,5 @@
 ---
-name: design-doc-generator
+name: ascendc-design-doc-generator
 description: >
   简单算子设计文档生成专家 Skill。读取 `model.py` 中的 PyTorch 参考实现，
   分析算子类型，生成 `design/design.md` 设计文档（含 Tiling 策略、UB 分配表、

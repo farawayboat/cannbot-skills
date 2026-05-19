@@ -9,24 +9,24 @@ Ascend C 算子自动生成模式适用于**从 PyTorch Model 自动生成 Ascen
 ```
 Phase 0: 参数确认 + 算子分类  (解析输入，判定简单/复杂路径)
 Phase 1: 环境准备 + 工程初始化  (复制算子文件 + 初始化 kernel 工程)
-Phase 2: Case 精简           (case-simplifier)
+Phase 2: Case 精简           (ascendc-case-simplifier)
 Phase 3: 设计表达            (分支)
-  ├─ 简单算子: design.md 生成 (design-doc-generator)
-  └─ 复杂算子: TileLang 设计  (tilelang-designer + 退化检测 + 迭代)
+  ├─ 简单算子: design.md 生成 (ascendc-design-doc-generator)
+  └─ 复杂算子: TileLang 设计  (ascendc-tilelang-designer + 退化检测 + 迭代)
 Phase 4: AscendC 生成与验证   (分支)
   ├─ 简单算子: 模板代码生成  (ascendc-code-gen + 退化检测 + 迭代)
   └─ 复杂算子: 转译          (ascendc-translator + 退化检测 + 迭代)
-Phase 5: 性能分析            (performance-analyzer)
+Phase 5: 性能分析            (ascendc-performance-analyzer)
 Phase 6: 全量验证
-Phase 7: Trace 记录          (trace-recorder)
+Phase 7: Trace 记录          (ascendc-trace-recorder)
 ```
 
 ### 算子分类路由
 
 | 路径 | 算子类型 | Skill 链 |
 |------|---------|---------|
-| 简单算子 | Index, IndexPut, Gather, Scatter, Nonzero, RepeatInterleave, EmbeddingDenseBackward | design-doc-generator → ascendc-code-gen |
-| 复杂算子 | Attention, MatMul 变体, Norm 变体, Sort, TopK, 多输入融合 | tilelang-designer → ascendc-translator |
+| 简单算子 | Index, IndexPut, Gather, Scatter, Nonzero, RepeatInterleave, EmbeddingDenseBackward | ascendc-design-doc-generator → ascendc-code-gen |
+| 复杂算子 | Attention, MatMul 变体, Norm 变体, Sort, TopK, 多输入融合 | ascendc-tilelang-designer → ascendc-translator |
 
 ## 一、环境搭建
 
@@ -150,15 +150,14 @@ bash workflows/scripts/run_benchmark_ascendc.sh \
 
 | Skill | 用途 | 适用路径 |
 |-------|------|---------|
-| `case-simplifier` | 测试用例精简 | 所有 |
-| `design-doc-generator` | 简单算子设计文档生成 | 简单算子 |
-| `tilelang-designer` | TileLang kernel 设计表达 | 复杂算子 |
+| `ascendc-case-simplifier` | 测试用例精简 | 所有 |
+| `ascendc-design-doc-generator` | 简单算子设计文档生成 | 简单算子 |
+| `ascendc-tilelang-designer` | TileLang kernel 设计表达 | 复杂算子 |
 | `ascendc-code-gen` | 模板驱动 AscendC 代码生成 | 简单算子 |
 | `ascendc-translator` | TileLang→AscendC 转译 | 复杂算子 |
 | `ascendc-operator-project-init` | Kernel 工程初始化 | 所有 |
-| `testcase-gen` | 测试用例文档生成 | 所有 |
-| `performance-analyzer` | 性能测试分析 | 所有 |
-| `trace-recorder` | 执行记录生成 | 所有 |
+| `ascendc-performance-analyzer` | 性能测试分析 | 所有 |
+| `ascendc-trace-recorder` | 执行记录生成 | 所有 |
 
 ## 四、常见问题
 

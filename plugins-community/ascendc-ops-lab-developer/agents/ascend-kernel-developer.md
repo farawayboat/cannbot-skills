@@ -6,12 +6,11 @@ skills:
   - ascendc-code-gen
   - ascendc-operator-project-init
   - ascendc-translator
-  - case-simplifier
-  - design-doc-generator
-  - performance-analyzer
-  - testcase-gen
-  - tilelang-designer
-  - trace-recorder
+  - ascendc-case-simplifier
+  - ascendc-design-doc-generator
+  - ascendc-performance-analyzer
+  - ascendc-tilelang-designer
+  - ascendc-trace-recorder
 permission:
   edit: allow
   bash: allow
@@ -73,16 +72,16 @@ else:
 ```
 Phase 0: 参数确认 + 算子分类    (解析输入，判定简单/复杂路径)
 Phase 1: 环境准备 + 工程初始化  (复制算子文件 + 初始化 kernel 工程 + 算子注册)
-Phase 2: 测试用例精简           (case-simplifier)
+Phase 2: 测试用例精简           (ascendc-case-simplifier)
 Phase 3: 设计表达              (分支)
-  ├─ 简单算子: design.md 生成 (design-doc-generator)
-  └─ 复杂算子: TileLang 设计  (tilelang-designer + 退化检测 + 迭代)
+  ├─ 简单算子: design.md 生成 (ascendc-design-doc-generator)
+  └─ 复杂算子: TileLang 设计  (ascendc-tilelang-designer + 退化检测 + 迭代)
 Phase 4: AscendC 生成与验证    (分支)
   ├─ 简单算子: 模板代码生成    (ascendc-code-gen + 退化检测 + 迭代)
   └─ 复杂算子: TileLang→AscendC 转译 (ascendc-translator + 退化检测 + 迭代)
-Phase 5: 性能分析              (performance-analyzer)
+Phase 5: 性能分析              (ascendc-performance-analyzer)
 Phase 6: 全量用例验证
-Phase 7: Trace 记录            (trace-recorder)
+Phase 7: Trace 记录            (ascendc-trace-recorder)
 ```
 
 ### 退化检测脚本
@@ -164,14 +163,13 @@ Phase 7: Trace 记录            (trace-recorder)
 ```
 
 **Skill 参考资料**（各 skill 独立维护，位于 `ops-lab/<skill-name>/`）：
-- `design-doc-generator`：design-template.md、elementwise-tiling.md、reduction-tiling.md、pooling-tiling.md、index-tiling.md、sort-tiling.md、general-tiling-principles.md、hardware-architecture.md
-- `tilelang-designer`：BlockLevelDesign.md、TileLangAscendProgrammingGuide.md、TileLangDebug.md、evaluate_tilelang.sh
+- `ascendc-design-doc-generator`：design-template.md、elementwise-tiling.md、reduction-tiling.md、pooling-tiling.md、index-tiling.md、sort-tiling.md、general-tiling-principles.md、hardware-architecture.md
+- `ascendc-tilelang-designer`：BlockLevelDesign.md、TileLangAscendProgrammingGuide.md、TileLangDebug.md、evaluate_tilelang.sh
 - `ascendc-translator`：dsl2Ascendc.md、TileLang-AscendC-API-Mapping.md、AscendC_knowledge/、AscendCVerification.md、evaluate_ascendc.sh
 - `ascendc-code-gen`：elementwise_op_host.cpp、elementwise_op_kernel.cpp、row_op_host.cpp、row_op_kernel.cpp 等模板、GUIDE.md、data-copy-api.md、vector-compute-api.md、sync-control-api.md、resource-management-api.md、basic-data-structures-api.md、kernel-constraints.md
 - `ascendc-operator-project-init`：templates/ascend-kernel/（完整项目模板）、scripts/detect_ascend_kernel_project.sh
-- `testcase-gen`：test-cases-template.md
-- `performance-analyzer`：performance.py
-- `trace-recorder`：evaluate_tilelang.sh、evaluate_ascendc.sh
+- `ascendc-performance-analyzer`：performance.py
+- `ascendc-trace-recorder`：evaluate_tilelang.sh、evaluate_ascendc.sh
 
 ---
 
@@ -316,7 +314,7 @@ return torch.ops.npu.<op_name>(x, kernel_size, eps)
 
 ## Phase 2: 测试用例精简
 
-调用 `case-simplifier` skill，读取 `{output_dir}` 中与算子对应的 `.json` 文件（JSON Lines 格式，每行一个 `{"inputs": [...]}` 对象），对其中的输入 cases 进行精简，使 case 数量尽量不超过 10 个，同时保证覆盖度。
+调用 `ascendc-case-simplifier` skill，读取 `{output_dir}` 中与算子对应的 `.json` 文件（JSON Lines 格式，每行一个 `{"inputs": [...]}` 对象），对其中的输入 cases 进行精简，使 case 数量尽量不超过 10 个，同时保证覆盖度。
 
 **前置操作**：
 - 先将目标 `.json` 文件备份为同名 `.json.bak`（保留全量用例原件）
@@ -338,7 +336,7 @@ return torch.ops.npu.<op_name>(x, kernel_size, eps)
 ```
 if op_type == "simple":
     ── 简单算子: design.md 生成 ───────────────────────
-    调用 design-doc-generator skill
+    调用 ascendc-design-doc-generator skill
     产出 → {output_dir}/design/design.md
     继续 Phase 4
 
@@ -349,7 +347,7 @@ elif op_type == "complex":
 
 ### Phase 3-S: 简单算子 — design.md 生成
 
-调用 `design-doc-generator` skill，读取 `{output_dir}/model.py`，分析算子类型，生成 `{output_dir}/design/design.md`，包含：
+调用 `ascendc-design-doc-generator` skill，读取 `{output_dir}/model.py`，分析算子类型，生成 `{output_dir}/design/design.md`，包含：
 
 - 算子接口定义（函数签名、参数说明、支持的 dtype）
 - 计算逻辑设计（AscendC API 调用伪代码）
@@ -376,9 +374,9 @@ tl_conductor_suggestion = ""
 
 首轮（tl_iteration == 0）执行一次性设计步骤，后续迭代不再重复：
 
-1. **Block 层级设计**：调用 `tilelang-designer` skill，生成 `{output_dir}/design/block_level/`
-2. **Tile 层级设计**：调用 `tilelang-designer` skill，生成 `{output_dir}/design/tile_level/`
-3. **可选自检**：生成 `{output_dir}/model_new_tilelang.py`。如用户明确要求，或为了排查 DSL 语法 / 编译问题，可调用 `tilelang-designer` skill 自带的验证脚本做辅助检查；但 TileLang 结果不作为 correctness gate。若遇到 TileLang 框架 bug、尾块语义异常或其他执行问题，应保留设计表达并记录原因，不要为了通过 TileLang 验证而扭曲设计
+1. **Block 层级设计**：调用 `ascendc-tilelang-designer` skill，生成 `{output_dir}/design/block_level/`
+2. **Tile 层级设计**：调用 `ascendc-tilelang-designer` skill，生成 `{output_dir}/design/tile_level/`
+3. **可选自检**：生成 `{output_dir}/model_new_tilelang.py`。如用户明确要求，或为了排查 DSL 语法 / 编译问题，可调用 `ascendc-tilelang-designer` skill 自带的验证脚本做辅助检查；但 TileLang 结果不作为 correctness gate。若遇到 TileLang 框架 bug、尾块语义异常或其他执行问题，应保留设计表达并记录原因，不要为了通过 TileLang 验证而扭曲设计
 
 #### 迭代循环
 
@@ -386,7 +384,7 @@ tl_conductor_suggestion = ""
 while tl_iteration < max_tl_iterations:
 
     ── 3.1 代码生成 ──────────────────────────────────
-    调用 tilelang-designer skill 生成 model_new_tilelang.py
+  调用 ascendc-tilelang-designer skill 生成 model_new_tilelang.py
 
     首次 (tl_iteration == 0):
       传入: output_dir
@@ -590,7 +588,7 @@ except ImportError:
 
 ## Phase 5: 性能分析
 
-调用 `performance-analyzer` skill，对已通过正确性验证的算子实现进行性能测试。
+调用 `ascendc-performance-analyzer` skill，对已通过正确性验证的算子实现进行性能测试。
 
 **前置条件**：
 - `{output_dir}/model.py` 已存在（必有）
@@ -598,7 +596,7 @@ except ImportError:
 - `{output_dir}/model_new_tilelang.py` 若存在，默认不纳入性能测试；只有用户明确要求时才测试
 
 **流程**：
-1. **调用 performance-analyzer skill**：传入 `output_dir` 目录路径
+1. **调用 ascendc-performance-analyzer skill**：传入 `output_dir` 目录路径
 2. **执行性能测试**：默认测试 `reference` 和 `ascendc`，使用包装器执行以节省上下文；只有用户明确要求时才额外纳入 `tilelang`
 
     ```bash
@@ -622,7 +620,7 @@ except ImportError:
 
 ## Phase 7: Trace 记录
 
-无论前面阶段成功或失败，都调用 `trace-recorder` skill 生成结构化执行记录。
+无论前面阶段成功或失败，都调用 `ascendc-trace-recorder` skill 生成结构化执行记录。
 
 **传入**：`output_dir` 目录路径、各阶段执行结果信息
 

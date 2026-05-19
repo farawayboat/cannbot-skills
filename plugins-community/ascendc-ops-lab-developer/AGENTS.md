@@ -13,12 +13,11 @@ skills:
   - ascendc-code-gen
   - ascendc-operator-project-init
   - ascendc-translator
-  - case-simplifier
-  - design-doc-generator
-  - performance-analyzer
-  - testcase-gen
-  - tilelang-designer
-  - trace-recorder
+  - ascendc-case-simplifier
+  - ascendc-design-doc-generator
+  - ascendc-performance-analyzer
+  - ascendc-tilelang-designer
+  - ascendc-trace-recorder
 permission:
   external_directory: allow
 ---
@@ -99,16 +98,16 @@ Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（design.md /
 ```
 Phase 0: 参数确认 + 算子分类  (解析 npu, op_file, output_dir, 判定简单/复杂路径)
 Phase 1: 环境准备 + 工程初始化  (复制算子文件 + 初始化 kernel 工程 + 算子注册)
-Phase 2: Case 精简           (case-simplifier)
+Phase 2: Case 精简           (ascendc-case-simplifier)
 Phase 3: 设计表达            (分支)
-  ├─ 简单算子: design.md 生成 (design-doc-generator)
-  └─ 复杂算子: TileLang 设计  (tilelang-designer + 退化检测 + 迭代)
+  ├─ 简单算子: design.md 生成 (ascendc-design-doc-generator)
+  └─ 复杂算子: TileLang 设计  (ascendc-tilelang-designer + 退化检测 + 迭代)
 Phase 4: AscendC 生成与验证   (分支)
   ├─ 简单算子: 模板代码生成  (ascendc-code-gen + 退化检测 + 迭代)
   └─ 复杂算子: 转译          (ascendc-translator + 退化检测 + 迭代)
-Phase 5: 性能分析            (performance-analyzer)
+Phase 5: 性能分析            (ascendc-performance-analyzer)
 Phase 6: 全量验证            (恢复全量用例、验证、修复)
-Phase 7: Trace 记录          (trace-recorder)
+Phase 7: Trace 记录          (ascendc-trace-recorder)
 ```
 
 ### Phase 执行规则
