@@ -112,23 +112,73 @@ find ${op_path}/op_host -name "*_def.cpp"
 
 典型路径：`${op_path}/op_host/${op_name}_def.cpp`
 
-#### 4.4.5.2 使用辅助工具生成 dtype 组合
+#### 4.4.5.2 分析 def 文件获取 dtype 组合
 
-```bash
-# 生成 dtype 组合
-python scripts/generate_dtype_combinations.py ${op_path}/op_host/${op_name}_def.cpp --output-dir /tmp/cannbot_${op_name}
+**使用子 Agent 执行分析任务**：
+
+```
+任务：分析 ${op_name}_def.cpp 生成 dtype 排列组合
+
+输入：${op_path}/op_host/${op_name}_def.cpp
+
+执行步骤：
+
+1. 区分两种 DataType 定义形式：
+
+   形式 A：.DataType({...}) - 数组形式
+   - 数组长度 = 组合数量（不去重）
+   - 每个位置是一个独立的测试场景
+   
+   形式 B：.DataTypeList({...}) - 固定 dtype  
+   - 该参数在所有组合中都使用相同 dtype
+   - 不影响组合数量计算
+
+2. 提取组合：
+
+   示例：
+   query.DataType = [FLOAT16, BF16, FLOAT16, BF16, FLOAT, FLOAT]（长度 6）
+   key.DataType   = [FLOAT16, BF16, FLOAT16, BF16, FLOAT, FLOAT]（长度 6）
+   axis.DataTypeList = [INT32]（固定）
+   
+   组合数量 = 6（数组长度）
+   
+   位置 0：query=FLOAT16, key=FLOAT16, axis=INT32
+   位置 1：query=BF16, key=BF16, axis=INT32
+   位置 2：query=FLOAT16, key=FLOAT16, axis=INT32（独立场景）
+   ...
+
+3. 验证 def 文件正确性：
+
+   - 所有 .DataType({...}) 参数的数组长度必须相同
+   - 如果长度不同，说明 def 文件定义错误，需报告
+
+4. 输出 JSON 格式：
+
+   {
+     "combination_count": 6,
+     "combinations": [
+       {"position": 0, "query": "ACL_FLOAT16", "key": "ACL_FLOAT16", "axis": "ACL_INT32"},
+       {"position": 1, "query": "ACL_BF16", "key": "ACL_BF16", "axis": "ACL_INT32"},
+       ...
+     ],
+     "fixed_dtypes": {"axis": "ACL_INT32"}
+   }
+
+输出到：/tmp/cannbot_${op_name}/dtype_analysis.json
 ```
 
-工具输出：
-- `/tmp/cannbot_${op_name}/${op_name}_dtype_combinations.txt` - 测试用例模板代码
-- `/tmp/cannbot_${op_name}/${op_name}_dtype_combinations.json` - dtype 组合 JSON 数据
+子 Agent 完成后检查：
+- [ ] 正确区分 `.DataType` 和 `.DataTypeList` 两种形式
+- [ ] 组合数量 = 数组长度（不去重）
+- [ ] 所有 `.DataType` 参数数组长度相同
+- [ ] JSON 格式符合规范
 
 #### 4.4.5.3 分析 dtype 组合结果
 
-查看生成的 JSON 文件，确认：
+查看子 Agent 生成的 JSON 文件，确认：
 
 ```bash
-cat /tmp/cannbot_${op_name}/${op_name}_dtype_combinations.json
+cat /tmp/cannbot_${op_name}/dtype_analysis.json
 ```
 
 关键信息：
