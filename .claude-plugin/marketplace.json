@@ -23,6 +23,7 @@
       "skills": [
         "./ascendc-api-best-practices",
         "./ascendc-regbase-best-practice",
+        "./ascendc-blaze-best-practice",
         "./ascendc-code-review",
         "./ascendc-direct-invoke-template",
         "./ascendc-docs-search",

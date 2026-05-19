@@ -1,6 +1,6 @@
 ---
 name: ascendc-direct-invoke-template
-description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的样例工程和清晰的修改指南。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"、"Blaze 风格"时使用本 skill。
+description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的 Vector 样例工程（add_custom）和 mxfp8 matmul+eltwise 融合工程，含清晰的修改指南。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"、"mxfp8 融合"时使用本 skill。
 ---
 # Ascend C Kernel 直调工程
 
@@ -12,10 +12,9 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 | 算子类型 | 入口 | 典型算子 |
 |---|---|---|
 | **Vector**（A 分支） | `references/add_custom/` | add、mul、relu、softmax、layernorm 等逐元素/归约算子 |
-| **Matmul / Cube**（B 分支） | `references/matmul_custom/` + `references/matmul_pattern.md` | 仅 dav-3510；matmul / GEMM / BMM / 量化 matmul / matmul+bias |
 | **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_kernel/` + `references/matmul_fusion_guide.md` | Cube+Vector 融合专用变种；该指南独立自洽，进入后不必再回本页 |
 
-**不支持的场景**：Cube+Vector 混合（如 matmul+softmax）不在此覆盖范围。
+**不支持的场景**：纯 Matmul/Cube（非融合）、其他 Cube+Vector 混合（如 matmul+softmax）不在此覆盖范围。
 
 ## 使用方法
 
@@ -45,15 +44,9 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
    ```
    > `run.sh` 在运行 kernel 前会自动删除旧的 `output/output.bin`，确保精度验证读取的是本次运行的新鲜输出。
 
-### B. Matmul / Cube 算子（Matmul 分支）
+### B. mxfp8 matmul + eltwise 融合
 
-全部下沉到 `references/matmul_pattern.md`：
-
-1. **首次拉取 tensor_api 依赖**（Blaze 封装的底层基础）：见 `matmul_pattern.md` §0.5.0
-2. **复制模板 + 改造**：`cp -r references/matmul_custom <your_op>` 后按 `[MODIFY]` 三档（N/C/A）改造
-3. **选 mode**：默认 NO_FULL_LOAD_MODE；A 全载按 §0.5.3 的 3 行 diff 切换
-4. **共享基础**：四层抽象/Cube 内存/serpentine 调度/三级 ping-pong/Layout/启动/排错/编译运行 → `matmul_pattern.md` §1–§9
-5. **专属深度**：SWAT Tiling + 改造 → `matmul_basic.md`；A 全载 → `matmul_a_full_load.md`
+见 `references/matmul_fusion_guide.md`（独立自洽）：复制 `references/matmul_fusion_kernel/` 工程后按指南改 Epilogue。
 
 ## 文件结构（Add 分支）
 
@@ -101,12 +94,9 @@ y = torch.ops.npu.add_custom(x1, x2)
 
 | 文件 | 说明 |
 |---|---|
-| `references/tensor_api_user_guide.md` | tensor_api 用法手册（Blaze 封装的底层 API：`MakeMemPtr`/`MakeFrameLayout`/`Mmad.with()`） |
-| `references/matmul_pattern.md` | **Matmul 分支入口**：模式总览 + 模板复制 + 共享基础（四层架构/Cube 内存/流水/Layout/排错） |
-| `references/matmul_basic.md` | NO_FULL_LOAD_MODE 深度：SWAT Tiling + dtype/Bias/量化/stage 改造 |
-| `references/matmul_a_full_load.md` | A_FULL_LOAD_MODE 深度：适用判据/L1 布局/Tiling 算法/实战陷阱 |
 | `references/matmul_fusion_guide.md` | mxfp8 matmul + eltwise 融合 Epilogue 规范 |
 | `references/kernel_launch_details.md` | 进阶（通用）：内存层次/Double Buffer/同步机制/多 I/O |
+
 - [Ascend C 示例代码](https://gitcode.com/cann/asc-devkit/tree/master/examples)
 - NPU 架构配置详见 `npu-arch` skill
 - PyTorch 对接详见 `torch-ascendc-op-extension` skill
