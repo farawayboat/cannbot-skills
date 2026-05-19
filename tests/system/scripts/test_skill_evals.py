@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 from typing import Dict, Any, List, Optional
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_json, REPO_ROOT,
-    _get_opencode_text, _strip_markdown_fence
+    _extract_review_json, _get_opencode_text, _strip_markdown_fence
 )
 
 from opencode_runner import OpencodeRunner
@@ -120,43 +120,6 @@ def create_review_prompt(
 {{"status": "fail", "score": 35, "reason": "覆盖度(10/40): 遗漏要点...; 准确性(10/30): ...; 质量(10/20): ...; Token(5/10): ..."}}"""
 
 
-def _extract_json_from_text(text: str) -> Optional[Dict[str, Any]]:
-    """从混合文本中提取 JSON 评测结果，支持 markdown 代码块和裸 JSON"""
-    import re
-
-    # 策略1: 提取 markdown ```json ... ``` 代码块中的 JSON
-    fence_pattern = re.compile(r'```(?:json)?\s*\n?(.*?)\n?```', re.DOTALL)
-    for match in fence_pattern.finditer(text):
-        try:
-            result = json.loads(match.group(1).strip())
-            if result.get("status") in ("pass", "fail"):
-                return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            continue
-
-    # 策略2: 查找文本中所有 JSON 对象，匹配包含 "status" 的
-    brace_pattern = re.compile(r'\{[^{}]*"status"\s*:\s*"(?:pass|fail)"[^{}]*\}', re.DOTALL)
-    for match in brace_pattern.finditer(text):
-        try:
-            result = json.loads(match.group())
-            if result.get("status") in ("pass", "fail"):
-                return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            continue
-
-    # 策略3: 尝试将整个文本去 markdown 包裹后解析
-    cleaned = _strip_markdown_fence(text)
-    if cleaned != text:
-        try:
-            result = json.loads(cleaned)
-            if result.get("status") in ("pass", "fail"):
-                return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            pass
-
-    return None
-
-
 def parse_check_response(lines: List[str]) -> Dict[str, Any]:
     """从评测 session 的输出行中提取 status/reason，兼容 markdown 代码块包裹"""
     # 第一轮：按原有方式逐行解析
@@ -165,7 +128,7 @@ def parse_check_response(lines: List[str]) -> Dict[str, Any]:
             data = json.loads(line)
             text = _get_opencode_text(data)
             if text and ("pass" in text or "fail" in text):
-                result = _extract_json_from_text(text)
+                result = _extract_review_json(text)
                 if result:
                     return result
         except (json.JSONDecodeError, KeyError, TypeError):
@@ -183,7 +146,7 @@ def parse_check_response(lines: List[str]) -> Dict[str, Any]:
             continue
 
     if all_text:
-        result = _extract_json_from_text(all_text)
+        result = _extract_review_json(all_text)
         if result:
             return result
 
