@@ -18,7 +18,7 @@ import pytest
 
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_json, REPO_ROOT,
-    _extract_review_json, _get_opencode_text, _strip_markdown_fence
+    extract_review_json, get_opencode_text, strip_markdown_fence
 )
 from opencode_runner import OpencodeRunner
 
@@ -43,7 +43,7 @@ def extract_ai_text(full_output: str) -> str:
     for line in full_output.split("\n"):
         data = _parse_json_line(line)
         if data and data.get("type") == "text":
-            text = _get_opencode_text(data)
+            text = get_opencode_text(data)
             if text:
                 texts.append(text)
     return "\n".join(texts) if texts else "(no text output extracted)"
@@ -62,7 +62,7 @@ def extract_reasoning(full_output: str) -> str:
             status = state.get("status", "completed")
             parts.append(f"[调用工具: {tool}, 状态: {status}]")
         elif data.get("type") == "reasoning":
-            text = _get_opencode_text(data)
+            text = get_opencode_text(data)
             if text:
                 parts.append(f"[思考] {text[:500]}")
     return "\n".join(parts) if parts else "(无工具调用)"
@@ -130,7 +130,7 @@ def _extract_text_from_line(line: str) -> str:
     data = _parse_json_line(line)
     if not data:
         return ""
-    return _get_opencode_text(data) or ""
+    return get_opencode_text(data) or ""
 
 
 def parse_check_response(lines: List[str]) -> Dict[str, Any]:
@@ -139,7 +139,7 @@ def parse_check_response(lines: List[str]) -> Dict[str, Any]:
     for line in reversed(lines):
         text = _extract_text_from_line(line)
         if text and ("pass" in text or "fail" in text):
-            result = _extract_review_json(text)
+            result = extract_review_json(text)
             if result:
                 return result
 
@@ -151,7 +151,7 @@ def parse_check_response(lines: List[str]) -> Dict[str, Any]:
             all_text = text + "\n" + all_text
 
     if all_text:
-        result = _extract_review_json(all_text)
+        result = extract_review_json(all_text)
         if result:
             return result
 
@@ -270,12 +270,16 @@ def validate_output(
     if expected_output:
         _validate_expected_output(
             opencode_runner, session_name, original_prompt,
-            full_output, ai_text, expected_output, eval_id, truncate_len
+            full_output, ai_text, expected_output, eval_id,
+            truncate_len
         )
 
     if expectations:
         for exp in expectations:
-            _validate_expectation(exp, full_output, ai_text, skill_dir, eval_id, truncate_len)
+            _validate_expectation(
+                exp, full_output, ai_text, skill_dir,
+                eval_id, truncate_len
+            )
 
 
 def _validate_expected_output(

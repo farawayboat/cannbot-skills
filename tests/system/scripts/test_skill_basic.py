@@ -54,6 +54,19 @@ class TestEvalsJsonStructure:
 class TestEvalCaseStructure:
     """Test individual eval case structure"""
 
+    @staticmethod
+    def _validate_expectation(exp, exp_index, case_index, skill_name):
+        valid_types = ("contains", "not_contains", "file_exists")
+        assert isinstance(exp, dict), \
+            f"Expectation {exp_index} should be a dict in eval case {case_index} for skill: {skill_name}"
+        assert "type" in exp, \
+            f"Expectation {exp_index} missing 'type' in eval case {case_index} for skill: {skill_name}"
+        assert exp["type"] in valid_types, \
+            f"Expectation {exp_index} type '{exp['type']}' should be one of {valid_types} in skill: {skill_name}"
+        if exp["type"] in ("contains", "not_contains"):
+            assert "pattern" in exp, \
+                f"Expectation {exp_index} missing 'pattern' in eval case {case_index} for skill: {skill_name}"
+
     @pytest.mark.parametrize("skill_name", get_skills_with_evals(), indirect=False)
     def test_eval_cases_have_id(self, skill_name):
         data = load_evals_json(skill_name)
@@ -96,19 +109,6 @@ class TestEvalCaseStructure:
                 f"Eval case 'expectations' should be a list in skill: {skill_name}"
             for j, exp in enumerate(eval_case["expectations"]):
                 self._validate_expectation(exp, j, i, skill_name)
-
-    @staticmethod
-    def _validate_expectation(exp, exp_index, case_index, skill_name):
-        valid_types = ("contains", "not_contains", "file_exists")
-        assert isinstance(exp, dict), \
-            f"Expectation {exp_index} should be a dict in eval case {case_index} for skill: {skill_name}"
-        assert "type" in exp, \
-            f"Expectation {exp_index} missing 'type' in eval case {case_index} for skill: {skill_name}"
-        assert exp["type"] in valid_types, \
-            f"Expectation {exp_index} type '{exp['type']}' should be one of {valid_types} in skill: {skill_name}"
-        if exp["type"] in ("contains", "not_contains"):
-            assert "pattern" in exp, \
-                f"Expectation {exp_index} missing 'pattern' in eval case {case_index} for skill: {skill_name}"
 
 
 class TestEvalCaseLogic:
