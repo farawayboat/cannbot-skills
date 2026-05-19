@@ -27,11 +27,15 @@ OpenCode Session Stats - 统计 OpenCode Session 的 token 消耗、工具调用
 """
 
 import json
+import logging
 import sqlite3
 import sys
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
+
+logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
+logger = logging.getLogger(__name__)
 
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -279,54 +283,54 @@ class SessionStats:
                 break
     
     def print_report(self):
-        print(f"\n{'='*60}")
-        print(f"Session Stats Report: {self.session_id}")
-        print(f"{'='*60}")
+        logger.info("\n%s", "=" * 60)
+        logger.info("Session Stats Report: %s", self.session_id)
+        logger.info("=" * 60)
         
-        print(f"\n[基本信息]")
-        print(f"  标题: {self.title}")
-        print(f"  目录: {self.directory}")
-        print(f"  创建时间: {self._format_time(self.time_created)}")
-        print(f"  更新时间: {self._format_time(self.time_updated)}")
+        logger.info("\n[基本信息]")
+        logger.info("  标题: %s", self.title)
+        logger.info("  目录: %s", self.directory)
+        logger.info("  创建时间: %s", self._format_time(self.time_created))
+        logger.info("  更新时间: %s", self._format_time(self.time_updated))
         
-        print(f"\n[耗时统计]")
-        print(f"  总耗时: {self._format_duration(self.duration_ms)}")
-        print(f"  Reasoning耗时: {self._format_duration(self.reasoning_time_ms)}")
-        print(f"  工具执行耗时: {self._format_duration(self.tool_time_ms)}")
-        print(f"  输出生成耗时: {self._format_duration(self.output_time_ms)}")
+        logger.info("\n[耗时统计]")
+        logger.info("  总耗时: %s", self._format_duration(self.duration_ms))
+        logger.info("  Reasoning耗时: %s", self._format_duration(self.reasoning_time_ms))
+        logger.info("  工具执行耗时: %s", self._format_duration(self.tool_time_ms))
+        logger.info("  输出生成耗时: %s", self._format_duration(self.output_time_ms))
         
-        print(f"\n[Token 统计]")
-        print(f"  Total: {self.tokens.total}")
-        print(f"  Input: {self.tokens.input}")
-        print(f"  Output: {self.tokens.output}")
-        print(f"  Reasoning: {self.tokens.reasoning}")
-        print(f"  Cache Read: {self.tokens.cache_read}")
-        print(f"  Cache Write: {self.tokens.cache_write}")
-        print(f"  总成本: ${self.cost:.6f}")
+        logger.info("\n[Token 统计]")
+        logger.info("  Total: %s", self.tokens.total)
+        logger.info("  Input: %s", self.tokens.input)
+        logger.info("  Output: %s", self.tokens.output)
+        logger.info("  Reasoning: %s", self.tokens.reasoning)
+        logger.info("  Cache Read: %s", self.tokens.cache_read)
+        logger.info("  Cache Write: %s", self.tokens.cache_write)
+        logger.info("  总成本: $%.6f", self.cost)
         
-        print(f"\n[执行统计]")
-        print(f"  总迭代步数: {self.total_steps}")
-        print(f"  结束原因: {self.stop_reason}")
+        logger.info("\n[执行统计]")
+        logger.info("  总迭代步数: %s", self.total_steps)
+        logger.info("  结束原因: %s", self.stop_reason)
         
-        print(f"\n[工具调用统计]")
+        logger.info("\n[工具调用统计]")
         if self.tool_calls:
             for tool, count in sorted(self.tool_calls.items(), key=lambda x: -x[1]):
-                print(f"  {tool}: {count} 次")
+                logger.info("  %s: %d 次", tool, count)
         else:
-            print(f"  无工具调用")
+            logger.info("  无工具调用")
         
-        print(f"\n[测试统计]")
-        print(f"  测试运行次数: {self.test_runs}")
+        logger.info("\n[测试统计]")
+        logger.info("  测试运行次数: %s", self.test_runs)
         if self.test_commands:
             for i, cmd in enumerate(self.test_commands, 1):
-                print(f"    #{i}: {cmd[:80]}...")
+                logger.info("    #%d: %s...", i, cmd[:80])
         
-        print(f"\n[代码变更统计]")
-        print(f"  修改文件数: {self.files_modified}")
-        print(f"  新增行数: {self.additions}")
-        print(f"  删除行数: {self.deletions}")
+        logger.info("\n[代码变更统计]")
+        logger.info("  修改文件数: %s", self.files_modified)
+        logger.info("  新增行数: %s", self.additions)
+        logger.info("  删除行数: %s", self.deletions)
         
-        print(f"\n{'='*60}\n")
+        logger.info("\n%s\n", "=" * 60)
     
     @staticmethod
     def _format_time(timestamp_ms: int) -> str:
@@ -409,6 +413,6 @@ if __name__ == "__main__":
         stats = SessionStats.from_database(args.session_id, args.db)
     
     if args.json:
-        print(json.dumps(stats.to_dict(), indent=2, ensure_ascii=False))
+        logger.info(json.dumps(stats.to_dict(), indent=2, ensure_ascii=False))
     else:
         stats.print_report()
