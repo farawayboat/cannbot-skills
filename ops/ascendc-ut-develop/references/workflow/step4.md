@@ -143,10 +143,10 @@ find ${op_path}/op_host -name "*_def.cpp"
 
 #### 4.4.5.3 分析 dtype 组合结果
 
-查看生成的 JSON 文件，确认：
+查看子 Agent 生成的 JSON 文件，确认：
 
 ```bash
-cat /tmp/cannbot_${op_name}/${op_name}_dtype_combinations.json
+cat /tmp/cannbot_${op_name}/dtype_analysis.json
 ```
 
 关键信息：
