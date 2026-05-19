@@ -103,7 +103,6 @@ def example_with_model():
 
 
 def example_streaming():
-    import sys
     logger.info("=" * 60)
     logger.info("示例5: 流式输出", flush=True)
     logger.info("=" * 60)

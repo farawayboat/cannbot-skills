@@ -10,19 +10,20 @@
 
 import json
 import logging
-import pytest
 import sys
 from pathlib import Path
-
-logging.basicConfig(level=logging.DEBUG, format="%(levelname)s: %(message)s", stream=sys.stderr)
-logger = logging.getLogger(__name__)
 from typing import Dict, Any, List, Optional
+
+import pytest
+
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_json, REPO_ROOT,
     _extract_review_json, _get_opencode_text, _strip_markdown_fence
 )
-
 from opencode_runner import OpencodeRunner
+
+logging.basicConfig(level=logging.DEBUG, format="%(levelname)s: %(message)s", stream=sys.stderr)
+logger = logging.getLogger(__name__)
 
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
