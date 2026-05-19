@@ -431,10 +431,421 @@ DataCopyPad(dstGm, tmp, {1, sizeof(T), 0, 0});
 
 ---
 
-## 陷阱排查清单
+## 陷阱10：量化场景对齐不足 ⭐
+
+### 症状
+- MX量化场景Scale计算错误
+- Scale末尾值为脏数据
+- 量化精度偶现失败
+
+### 原因
+
+MX量化有特殊对齐要求：
+| 场景 | 对齐要求 | 说明 |
+|-----|---------|------|
+| Scale计算 | 128B对齐 | 每32值算1个scale，输出需偶数 |
+| Scale搬入 | 128B对齐 | 避免搬入脏数据 |
+| Token填充 | 128B对齐 | 避免scale计算错误 |
+
+### 解决方案
+
+```cpp
+// MX量化填充计算
+// 原错误：仅64对齐
+int aligned_64 = ((H + 63) / 64) * 64;  // ❌ 不够
+
+// 正确：128对齐
+int aligned_128 = ((H + 127) / 128) * 128;  // ✅ 正确
+
+// 示例：H=7836
+// 64对齐：7872 → scale末尾错误
+// 128对齐：7936 → scale正确
+```
+
+### 典型案例
+
+**dispatchv2 mxfp量化**：
+- 原因：MX量化仅64对齐，需128对齐
+- 症状：dynamic_scales单卡失败
+- 修复：改为128对齐填充
+
+---
+
+## 陷阱11：量化模式混淆 ⭐
+
+### 症状
+- perblock/mxfp/pertensor场景精度异常
+- Tiling切分未区分量化模式
+- 走错量化路径
+
+### 原因
+
+不同量化模式有不同切分策略：
+| 模式 | 特点 | Tiling切分 |
+|-----|------|----------|
+| PerBlock | 按block量化 | block粒度切分 |
+| MXFP8 | MX标准量化 | 32元素组scale |
+| PerTensor | 整tensor量化 | tensor粒度切分 |
+
+### 解决方案
+
+```cpp
+// 量化模式判断
+enum QuantMode {
+    PER_BLOCK,
+    MXFP8,
+    PER_TENSOR
+};
+
+// Tiling 根据模式选择切分策略
+if (quant_mode == MXFP8) {
+    // MXFP8: 32元素组scale
+    block_size = 32;
+} else if (quant_mode == PER_BLOCK) {
+    // PerBlock: 按block
+    block_size = tiling_block_size;
+} else {
+    // PerTensor: 整tensor
+    block_size = total_size;
+}
+```
+
+### 典型案例
+
+**allgathermatmulv2 pertensor/mxfp失败**：
+- 原因：未区分perblock/mxfp/pertensor切分差异
+- 修复：根据模式选择不同Tiling切分
+
+---
+
+## 陷阱12：量化地址偏移计算错误 ⭐
+
+### 症状
+- 非连续量化精度失败
+- 量化后数据踩踏
+- Scale数据被覆盖
+
+### 原因
+
+量化后数据量减小，地址偏移需重新计算：
+```cpp
+// 错误：按原数据大小计算偏移
+offset = size * sizeof(T);  // ❌ 未考虑压缩比
+
+// 正确：按量化后数据大小计算
+// MXFP8: 1 byte per element (压缩比 1:2 或 1:4)
+offset = quant_size * sizeof(int8_t);  // ✅
+```
+
+### 解决方案
+
+```cpp
+// 非连续量化场景
+// 问题：多段非连续输入量化后可能落入同一32B范围
+
+// 检查是否落入同一对齐范围
+int start_block = (offset_start / 32);
+int end_block = (offset_end / 32);
+
+if (start_block == end_block) {
+    // 需特殊处理，避免踩踏
+    // 添加额外填充或调整搬入顺序
+}
+```
+
+### 典型案例
+
+**aclnnAlltoallQuantMatmul非连续量化失败**：
+- 原因：量化后不同block间32B连续排布假设不正确
+- 修复：检查非连续输入是否落入同一32B范围
+
+---
+
+## 陷阱13：集合通信 Base 对齐缺失 ⭐
+
+### 症状
+- 8卡场景精度失败
+- 2p正常，8p失败
+- 集合通信API偶现失败
+
+### 原因
+
+高阶API要求BaseM/BaseN/BaseK按分形对齐：
+```cpp
+// 分形对齐要求
+// 典型分形大小：16
+
+// 检查对齐
+bool aligned = (BaseM % 16 == 0) && (BaseN % 16 == 0) && (BaseK % 16 == 0);
+```
+
+### 解决方案
+
+```cpp
+// 分形对齐计算
+int fractal_size = 16;
+
+// 调整Base值
+BaseM = ((BaseM + fractal_size - 1) / fractal_size) * fractal_size;
+BaseN = ((BaseN + fractal_size - 1) / fractal_size) * fractal_size;
+BaseK = ((BaseK + fractal_size - 1) / fractal_size) * fractal_size;
+```
+
+### 典型案例
+
+**allgatherv1 8p失败**：
+- 原因：BaseM/BaseN/BaseK未按分形对齐
+- 症状：2p evb正常，8p server失败
+- 修复：添加分形对齐
+
+---
+
+## 陷阱14：集合通信 SetVecTile 影响寻址 ⭐
+
+### 症状
+- 修改切块方式后精度失败
+- shmem_signal功能异常
+- 特定场景通信失败
+
+### 原因
+
+SetVecTile修改切块方式后，影响shmem_signal寻址：
+```cpp
+// SetVecTile 修改切块
+SetVecTile(tile_params);
+
+// shmem_signal 寻址可能受影响
+// 需重新计算信号地址
+```
+
+### 解决方案
+
+```cpp
+// 切块方式修改后，检查寻址
+// 1. 确认 shmem_signal 地址计算是否依赖切块参数
+// 2. 切块改变后重新计算地址
+
+// 检查点：
+// - 信号地址是否与tile参数关联？
+// - tile改变后地址是否重新计算？
+```
+
+### 典型案例
+
+**Allreduce setvectile失败**：
+- 原因：setvectile影响shmem_signal寻址
+- 修复：切块方式改变后重新计算寻址
+
+---
+
+## 陷阱15：Tiling Token=0 场景遗漏 ⭐
+
+### 症状
+- 输出全0
+- 专家0分配Token为0时失败
+- 共享专家未计算
+
+### 原因
+
+MoE场景Token分配为0时，Tiling参数M=0，导致：
+```cpp
+// Tiling根据专家0 tokens生成M
+if (tokens_for_expert[0] == 0) {
+    M = 0;  // ❌ 导致kernel跳过计算
+}
+```
+
+### 解决方案
+
+```cpp
+// 正确处理Token=0
+// 1. 共享专家 vs 路由专家 分离判断
+// 2. 不以专家0的tokens作为M计算依据
+
+// Dump Tiling参数验证
+printf("tiling: expert_id=%d, tokens=%d, M=%d\n",
+       expert_id, tokens_for_expert[expert_id], M);
+
+// 检查M是否为0
+if (M == 0) {
+    // 检查是否应该跳过？还是计算逻辑错误？
+}
+```
+
+### 典型案例
+
+**quantgmmalltoallv 输出全0**：
+- 原因：专家0 tokens=0 → M=0 → kernel未进入计算
+- 修复：不以专家0作为M计算依据
+
+---
+
+## 陷阱16：三维 Shape 强行合轴 ⭐
+
+### 症状
+- 三维(b,s,k)场景失败
+- 合轴(bs,k)计算错误
+- MatMul结果不匹配
+
+### 原因
+
+公式化Tiling未支持三维场景，强行合轴：
+```cpp
+// 原始shape: (batch, seq, hidden)
+// 强行合轴: (batch*seq, hidden)
+
+// 问题：与后续MatMul计算未对齐
+```
+
+### 解决方案
+
+```cpp
+// 检查三维支持
+// 方案1：支持三维Tiling
+// 方案2：合轴后确保与MatMul对齐
+
+// 验证合轴逻辑
+int M_merged = batch * seq;
+int K = hidden;
+
+// 检查是否与MatMul M/K一致
+```
+
+### 典型案例
+
+**QuantMatmuAllReduceV4 mx量化失败**：
+- 原因：三维强行合轴(bs,k)，未与MatMul对齐
+- 修复：支持三维Tiling或调整合轴策略
+
+---
+
+## 陷阱17：Fusion Pass 未识别 ⭐
+
+### 症状
+- transpose图外执行失败
+- mx量化.t()位置错误
+- 组网失败
+
+### 原因
+
+Fusion Pass需要识别计算图节点：
+| 场景 | 要求 | 原因 |
+|-----|------|------|
+| KC量化 | .t()可在forward外 | 不走fusion pass |
+| MX量化 | .t()必须在forward内 | 走fusion，需识别节点 |
+
+### 解决方案
+
+```python
+# KC量化：.t() 可在 forward 外
+class ModelKC:
+    def __init__(self):
+        self.x2 = None
+
+    def forward(self, x):
+        x2 = x.t()  # 或 self.x2 = x.t() 在外部
+        return self.op(x2)
+
+# MX量化：.t() 必须在 forward 内
+class ModelMX:
+    def forward(self, x):
+        x2 = x.t()  # 必须在这里
+        return self.op(x2)
+
+# 原因：fusion pass会找transpose节点，修改transpose_x2属性
+# 若在forward外，计算图中无该节点，fusion无法执行
+```
+
+### 典型案例
+
+**aclnnAlltoAllQuantMatmul transpose图外失败**：
+- 原因：mx量化.t()在forward外，fusion未识别
+- 修复：.t()移到forward内
+
+---
+
+## 陷阱18：空 Tensor 拦截不统一 ⭐
+
+### 症状
+- m=0正常，n=0失败
+- 空Tensor处理不一致
+- 精度比对失败
+
+### 原因
+
+ACLNN层对空Tensor拦截逻辑不统一：
+```cpp
+// m=0 拦截
+if (m == 0) {
+    return success;  // 一种处理
+}
+
+// n=0 拦截
+if (n == 0) {
+    return error;    // 另一种处理 → 不统一！
+}
+```
+
+### 解决方案
+
+```cpp
+// 统一空Tensor处理
+if (m == 0 || n == 0) {
+    // 统一逻辑
+    return handle_empty_tensor();  // 同样处理
+}
+
+// 或明确区分并文档化
+```
+
+### 典型案例
+
+**allgatherv2 n=0失败**：
+- 原因：m=0拦截返回成功，n=0报错拦截
+- 修复：统一空Tensor处理逻辑
+
+---
+
+## 陷阱19：偶现精度问题（流水同步） ⭐⭐⭐
+
+### 症状
+- 同一用例有时通过有时失败
+- 批跑失败单跑通过
+- 大shape场景失败
+
+### 原因
+
+流水线同步缺失导致数据竞争：
+```cpp
+// Duplicate后立即Scalar操作
+Duplicate(statusTensor_, ...);
+// 缺少同步
+ScalarOperation(statusTensor_);  // ❌ 可能读到未完成数据
+```
+
+### 解决方案
+
+```cpp
+// 添加流水同步
+Duplicate(statusTensor_, ...);
+SyncFuncAscendC::HardEvent::V_S();  // ✅ 等待Duplicate完成
+ScalarOperation(statusTensor_);
+```
+
+### 典型案例
+
+**dispatch_combine批跑偶现失败**：
+- 原因：statusTensor_ Duplicate与Scalar间同步缺失
+- 症状：批跑失败，单跑通过
+- 修复：添加V_S同步
+
+---
+
+## 扩展陷阱排查清单
 
 当遇到精度问题时，按顺序检查：
 
+### 基础检查（原有）
 - [ ] **输出是否全为 0？**（检查 DataCopy 对齐 / GlobalTensor.SetValue）⭐⭐⭐
 - [ ] 是否使用了 Cast API？（检查 RoundMode 是否正确） ⭐
 - [ ] 是否使用了 FP16 累加器？（改用 FP32）
@@ -444,3 +855,29 @@ DataCopyPad(dstGm, tmp, {1, sizeof(T), 0, 0});
 - [ ] 是否有除法？（检查除零保护）
 - [ ] 是否满足硬件约束？（对齐、最小元素数）
 - [ ] 类型转换是否合理？（避免不必要转换）
+
+### 新增检查（量化场景）
+- [ ] **MX量化Scale对齐是否为128B？**（而非64B）⭐
+- [ ] **量化模式是否区分？**（perblock/mxfp/pertensor）⭐
+- [ ] **量化后地址偏移是否重新计算？**（考虑压缩比）⭐
+- [ ] Golden脚本PyTorch版本是否一致？
+
+### 新增检查（集合通信）
+- [ ] **多卡场景Base是否分形对齐？**（BaseM/N/K）⭐
+- [ ] **SetVecTile后shmem_signal寻址是否正确？** ⭐
+- [ ] 多卡流水同步是否完善？
+
+### 新增检查（Tiling与边界）
+- [ ] **Tiling M/K/N是否为0？**（Dump验证）⭐
+- [ ] **Token=0场景是否有正确分支？**（共享专家/路由专家）
+- [ ] 三维Shape是否正确处理？（合轴对齐）
+
+### 新增检查（框架与图编译）
+- [ ] **MX量化.t()是否在forward内？**（Fusion Pass识别）⭐
+- [ ] **空Tensor拦截是否统一？**（m=0 vs n=0）
+- [ ] Transpose是否被正确融合？
+
+### 新增检查（偶现问题）
+- [ ] **批跑是否失败？**（流水同步问题）⭐⭐⭐
+- [ ] **Duplicate/Scalar间是否有同步？**
+- [ ] **多核分核前后是否有全核同步？**

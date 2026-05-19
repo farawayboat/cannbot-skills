@@ -1,6 +1,6 @@
 ---
 name: ascendc-precision-debug
-description: Ascend C 算子精度调试技能，提供精度问题诊断和解决方法。触发：输出异常（全为0、随机值、未初始化）、精度验证失败（rtol/atol 不达标）、FP16 精度差于预期、Cast 后数据错误、需要排查流水线同步（EnQue/DeQue）或 DataCopy 对齐问题。
+description: Ascend C 算子精度调试技能，提供精度问题诊断和解决方法。触发：输出异常（全为0、随机值、未初始化）、精度验证失败（rtol/atol 不达标）、FP16 精度差于预期、Cast 后数据错误、需要排查流水线同步（EnQue/DeQue）或 DataCopy 对齐问题、量化场景Scale错误、集合通信多卡失败、偶现精度问题。
 ---
 
 # Ascend C 算子精度调试
@@ -9,13 +9,16 @@ description: Ascend C 算子精度调试技能，提供精度问题诊断和解�
 
 > **精度调试 = 理解 + 分析 + 定位 + 修复**
 
-1. **理解数据类型限制**：FP16 约 3-4 位有效数字，FP32 约 6-7 位。
-2. **识别数值稳定性问题**：大数吃小数、灾难性抵消。
-3. **掌握科学调试方法**：从最小复现到根因分析。
+1. **理解数据类型限制**：FP16 约 3-4 位有效数字，FP32 约 6-7 位
+2. **识别数值稳定性问题**：大数吃小数、灾难性抵消
+3. **掌握科学调试方法**：从最小复现到根因分析
+4. **应用现象-根因映射**：基于真实案例快速定位问题类别
 
 ## 使用时机
 
-**适用**：精度验证失败（rtol/atol 不达标）、输出全为0或随机值、FP16差于FP32、特定数值范围误差大、流水线同步问题、DataCopy对齐问题。
+**适用**：精度验证失败（rtol/atol 不达标）、输出全为0或随机值、FP16差于FP32、特定数值范围误差大、流水线同步问题、DataCopy对齐问题、**量化场景Scale错误、集合通信多卡失败、偶现精度问题、Tiling参数异常**
+
+**不适用**（功能问题）：编译错误、运行时错误、逻辑异常
 
 ---
 
@@ -33,16 +36,14 @@ description: Ascend C 算子精度调试技能，提供精度问题诊断和解�
 
 **选择原则**：优先简单 → 优先32字节对齐 → 优先FP32 → 覆盖边界值
 
-**💡 推荐实践**：调试时建议在至少两个 dtype（如 FP16 和 FP32）上用**同一 shape + 同一数据**验证。如果一种 dtype 通过另一种失败，可按下方对应的诊断模式快速缩小范围。
-
 ### 2. 检索 asc-devkit ⭐
 
 > **禁止凭直觉修改代码**
 
 **检索顺序**：
-1. 搜索 `asc-devkit/examples/` 查找类似算子。
-2. 查看 `asc-devkit/docs/api/context/` API 文档。
-3. 对比官方实现与当前实现。
+1. 搜索 `asc-devkit/examples/` 查找类似算子
+2. 查看 `asc-devkit/docs/api/context/` API 文档
+3. 对比官方实现与当前实现
 
 ### 3. 清理缓存和临时文件
 
@@ -61,18 +62,18 @@ mkdir -p build/input build/output
     └─ 否 → 先完成前置步骤
     └─ 是 → 继续
         │
-        ├─ [第0步] ⭐ 代码修改后输出完全不变？
-        │   ├─ 是 → 清理 build/ 和 kernel_cache 后重试
-        │   └─ 否 → 继续
-        │
-        ├─ [第0.5步] ⭐ 多 dtype 交叉验证
-        │   ├─ FP32通过但FP16/BF16失败 → 精度不足，见下方诊断模式
-        │   ├─ BF16通过但FP16/FP32失败 → API fallback 路径差异 或 精度阈值差异，见下方诊断模式
-        │   └─ 全部通过/全部失败 → 继续
+        ├─ [第0步] ⭐ 检查是否有多路径实现？
+        │   ├─ 搜索 get_cpu、get_hccl_mm、get_npu、get_graph
+        │   ├─ 存在多路径 → 对比路径间参数传递 ⭐⭐⭐
+        │   │   ├─ 检查权重传递：before_trans vs after_trans
+        │   │   ├─ 检查参数语义：trans_* 标志含义是否一致
+        │   │   ├─ 检查量化维度：scale 是否匹配权重变化
+        │   │   └─ 发现不一致 → 统一参数处理逻辑
+        │   └─ 无多路径 → 继续
         │
         ├─ [第一步] 排查数据搬运 ⭐⭐⭐
         │   ├─ 输出是否全为 0 或随机错误？
-        │   │   ├─ 是 → 检查流水线同步（EnQue / DeQue）⭐⭐⭐
+        │   │   ├─ 是 → 检查流水线同步（EnQue/DeQue）⭐⭐⭐
         │   │   │       └─ DataCopy 后直接计算？→ 添加 EnQue/DeQue
         │   │   │       └─ 临时验证：加 PipeBarrier，若正确则确认同步问题
         │   │   ├─ 检查 DataCopy 是否 32 字节对齐
@@ -82,13 +83,40 @@ mkdir -p build/input build/output
         │   └─ 验证：用 "CopyIn → CopyOut" 测试搬运
         │
         ├─ [第二步] 对比分析
-        │   └─ 对比官方示例与当前实现 → 发现差异
+        │   ├─ 对比官方示例与当前实现 → 发现差异
+        │   └─ ⭐NEW：对比算子内部多路径实现（CPU/HCCL/NPU）
+        │       └─ 对比关键参数传递、API调用差异
         │
         └─ [第三步] 诊断问题类型
             ├─ 所有结果都差 → 公式/常量/API选择
             ├─ 个别值错误 → 边界条件/除零/溢出
-            └─ 误差整体偏大 → FP16精度不足 → 尝试FP32中间计算
+            ├─ 误差整体偏大 → FP16精度不足 → 尝试FP32中间计算
+            └─ ⭐NEW：多路径结果不一致 → 实现一致性检查
 ```
+
+---
+
+## 现象-根因快速诊断 ⭐
+
+> 基于28个真实精度问题案例总结，提供从现象到根因的快速诊断入口
+
+| 现象特征 | 问题类别 | 典型根因 | 诊断方向 |
+|---------|---------|---------|---------|
+| **偶现失败 / 批跑失败单跑通过** | 流水线与同步 | SyncFunc缺失、Duplicate同步问题 | 检查V_S/V_MTE3、全核同步 |
+| **UB Size Exceeded** | 内存与对齐 | Double Buffer漏算、对齐开销 | 检查Alloc对齐、×2系数 |
+| **末尾随机值/脏数据** | 内存与对齐 | H轴非对齐、Scale踩踏 | 改用DataCopyPad、调整存储位置 |
+| **输出全0** | Tiling与边界 | Token=0、M=0 | Dump Tiling参数、检查Token分配 |
+| **特定Shape失败** | Tiling与边界 | 三维合轴未对齐、特殊专家 | 检查切分策略、专家数更新 |
+| **微小误差(1e-3~1e-2)** | 量化与数值 | Golden版本差异、量化模式混淆 | 检查PyTorch版本、区分MXFP8/PerTile |
+| **Scale计算错误** | 量化与数值 | MX量化对齐不足(需128B) | 检查填充对齐逻辑 |
+| **Nan/Inf溢出** | 量化与数值 | 边界值处理差异 | 检查数值保护、溢出位置 |
+| **图外执行失败** | 框架与图编译 | Fusion Pass未识别 | 检查.t()是否在forward内 |
+| **空Tensor报错** | 框架与图编译 | m=0与n=0处理不统一 | 统一拦截逻辑 |
+| **多卡/8卡失败** | 集合通信与API | Base分形对齐、shmem_signal寻址 | 检查BaseM/N/K对齐、流水同步 |
+| **多路径结果不一致** ⭐NEW | 实现一致性 | 权重转置不一致、参数语义差异 | 对比CPU/HCCL/NPU路径、检查before_trans状态 ⭐⭐⭐ |
+| **量化维度变化** ⭐NEW | 实现一致性 | 权重转置后scale不匹配 | 检查scale维度跟随调整 ⭐⭐ |
+
+详细诊断流程见 **[precision-phenomenon-mapping.md](references/precision-phenomenon-mapping.md)**
 
 ---
 
@@ -96,75 +124,14 @@ mkdir -p build/input build/output
 
 | 症状 | 可能原因 | 诊断方向 |
 |------|----------|----------|
-| **输出全为 0 或随机错误** | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue / DeQue、数据对齐、改用 LocalTensor.SetValue + DataCopyPad ⭐⭐⭐ |
+| **输出全为 0 或随机错误** | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue/DeQue、数据对齐、改用 LocalTensor.SetValue + DataCopyPad ⭐⭐⭐ |
 | `sum=0, max_err=输入级别` | 输出没写出 | 检查输出队列类型（VECIN vs VECOUT） |
 | `sum=0, max_err≈0` | 输出全0/未初始化 | 检查 UB 溢出、buffer 分配 |
+| `核心超时/挂起` | Buffer 冲突/死锁 | 检查 Alloc/Free 配对 |
 | `特定参数范围失败` | 阈值/边界错误 | 验证阈值计算、检查分支条件 |
 | `非对齐数据失败` | DataCopy 对齐问题 | 改用 DataCopyPad |
 | `FP16 差但 FP32 好` | 精度不足 | 中间计算用 FP32 |
-| `Cast 后数据错误` | RoundMode 错误 | half → float用CAST_NONE，float → half用CAST_ROUND |
-| **BF16 通过但 FP16/FP32 失败** | (1) 部分 API 不支持 BF16，BF16 走了更简单的 fallback 路径反而正确；(2) BF16 与 FP16/FP32 精度特性不同（BF16 mantissa 7bit vs FP16 10bit），精度阈值或溢出行为差异 | 先排查 API fallback 分支差异，再检查精度阈值（rtol/atol）是否适配各 dtype |
-| **FP32 通过但 FP16/BF16 失败** | 半精度中间计算精度不足 | 升精度：Cast → FP32 计算 → Cast 回半精度 |
-| **修改代码后输出完全不变** | 二进制未更新 / 编译器缓存 | 清理 build/ 和 $HOME/atc_data/kernel_cache/ 后重试 |
-
-### 诊断模式："FP32 通过但 FP16/BF16 失败"
-
-这是最常见的精度诊断信号：FP16/BF16 在 Ascend C 中通常共享相同的 Cast-to-FP32 计算路径（`if constexpr (std::is_same_v<T, bfloat16_t> || std::is_same_v<T, half>)`），FP32 通过说明核心算法正确，问题在半精度转换环节。
-
-```
-确认: FP32通过，FP16/BF16失败
-    │
-    ├─ 检查中间计算精度
-    │   ├─ FP16/BF16 Cast→FP32 计算路径是否正确？
-    │   ├─ 是否有未升精度的中间运算（如直接 Add<half>）？
-    │   └─ 验证：将 FP16 路径的中间计算全部用 FP32，观察结果
-    │
-    ├─ 检查 Cast RoundMode
-    │   ├─ half→float 应使用 CAST_NONE
-    │   ├─ float→half 应使用 CAST_ROUND
-    │   └─ 验证：对比 Cast 前后的数值
-    │
-    ├─ 检查 Pipeline 同步
-    │   ├─ FP16/BF16 路径有额外的 Cast 操作，Cast 后是否 EnQue/DeQue？
-    │   ├─ FP32 路径无 Cast，天然无此同步问题
-    │   └─ 验证：在 Cast 后加 PipeBarrier，若正确则确认同步问题
-    │
-    └─ 检查 Buffer 大小
-        ├─ FP16/BF16 路径需额外 Cast buffer（2× innerDim × sizeof(float)）
-        ├─ FP32 路径不需要 Cast buffer
-        └─ 验证：检查 Tiling 中 castBuf 大小计算
-```
-
-### 诊断模式："BF16 通过，但 FP16/FP32 失败"
-
-这是一个有价值的诊断信号，可能由两类原因导致：
-
-**原因1：API 不支持导致 fallback 路径差异**。部分 Ascend C 算术/归约 API 不支持 BF16，开发者为 BF16 实现更简单的 fallback 路径。BF16 fallback 通过说明逻辑正确，问题出在 FP16/FP32 路径中调用的复杂 API 上。
-
-**原因2：精度阈值 / 数值范围差异**。BF16 (mantissa 7bit, 指数范围同 FP32) 与 FP16 (mantissa 10bit, 指数范围更小) 精度特性不同：BF16 不易溢出但尾数精度低，FP16 易溢出但尾数精度高。如果验证阈值（rtol / atol）未区分适配，或 FP16 发生溢出而 BF16 没有，就会出现 BF16 通过但 FP16 失败。
-
-```
-确认: BF16通过，FP16/FP32失败
-    │
-    ├─ [原因1] API fallback 路径差异
-    │   ├─ 搜索代码中 if constexpr (std::is_same_v<T, bfloat16_t>) 分支
-    │   ├─ BF16 走的 fallback 路径 vs FP16/FP32 走的主路径，差异在哪里？
-    │   ├─ 列出 FP16 / FP32 路径中使用但 BF16 路径未使用的 API
-    │   ├─ 逐个验证差异 API 的参数（mask、repeatTime、stride）
-    │   └─ 临时将 FP16 路径改为与 BF16 相同的 fallback 实现，观察是否通过
-    │
-    ├─ [原因2] 精度阈值 / 数值范围差异
-    │   ├─ FP16 是否溢出？（FP16 max ≈ 65504，BF16 指数范围同 FP32）
-    │   ├─ 验证阈值（rtol/atol）是否按 dtype 区分？
-    │   │   ├─ BF16: rtol=1e-2 级别（mantissa 仅 7bit）
-    │   │   └─ FP16: rtol=1e-3 级别（mantissa 10bit）
-    │   └─ 检查中间计算是否因 FP16 的更高精度要求暴露了算法缺陷
-    │
-    └─ 交叉验证
-        ├─ 检查 asc-devkit 文档确认相关 API 是否支持 BF16
-        ├─ 如果 API 不支持 BF16 → 优先按原因1排查
-        └─ 如果 API 支持 BF16（BF16/FP16 走相同路径）→ 优先按原因2排查
-```
+| `Cast 后数据错误` | RoundMode 错误 | half→float用CAST_NONE，float→half用CAST_ROUND |
 
 ---
 
@@ -184,7 +151,7 @@ mkdir -p build/input build/output
 
 ### 流水线同步调试
 
-**核心问题**：DataCopy / DataCopyPad 是异步 DMA 操作，直接在搬运后的数据上做 Vector 计算可能读到未完成的数据！
+**核心问题**：DataCopy/DataCopyPad 是异步 DMA 操作，直接在搬运后的数据上做 Vector 计算可能读到未完成的数据！
 
 ```cpp
 // ❌ 错误：AllocTensor 后直接用
@@ -257,6 +224,7 @@ Compute(x);
 | 问题 | 表现 | 解决方案 |
 |------|------|----------|
 | VECIN 用于输出 | 输出等于输入 | 输出必须用 VECOUT 队列 |
+| Buffer 未释放 | 核心挂起/超时 | 循环内 Alloc 后必须 Free |
 | Double Buffer 漏算 | 阈值错误 | 计算阈值时 ×2 |
 
 详细定位流程见 [references/diagnosis-workflow.md](references/diagnosis-workflow.md)
@@ -287,11 +255,6 @@ Compute(x);
 当 计数器 >= 7 或 快速方法穷尽 → 立即切换二分调试
 ```
 
-> **💡 经验建议**：如果多次尝试未取得进展（失败用例数量未减少），建议：
-> 1. 检查是否清理了编译缓存（`rm -rf build/ $HOME/atc_data/kernel_cache/`）
-> 2. 验证修改后二进制 sha256 是否确实改变
-> 3. 切换到完全不同的调试策略（如二分法降级到最小工作路径）
-
 ### 调试总结要求
 
 每步调试成功后**必须**形成总结：
@@ -312,12 +275,19 @@ Compute(x);
 - [ ] **已排查流水线同步问题**（DataCopy 后是否 EnQue/DeQue）⭐⭐⭐
 - [ ] **已排查输出全为 0 问题**（DataCopy 对齐 / GlobalTensor.SetValue → LocalTensor.SetValue + DataCopyPad）⭐⭐⭐
 - [ ] 对比官方示例与当前实现
+- [ ] ⭐NEW：**已排查多路径实现一致性**（CPU vs HCCL vs NPU）⭐⭐⭐
+- [ ] ⭐NEW：**已检查参数语义一致性**（trans_*等状态标志）⭐⭐⭐
+- [ ] ⭐NEW：**已检查量化场景scale维度**（权重转置后scale匹配）⭐⭐
+- [ ] ⭐NEW：**已检查before/after状态管理**（是否有状态丢失）⭐⭐
 - [ ] 尝试次数 < 7
 - [ ] 达到阈值立即切换二分调试
 
 ---
 
 ## 参考资料
+
+### 核心诊断
+- **[precision-phenomenon-mapping.md](references/precision-phenomenon-mapping.md)** - 现象-根因映射表（基于28个真实案例）⭐
 
 ### 工作流程
 - [diagnosis-workflow.md](references/diagnosis-workflow.md) - 完整诊断工作流程

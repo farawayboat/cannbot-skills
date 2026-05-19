@@ -355,10 +355,581 @@ half SoftmaxStable(half* input, int size) {
 | 特定规模错误 | 硬件约束 | 检查对齐/最小元素数 |
 | 减法误差大 | 减法抵消 | 重排公式 |
 
-### 调试黄金法则
+---
 
-1. **先 FP32，后 FP16**：排除算法问题
+## 真实案例精选（基于28个精度问题）
+
+> 来源：真实算子精度问题单分析，按问题类别组织
+
+---
+
+## 案例5：流水同步缺失导致偶现失败
+
+### 问题信息
+- **算子**：dispatch_combine
+- **案例ID**：#11
+- **类别**：流水线与同步
+
+### 症状
+- 批跑执行偶现精度失败
+- 单跑不复现
+- 大shape场景失败
+
+### 调试过程
+
+#### Step 1: 现象分析
+
+```
+现象特征：
+- 偶现失败 → 怀疑流水同步问题
+- 批跑失败单跑通过 → buffer冲突或同步缺失
+- 大shape失败 → 数据竞争概率增大
+```
+
+#### Step 2: 定位根因
+
+检查代码发现：
+```cpp
+// 问题代码：statusTensor_ Duplicate后直接Scalar操作
+Duplicate(statusTensor_, ...);
+// 缺少同步！
+ScalarOperation(statusTensor_);
+```
+
+**根因**：Duplicate与Scalar操作间缺少流水同步，数据可能未就绪即开始计算。
+
+#### Step 3: 解决方案
+
+```cpp
+// 修复：添加流水同步
+Duplicate(statusTensor_, ...);
+SyncFuncAscendC::HardEvent::V_S();  // Vector → Scalar 同步
+ScalarOperation(statusTensor_);
+```
+
+### 关键经验
+
+| 症状 | 诊断方向 | 根因类型 |
+|-----|---------|---------|
+| 偶现失败 | 流水同步 | SyncFunc缺失 |
+| 批跑失败单跑通过 | buffer冲突 | 同步问题 |
+| 大shape失败 | 数据竞争概率增大 | 异步操作未同步 |
+
+---
+
+## 案例6：MX量化Scale对齐不足
+
+### 问题信息
+- **算子**：dispatchv2
+- **案例ID**：#17
+- **类别**：量化与数值精度
+
+### 症状
+- mxfp量化场景失败
+- dynamic_scales单卡精度失败
+- Scale末尾值错误
+
+### 调试过程
+
+#### Step 1: 分析MX量化逻辑
+
+```cpp
+// MX量化要求：
+// - 每32个值计算出1个scale
+// - 输出scale数量需为偶数
+// - 每次搬入128个值进行计算
+
+// 原代码：64对齐填充
+int aligned = ((H + 63) / 64) * 64;
+```
+
+#### Step 2: 定位问题
+
+```
+示例：H=7836
+- 64对齐填充：7872 → scale末尾错误
+- 128对齐填充：7936 → scale正确
+
+分析：每次搬入128个值计算scale，若仅64对齐，末尾可能搬入脏数据
+```
+
+#### Step 3: 解决方案
+
+```cpp
+// 修复：改为128对齐
+int aligned_128 = ((H + 127) / 128) * 128;
+
+// 每个token值搬入前，需128对齐的0填充
+```
+
+### 关键经验
+
+| 量化场景 | 对齐要求 | 原因 |
+|---------|---------|------|
+| MX Scale计算 | 128B对齐 | 每次搬入128值计算 |
+| Scale输出 | 奇偶校验 | 需偶数个scale |
+
+---
+
+## 案例7：H轴非对齐导致末尾脏数据
+
+### 问题信息
+- **算子**：dispatchv2
+- **案例ID**：#16
+- **类别**：内存与地址对齐
+
+### 症状
+- 精度99.96%，偶现失败
+- 只错末尾部分值
+- 错误值随机
+
+### 调试过程
+
+#### Step 1: 误差分析
+
+```
+误差特征：
+- 只错末尾部分 → 数据搬运末尾问题
+- 错误值随机 → 读到脏数据
+- 精度接近通过 → 大部分正确，局部问题
+```
+
+#### Step 2: 定位根因
+
+```cpp
+// 问题：H轴非对齐，DataCopy向下32对齐
+// scales搬入时，末尾部分存在数个随机值
+
+// 原代码：
+DataCopy(dst, src, H);  // H非32对齐时，末尾读到脏数据
+```
+
+#### Step 3: 解决方案
+
+```cpp
+// 修复：使用DataCopyPad
+DataCopyPad(dst, src, params);  // 自动处理非对齐场景
+```
+
+### 关键经验
+
+| 现象 | 根因 | 解决方案 |
+|-----|------|---------|
+| 末尾随机值 | H轴非对齐 | DataCopyPad |
+| 偶现失败 | 脏数据随机性 | 确保对齐 |
+
+---
+
+## 案例8：Token=0导致输出全0
+
+### 问题信息
+- **算子**：quantgmmalltoallv
+- **案例ID**：#10
+- **类别**：Tiling与边界逻辑
+
+### 症状
+- 路由专家和共享专家输出都存在精度问题
+- 对应卡输出全0
+
+### 调试过程
+
+#### Step 1: Dump Tiling参数
+
+```cpp
+// 发现：gmm的M=0
+printf("tiling: expert_id=%d, tokens=%d, M=%d\n",
+       expert_id, tokens, M);
+
+// 输出：expert_id=0, tokens=0, M=0
+```
+
+#### Step 2: 定位根因
+
+```cpp
+// 问题：根据专家0分配的tokens生成gmm的M
+if (expert_id == 0) {
+    M = tokens_for_expert[0];  // 若为0 → M=0
+}
+
+// M=0 → kernel未进入gmm计算阶段 → 输出全0
+```
+
+#### Step 3: 解决方案
+
+```cpp
+// 修复：不以专家0作为M计算依据
+// 使用所有专家的tokens总和或其他策略
+
+// 或正确处理Token=0场景
+if (M == 0) {
+    // 根据算子逻辑决定是否跳过或特殊处理
+}
+```
+
+### 关键经验
+
+| 现象 | 诊断 | 根因 |
+|-----|------|------|
+| 输出全0 | Dump Tiling M | Token=0导致M=0 |
+| 专家路由异常 | 检查Token分配 | Tiling参数下发错误 |
+
+---
+
+## 案例9：集合通信Base对齐缺失
+
+### 问题信息
+- **算子**：allgatherv1
+- **案例ID**：#28
+- **类别**：集合通信与API
+
+### 症状
+- 8p server场景精度失败
+- 2p evb场景正常
+
+### 调试过程
+
+#### Step 1: 多卡场景对比
+
+```
+现象对比：
+- 2p evb：正常
+- 8p server：失败
+
+→ 怀疑多卡场景特有的问题
+```
+
+#### Step 2: 定位根因
+
+```cpp
+// 问题：高阶API中BaseM/BaseN/BaseK未按分形对齐
+// 2p场景可能刚好满足，8p场景暴露问题
+
+// 原代码：
+BaseM = raw_M;  // 未对齐
+```
+
+#### Step 3: 解决方案
+
+```cpp
+// 修复：分形对齐
+int fractal_size = 16;  // 根据硬件要求
+
+BaseM = ((raw_M + fractal_size - 1) / fractal_size) * fractal_size;
+BaseN = ((raw_N + fractal_size - 1) / fractal_size) * fractal_size;
+BaseK = ((raw_K + fractal_size - 1) / fractal_size) * fractal_size;
+```
+
+### 关键经验
+
+| 现象 | 诊断 | 根因 |
+|-----|------|------|
+| 多卡失败 | 检查Base对齐 | 分形对齐缺失 |
+| 2p正常8p失败 | 约束暴露 | 多卡场景更严格 |
+
+---
+
+## 案例10：Fusion Pass未识别Transpose
+
+### 问题信息
+- **算子**：aclnnAlltoAllQuantMatmul
+- **案例ID**：#13
+- **类别**：框架与图编译
+
+### 症状
+- transpose在图外时精度失败
+- mx量化场景失败
+
+### 调试过程
+
+#### Step 1: 分析Fusion Pass逻辑
+
+```python
+# Fusion Pass工作原理：
+# 1. 找到计算图中的transpose节点
+# 2. 将transpose_x2属性从false改为true
+# 3. 执行相关融合操作
+
+# 问题：若.t()在forward外，计算图中无transpose节点
+# → Fusion Pass找不到节点 → 所有操作不执行
+```
+
+#### Step 2: 对比KC和MX量化
+
+```python
+# KC量化：.t()可在forward外（不走fusion pass）
+class ModelKC:
+    def __init__(self):
+        self.x2 = None
+
+    def forward(self, x):
+        return self.op(x.t())
+
+# MX量化：.t()必须在forward内（走fusion）
+class ModelMX:
+    def forward(self, x):
+        x2 = x.t()  # 必须在这里！
+        return self.op(x2)
+```
+
+#### Step 3: 解决方案
+
+```python
+# 修复：mx量化.t()必须写在forward内
+class ModelMX:
+    def forward(self, x):
+        x2 = x.t()  # Fusion Pass可识别
+        return self.op(x2)
+```
+
+### 关键经验
+
+| 场景 | .t()位置 | 原因 |
+|-----|---------|------|
+| KC量化 | forward外可接受 | 不走fusion |
+| MX量化 | forward内必须 | 走fusion需识别 |
+
+---
+
+## 案例分类索引
+
+按问题类别索引真实案例：
+
+| 类别 | 案例号 | 关键根因 |
+|-----|-------|---------|
+| **流水线与同步** | 案例5 (#11) | Duplicate同步缺失 |
+| **内存与对齐** | 案例7 (#16) | H轴非对齐脏数据 |
+| **量化与数值** | 案例6 (#17) | MX Scale对齐不足 |
+| **Tiling与边界** | 案例8 (#10) | Token=0导致M=0 |
+| **集合通信** | 案例9 (#28) | Base分形对齐缺失 |
+| **框架与图编译** | 案例10 (#13) | Fusion Pass未识别 |
+
+---
+
+## 案例11：权重转置不一致导致多路径精度失败 ⭐NEW
+
+### 问题信息
+- **算子**：alltoallvgroupedmatmul
+- **案例ID**：#29
+- **类别**：实现一致性
+
+### 症状
+- HCCL路径（小算子级联）精度正确
+- NPU路径（融合算子API）精度失败
+- CPU路径（升精度）精度正确
+- **关键特征**：多路径间结果不一致
+
+### 调试过程
+
+#### Step 1: 现象分析
+
+```
+现象特征：
+- HCCL正确，NPU失败 → 多路径实现不一致
+- CPU也正确 → 问题不在算法本身
+- 怀疑：路径间参数处理差异
+```
+
+#### Step 2: 检查多路径权重传递
+
+**关键发现**：代码中存在 `before_trans` 和 `after_trans` 命名暗示状态管理：
+
+```python
+# 搜索状态命名
+grep -rn "before_trans" aclnnAlltoAllvGroupedMatMul.py
+grep -rn "after_trans" aclnnAlltoAllvGroupedMatMul.py
+
+# 发现：
+# 第143行：self.gmm_weight_before_trans = self.gmm_weight
+# 第144行：self.gmm_weight = torch.transpose(self.gmm_weight, 1, 2)
+```
+
+对比各路径权重使用：
+
+```python
+# CPU路径（get_cpu）：用的是 self.gmm_weight（已转置）✅
+cpu_gmm_y = torch.matmul(expert_tokens, self.gmm_weight[e])
+
+# HCCL路径（get_hccl_mm）：用的是 self.gmm_weight（已转置）✅
+self.hccl_gmm_y = gmm.npu_gmm(self.hccl_permute_out, self.gmm_weight, ...)
+
+# NPU路径（get_npu）：用的是 self.gmm_weight_before_trans（未转置）❌
+gmm_y = torch_npu.npu_alltoallv_gmm(
+    gmm_weight=self.gmm_weight_before_trans,  # ❌ 未转置
+    trans_gmm_weight=True                      # ❌ 又传了转置标志
+)
+```
+
+#### Step 3: 定位根因
+
+**根因确认**：
+
+```
+问题分析：
+- CPU/HCCL：手动转置权重后传入 → API直接用已转置权重
+- NPU：传入未转置权重 + trans_gmm_weight=True → API内部转置
+
+关键问题：
+- 手动 torch.transpose(1, 2) ≠ API内部转置逻辑
+- 或者：API内部转置实现有精度损失
+
+修复方案：
+- 方案1：NPU路径也传入已转置权重，trans_gmm_weight=False
+- 方案2：删除手动转置，统一依赖API内部转置（需验证API正确性）
+```
+
+#### Step 4: 诊断代码
+
+```python
+def diagnose_transpose_weight_issue(self):
+    """诊断转置权重不一致问题"""
+    
+    print("=" * 80)
+    print("转置权重不一致性诊断")
+    print("=" * 80)
+    
+    # 关键信息
+    print(f"\n[关键信息]")
+    print(f"  trans_gmm_weight_flag: {self.trans_gmm_weight_flag}")
+    print(f"  gmm_weight原始shape: {self.gmm_weight_before_trans.shape}")
+    print(f"  gmm_weight当前shape: {self.gmm_weight.shape}")
+    
+    if self.trans_gmm_weight_flag:
+        print(f"  ✅ gmm_weight已手动转置")
+        
+        # 检查各路径使用
+        print(f"\n[路径检查]")
+        print(f"  CPU路径：用的是 self.gmm_weight（已转置）✅")
+        print(f"  HCCL路径：用的是 self.gmm_weight（已转置）✅")
+        print(f"  NPU路径：用的是 self.gmm_weight_before_trans（未转置）❌")
+        print(f"  ⚠️  [根因确认] NPU路径传入未转置权重 + API内部转置 ≠ 手动转置")
+        
+        # 修复建议
+        print(f"\n[修复建议]")
+        print(f"  方案1：NPU路径也传入已转置权重，trans_gmm_weight=False")
+        print(f"  方案2：删除手动转置，依赖API内部转置（需验证API正确性）")
+    
+    print("=" * 80)
+```
+
+#### Step 5: 修复方案
+
+```python
+# 修复方案1：统一转置逻辑（推荐）
+
+def get_npu(self):
+    """NPU路径：统一用手动转置权重"""
+    
+    # ✅ 根据转置标志选择已转置或未转置权重
+    gmm_weight_to_use = self.gmm_weight if self.trans_gmm_weight_flag else self.gmm_weight_before_trans
+    
+    gmm_y, mm_y, permute_out = torch_npu.npu_alltoallv_gmm(
+        gmm_x=self.gmm_x,
+        gmm_weight=gmm_weight_to_use,  # ✅ 统一状态
+        trans_gmm_weight=False,  # ✅ 禁用API内部转置
+        # ...
+    )
+```
+
+### 关键经验
+
+| 现象 | 诊断方向 | 根因类型 |
+|-----|---------|---------|
+| 多路径结果不一致 | 对比参数传递 | 权重状态不一致 ⭐⭐⭐ |
+| 状态命名 before_trans | grep状态命名 | 检查各路径是否用错 ⭐⭐⭐ |
+| API参数语义差异 | 查阅文档+测试 | trans_*含义可能不同 ⭐⭐ |
+
+---
+
+## 案例12：量化scale维度变化导致精度失败 ⭐NEW
+
+### 问题信息
+- **算子**：alltoallvquantgroupedmatmul
+- **案例ID**：#30
+- **类别**：实现一致性（量化场景）
+
+### 症状
+- 非量化场景正常
+- 量化场景精度失败
+- Scale值计算错误
+
+### 调试过程
+
+#### Step 1: 分析量化维度
+
+```python
+# 量化场景参数
+E, K, N = 4, 2048, 2048
+
+# 原始权重和scale
+weight_original = torch.randn(E, K, N, dtype=torch.int8).npu()  # [E, K, N]
+scale_original = torch.randn(E, N, dtype=torch.float16).npu()  # [E, N] ✅ 匹配N维度
+
+# 手动转置后
+weight_transposed = torch.transpose(weight_original, 1, 2)  # [E, N, K]
+scale_original = torch.randn(E, N, dtype=torch.float16).npu()  # [E, N] ❌ 不匹配K维度
+
+# 问题：scale维度[E, N]不再匹配转置后的权重[E, N, K]
+# 需要调整为[E, K]或保持语义一致
+```
+
+#### Step 2: 定位根因
+
+```
+根因分析：
+- 权重转置：[E, K, N] → [E, N, K]
+- Scale原始：[E, N] → 匹配原始权重的输出列N
+- Scale未调整：[E, N] → 不匹配转置后的维度K
+
+修复方案：
+- 方案1：Scale也transpose（如果语义允许）
+- 方案2：重新生成scale [E, K]
+- 方案3：根据量化模式调整
+```
+
+#### Step 3: 修复代码
+
+```python
+def get_input_weight(self, weight_same=0):
+    # 量化权重
+    self.gmm_weight = self.tensor(...)
+    self.gmm_weight_before_trans = self.gmm_weight
+    
+    # ✅ 权重和scale一起处理
+    if hasattr(self, 'gmm_weight_scale'):
+        self.gmm_weight_scale_before_trans = self.gmm_weight_scale
+        
+        if self.trans_gmm_weight_flag:
+            # 权重转置 [E, K, N] → [E, N, K]
+            self.gmm_weight = torch.transpose(self.gmm_weight, 1, 2)
+            
+            # ✅ Scale维度调整：[E, N] → [E, K]
+            # 根据量化模式调整
+            self.gmm_weight_scale = self.adjust_scale_dimension(
+                self.gmm_weight_scale_before_trans
+            )
+```
+
+### 关键经验
+
+| 现象 | 诊断方向 | 根因类型 |
+|-----|---------|---------|
+| 量化场景失败 | 检查scale维度 | 维度不匹配 ⭐⭐ |
+| 权重转置后失败 | 对比shape变化 | Scale需跟随调整 ⭐⭐ |
+
+---
+
+## 调试黄金法则（完整版）
+
+1. **先FP32，后FP16**：排除算法问题
 2. **先对齐，后非对齐**：排除对齐问题
 3. **先简单，后复杂**：从最小测试用例开始
 4. **先快速，后深入**：快速方法无效再用二分调试
 5. **记录一切**：每次修改都要记录误差变化
+6. **应用现象-根因映射**：基于真实案例快速定位 ⭐
+7. **关注偶现问题**：流水同步是主要原因 ⭐⭐⭐
+8. **量化场景特殊检查**：Scale对齐、模式区分 ⭐
+9. **多卡场景重点排查**：Base对齐、流水同步 ⭐
+10. ⭐NEW：**多路径实现一致性**：对比CPU/HCCL/NPU路径参数传递 ⭐⭐⭐
+11. ⭐NEW：**状态命名识别**：before_trans/after_trans暗示状态管理 ⭐⭐⭐
+12. ⭐NEW：**参数语义验证**：trans_*等标志需验证实际含义 ⭐⭐
+13. ⭐NEW：**量化维度跟随**：权重转置后scale维度需调整 ⭐⭐
