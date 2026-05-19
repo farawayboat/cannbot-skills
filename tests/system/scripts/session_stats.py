@@ -88,7 +88,7 @@ class SessionStats:
     tool_time_ms: int = 0
     output_time_ms: int = 0
 
-    # ---- Public / class-level API ----
+    # ---- Public class-level API ----
 
     @classmethod
     def from_export_file(cls, file_path: str) -> "SessionStats":
@@ -108,6 +108,8 @@ class SessionStats:
         conn.close()
 
         return stats
+
+    # ---- Public instance methods ----
 
     def print_report(self):
         logger.info("\n%s", "=" * 60)
@@ -202,7 +204,7 @@ class SessionStats:
                 self.test_commands.append(command)
                 break
 
-    # ---- Private helpers ----
+    # ---- Private static helpers ----
 
     @staticmethod
     def _format_time(timestamp_ms: int) -> str:
@@ -247,6 +249,8 @@ class SessionStats:
         start = part_time.get("start", 0)
         end = part_time.get("end", 0)
         return (end - start) if start and end else 0
+
+    # ---- Private class-level helpers ----
 
     @classmethod
     def _parse_export_data(cls, data: Dict[str, Any]) -> "SessionStats":

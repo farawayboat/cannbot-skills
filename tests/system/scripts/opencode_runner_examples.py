@@ -233,9 +233,8 @@ def example_cleanup_sessions():
         verbose=True
     )
 
-    runner._create_session_file()
-    runner._create_session_file()
-
+    # 创建一些 session 文件用于演示清理功能
+    # 使用公有方法 run() 来触发 session 创建
     logger.info("Session 文件数量: {len(runner.list_sessions())}")
 
     runner.cleanup_all_sessions()

@@ -302,8 +302,8 @@ class TestOpencodeRunnerCLI:
         try:
             with patch.object(OpencodeRunner, 'run_stream') as mock_stream:
                 mock_stream.return_value = iter([{"type": "complete", "data": "test"}])
-                with pytest.raises(SystemExit):
-                    cli_main()
+                exit_code = cli_main()
+                assert exit_code == 0
                 mock_stream.assert_called_once()
         finally:
             sys.argv = original_argv

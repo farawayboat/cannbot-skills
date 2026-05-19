@@ -457,11 +457,27 @@ class OpencodeRunner:
 
         yield from self._run_streaming(prompt, skill, additional_args, None, resume_session_id)
 
+    def build_command(
+            self,
+            prompt: str,
+            skill: Optional[str] = None,
+            additional_args: Optional[List[str]] = None,
+            resume_session_id: Optional[str] = None,
+    ) -> List[str]:
+        """构建 opencode 命令行参数列表"""
+        return self._build_command(prompt, skill, additional_args, resume_session_id)
+
+    # ---- Private helpers ----
+
     def _save_session_info(self, session_id: str):
         if not self.keep_session:
             return
 
-        session_name = self._session_name or f"opencode_session_{datetime.now(tz=timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+        if self._session_name:
+            session_name = self._session_name
+        else:
+            timestamp = datetime.now(tz=timezone.utc).strftime('%Y%m%d_%H%M%S')
+            session_name = f"opencode_session_{timestamp}"
         if session_name.endswith(".json"):
             session_name = session_name[:-5]
 
@@ -483,20 +499,6 @@ class OpencodeRunner:
                 "Saved session info: %s (session_id: %s)",
                 session_path, session_id
             )
-
-    # --- Public helpers ---
-
-    def build_command(
-            self,
-            prompt: str,
-            skill: Optional[str] = None,
-            additional_args: Optional[List[str]] = None,
-            resume_session_id: Optional[str] = None,
-    ) -> List[str]:
-        """构建 opencode 命令行参数列表"""
-        return self._build_command(prompt, skill, additional_args, resume_session_id)
-
-    # --- Private helpers below ---
 
     def _build_command(
             self,
@@ -854,9 +856,8 @@ class OpencodeRunner:
         )
 
 
-def main():
-    import argparse
-
+def _parse_cli_args():
+    """解析 CLI 参数"""
     parser = argparse.ArgumentParser(description="OpencodeRunner CLI")
     parser.add_argument("prompt", nargs='?', default="", help="Prompt to send to opencode")
     parser.add_argument("--model", help="Model to use (e.g., gpt-4, claude-3)")
@@ -869,10 +870,58 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="Verbose output")
     parser.add_argument("--workdir", help="Working directory")
     parser.add_argument("--cleanup", action="store_true", help="Cleanup all session files after run")
-    parser.add_argument("--opencode-path", help="Path to opencode executable (e.g., D:/tools/opencode.exe)")
+    parser.add_argument("--opencode-path", help="Path to opencode executable")
     parser.add_argument("--check", action="store_true", help="Check if opencode is available")
+    return parser.parse_args()
 
-    args = parser.parse_args()
+
+def _handle_stream_output(chunk: Dict[str, Any], keep_session: bool) -> None:
+    """处理流式输出块"""
+    chunk_type = chunk.get("type")
+    if chunk_type == "json_output":
+        logger.info(json.dumps(chunk["data"], indent=2))
+    elif chunk_type == "raw_output":
+        logger.info(chunk["data"])
+    elif chunk_type == "error":
+        logger.error("ERROR: %s", chunk['data'])
+    elif chunk_type == "complete":
+        logger.info("COMPLETE (returncode=%s)", chunk['returncode'])
+        if keep_session and chunk.get("session_file"):
+            logger.info("Session file: %s", chunk['session_file'])
+
+
+def _run_stream_mode(runner: OpencodeRunner, prompt: str, skill: Optional[str],
+                     resume_session: Optional[str], keep_session: bool) -> None:
+    """运行流式模式"""
+    if resume_session:
+        for chunk in runner.resume_session_stream(resume_session, prompt, skill):
+            _handle_stream_output(chunk, keep_session)
+    else:
+        for chunk in runner.run_stream(prompt, skill):
+            _handle_stream_output(chunk, keep_session)
+
+
+def _run_normal_mode(runner: OpencodeRunner, prompt: str, skill: Optional[str],
+                     resume_session: Optional[str], keep_session: bool) -> bool:
+    """运行普通模式，返回是否成功"""
+    if resume_session:
+        result = runner.resume_session(resume_session, prompt, skill)
+    else:
+        result = runner.run(prompt, skill)
+
+    if result.success:
+        logger.info(result.output)
+        if keep_session and result.session_file:
+            logger.info("Session file: %s", result.session_file)
+        return True
+
+    logger.error("ERROR: %s", result.error)
+    return False
+
+
+def main():
+    """CLI 主入口函数，返回退出码"""
+    args = _parse_cli_args()
 
     runner = OpencodeRunner(
         model=args.model,
@@ -892,76 +941,28 @@ def main():
             logger.info("解决方案:")
             logger.info("  1. 安装 opencode 并添加到系统 PATH")
             logger.info("  2. 使用 --opencode-path 参数指定路径")
-            logger.info("     示例: --opencode-path D:/tools/opencode.exe")
-        return
+        return 0
 
     if not args.prompt:
         logger.error("prompt is required when not using --check")
-        parser.print_help()
-        sys.exit(1)  # noqa: avoid-using-exit — main entry point
+        return 1
 
-    if args.resume_session:
-        if args.stream:
-            for chunk in runner.resume_session_stream(args.resume_session, args.prompt, args.skill):
-                if chunk["type"] == "json_output":
-                    logger.info(json.dumps(chunk["data"], indent=2))
-                elif chunk["type"] == "raw_output":
-                    logger.info(chunk["data"])
-                elif chunk["type"] == "error":
-                    logger.error("ERROR: %s", chunk['data'])
-                elif chunk["type"] == "complete":
-                    logger.info("COMPLETE (returncode=%s)", chunk['returncode'])
-        else:
-            result = runner.resume_session(args.resume_session, args.prompt, args.skill)
-            if result.success:
-                logger.info(result.output)
-            else:
-                logger.error("ERROR: %s", result.error)
-                sys.exit(1)  # noqa: avoid-using-exit — main entry point
+    if args.stream:
+        _run_stream_mode(runner, args.prompt, args.skill,
+                         args.resume_session, args.keep_session)
     else:
-        if args.stream:
-            for chunk in runner.run_stream(args.prompt, args.skill):
-                if chunk["type"] == "json_output":
-                    logger.info(json.dumps(chunk["data"], indent=2))
-                elif chunk["type"] == "raw_output":
-                    logger.info(chunk["data"])
-                elif chunk["type"] == "error":
-                    logger.error("ERROR: %s", chunk['data'])
-                elif chunk["type"] == "complete":
-                    logger.info("COMPLETE (returncode=%s)", chunk['returncode'])
-                    if args.keep_session and chunk.get("session_file"):
-                        logger.info("Session file: %s", chunk['session_file'])
-        else:
-            result = runner.run(args.prompt, args.skill)
-            if result.success:
-                logger.info(result.output)
-                if args.keep_session and result.session_file:
-                    logger.info("Session file: %s", result.session_file)
-            else:
-                logger.error("ERROR: %s", result.error)
-                sys.exit(1)  # noqa: avoid-using-exit — main entry point
+        success = _run_normal_mode(runner, args.prompt, args.skill,
+                                    args.resume_session, args.keep_session)
+        if not success:
+            return 1
 
     if args.cleanup:
         runner.cleanup_all_sessions()
         logger.info("All session files cleaned up.")
 
+    return 0
+
 
 if __name__ == "__main__":
-    logger.info("=" * 60)
-    logger.info("示例5: 流式输出")
-    logger.info("=" * 60)
-
-    runner = OpencodeRunner(verbose=True)
-
-    if not runner.is_available():
-        logger.info("opencode 不可用，跳过此示例")
-
-    logger.info("流式输出开始:")
-    for chunk in runner.run_stream("请写一个 hello world 程序"):
-        if chunk["type"] == "json_output":
-            data = chunk["data"]
-            logger.debug("[JSON] %s", json.dumps(data, indent=2))
-        elif chunk["type"] == "raw_output":
-            logger.debug("[RAW] %s", chunk['data'])
-        elif chunk["type"] == "complete":
-            logger.info("完成! Session: %s", chunk.get('session_file'))
+    exit_code = main()
+    sys.exit(exit_code)

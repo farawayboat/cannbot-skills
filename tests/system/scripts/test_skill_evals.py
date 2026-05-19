@@ -11,6 +11,7 @@
 import json
 import logging
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
@@ -27,6 +28,32 @@ logger = logging.getLogger(__name__)
 
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+
+@dataclass
+class ValidationContext:
+    """封装输出验证所需的上下文参数"""
+    opencode_runner: OpencodeRunner
+    session_name: str
+    full_output: str
+    original_prompt: str = ""
+    expected_output: Optional[str] = None
+    expectations: Optional[List[Dict[str, Any]]] = None
+    skill_dir: Optional[Path] = None
+    eval_id: Optional[str] = None
+    ai_text: str = ""
+    truncate_len: int = 2000
+
+
+@dataclass
+class ExpectationContext:
+    """封装期望验证所需的参数"""
+    exp: Dict[str, Any]
+    full_output: str
+    ai_text: str
+    skill_dir: Optional[Path] = None
+    eval_id: Optional[str] = None
+    truncate_len: int = 2000
 
 
 def _parse_json_line(line: str) -> Optional[Dict[str, Any]]:
@@ -223,87 +250,53 @@ def _check_file_exists(
     assert file_path.exists(), f"Eval {eval_id}: expected file not found: {file_path}"
 
 
-def _validate_expectation(
-        exp: Dict[str, Any], full_output: str, ai_text: str,
-        skill_dir: Optional[Path], eval_id: Optional[str], truncate_len: int
-) -> None:
+def _validate_expectation(ctx: ExpectationContext) -> None:
     """验证单个期望"""
-    exp_type = exp.get("type")
+    exp_type = ctx.exp.get("type")
     if exp_type == "contains":
-        _check_contains_pattern(full_output, ai_text, exp.get("pattern", ""), eval_id, truncate_len)
+        _check_contains_pattern(ctx.full_output, ctx.ai_text, ctx.exp.get("pattern", ""), ctx.eval_id, ctx.truncate_len)
     elif exp_type == "file_exists":
-        _check_file_exists(skill_dir, exp.get("path", ""), eval_id)
+        _check_file_exists(ctx.skill_dir, ctx.exp.get("path", ""), ctx.eval_id)
     elif exp_type == "not_contains":
-        _check_not_contains_pattern(full_output, ai_text, exp.get("pattern", ""), eval_id, truncate_len)
+        _check_not_contains_pattern(ctx.full_output, ctx.ai_text, ctx.exp.get("pattern", ""), ctx.eval_id, ctx.truncate_len)
 
 
-def validate_output(
-        opencode_runner: OpencodeRunner,
-        session_name: str,
-        full_output: str,
-        original_prompt: str = "",
-        expected_output: Optional[str] = None,
-        expectations: Optional[List[Dict[str, Any]]] = None,
-        skill_dir: Optional[Path] = None,
-        eval_id: Optional[str] = None,
-        ai_text: str = "",
-        truncate_len: int = 2000
-) -> None:
+def validate_output(ctx: ValidationContext) -> None:
     """
     通用输出验证函数
-
-    Args:
-        opencode_runner: OpencodeRunner实例
-        session_name: 执行 session 名称
-        full_output: 执行 session 的完整输出（JSON 行）
-        original_prompt: 原始用户问题
-        expected_output: 预期回复应覆盖的要点
-        expectations: 期望列表，支持 contains/file_exists/not_contains
-        skill_dir: skill目录路径，用于 file_exists 检查
-        eval_id: eval ID，用于错误信息
-        ai_text: 预提取的 AI 文本回复（避免重复解析）
-        truncate_len: 截断输出长度
     """
-    if not ai_text:
-        ai_text = extract_ai_text(full_output)
+    if not ctx.ai_text:
+        ctx.ai_text = extract_ai_text(ctx.full_output)
 
-    if expected_output:
-        _validate_expected_output(
-            opencode_runner, session_name, original_prompt,
-            full_output, ai_text, expected_output, eval_id,
-            truncate_len
-        )
+    if ctx.expected_output:
+        _validate_expected_output(ctx)
 
-    if expectations:
-        for exp in expectations:
-            _validate_expectation(
-                exp, full_output, ai_text, skill_dir,
-                eval_id, truncate_len
+    if ctx.expectations:
+        for exp in ctx.expectations:
+            exp_ctx = ExpectationContext(
+                exp=exp,
+                full_output=ctx.full_output,
+                ai_text=ctx.ai_text,
+                skill_dir=ctx.skill_dir,
+                eval_id=ctx.eval_id,
+                truncate_len=ctx.truncate_len
             )
+            _validate_expectation(exp_ctx)
 
 
-def _validate_expected_output(
-        opencode_runner: OpencodeRunner,
-        session_name: str,
-        original_prompt: str,
-        full_output: str,
-        ai_text: str,
-        expected_output: str,
-        eval_id: Optional[str],
-        truncate_len: int
-) -> None:
+def _validate_expected_output(ctx: ValidationContext) -> None:
     """验证 AI 回复是否符合预期输出"""
-    reasoning = extract_reasoning(full_output)
+    reasoning = extract_reasoning(ctx.full_output)
 
     logger.debug("--- AI REASONING ---")
     logger.debug(reasoning[:2000] if reasoning else "(无思考过程)")
     logger.debug("--- END AI REASONING ---")
 
     review_prompt = create_review_prompt(
-        original_prompt=original_prompt,
-        ai_response=ai_text[:truncate_len],
-        reasoning=reasoning[:truncate_len],
-        expected_output=expected_output
+        original_prompt=ctx.original_prompt,
+        ai_response=ctx.ai_text[:ctx.truncate_len],
+        reasoning=reasoning[:ctx.truncate_len],
+        expected_output=ctx.expected_output
     )
 
     logger.debug("--- REVIEW PROMPT ---")
@@ -311,13 +304,13 @@ def _validate_expected_output(
     logger.debug("--- END REVIEW PROMPT ---")
 
     review_lines, review_error = _run_review_session(
-        opencode_runner, review_prompt, session_name
+        ctx.opencode_runner, review_prompt, ctx.session_name
     )
 
-    assert not review_error, f"Eval {eval_id}: review session error - {review_error}"
+    assert not review_error, f"Eval {ctx.eval_id}: review session error - {review_error}"
 
-    opencode_runner.export_session_data(
-        output_file=str(opencode_runner.session_dir / f"{session_name}_review_ses.json")
+    ctx.opencode_runner.export_session_data(
+        output_file=str(ctx.opencode_runner.session_dir / f"{ctx.session_name}_review_ses.json")
     )
 
     result = parse_check_response(review_lines)
@@ -325,17 +318,17 @@ def _validate_expected_output(
 
     if not result.get("reason"):
         assert False, (
-            f"Eval {eval_id}: review result missing reason\n"
+            f"Eval {ctx.eval_id}: review result missing reason\n"
             f"Review output: {json.dumps(result, ensure_ascii=False)}"
         )
 
     if result.get("status") != "pass":
         reason = result["reason"]
         assert False, (
-            f"Eval {eval_id}: expected_output check failed\n"
+            f"Eval {ctx.eval_id}: expected_output check failed\n"
             f"Reviewer reason: {reason}\n"
             f"--- AI Response (by execution session) ---\n"
-            f"{ai_text[:truncate_len]}\n"
+            f"{ctx.ai_text[:ctx.truncate_len]}\n"
             f"--- End AI Response ---"
         )
 
@@ -470,7 +463,7 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
         output_file=str(opencode_runner.session_dir / f"{session_name}_ses.json")
     )
 
-    validate_output(
+    ctx = ValidationContext(
         opencode_runner=opencode_runner,
         session_name=session_name,
         full_output=full_output,
@@ -481,4 +474,5 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
         eval_id=eval_id,
         ai_text=ai_text
     )
+    validate_output(ctx)
     logger.info("Session file: %s", session_file)
