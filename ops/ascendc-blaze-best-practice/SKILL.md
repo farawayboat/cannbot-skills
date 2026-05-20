@@ -1,6 +1,6 @@
 ---
 name: ascendc-blaze-best-practice
-description: Matmul 单算子生成。当需要基于 Blaze/tensor_api 路径生成 Matmul/Cube 算子（bias 完整支持；量化/MX 提供改造 recipe）时使用，覆盖纯AIC / StreamK / FixpOpti 三模板的选择、改造、Tiling 优化及排错。
+description: Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路径）。当用户提到 matmul、矩阵乘、GEMM、Mmad、matmul_custom、kernel 直调、CopyGM2L1、MatmulTiling、bias 融合、量化 matmul（mxfp8）时必须使用此 skill。覆盖纯AIC/StreamK/FixpOpti 三模板选型、改造、Tiling 及排错。不适用 Vector 逐元素/归约算子或非 Blaze 路径。
 ---
 
 # Ascend C Matmul 单算子生成（Blaze 路径）
@@ -15,9 +15,9 @@ description: Matmul 单算子生成。当需要基于 Blaze/tensor_api 路径生
 
 满足以下任一条件时使用该能力：
 
-- Architect 在方案决策中把 Matmul（GEMM/BMM/量化 matmul/matmul+bias）作为算子类型。
-- 用户、DESIGN.md 或代码出现 Blaze / tensor_api / `AscendC::Te::` / `MakeMemPtr` / `MakeFrameLayout` / `Mmad.with()` / `matmul_custom` 等信号。
-- Developer 或 Reviewer 需要确认 tensor_api 专属 API、选择合适模板（纯AIC/StreamK/FixpOpti）、进行 Tiling 改造或排错。
+- 算子类型为 Matmul 族（GEMM/BMM/量化 matmul/matmul+bias/mxfp8 matmul）。
+- 代码或讨论中出现 `Mmad`、`CopyGM2L1`、`MatmulTiling`、`matmul_custom`、`MakeMemPtr`、`MakeFrameLayout`、`AscendC::Te::`、`__aicore__ __cube__` 等信号。
+- 需要选择模板（纯AIC/StreamK/FixpOpti）、切换 dispatch mode（NO_FULL/A_FULL/B_FULL_LOAD）、进行 Tiling 改造或流水排错。
 
 不要把该能力当成默认算子开发路径的通用替代品。Vector 类逐元素/归约算子、matmul+eltwise 深度融合（含激活/残差等 Vector 后处理）、matmul+softmax 等不在本 skill 模板直接覆盖范围内；这些场景使用本 skill 的 FixpOpti 模板做 Cube 段，epilogue 部分需自行扩展。
 
@@ -47,13 +47,12 @@ description: Matmul 单算子生成。当需要基于 Blaze/tensor_api 路径生
 
 ## 约束
 
-- 模板核心验证在 `DAV_3510`。其他架构（dav-2201/2202/A2）因 `tensor_api` 依赖和 L1/L0 容量差异，需要额外适配评估。如目标架构非 `DAV_3510`，必须在 DESIGN.md 中显式说明差异并给出适配方案。
-- 引用 API 前必须查阅 `references/tensor_api_user_guide.md` 或官方文档；不要凭函数名猜测 `AscendC::Te::` 系列接口的签名与重载。
-- 设计伪代码不能直接当作可编译实现；写代码时必须回到对应模板工程和 API 签名。
-- 编写新 Matmul 算子前，若对应模板已交付（当前仅纯AIC），必须基于模板复制并按 `[MODIFY]` 三档（N/C/A）标记改造，禁止从零搭建；StreamK/FixpOpti 在模板未交付前，按对应深度文档（`matmul_streamk.md` / `matmul_fixpopti.md`）搭建。
-- 看到 Blaze / tensor_api / `Mmad.with()` / `MakeMemPtr` / `MakeFrameLayout` 等关键词时，优先检查 `tensor_api_user_guide.md` 与统一模板的 `[MODIFY]` 注释。
-- mode 选择（`NO_FULL_LOAD_MODE` vs `A_FULL_LOAD_MODE` vs `B_FULL_LOAD_MODE`）必须显式说明依据：默认 `NO_FULL_LOAD_MODE`；切到 `A_FULL_LOAD_MODE` 需给出 `Align(m,16)·Align(k,16)·sizeof(A) ≤ ~256KB` 且 `N ≫ M` 的判据；切到 `B_FULL_LOAD_MODE` 需给出 `Align(n,16)·Align(k,16)·sizeof(B) ≤ ~256KB` 且 `M ≫ N` 的判据（A 全载的对称情形）。
-- 模板选择（纯AIC / StreamK / FixpOpti）必须在 DESIGN.md 中显式说明依据，不可凭感觉选型。
+- **架构验证范围**：核心验证在 `DAV_3510`。其他架构（dav-2201/2202/A2）因 `tensor_api` 依赖和 L1/L0 容量差异，可能不兼容——如果跳过评估直接用，编译或运行时错误排查成本远高于事前确认。如目标架构非 `DAV_3510`，在 DESIGN.md 中显式说明差异并给出适配方案。
+- **API 签名不猜测**：`AscendC::Te::` 系列接口有大量重载和模板特化（如 `MakeMemPtr` 的第二参数隐式选择硬件指针类型）。凭函数名猜测签名 → 编译报 `no matching function`，排查耗时。查阅 `references/tensor_api_user_guide.md` 或官方文档。
+- **伪代码不等于可编译实现**：设计文档中的代码片段为说明概念而简化（省略了 `SetFlag`/`WaitFlag` 配对、事件 slot 冲突等细节）。写代码时回到对应模板工程——那些细节模板已经处理好。
+- **模板复制起手**：已交付模板（当前仅纯AIC）经过多轮 debug（event 配对、L1 容量校验、分形 Layout 匹配），从零搭建容易踩同样的坑。按 `[MODIFY]` 三档（N/C/A）标记改造。StreamK/FixpOpti 模板未交付前，按对应深度文档（`matmul_streamk.md` / `matmul_fixpopti.md`）搭建。
+- **看到 Blaze 信号先查 API 手册**：`Mmad.with()` / `MakeMemPtr` / `MakeFrameLayout` 等关键词出现时，`tensor_api_user_guide.md` 的陷阱表（§3 常见陷阱）通常能直接命中问题根因。
+- **mode 和模板选择说明依据**：在 DESIGN.md 中写清楚为何选这个 mode/模板——不仅是给自己看，也是给 Reviewer 和后续维护者看的。全载 mode 需给出 L1 容量不等式验证过程（数值代入，不只是不等式符号）。
 
 ## 与 CANNBot 集成
 

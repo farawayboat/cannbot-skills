@@ -11,6 +11,22 @@
 >
 > 阅读顺序：先看一遍 `tensor_api_user_guide.md` 了解 API → §10 选模板（三模板体系）→ 选定纯AIC 后 §0 选 mode → §0.5 复制+改造 → 共享基础 §1–§9 + 对应深度文档。
 
+### Quickstart（5 分钟最快上手）
+
+```bash
+# 1. 拉取 tensor_api 依赖（首次必做）
+git clone --depth 1 https://gitcode.com/cann/ops-tensor.git /tmp/ops-tensor
+cp -r /tmp/ops-tensor/include/tensor_api references/matmul_custom/third_party/
+rm -rf /tmp/ops-tensor
+
+# 2. 复制模板 + 运行默认样例验证环境
+cp -r references/matmul_custom /tmp/my_matmul && cd /tmp/my_matmul
+bash run.sh
+# 预期输出：verify_result.py PASS（max relative diff ≈ 0.002 for bf16）
+```
+
+> 模板仅验证 `DAV_3510`。其他架构需先确认 `tensor_api` 和 L1/L0 容量约束。
+
 ## 0. 模式总览
 
 `matmul_custom/` 模板支持三种 dispatch mode，通过 `MatmulMultiBlockPolicy<MODE>` 区分：
@@ -256,6 +272,9 @@ struct Params {
 
 ## 8. 排障速查
 
+> **Developer**：编译不过先检查 §8.1；精度不过先跑单 tile 32×32×32 验证计算逻辑（§8.2），再跑多 tile 暴露同步问题。
+> **Reviewer**：审查时重点关注 (1) Params 字段顺序与 kernel 声明是否一致，(2) 全载 mode 下 event 配对是否平衡，(3) `BLOCK_CUBE_L0C` 是否硬编码为 16。
+
 ### 8.1 编译期错误
 
 | 报错 | 原因 |
@@ -354,6 +373,29 @@ Matmul 单算子需求
 
 > StreamK 详细设计见 `references/matmul_streamk.md` 以及 skill `ascendc-performance-best-practices` 的 `reference/matmul/streamk_design.md`。
 > FixpOpti 详细设计见 `references/matmul_fixpopti.md`。
+
+### 10.5 性能预期速查
+
+| 优化 | 预期收益 | 关键前提 |
+|------|---------|---------|
+| A_FULL_LOAD / B_FULL_LOAD | Task 总时间 **−5%~−15%**（典型 −7.5%，实测 `[128,4096,81920]` MXFP4） | 对侧循环 T≥2 + 真 MTE2 bound |
+| StreamK | 核利用率从 `mCnt·nCnt/aicNum` 提升到接近 100% | K≥4096 + workspace 开销可接受 |
+| FixpOpti | MTE3 写回延迟被 AIC 计算隐藏 | 多 tile 场景 + MTE3 是瓶颈 |
+| L1 stage 2→4 | MTE2/CUBE overlap 提升 | L1 容量充足（半区缩半） |
+
+> 详细数据见 `matmul_full_load.md` 和 skill `ascendc-performance-best-practices` 的 `reference/matmul/fullload_design.md` §7。
+
+### 10.6 模板间迁移对照
+
+| 迁出 → 迁入 | 关键改造 | 工作量估计 |
+|-------------|---------|----------|
+| 纯AIC → A_FULL_LOAD | launcher 3 行 diff + 锁 transA/B + 锁 mTailTile=1 + run.sh 改默认 shape | 5 分钟 |
+| 纯AIC → B_FULL_LOAD | 同 A 全载但对称：锁 nTailTile=1 + shape 改为 `M=4096 N=128` | 5 分钟（草案） |
+| 纯AIC → StreamK | 替换 scheduler + tiling 引擎 + Kernel 改 AIC/AIV 统一循环 + 新增 epilogue + host 侧分配 workspace | 数小时 |
+| 纯AIC → FixpOpti | Kernel 改为 `MatmulKernelFused` + Fixpipe 目标从 GM 改 UB + 实现 Epilogue 三接口 + CV 同步 | 数小时 |
+| 纯AIC → L1 stage 4 | 改 `L1_BUFFER_NUM` + dispatch_policy 新增 STAGES_ 模板参数 + 重算 L1 偏移 + tiling 缩小 kL1 | 30 分钟 |
+
+> StreamK 和 FixpOpti 当前仅有设计文档，迁移前先通读对应深度文档的全部陷阱表。
 
 ## 参考
 

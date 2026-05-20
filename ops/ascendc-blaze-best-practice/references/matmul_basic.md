@@ -3,6 +3,8 @@
 > **适用架构**：DAV_3510（CANN 9.0.0-beta.2）。L1=512KB / L0A=L0B=64KB / L0C=256KB / BT=4KB。其他架构需另行适配。
 >
 > 前置阅读：[`matmul_pattern.md`](matmul_pattern.md)（模板复制 + 共享基础）。本文聚焦 NO_FULL_LOAD_MODE 的 SWAT Tiling + 常见改造。A 全载请读 [`matmul_full_load.md`](matmul_full_load.md)。
+>
+> **Developer 提示**：改 dtype 时最容易漏的是 `DATA_SIZE_FP16`（tiling 常量）和 `BLOCK_CUBE`（fp8=32, int8=32, 其他=16）。改完跑一次 `bash run.sh 256 256 256` 快速验证。
 
 ## 1. Tiling 策略：SWAT
 
