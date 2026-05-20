@@ -5,6 +5,8 @@ __pycache__/
 *.pyc
 
 # 测试临时文件
+
+# 测试临时文件
 tests/.version-state/
 tests/system/logs
 tests/system/results
