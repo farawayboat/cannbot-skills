@@ -82,8 +82,167 @@ def find_project_root() -> Path:
 
 
 # =============================================================================
-# Single query evaluation
+# Claude stream event detection
 # =============================================================================
+
+def _detect_claude_trigger(event: dict, clean_name: str,
+                           pending_tool_name: Optional[str],
+                           accumulated_json: str) -> tuple:
+    """Process a single Claude stream event for trigger detection.
+
+    Returns (triggered, should_stop, pending_tool_name, accumulated_json).
+    triggered: definitive trigger result (True/False) or None if inconclusive.
+    should_stop: True if the stream indicates evaluation is complete.
+    """
+    se = event.get("event", {})
+    se_type = se.get("type", "")
+
+    if se_type == "content_block_start":
+        cb = se.get("content_block", {})
+        if cb.get("type") == "tool_use":
+            tool_name = cb.get("name", "")
+            if tool_name in ("Skill", "Read"):
+                return None, False, tool_name, ""
+            return False, True, None, ""
+
+    elif se_type == "content_block_delta" and pending_tool_name:
+        delta = se.get("delta", {})
+        if delta.get("type") == "input_json_delta":
+            accumulated_json += delta.get("partial_json", "")
+            if clean_name in accumulated_json:
+                return True, True, pending_tool_name, accumulated_json
+
+    elif se_type in ("content_block_stop", "message_stop"):
+        if pending_tool_name:
+            return clean_name in accumulated_json, True, None, ""
+        if se_type == "message_stop":
+            return False, True, None, ""
+
+    return None, False, pending_tool_name, accumulated_json
+
+
+def _detect_claude_fallback(message: dict, clean_name: str) -> Optional[bool]:
+    """Check a full assistant message for skill triggering.
+
+    Returns True/False if triggered/untriggered, or None if inconclusive.
+    """
+    for content_item in message.get("content", []):
+        if content_item.get("type") != "tool_use":
+            continue
+        tool_name = content_item.get("name", "")
+        tool_input = content_item.get("input", {})
+        if tool_name == "Skill" and clean_name in tool_input.get("skill", ""):
+            return True
+        elif tool_name == "Read" and clean_name in tool_input.get("file_path", ""):
+            return True
+        return False
+    return None
+
+
+# =============================================================================
+# OpenCode stream event detection
+# =============================================================================
+
+def _detect_opencode_trigger(event: dict, skill_name: str,
+                             skill_path: str) -> tuple:
+    """Process a single OpenCode JSON event for trigger detection.
+
+    Returns (triggered, should_stop).
+    triggered: True if skill was triggered, None if inconclusive.
+    should_stop: True if the session has ended.
+    """
+    event_type = event.get("type")
+
+    if event_type == "tool_use":
+        part = event.get("part", {})
+        raw_tool = part.get("tool", "")
+        state = part.get("state", {})
+        tool_input = state.get("input", {})
+
+        if raw_tool == "read" and skill_path:
+            file_path = tool_input.get("filePath", "")
+            if "SKILL.md" in file_path and skill_path in file_path:
+                return True, False
+
+        if raw_tool == "skill":
+            if skill_name in str(tool_input):
+                return True, False
+
+    elif event_type == "step_finish":
+        part = event.get("part", {})
+        reason = part.get("reason", "")
+        if reason == "stop":
+            return None, True
+
+    return None, False
+
+
+# =============================================================================
+# Single query evaluation — Claude
+# =============================================================================
+
+def _stream_claude_query(process, timeout: int, start_time: float,
+                         clean_name: str) -> bool:
+    """Stream Claude process output and detect skill triggering.
+
+    Returns True if the skill was triggered, False otherwise.
+    """
+    triggered = False
+    buffer = ""
+    pending_tool_name = None
+    accumulated_json = ""
+
+    try:
+        while time.time() - start_time < timeout:
+            if process.poll() is not None:
+                remaining = process.stdout.read()
+                if remaining:
+                    buffer += remaining.decode("utf-8", errors="replace")
+                break
+
+            ready, _, _ = select.select([process.stdout], [], [], 1.0)
+            if not ready:
+                continue
+
+            chunk = os.read(process.stdout.fileno(), 8192)
+            if not chunk:
+                break
+            buffer += chunk.decode("utf-8", errors="replace")
+
+            while "\n" in buffer:
+                line, buffer = buffer.split("\n", 1)
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+
+                if event.get("type") == "stream_event":
+                    trig, stop, pending_tool_name, accumulated_json = _detect_claude_trigger(
+                        event, clean_name, pending_tool_name, accumulated_json)
+                    if trig is True:
+                        return True
+                    if trig is False:
+                        return False
+                    if stop:
+                        return triggered
+
+                elif event.get("type") == "assistant":
+                    result = _detect_claude_fallback(event.get("message", {}), clean_name)
+                    if result is not None:
+                        return result
+
+                elif event.get("type") == "result":
+                    return triggered
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+    return triggered
+
 
 def run_single_query_claude(
     query: str,
@@ -93,11 +252,7 @@ def run_single_query_claude(
     project_root: str,
     model: Optional[str] = None,
 ) -> bool:
-    """Run a single query on claude and return whether the skill was triggered.
-
-    Creates a command file in .claude/commands/ so it appears in Claude's
-    available skills list, then runs `claude -p` with the raw query.
-    """
+    """Run a single query on claude and return whether the skill was triggered."""
     unique_id = uuid.uuid4().hex[:8]
     clean_name = f"{skill_name}-skill-{unique_id}"
     project_commands_dir = Path(project_root) / ".claude" / "commands"
@@ -107,159 +262,38 @@ def run_single_query_claude(
         project_commands_dir.mkdir(parents=True, exist_ok=True)
         indented_desc = "\n  ".join(skill_description.split("\n"))
         command_content = (
-            f"---\n"
-            f"description: |\n"
-            f"  {indented_desc}\n"
-            f"---\n\n"
-            f"# {skill_name}\n\n"
-            f"This skill handles: {skill_description}\n"
+            f"---\ndescription: |\n  {indented_desc}\n---\n\n"
+            f"# {skill_name}\n\nThis skill handles: {skill_description}\n"
         )
         command_file.write_text(command_content)
 
-        cmd = [
-            "claude",
-            "-p", query,
-            "--output-format", "stream-json",
-            "--verbose",
-            "--include-partial-messages",
-        ]
+        cmd = ["claude", "-p", query, "--output-format", "stream-json",
+               "--verbose", "--include-partial-messages"]
         if model:
             cmd.extend(["--model", model])
 
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+        process = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, cwd=project_root, env=env)
 
-        process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            cwd=project_root,
-            env=env,
-        )
-
-        triggered = False
         start_time = time.time()
-        buffer = ""
-        pending_tool_name = None
-        accumulated_json = ""
-
-        try:
-            while time.time() - start_time < timeout:
-                if process.poll() is not None:
-                    remaining = process.stdout.read()
-                    if remaining:
-                        buffer += remaining.decode("utf-8", errors="replace")
-                    break
-
-                ready, _, _ = select.select([process.stdout], [], [], 1.0)
-                if not ready:
-                    continue
-
-                chunk = os.read(process.stdout.fileno(), 8192)
-                if not chunk:
-                    break
-                buffer += chunk.decode("utf-8", errors="replace")
-
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    line = line.strip()
-                    if not line:
-                        continue
-
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-
-                    # Early detection via stream events
-                    if event.get("type") == "stream_event":
-                        se = event.get("event", {})
-                        se_type = se.get("type", "")
-
-                        if se_type == "content_block_start":
-                            cb = se.get("content_block", {})
-                            if cb.get("type") == "tool_use":
-                                tool_name = cb.get("name", "")
-                                if tool_name in ("Skill", "Read"):
-                                    pending_tool_name = tool_name
-                                    accumulated_json = ""
-                                else:
-                                    return False
-
-                        elif se_type == "content_block_delta" and pending_tool_name:
-                            delta = se.get("delta", {})
-                            if delta.get("type") == "input_json_delta":
-                                accumulated_json += delta.get("partial_json", "")
-                                if clean_name in accumulated_json:
-                                    return True
-
-                        elif se_type in ("content_block_stop", "message_stop"):
-                            if pending_tool_name:
-                                return clean_name in accumulated_json
-                            if se_type == "message_stop":
-                                return False
-
-                    # Fallback: full assistant message
-                    elif event.get("type") == "assistant":
-                        message = event.get("message", {})
-                        for content_item in message.get("content", []):
-                            if content_item.get("type") != "tool_use":
-                                continue
-                            tool_name = content_item.get("name", "")
-                            tool_input = content_item.get("input", {})
-                            if tool_name == "Skill" and clean_name in tool_input.get("skill", ""):
-                                triggered = True
-                            elif tool_name == "Read" and clean_name in tool_input.get("file_path", ""):
-                                triggered = True
-                            return triggered
-
-                    elif event.get("type") == "result":
-                        return triggered
-        finally:
-            if process.poll() is None:
-                process.kill()
-                process.wait()
-
-        return triggered
+        return _stream_claude_query(process, timeout, start_time, clean_name)
     finally:
         if command_file.exists():
             command_file.unlink()
 
 
-def run_single_query_opencode(
-    query: str,
-    skill_name: str,
-    skill_path: str,
-    timeout: int,
-    project_root: str,
-    model: Optional[str] = None,
-) -> bool:
-    """Run a single query on opencode and return whether the skill was triggered.
+# =============================================================================
+# Single query evaluation — OpenCode
+# =============================================================================
 
-    Skill is auto-discovered by the cannbot.js plugin via config.skills.paths.
-    Detects triggering by checking if OpenCode reads the skill's SKILL.md file
-    or invokes a "skill" tool referencing the skill name.
+def _stream_opencode_query(process, timeout: int, start_time: float,
+                           skill_name: str, skill_path: str) -> bool:
+    """Stream OpenCode process output and detect skill triggering.
+
+    Returns True if the skill was triggered, False otherwise.
     """
-    cmd = [
-        "opencode", "run",
-        "--format", "json",
-        "--dir", project_root,
-        query,
-    ]
-    if model:
-        cmd.extend(["--model", model])
-
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-
-    process = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        cwd=project_root,
-        env=env,
-    )
-
     triggered = False
-    start_time = time.time()
     buffer = ""
 
     try:
@@ -284,37 +318,16 @@ def run_single_query_opencode(
                 line = line.strip()
                 if not line:
                     continue
-
                 try:
                     event = json.loads(line)
                 except json.JSONDecodeError:
                     continue
 
-                event_type = event.get("type")
-
-                if event_type == "tool_use":
-                    part = event.get("part", {})
-                    raw_tool = part.get("tool", "")
-                    state = part.get("state", {})
-                    tool_input = state.get("input", {})
-
-                    # Skill triggered via read: OpenCode reads SKILL.md
-                    if raw_tool == "read" and skill_path:
-                        file_path = tool_input.get("filePath", "")
-                        if "SKILL.md" in file_path and skill_path in file_path:
-                            return True
-
-                    # Skill triggered via skill tool
-                    if raw_tool == "skill":
-                        if skill_name in str(tool_input):
-                            return True
-
-                # Session ended without triggering
-                elif event_type == "step_finish":
-                    part = event.get("part", {})
-                    reason = part.get("reason", "")
-                    if reason == "stop":
-                        return triggered
+                trig, stop = _detect_opencode_trigger(event, skill_name, skill_path)
+                if trig is True:
+                    return True
+                if stop:
+                    return triggered
 
     finally:
         if process.poll() is None:
@@ -322,6 +335,27 @@ def run_single_query_opencode(
             process.wait()
 
     return triggered
+
+
+def run_single_query_opencode(
+    query: str,
+    skill_name: str,
+    skill_path: str,
+    timeout: int,
+    project_root: str,
+    model: Optional[str] = None,
+) -> bool:
+    """Run a single query on opencode and return whether the skill was triggered."""
+    cmd = ["opencode", "run", "--format", "json", "--dir", project_root, query]
+    if model:
+        cmd.extend(["--model", model])
+
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, cwd=project_root, env=env)
+
+    start_time = time.time()
+    return _stream_opencode_query(process, timeout, start_time, skill_name, skill_path)
 
 
 def run_single_query(
@@ -346,6 +380,30 @@ def run_single_query(
 
 
 # =============================================================================
+# Trigger result aggregation
+# =============================================================================
+
+def _aggregate_trigger_results(query_triggers: dict, query_items: dict,
+                               trigger_threshold: float) -> list:
+    """Compute pass/fail for each query from raw trigger results."""
+    results = []
+    for query, triggers in query_triggers.items():
+        item = query_items[query]
+        trigger_rate = sum(triggers) / len(triggers)
+        should_trigger = item["should_trigger"]
+        did_pass = (trigger_rate >= trigger_threshold) if should_trigger else (trigger_rate < trigger_threshold)
+        results.append({
+            "query": query,
+            "should_trigger": should_trigger,
+            "trigger_rate": trigger_rate,
+            "triggers": sum(triggers),
+            "runs": len(triggers),
+            "pass": did_pass,
+        })
+    return results
+
+
+# =============================================================================
 # Full eval run
 # =============================================================================
 
@@ -363,22 +421,13 @@ def run_eval(
     model: Optional[str] = None,
 ) -> dict:
     """Run the full eval set and return results."""
-    results = []
-
     with ProcessPoolExecutor(max_workers=num_workers) as executor:
         future_to_info = {}
         for item in eval_set:
             for run_idx in range(runs_per_query):
                 future = executor.submit(
-                    run_single_query,
-                    item["query"],
-                    skill_name,
-                    description,
-                    timeout,
-                    str(project_root),
-                    platform,
-                    skill_path,
-                    model,
+                    run_single_query, item["query"], skill_name, description,
+                    timeout, str(project_root), platform, skill_path, model,
                 )
                 future_to_info[future] = (item, run_idx)
 
@@ -396,23 +445,7 @@ def run_eval(
                 print(f"Warning: query failed: {e}", file=sys.stderr)
                 query_triggers[query].append(False)
 
-    for query, triggers in query_triggers.items():
-        item = query_items[query]
-        trigger_rate = sum(triggers) / len(triggers)
-        should_trigger = item["should_trigger"]
-        if should_trigger:
-            did_pass = trigger_rate >= trigger_threshold
-        else:
-            did_pass = trigger_rate < trigger_threshold
-        results.append({
-            "query": query,
-            "should_trigger": should_trigger,
-            "trigger_rate": trigger_rate,
-            "triggers": sum(triggers),
-            "runs": len(triggers),
-            "pass": did_pass,
-        })
-
+    results = _aggregate_trigger_results(query_triggers, query_items, trigger_threshold)
     passed = sum(1 for r in results if r["pass"])
     total = len(results)
 
@@ -421,11 +454,7 @@ def run_eval(
         "description": description,
         "platform": platform,
         "results": results,
-        "summary": {
-            "total": total,
-            "passed": passed,
-            "failed": total - passed,
-        },
+        "summary": {"total": total, "passed": passed, "failed": total - passed},
     }
 
 
