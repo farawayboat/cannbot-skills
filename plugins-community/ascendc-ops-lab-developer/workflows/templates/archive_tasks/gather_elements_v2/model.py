@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -11,7 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import torch
 import torch.nn as nn
 
@@ -107,13 +104,10 @@ class Model(nn.Module):
     def __init__(self) -> None:
         super().__init__()
 
-<<<<<<< HEAD
-=======
     def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int) -> torch.Tensor:
         _, normalized_dim = self._resolve_scenario(x, index, dim)
         return torch.gather(x, normalized_dim, index.to(torch.int64))
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def _resolve_scenario(self, x: torch.Tensor, index: torch.Tensor, dim: int):
         if x.ndim != index.ndim:
             raise ValueError(f"Expected x.ndim == index.ndim, got {x.ndim} and {index.ndim}")
@@ -132,13 +126,6 @@ class Model(nn.Module):
             )
         return scenario, normalized_dim
 
-<<<<<<< HEAD
-    def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int) -> torch.Tensor:
-        _, normalized_dim = self._resolve_scenario(x, index, dim)
-        return torch.gather(x, normalized_dim, index.to(torch.int64))
-
-=======
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
 def _make_x(shape, dtype, seed: int) -> torch.Tensor:
     generator = torch.Generator().manual_seed(seed)

@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 /*
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
@@ -10,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 // concat_dv2 op_host — tiling calculation + kernel dispatch + launch via EXEC_KERNEL_CMD
 
 #include <algorithm>
@@ -35,10 +32,7 @@ constexpr int32_t DEFAULT_VEC_NUM = 2;
 
 inline int32_t CeilDivI32(int32_t a, int32_t b)
 {
-<<<<<<< HEAD
-=======
     if (b == 0) { return 0; }
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     return (a + b - 1) / b;
 }
 

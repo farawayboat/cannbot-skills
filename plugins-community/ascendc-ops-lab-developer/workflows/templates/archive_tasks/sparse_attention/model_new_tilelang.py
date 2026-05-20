@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -11,7 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -31,8 +28,6 @@ class ModelNew(nn.Module):
     def __init__(self) -> None:
         super().__init__()
 
-<<<<<<< HEAD
-=======
     def forward(
         self,
         q: torch.Tensor,
@@ -76,7 +71,6 @@ class ModelNew(nn.Module):
         packed_o = kernel(padded_q, flat_k, flat_v, packed_indices)
         return self._unpack_output(packed_o, batch, q_seq_len, kv_heads, heads, group_size).to(torch.float16)
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def _build_kernel(self, q: torch.Tensor, k: torch.Tensor, sparse_indices: torch.Tensor):
         batch, q_seq_len, heads, dim = q.shape
         _, kv_seq_len, kv_heads, _ = k.shape
@@ -135,49 +129,3 @@ class ModelNew(nn.Module):
             3,
             4,
         ).reshape(batch, q_seq_len, heads, -1)
-<<<<<<< HEAD
-
-    def forward(
-        self,
-        q: torch.Tensor,
-        k: torch.Tensor,
-        v: torch.Tensor,
-        sparse_indices: torch.Tensor,
-    ) -> torch.Tensor:
-        if q.ndim != 4 or k.ndim != 4 or v.ndim != 4 or sparse_indices.ndim != 4:
-            raise ValueError("q, k, v, sparse_indices must all be 4D tensors")
-        if k.shape != v.shape:
-            raise ValueError(f"k and v must have identical shapes, got {tuple(k.shape)} vs {tuple(v.shape)}")
-
-        batch, q_seq_len, heads, dim = q.shape
-        kb, kv_seq_len, kv_heads, kd = k.shape
-        ib, iq_seq_len, ikv_heads, sparse_size = sparse_indices.shape
-
-        if (kb, kd) != (batch, dim):
-            raise ValueError(
-                f"q and k/v batch or hidden size mismatch: q={tuple(q.shape)}, k={tuple(k.shape)}"
-            )
-        if (ib, iq_seq_len, ikv_heads) != (batch, q_seq_len, kv_heads):
-            raise ValueError(
-                "sparse_indices shape must be [B, S1, N2, sparse_size], "
-                f"got {tuple(sparse_indices.shape)} for q={tuple(q.shape)}, k={tuple(k.shape)}"
-            )
-        if heads % kv_heads != 0:
-            raise ValueError(f"GQA requires N1 % N2 == 0, got N1={heads}, N2={kv_heads}")
-        if q.dtype != torch.float16 or k.dtype != torch.float16 or v.dtype != torch.float16:
-            raise ValueError("q, k, v must be float16")
-
-        group_size = heads // kv_heads
-        block_group = max(16, ((group_size + 15) // 16) * 16)
-
-        packed_q = self._pack_q(q, kv_heads)
-        flat_k = self._flatten_kv(k)
-        flat_v = self._flatten_kv(v)
-        packed_indices = self._pack_indices(sparse_indices).to(torch.int32)
-
-        padded_q = self._pad_group(packed_q, block_group)
-        kernel = self._build_kernel(q, k, sparse_indices)
-        packed_o = kernel(padded_q, flat_k, flat_v, packed_indices)
-        return self._unpack_output(packed_o, batch, q_seq_len, kv_heads, heads, group_size).to(torch.float16)
-=======
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)

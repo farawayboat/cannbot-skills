@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -11,7 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -40,9 +37,5 @@ def get_input_groups():
         input_groups.append([q, k, v])
     return input_groups
 
-<<<<<<< HEAD
-=======
-
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 def get_init_inputs():
     return []

@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -11,7 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -29,13 +26,6 @@ class ModelNew(nn.Module):
     def __init__(self) -> None:
         super().__init__()
 
-<<<<<<< HEAD
-    def _build_kernel(self, keys: torch.Tensor):
-        n = keys.shape[0]
-        return tl_kv_sort(n, dtype="int32")
-
-=======
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def forward(self, keys: torch.Tensor, values: torch.Tensor):
         assert keys.ndim == 1 and values.ndim == 1
         assert keys.shape[0] == values.shape[0]
@@ -45,10 +35,7 @@ class ModelNew(nn.Module):
         kernel = self._build_kernel(keys)
         sorted_keys, sorted_values = kernel(keys, values)
         return sorted_keys, sorted_values
-<<<<<<< HEAD
-=======
 
     def _build_kernel(self, keys: torch.Tensor):
         n = keys.shape[0]
         return tl_kv_sort(n, dtype="int32")
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)

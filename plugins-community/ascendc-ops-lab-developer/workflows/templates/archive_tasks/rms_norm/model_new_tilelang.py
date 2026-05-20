@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -11,7 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -30,18 +27,6 @@ class ModelNew(nn.Module):
         super().__init__()
         self.eps = eps
 
-<<<<<<< HEAD
-    def _build_kernel(self, x: torch.Tensor):
-        m, n = x.shape
-        return tl_rms_norm(
-            m,
-            n,
-            eps=self.eps,
-            dtype=str(x.dtype).split(".")[-1],
-        )
-
-=======
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def forward(self, x: torch.Tensor, gamma: torch.Tensor):
         assert gamma.ndim == 1
         assert x.ndim >= 2
@@ -59,8 +44,6 @@ class ModelNew(nn.Module):
             y_2d.reshape(original_shape),
             inv_rms_1d.reshape(*original_shape[:-1], 1),
         )
-<<<<<<< HEAD
-=======
 
     def _build_kernel(self, x: torch.Tensor):
         m, n = x.shape
@@ -70,4 +53,3 @@ class ModelNew(nn.Module):
             eps=self.eps,
             dtype=str(x.dtype).split(".")[-1],
         )
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)

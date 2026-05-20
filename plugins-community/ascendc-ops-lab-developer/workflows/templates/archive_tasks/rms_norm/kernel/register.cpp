@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-// Copyright (c) 2026 Huawei Technologies Co., Ltd
-// Licensed under the BSD 3-Clause License
-=======
 /*
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
@@ -11,7 +7,6 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
 #include <torch/extension.h>
 #include <torch/library.h>

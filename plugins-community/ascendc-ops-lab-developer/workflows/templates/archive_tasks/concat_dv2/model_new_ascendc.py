@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -11,7 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -38,8 +35,6 @@ class ModelNew(nn.Module):
     def __init__(self) -> None:
         super().__init__()
 
-<<<<<<< HEAD
-=======
     def forward(self, inputs, concat_dim: int = 0):
         inputs_2d, tail_shape, dim0_sizes, original_dtype = self._normalize_inputs(inputs, concat_dim)
         kernel_inputs = [tensor.to(torch.float32).contiguous() for tensor in inputs_2d]
@@ -53,7 +48,6 @@ class ModelNew(nn.Module):
         output_shape = (sum(dim0_sizes), *tail_shape)
         return y_2d.reshape(output_shape)
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def _normalize_inputs(self, inputs, concat_dim: int):
         if not isinstance(inputs, (list, tuple)) or not inputs:
             raise ValueError("inputs must be a non-empty list or tuple of tensors")
@@ -122,22 +116,6 @@ class ModelNew(nn.Module):
             return torch.ops.npu.concat_dim0_3(inputs_2d[0], inputs_2d[1], inputs_2d[2])
         return torch.ops.npu.concat_dim0_4(inputs_2d[0], inputs_2d[1], inputs_2d[2], inputs_2d[3])
 
-<<<<<<< HEAD
-    def forward(self, inputs, concat_dim: int = 0):
-        inputs_2d, tail_shape, dim0_sizes, original_dtype = self._normalize_inputs(inputs, concat_dim)
-        kernel_inputs = [tensor.to(torch.float32).contiguous() for tensor in inputs_2d]
-        kernel_inputs, original_n = self._pad_width_if_needed(kernel_inputs)
-        y_2d = self._run_kernel(kernel_inputs)
-        if y_2d.shape[1] != original_n:
-            y_2d = y_2d[:, :original_n].contiguous()
-        if original_dtype != torch.float32:
-            y_2d = y_2d.to(original_dtype)
-
-        output_shape = (sum(dim0_sizes), *tail_shape)
-        return y_2d.reshape(output_shape)
-
-=======
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
 def get_init_inputs():
     return []

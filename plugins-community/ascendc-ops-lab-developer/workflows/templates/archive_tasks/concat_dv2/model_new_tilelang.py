@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -11,7 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import torch
 import torch.nn as nn
 
@@ -35,8 +32,6 @@ class ModelNew(nn.Module):
         super().__init__()
         self._kernel_cache = {}
 
-<<<<<<< HEAD
-=======
     def forward(self, inputs, concat_dim: int = 0):
         inputs_2d, tail_shape, dim0_sizes = self._normalize_inputs(inputs, concat_dim)
         cache_key = (
@@ -51,7 +46,6 @@ class ModelNew(nn.Module):
         output_shape = (sum(dim0_sizes), *tail_shape)
         return y_2d.reshape(output_shape)
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def _normalize_inputs(self, inputs, concat_dim: int):
         if not isinstance(inputs, (list, tuple)) or not inputs:
             raise ValueError("inputs must be a non-empty list or tuple of tensors")
@@ -139,20 +133,3 @@ class ModelNew(nn.Module):
         warm_inputs = [tensor.clone() for tensor in inputs_2d]
         _ = self._invoke_kernel(kernel, warm_inputs)
         self._kernel_cache[warmed_key] = True
-<<<<<<< HEAD
-
-    def forward(self, inputs, concat_dim: int = 0):
-        inputs_2d, tail_shape, dim0_sizes = self._normalize_inputs(inputs, concat_dim)
-        cache_key = (
-            tuple(int(tensor.shape[0]) for tensor in inputs_2d),
-            int(inputs_2d[0].shape[1]),
-            str(inputs_2d[0].dtype).split(".")[-1],
-        )
-        kernel = self._build_kernel(inputs_2d)
-        self._warmup_if_needed(cache_key, kernel, inputs_2d)
-        y_2d = self._invoke_kernel(kernel, inputs_2d)
-
-        output_shape = (sum(dim0_sizes), *tail_shape)
-        return y_2d.reshape(output_shape)
-=======
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)

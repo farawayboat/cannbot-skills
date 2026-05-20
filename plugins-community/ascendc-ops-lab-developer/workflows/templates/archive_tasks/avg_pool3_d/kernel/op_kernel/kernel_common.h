@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 /*
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
@@ -10,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 #ifndef AVG_POOL3_D_KERNEL_COMMON_H
 #define AVG_POOL3_D_KERNEL_COMMON_H
 
@@ -21,10 +18,7 @@
 
 __aicore__ inline uint32_t CeilDivU32(uint32_t a, uint32_t b)
 {
-<<<<<<< HEAD
-=======
     if (b == 0U) { return 0U; }
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     return (a + b - 1U) / b;
 }
 

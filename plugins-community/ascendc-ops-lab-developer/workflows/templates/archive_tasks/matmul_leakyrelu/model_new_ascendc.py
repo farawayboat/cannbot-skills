@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 #!/usr/bin/env python3
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
@@ -12,7 +10,6 @@
 # ----------------------------------------------------------------------------------------------------------
 
 import math
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -45,11 +42,7 @@ class ModelNew(nn.Module):
 
     def __init__(self, negative_slope: float = 0.001) -> None:
         super().__init__()
-<<<<<<< HEAD
-        if negative_slope != 0.001:
-=======
         if not math.isclose(negative_slope, 0.001, rel_tol=1e-9):
->>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
             import warnings
             warnings.warn(
                 f"AscendC kernel uses negative_slope=0.001 (got {negative_slope}). "
