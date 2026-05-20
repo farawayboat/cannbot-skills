@@ -1,0 +1,120 @@
+{
+  "skill_name": "pypto-precision-compare",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我需要调试一个 PyPTO 算子的精度问题，输出结果与 golden 差异较大。请使用文件保存方法帮我添加精度对比功能，包括在 kernel 中添加 pypto.pass_verify_save() 调用和在 golden 中添加 torch.save() 调用",
+      "expected_output": "提供文件保存方法的完整实现步骤，包括 kernel 中 pass_verify_save 的调用位置和参数、golden 中 torch.save 的实现方式",
+      "assertions": [
+        {
+          "text": "包含 pypto.pass_verify_save() 的用法说明",
+          "type": "contains",
+          "value": "pass_verify_save"
+        },
+        {
+          "text": "包含 torch.save() 在 golden 中的用法",
+          "type": "contains",
+          "value": "torch.save"
+        },
+        {
+          "text": "说明文件保存方法的适用场景",
+          "type": "contains",
+          "value": "适用场景"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我的算子有多个循环迭代（idx=0,1,2,...），需要对比每个迭代的中间结果。使用文件保存方法只保存了 idx=0 的数据，我应该切换到哪种方法？请详细说明二分对比方法如何实现",
+      "expected_output": "推荐使用二分对比方法，详细说明如何修改 kernel 函数签名添加检查点 tensor、如何修改 golden 返回检查点数据、如何在测试中创建检查点 tensor 并进行对比",
+      "assertions": [
+        {
+          "text": "推荐二分对比方法",
+          "type": "contains",
+          "value": "二分对比"
+        },
+        {
+          "text": "说明需要修改 kernel 函数签名",
+          "type": "contains",
+          "value": "函数签名"
+        },
+        {
+          "text": "说明检查点 tensor 的使用方式",
+          "type": "contains",
+          "value": "检查点"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "在使用精度对比方法时，golden 和 kernel 的计算逻辑不一致导致对比失败。请说明数据对齐原则，并给出如何确保 golden 与 kernel 计算逻辑一致的指导",
+      "expected_output": "说明数据对齐的核心原则，包括 golden 和 kernel 的计算逻辑、切块方式、数据维度必须完全一致，并给出改写 golden 函数的建议",
+      "assertions": [
+        {
+          "text": "说明计算逻辑必须一致",
+          "type": "contains",
+          "value": "计算逻辑"
+        },
+        {
+          "text": "说明切块方式必须一致",
+          "type": "contains",
+          "value": "切块方式"
+        },
+        {
+          "text": "提到改写 golden 函数",
+          "type": "contains",
+          "value": "golden"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "我需要为算子的多个检查点命名以便对比，请说明检查点命名原则，并举例说明如何按计算顺序命名检查点",
+      "expected_output": "说明检查点命名原则：使用有意义的名称、添加数字前缀、按计算顺序命名，并给出具体示例如 '1_after_matmul'、'2_after_softmax'",
+      "assertions": [
+        {
+          "text": "说明使用有意义的名称",
+          "type": "contains",
+          "value": "有意义"
+        },
+        {
+          "text": "说明使用数字前缀",
+          "type": "contains",
+          "value": "数字前缀"
+        },
+        {
+          "text": "包含具体示例",
+          "type": "contains",
+          "value": "after_matmul"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "我的算子精度验证失败，输出全为 0 或随机值。请帮我选择合适的精度对比方法，并说明优先使用文件保存方法的条件",
+      "expected_output": "根据问题场景推荐合适的对比方法，说明优先使用文件保存方法的条件：需要快速找到问题范围、只需要对比单次循环数据、不想修改 kernel 函数签名",
+      "assertions": [
+        {
+          "text": "说明文件保存方法的优点",
+          "type": "contains",
+          "value": "文件保存"
+        },
+        {
+          "text": "提到快速找到问题范围",
+          "type": "contains",
+          "value": "问题范围"
+        },
+        {
+          "text": "提到不需要修改函数签名",
+          "type": "contains",
+          "value": "函数签名"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "skill_name": "ascendc-whitebox-design",
+  "skill_type": "Workflow/Orchestration",
+  "date": "2025-05-19",
+  "scored_by": "skill-scorer",
+  "evidence_files": [
+    "SKILL.md",
+    "references/workflow.md",
+    "references/prompts/code-analyzer.md",
+    "references/prompts/param-derivation.md",
+    "references/prompts/test-design-template.md",
+    "references/prompts/test-design-checker.md",
+    "references/prompts/result-checker.md",
+    "references/prompts/pytest-generator.md",
+    "scripts/run.py",
+    "scripts/engine/enumerator.py",
+    "scripts/tests/test_enumerator.py",
+    "scripts/tests/test_run.py"
+  ],
+  "prescreening": {
+    "not_pure_fact_retrieval": {
+      "pass": true,
+      "evidence": "7-step procedural workflow with multi-agent orchestration, CLI script execution, and code generation; not a knowledge lookup skill"
+    },
+    "no_task_leakage": {
+      "pass": true,
+      "evidence": "Applies to any Ascend C operator via parameterized operator_name, platform, and coverage level; not hardcoded to one instance"
+    },
+    "verifiable_output_criteria": {
+      "pass": true,
+      "evidence": "Produces machine-verifiable artifacts (cases.json, coverage_report.json, test_*.py); scripts have --help, exit codes, and pytest --collect-only validation"
+    }
+  },
+  "veto_triggered": false,
+  "scores": {
+    "A_procedural_instruction_quality": {
+      "A1_step_by_step_action_oriented": 14,
+      "A2_output_spec_and_constraints": 15,
+      "A3_example_quality": 7,
+      "subtotal": 36
+    },
+    "B_length_structure": {
+      "B1_optimal_length_control": 15,
+      "B2_structural_clarity": 10,
+      "subtotal": 25
+    },
+    "C_error_handling_validation": {
+      "C1_exception_coverage_sanity_check": 9,
+      "C2_recovery_termination": 7,
+      "subtotal": 16
+    },
+    "D_domain_bonus": {
+      "D1_domain_bonus": 15,
+      "subtotal": 15
+    },
+    "total": 92
+  },
+  "evidence_notes": {
+    "A1": "7-step workflow in workflow.md with clear inputs/outputs/execution-method per step; Phase 1 has 4 parallel tasks (A/B/C/D); Phase 2 has disputed-path resolution; Step 4 gate with explicit prohibition table. Slightly deducted because SKILL.md itself only references workflow.md without inlining the critical branching logic.",
+    "A2": "Format: every step has explicit output filenames and JSON schemas (path_list.json, param_def.json, etc.) with detailed field definitions. Success criteria: Step 3 checker has 11 specific pass/fail/warn checks; pytest generator has self-audit checklist; run.py validates param_def structure. Constraints: Step 4 gate prohibition table, coverage level definitions (low/medium/high), condition schema formats, 3 constraint formats (if/then, requires, formula), strict prohibitions sections in every prompt.",
+    "A3": "Extensive schema/format-level examples: branch tree format, path JSON schema, conditions schema table, ✅/❌ judgment examples in checker/reviewer prompts, complete pytest file structure, data_range handling code. However no end-to-end worked example showing a complete run for a specific operator from source code to final test file.",
+    "B1": "SKILL.md is ~4KB (within 2K-8K optimal range=15pts). Progressive disclosure: SKILL.md is concise entry point; workflow.md (7.4KB) loaded on first use; prompts loaded per-step. Total bundle ~107KB but well-partitioned and loaded on demand.",
+    "B2": "Markdown: excellent use of tables (input spec, resource files, platform params, prohibition table, axis mapping), code blocks (JSON schemas, CLI commands, decision trees), headers. Info density: very high - SKILL.md packs input table, output structure, resource file table, execution constraints, entry prompt compactly; each prompt is focused on one agent's task.",
+    "C1": "Step 3 verification with 11 specific checks (thresholds_traceable, groups_coverage, constraints_correct, execution_mode_coverage, path_dimension_coverage, constraint_source_match, completeness_check, attribute_coverage, etc.). Step 6 review with 5 checks. run.py validates param_def structure. enumerator.py handles edge cases (empty params, single dim, missing formula vars, ZeroDivisionError). code-analyzer.md has inner monologue detection for self-correction. completeness_checklist for 5 omission categories. Slight deduction: no validation that source code files actually exist before analysis.",
+    "C2": "Step 3 fail: explicit '回 Step 2 重新分析，最多 3 轮' (back to Step 2, max 3 rounds). Step 6 fail: '回 Step 2 或 Step 4 修正'. Step 4 gate: explicit allowed conditions (user confirmation or explicit skip declaration). Formula eval: catches ZeroDivisionError/TypeError/NameError → skip gracefully. pytest: distinguishes SyntaxError (fix) vs ModuleNotFoundError (env issue). Deductions: no explicit overall workflow abort condition if Step 3 fails 3 times; no timeout or escalation path.",
+    "D1": "Deeply Ascend C/NPU domain-specific: analyzes tiling code + kernel code, understands NPU architecture (core splitting, UB tiling, instruction alignment, npuarch), uses platform parameters (ascend950 64-core/240KB UB), references BLOCK_ELEM/VL constants, generates NPU pytest with torch_npu. Per rubric: Ascend C/NPU = manufacturing/hardware acceleration → D1=15."
+  },
+  "overall_risk": "NORMAL",
+  "conclusion": {
+    "score_interpretation": "92/100 — Excellent skill with thorough multi-step workflow, strong verification layers, and deep domain integration. Minor gaps in end-to-end example and explicit termination conditions.",
+    "key_strengths": [
+      "7-step workflow with clear inputs/outputs per step and explicit agent assignments (4 parallel tasks in Phase 1)",
+      "Step 4 gate mechanism with detailed prohibition table prevents premature execution — rare and valuable safety control",
+      "Triple verification: Step 3 cross-validation (11 checks by independent agent), Step 6 review (5 checks), plus run.py structural validation",
+      "Complete executable code (enumerator.py with IPO pairwise algorithm, run.py CLI) backed by 606-line test suite",
+      "Progressive disclosure architecture: concise SKILL.md entry point with on-demand reference loading per step"
+    ],
+    "key_issues": [
+      "No end-to-end worked example for a specific operator — examples are schema/format-level only",
+      "No explicit overall workflow termination/abort condition (e.g., what happens after Step 3 fails 3 times)",
+      "No validation that source code paths exist before beginning analysis"
+    ],
+    "top_improvement_priorities": [
+      "Add a concrete end-to-end walkthrough for a simple operator (e.g., Add/Relu) showing all 7 steps with actual outputs",
+      "Define explicit termination/escalation logic for the overall workflow (max retries, abort criteria)",
+      "Add a pre-flight check step to validate source code file existence and readability before starting Step 2"
+    ]
+  }
+}

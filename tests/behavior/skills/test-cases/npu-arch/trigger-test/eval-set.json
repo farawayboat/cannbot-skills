@@ -1,0 +1,82 @@
+[
+  {
+    "query": "如何判断当前环境使用的是昇腾910还是910B芯片？",
+    "should_trigger": true
+  },
+  {
+    "query": "我的程序需要根据不同的NPU架构选择不同的代码分支，应该怎么写条件编译？",
+    "should_trigger": true
+  },
+  {
+    "query": "请问Ascend 910的arch版本和910B的有什么区别？",
+    "should_trigger": true
+  },
+  {
+    "query": "NPU在什么情况下需要使用arch8或arch9的编译选项？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何查看当前设备的SocVersion和NpuArch信息？",
+    "should_trigger": true
+  },
+  {
+    "query": "Atlas A2和Atlas A3分别对应哪种架构版本？",
+    "should_trigger": true
+  },
+  {
+    "query": "我的算子需要判断是否支持bf16计算，怎么根据架构判断？",
+    "should_trigger": true
+  },
+  {
+    "query": "昇腾不同芯片型号的架构代际是如何划分的？",
+    "should_trigger": true
+  },
+  {
+    "query": "请问910和910B在feature支持上有什么区别？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何为DAV_3510芯片编译适配的二进制？",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我优化一下这个矩阵乘法的性能，想让推理更快",
+    "should_trigger": false
+  },
+  {
+    "query": "运行算子时出现aclnn错误161001怎么解决？",
+    "should_trigger": false
+  },
+  {
+    "query": "CANN环境变量在哪里配置，需要安装哪些包？",
+    "should_trigger": false
+  },
+  {
+    "query": "PyTorch模型怎么做NPU推理优化？",
+    "should_trigger": false
+  },
+  {
+    "query": "FlashAttention在昇腾上怎么使用？",
+    "should_trigger": false
+  },
+  {
+    "query": "我的程序在NPU上运行卡死了帮忙分析一下",
+    "should_trigger": false
+  },
+  {
+    "query": "如何用torch.compile启用图模式推理？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子输出的精度不对，怎么调试FP16精度问题？",
+    "should_trigger": false
+  },
+  {
+    "query": "KVCache内存占用太大怎么优化？",
+    "should_trigger": false
+  },
+  {
+    "query": "分布式推理TP和EP并行怎么配置？",
+    "should_trigger": false
+  }
+]

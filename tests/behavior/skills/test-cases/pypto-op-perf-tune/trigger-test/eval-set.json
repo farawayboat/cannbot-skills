@@ -1,0 +1,82 @@
+[
+  {
+    "query": "我的PyPTO算子性能不达标，如何进行性能调优？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何分析算子的性能数据？需要生成性能分析报告",
+    "should_trigger": true
+  },
+  {
+    "query": "算子性能优化有哪些方法？能否提供泳道图分析",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我分析一下这个PyPTO算子的性能瓶颈",
+    "should_trigger": true
+  },
+  {
+    "query": "自动调优PyPTO算子的性能，有什么好的建议",
+    "should_trigger": true
+  },
+  {
+    "query": "性能调优：我的算子运行太慢，怎么优化？",
+    "should_trigger": true
+  },
+  {
+    "query": "生成算子性能报告，需要包含哪些指标？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何使用泳道图分析算子性能问题",
+    "should_trigger": true
+  },
+  {
+    "query": "PyPTO算子性能测试和调优的最佳实践是什么？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子执行时间太长，请帮我进行性能分析",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我开发一个新的PyPTO算子",
+    "should_trigger": false
+  },
+  {
+    "query": "如何设计算子的Tiling策略？",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C算子运行时出错，怎么调试？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子精度验证失败，如何排查精度问题？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何为PyPTO算子生成golden参考实现？",
+    "should_trigger": false
+  },
+  {
+    "query": "模型推理性能差，有什么优化建议？",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我编写算子的单元测试用例",
+    "should_trigger": false
+  },
+  {
+    "query": "CANN环境安装失败，怎么解决？",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我生成一个GELU算子的设计文档",
+    "should_trigger": false
+  },
+  {
+    "query": "PyTorch模型在NPU上运行慢，如何优化？",
+    "should_trigger": false
+  }
+]

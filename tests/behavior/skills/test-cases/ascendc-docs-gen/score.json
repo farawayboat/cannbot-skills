@@ -1,0 +1,84 @@
+{
+  "skill_name": "ascendc-docs-gen",
+  "skill_type": "Knowledge/Reference",
+  "date": "2026-05-19",
+  "scored_by": "skill-scorer",
+  "evidence_files": [
+    "SKILL.md",
+    "references/requirement-analysis-template.md",
+    "references/detailed-design-template.md",
+    "references/aclnn-api-doc-template.md",
+    "references/iteration-plan-template.md",
+    "references/operator-readme-template.md"
+  ],
+  "prescreening": {
+    "not_pure_fact_retrieval": {
+      "pass": true,
+      "evidence": "Provides procedural templates with structural guidance, writing norms, and quality checklists for 5 document types — not pure fact retrieval."
+    },
+    "no_task_leakage": {
+      "pass": true,
+      "evidence": "Templates apply to any Ascend C operator, not a single specific instance. Uses {operator_name} placeholders throughout."
+    },
+    "verifiable_output_criteria": {
+      "pass": true,
+      "evidence": "Auto-pass for Knowledge/Reference type. Additionally, aclnn template includes a 4-category quality checklist (format, completeness, correctness, readability)."
+    }
+  },
+  "veto_triggered": false,
+  "scores": {
+    "A_procedural_instruction_quality": {
+      "A1_step_by_step_action_oriented": 8,
+      "A2_output_spec_and_constraints": 13,
+      "A3_example_quality": 7,
+      "subtotal": 28
+    },
+    "B_length_structure": {
+      "B1_optimal_length_control": 10,
+      "B2_structural_clarity": 9,
+      "subtotal": 19
+    },
+    "C_error_handling_validation": {
+      "C1_exception_coverage_sanity_check": 6,
+      "C2_recovery_termination": 6,
+      "subtotal": 12
+    },
+    "D_domain_bonus": {
+      "D1_domain_bonus": 15,
+      "subtotal": 15
+    },
+    "total": 74
+  },
+  "evidence_notes": {
+    "A1": "Knowledge/Reference auto-score 8. SKILL.md itself is procedural-light (only 'reference template, adjust content'). The templates embed step-implicit structure (sections to fill, order to follow) but lack explicit 'Step 1/2/3' procedural flow for document generation.",
+    "A2": "Format +5: clear naming conventions (REQUIREMENTS.md, DESIGN.md, etc.), output path table, template-per-type mapping. Success criteria +4: aclnn template has detailed quality checklist; design template has UB capacity verification formula; but no unified acceptance criteria across all 5 doc types. Constraints +4: version management, design locking rules, naming rules well specified; writing norms embedded per template.",
+    "A3": "Templates use aclnnAdd as running example with code snippets (C++ kernel, TilingFunc), HTML table structures, and formula formatting. Design template includes concrete API mapping tables and memory calculations. Example quality is good but limited to one operator type (math/add); no examples for reduction/MatMul/conversion operators.",
+    "B1": "SKILL.md is ~2.1K bytes (barely in 2K-8K range), total with 5 references ~38K (>15K). Progressive disclosure is well-applied: SKILL.md as lean index pointing to detailed references. However the total payload is heavy; design template (12K) and aclnn template (13K) could benefit from trimming. Scored 10 as compromise.",
+    "B2": "Markdown +5: clean headings, tables, code blocks, ASCII relationship diagram. Info density +4: SKILL.md is concise but perhaps too sparse; templates are well-structured with writing norms inline. The document relationship diagram adds clarity.",
+    "C1": "Knowledge/Reference auto-score 6. Design template includes UB capacity verification with platform-specific thresholds and explicit formulas. Aclnn template has a 16-item quality checklist. Requirement template uses checkboxes for baseline alignment. But no coverage for template-mismatch scenarios (e.g., operator that doesn't fit the template structure).",
+    "C2": "Knowledge/Reference auto-score 6. Iteration plan template defines a 3-tier pass/fail result judgment table (✅/⚠️/❌). Design template marks optional sections. Aclnn template marks optional chapters. But no explicit recovery guidance when a document section is inapplicable or when inter-document consistency breaks.",
+    "D1": "Ascend C/NPU operator documentation generation = manufacturing/hardware acceleration domain. Templates are deeply specialized (UB buffer sizes, DAV_2201/DAV_3510 architecture, aclnn two-phase API, TilingKey mechanism). D1=15."
+  },
+  "overall_risk": "NORMAL",
+  "conclusion": {
+    "score_interpretation": "74/100 — A solid Knowledge/Reference skill with well-structured templates and strong domain specificity, but hampered by a thin SKILL.md entry point and lack of unified procedural flow across document types.",
+    "key_strengths": [
+      "Comprehensive 5-template coverage of the full operator documentation lifecycle",
+      "Deep domain specificity with Ascend C artifacts (UB verification, TilingKey, DAV architecture variants)",
+      "Aclnn template includes detailed writing norms and a 16-item quality checklist",
+      "Progressive disclosure: lean SKILL.md index + detailed reference templates",
+      "Clear document relationship diagram showing dependency flow"
+    ],
+    "key_issues": [
+      "SKILL.md lacks a procedural workflow: no 'Step 1→5: generate docs in this order' guidance",
+      "No unified success criteria across all 5 document types (only aclnn has a checklist)",
+      "Total reference payload (~38K) is heavy; design and aclnn templates could be trimmed",
+      "No guidance for operators that don't fit the standard template structure (e.g., fusion ops with non-standard IR)"
+    ],
+    "top_improvement_priorities": [
+      "Add a procedural workflow section to SKILL.md: ordered steps for generating each document type with prerequisites and verification gates",
+      "Create a unified quality checklist (or cross-reference to per-template checklists) applicable to all 5 document types",
+      "Trim the design template and aclnn template to reduce redundancy while preserving essential structural guidance"
+    ]
+  }
+}

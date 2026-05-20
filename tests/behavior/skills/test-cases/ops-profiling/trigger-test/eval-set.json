@@ -1,0 +1,82 @@
+[
+  {
+    "query": "怎么进行NPU性能采集？需要哪些工具和步骤？",
+    "should_trigger": true
+  },
+  {
+    "query": "我的算子运行很慢，如何定位性能瓶颈？",
+    "should_trigger": true
+  },
+  {
+    "query": "上板性能测试怎么做的？有哪些指标需要关注？",
+    "should_trigger": true
+  },
+  {
+    "query": "请帮我分析一下这个算子的性能数据",
+    "should_trigger": true
+  },
+  {
+    "query": "硬件性能验证需要哪些步骤和工具？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何查看NPU profiling的结果报告？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子性能瓶颈怎么排查？有哪些分析方法？",
+    "should_trigger": true
+  },
+  {
+    "query": "NPU性能分析工具有哪些推荐？",
+    "should_trigger": true
+  },
+  {
+    "query": "我的kernel执行时间很长，怎么优化性能？",
+    "should_trigger": true
+  },
+  {
+    "query": "profiling数据显示算子有memory-bound问题，怎么优化？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子运行崩溃了怎么调试？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子计算结果和预期不符，精度不对怎么办？",
+    "should_trigger": false
+  },
+  {
+    "query": "DataCopy API的正确用法是什么？有什么约束？",
+    "should_trigger": false
+  },
+  {
+    "query": "怎么配置CANN开发环境？",
+    "should_trigger": false
+  },
+  {
+    "query": "这个算子的Tiling策略应该怎么设计？",
+    "should_trigger": false
+  },
+  {
+    "query": "运行时返回161001错误码怎么解决？",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我写一个算子的单元测试用例",
+    "should_trigger": false
+  },
+  {
+    "query": "如何生成算子需求文档和详细设计文档？",
+    "should_trigger": false
+  },
+  {
+    "query": "我的kernel一直卡住不动是什么原因？",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C中向量运算有哪些最佳实践？",
+    "should_trigger": false
+  }
+]

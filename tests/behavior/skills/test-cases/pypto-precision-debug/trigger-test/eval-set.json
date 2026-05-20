@@ -1,0 +1,82 @@
+[
+  {
+    "query": "PyPTO算子精度验证失败，输出全是0，怎么排查原因",
+    "should_trigger": true
+  },
+  {
+    "query": "自己开发的PyPTO算子计算结果与PyTorch参考实现有偏差，应该怎么调试",
+    "should_trigger": true
+  },
+  {
+    "query": "PyPTO operator precision validation failed, output values are incorrect",
+    "should_trigger": true
+  },
+  {
+    "query": "算子输出结果出现NaN值，是否是精度问题导致的",
+    "should_trigger": true
+  },
+  {
+    "query": "开发的算子数值不稳定，有时正确有时错误， precision issue怎么定位",
+    "should_trigger": true
+  },
+  {
+    "query": "PyPTO算子在FP16模式下精度不达标，atol和rtol都超了",
+    "should_trigger": true
+  },
+  {
+    "query": "算子使用FP32计算正确但切换到FP16后结果错误，如何排查",
+    "should_trigger": true
+  },
+  {
+    "query": "PyPTO算子输出结果与golden reference差异过大，精度验证通不过",
+    "should_trigger": true
+  },
+  {
+    "query": "算子中间计算结果出现Inf值，是精度溢出还是计算错误",
+    "should_trigger": true
+  },
+  {
+    "query": "operator accuracy issue: output differs from expected values by significant margin",
+    "should_trigger": true
+  },
+  {
+    "query": "如何从头开发一个新的PyPTO算子",
+    "should_trigger": false
+  },
+  {
+    "query": "PyPTO支持哪些数学运算API，API映射关系是什么",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C算子出现精度问题应该如何排查",
+    "should_trigger": false
+  },
+  {
+    "query": "模型推理时精度不达标怎么解决，是算子精度问题还是模型问题",
+    "should_trigger": false
+  },
+  {
+    "query": "PyPTO算子性能很差，如何进行性能优化和tiling设计",
+    "should_trigger": false
+  },
+  {
+    "query": "PyPTO算子编译时报错找不到kernel，如何解决编译问题",
+    "should_trigger": false
+  },
+  {
+    "query": "PyPTO算子如何注册到PyTorch实现torch.ops.npu调用",
+    "should_trigger": false
+  },
+  {
+    "query": "算子运行时出现aicore timeout错误怎么定位",
+    "should_trigger": false
+  },
+  {
+    "query": "CANN环境变量配置是否正确，如何检查CANN安装",
+    "should_trigger": false
+  },
+  {
+    "query": "PyPTO算子测试用例应该如何设计，需要覆盖哪些场景",
+    "should_trigger": false
+  }
+]

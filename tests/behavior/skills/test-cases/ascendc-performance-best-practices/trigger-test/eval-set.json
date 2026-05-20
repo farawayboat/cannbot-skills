@@ -1,0 +1,82 @@
+[
+  {
+    "query": "Ascend C算子性能优化最佳实践，帮我查一下MatMul算子的优化方法",
+    "should_trigger": true
+  },
+  {
+    "query": "卷积算子在Ascend C上有哪些性能优化技巧？",
+    "should_trigger": true
+  },
+  {
+    "query": "Looking for reference code to optimize ReduceSum operator performance on Ascend C",
+    "should_trigger": true
+  },
+  {
+    "query": "注意力机制算子如何进行性能优化，求最佳实践",
+    "should_trigger": true
+  },
+  {
+    "query": "Ascend C平台上GEMM算子性能提升的常见方法有哪些？",
+    "should_trigger": true
+  },
+  {
+    "query": "ElementWise算子的性能优化经验哪里有",
+    "should_trigger": true
+  },
+  {
+    "query": "Softmax算子优化有没有参考实现？",
+    "should_trigger": true
+  },
+  {
+    "query": "How to improve memory access efficiency for Conv2d in Ascend C kernel",
+    "should_trigger": true
+  },
+  {
+    "query": "Pooling算子性能优化最佳实践，帮忙查一下",
+    "should_trigger": true
+  },
+  {
+    "query": "查找Ascend C算子族中的归约类算子优化经验",
+    "should_trigger": true
+  },
+  {
+    "query": "PyTorch模型推理性能优化怎么弄",
+    "should_trigger": false
+  },
+  {
+    "query": "CUDA kernel性能优化有哪些技巧",
+    "should_trigger": false
+  },
+  {
+    "query": "Python程序运行慢怎么优化",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C算子计算结果不对，怎么排查精度问题",
+    "should_trigger": false
+  },
+  {
+    "query": "我的Ascend C程序运行时报错了怎么调试",
+    "should_trigger": false
+  },
+  {
+    "query": "如何给Ascend C算子写单元测试",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C开发环境需要安装哪些依赖",
+    "should_trigger": false
+  },
+  {
+    "query": "怎样从头开发一个新的Ascend C自定义算子",
+    "should_trigger": false
+  },
+  {
+    "query": "PyTorch自定义算子怎么开发",
+    "should_trigger": false
+  },
+  {
+    "query": "CANN安装失败怎么解决",
+    "should_trigger": false
+  }
+]

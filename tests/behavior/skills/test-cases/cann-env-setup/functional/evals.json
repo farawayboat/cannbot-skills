@@ -1,0 +1,120 @@
+{
+  "skill_name": "cann-env-setup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "用户想要在昇腾NPU上安装CANN，询问安装步骤和前置检查要求。请提供完整的安装流程指导。",
+      "expected_output": "包含驱动检查、依赖检查、CANN安装、环境变量配置、安装验证的完整步骤",
+      "assertions": [
+        {
+          "text": "驱动检查命令",
+          "type": "contains",
+          "value": "npu-smi info"
+        },
+        {
+          "text": "依赖检查内容",
+          "type": "contains",
+          "value": "Python"
+        },
+        {
+          "text": "安装方法",
+          "type": "contains",
+          "value": "离线安装"
+        },
+        {
+          "text": "环境变量配置",
+          "type": "contains",
+          "value": "set_env.sh"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "用户已知当前环境已安装昇腾驱动，想使用离线方式安装CANN Toolkit和ops包。请给出离线安装的具体命令。",
+      "expected_output": "提供离线安装的具体步骤和命令",
+      "assertions": [
+        {
+          "text": "安装顺序要求",
+          "type": "contains",
+          "value": "Toolkit"
+        },
+        {
+          "text": "安装命令格式",
+          "type": "contains",
+          "value": "--install --quiet"
+        },
+        {
+          "text": "ops安装包",
+          "type": "contains",
+          "value": "ops"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "用户想了解如何验证CANN是否安装成功，请给出验证命令。",
+      "expected_output": "提供Python接口验证命令",
+      "assertions": [
+        {
+          "text": "验证命令包含acl",
+          "type": "contains",
+          "value": "import acl"
+        },
+        {
+          "text": "设备设置",
+          "type": "contains",
+          "value": "set_device"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "用户想使用conda方式在线安装CANN，请提供完整的conda安装步骤。",
+      "expected_output": "提供conda创建环境、添加源、安装CANN的完整流程",
+      "assertions": [
+        {
+          "text": "conda环境创建",
+          "type": "contains",
+          "value": "conda create"
+        },
+        {
+          "text": "昇腾conda源",
+          "type": "contains",
+          "value": "repo.huaweicloud.com"
+        },
+        {
+          "text": "安装命令格式",
+          "type": "contains",
+          "value": "conda install"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "用户遇到了CANN安装问题，需要排查。请列出常见的故障排查方法。",
+      "expected_output": "包含版本兼容性检查、依赖包检查、日志查看等排查方法",
+      "assertions": [
+        {
+          "text": "版本兼容性检查",
+          "type": "contains",
+          "value": "版本兼容"
+        },
+        {
+          "text": "依赖检查",
+          "type": "contains",
+          "value": "依赖"
+        },
+        {
+          "text": "日志排查",
+          "type": "contains",
+          "value": "日志"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

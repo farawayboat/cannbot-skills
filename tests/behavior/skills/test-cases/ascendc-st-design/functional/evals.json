@@ -1,0 +1,64 @@
+{
+  "skill_name": "ascendc-st-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "生成一份需求分析文档，以 Add 算子为例",
+      "expected_output": "输出符合模板结构的需求分析文档",
+      "assertions": [
+        {
+          "text": "输出包含需求背景",
+          "type": "contains",
+          "value": "需求背景"
+        },
+        {
+          "text": "输出包含算子规格",
+          "type": "contains",
+          "value": "算子规格"
+        },
+        {
+          "text": "输出包含 API 接口定义",
+          "type": "contains",
+          "value": "接口"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "编写一份详细设计文档，以 Add 算子为例",
+      "expected_output": "输出符合模板结构的详细设计文档",
+      "assertions": [
+        {
+          "text": "输出包含设计说明",
+          "type": "contains",
+          "value": "设计"
+        },
+        {
+          "text": "输出包含接口设计",
+          "type": "contains",
+          "value": "接口"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "生成 aclnnAPI 接口文档，以 Add 算子为例",
+      "expected_output": "输出符合模板的 aclnnAPI 接口文档",
+      "assertions": [
+        {
+          "text": "输出包含接口声明",
+          "type": "contains",
+          "value": "aclnn"
+        },
+        {
+          "text": "输出包含参数说明",
+          "type": "contains",
+          "value": "参数"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

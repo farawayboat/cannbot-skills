@@ -1,0 +1,82 @@
+[
+  {
+    "query": "如何在Ascend C中设计算子的多核切分策略？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子开发时UB内存怎么分配比较合理？",
+    "should_trigger": true
+  },
+  {
+    "query": "给我讲讲Tiling设计的核心要素",
+    "should_trigger": true
+  },
+  {
+    "query": "为什么我的算子在多核上性能很差，需要如何优化Tiling？",
+    "should_trigger": true
+  },
+  {
+    "query": "Reduce算子应该如何设计Tiling策略？",
+    "should_trigger": true
+  },
+  {
+    "query": "Buffer规划有哪些常见模式？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何根据算子类型选择合适的Tiling方法？",
+    "should_trigger": true
+  },
+  {
+    "query": "MatMul算子的Tiling策略怎么设计？",
+    "should_trigger": true
+  },
+  {
+    "query": "分支覆盖在Tiling设计中怎么考虑？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子设计阶段如何确定切分粒度？",
+    "should_trigger": true
+  },
+  {
+    "query": "Ascend C算子怎么调用aclnnAPI？",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我写一个DataCopy的kernel代码",
+    "should_trigger": false
+  },
+  {
+    "query": "算子精度验证失败怎么办？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何排查程序卡死的问题？",
+    "should_trigger": false
+  },
+  {
+    "query": "PyTorch模型怎么适配到昇腾NPU？",
+    "should_trigger": false
+  },
+  {
+    "query": "CANN环境变量怎么配置？",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我生成一个GELU算子的测试用例",
+    "should_trigger": false
+  },
+  {
+    "query": "如何优化算子的运行性能？",
+    "should_trigger": false
+  },
+  {
+    "query": "torch.compile在昇腾上怎么使用？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子运行时出现161001错误怎么解决？",
+    "should_trigger": false
+  }
+]

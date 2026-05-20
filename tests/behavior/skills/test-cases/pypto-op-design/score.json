@@ -1,0 +1,80 @@
+{
+  "skill_name": "pypto-op-design",
+  "skill_type": "Code Generation",
+  "date": "2026-05-19",
+  "scored_by": "skill-scorer",
+  "evidence_files": [
+    "ops/pypto-op-design/SKILL.md",
+    "ops/pypto-op-design/references/quick_ref.md",
+    "ops/pypto-op-design/templates/design-template.md"
+  ],
+  "prescreening": {
+    "not_pure_fact_retrieval": {
+      "pass": true,
+      "evidence": "6-phase procedural workflow for generating DESIGN.md with validation, generation, self-check, revision, and output steps"
+    },
+    "no_task_leakage": {
+      "pass": true,
+      "evidence": "Applies to any PyPTO operator design; template and workflow are parameterized by operator_name, not tied to a single instance"
+    },
+    "verifiable_output_criteria": {
+      "pass": true,
+      "evidence": "Machine-verifiable success criteria: 9 chapters present, API mapping per step, no {placeholder} residuals, quality checklist 5 items with pass/fail, explicit self-check pass conditions (4/5 items, 2 mandatory)"
+    }
+  },
+  "veto_triggered": false,
+  "scores": {
+    "A_procedural_instruction_quality": {
+      "A1_step_by_step_action_oriented": 13,
+      "A2_output_spec_and_constraints": 15,
+      "A3_example_quality": 5,
+      "subtotal": 33
+    },
+    "B_length_structure": {
+      "B1_optimal_length_control": 10,
+      "B2_structural_clarity": 10,
+      "subtotal": 20
+    },
+    "C_error_handling_validation": {
+      "C1_exception_coverage_sanity_check": 8,
+      "C2_recovery_termination": 8,
+      "subtotal": 16
+    },
+    "D_domain_bonus": {
+      "D1_domain_bonus": 15,
+      "subtotal": 15
+    },
+    "total": 84
+  },
+  "evidence_notes": {
+    "A1": "6-phase workflow with clear sub-steps: input validation (4 checks), information collection (2 sources), generation (4 success criteria), quality self-check (5-item checklist), targeted revision, output. ASCII flow diagram provides visual clarity. Slightly deducts for '信息收集' phase being somewhat vague on HOW to search docs/.",
+    "A2": "Format +5: 9-chapter DESIGN.md with dedicated template (design-template.md, 330 lines). Success criteria +5: explicit per-phase success criteria, quality checklist with 5 items, self-check pass conditions (4/5 with 2 mandatory). Constraints +5: must-field vs suggested-field distinction, HARD constraints in quick_ref.md (tiling alignment, loop rules, runtime constraints).",
+    "A3": "Template exists with all 9 chapters and placeholder structure, and quick_ref.md has small code snippets for loop/tiling patterns. However, no complete worked example showing a specific operator's input spec → full DESIGN.md output. An end-to-end example would significantly improve reproducibility.",
+    "B1": "SKILL.md is ~8-10K characters (309 lines, mixed Chinese/ASCII), falling in 8K-15K range = 10. Bundled resources (quick_ref.md 105 lines, design-template.md 330 lines) add ~12K more but are supporting references rather than core instruction.",
+    "B2": "Markdown +5: excellent use of headers, tables, code blocks, and ASCII flow diagram. Info density +5: heavy use of structured tables for constraints, field specs, error handling; minimal prose; every section has clear tabular or checklist format.",
+    "C1": "6 explicit error scenarios in §9 (missing spec, required fields, typical config, knowledge base miss, docs failure, file exists). Input validation with must/suggested field classification. Quality self-check with 5 items. Deduction: no handling for partial/corrupt input files, API version mismatches, or resource exhaustion during docs search.",
+    "C2": "Graceful degradation: non-required fields use defaults; knowledge base miss → docs/ → AI knowledge with '需人工确认' label. Targeted revision: only fix failed items, preserve passed chapters. Clear termination: required fields missing → exit with guidance; quality check fail after revision → report gaps to user. File overwrite handled via AskUserQuestion. Deduction: no timeout/loop limit on revision cycles.",
+    "D1": "PyPTO operator design for Ascend NPU hardware acceleration — squarely in manufacturing/hardware acceleration domain per rubric. D1=15."
+  },
+  "overall_risk": "NORMAL",
+  "conclusion": {
+    "score_interpretation": "84/100 — Strong procedural skill with excellent output specification and domain relevance. The workflow is well-structured with clear phases, success criteria, and quality gates.",
+    "key_strengths": [
+      "6-phase workflow with explicit success criteria at each phase",
+      "Comprehensive output specification: 9-chapter template + quality self-check + pass conditions",
+      "Strong error handling with graceful degradation and targeted revision",
+      "Domain-specific HARD constraints (tiling alignment, loop rules) from bundled quick_ref.md"
+    ],
+    "key_issues": [
+      "No complete worked example (input spec → full DESIGN.md) to demonstrate end-to-end usage",
+      "Information collection phase is somewhat vague on search methodology within docs/",
+      "No timeout or iteration limit on revision cycles",
+      "Partial handling for edge cases like corrupt inputs or API version mismatches"
+    ],
+    "top_improvement_priorities": [
+      "Add a complete worked example (e.g., a simple operator like relu or add) showing SPEC.md input → full DESIGN.md output",
+      "Clarify docs/ search methodology (which files to read first, search patterns, fallback order)",
+      "Add iteration limit for revision cycles (e.g., max 3 revision rounds before escalating to user)"
+    ]
+  }
+}

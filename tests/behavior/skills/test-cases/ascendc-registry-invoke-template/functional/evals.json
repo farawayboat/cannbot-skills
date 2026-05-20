@@ -1,0 +1,160 @@
+{
+  "skill_name": "ascendc-registry-invoke-template",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我需要创建一个完整的 Ascend C 自定义算子工程，请提供标准的项目目录结构和各目录的用途说明",
+      "expected_output": "完整的工程目录结构，包含 op_host、op_kernel、op_api、op_graph、examples、tests 等目录及其子目录",
+      "assertions": [
+        {
+          "text": "包含 op_host 目录",
+          "type": "contains",
+          "value": "op_host"
+        },
+        {
+          "text": "包含 op_kernel 目录",
+          "type": "contains",
+          "value": "op_kernel"
+        },
+        {
+          "text": "包含 op_api 目录",
+          "type": "contains",
+          "value": "op_api"
+        },
+        {
+          "text": "包含 tests 目录",
+          "type": "contains",
+          "value": "tests"
+        },
+        {
+          "text": "说明 Host 侧实现功能",
+          "type": "contains",
+          "value": "算子定义"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "请提供一个完整的 AddExample 算子代码样例，包含多芯片架构（ascend910b/ascend910_93/ascend950）的 Tiling 和 Kernel 实现",
+      "expected_output": "提供 AddExample 算子的完整实现路径和多架构文件列表",
+      "assertions": [
+        {
+          "text": "包含 ascend910b (arch22) 相关文件",
+          "type": "contains",
+          "value": "arch22"
+        },
+        {
+          "text": "包含 ascend950 (arch35) 相关文件",
+          "type": "contains",
+          "value": "arch35"
+        },
+        {
+          "text": "包含 Tiling 实现文件",
+          "type": "contains",
+          "value": "tiling"
+        },
+        {
+          "text": "包含 Kernel 实现文件",
+          "type": "contains",
+          "value": "Kernel"
+        },
+        {
+          "text": "提供文件路径信息",
+          "type": "contains",
+          "value": "references"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "我需要为自定义算子编写单元测试（UT），请提供 UT 测试的目录结构、代码模板和开发要点",
+      "expected_output": "UT 测试开发指南，包含目录结构、模板代码和验证方法",
+      "assertions": [
+        {
+          "text": "说明 UT 目录位置",
+          "type": "contains",
+          "value": "tests/ut"
+        },
+        {
+          "text": "包含 Host 侧 UT 示例",
+          "type": "contains",
+          "value": "op_host"
+        },
+        {
+          "text": "包含 API 侧 UT 示例",
+          "type": "contains",
+          "value": "op_api"
+        },
+        {
+          "text": "提供测试模板",
+          "type": "contains",
+          "value": "test"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "我需要开发一个支持 ascend910b 和 ascend950 双芯片的自定义算子，请提供多架构适配的清单和配置方法",
+      "expected_output": "多芯片架构适配指南，包含需要修改的文件清单和两种编译配置模式",
+      "assertions": [
+        {
+          "text": "包含适配清单",
+          "type": "contains",
+          "value": "适配清单"
+        },
+        {
+          "text": "说明 CMakeLists 修改",
+          "type": "contains",
+          "value": "CMakeLists"
+        },
+        {
+          "text": "说明构建脚本修改",
+          "type": "contains",
+          "value": "build.sh"
+        },
+        {
+          "text": "包含两种编译配置模式",
+          "type": "contains",
+          "value": "条件分支"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "请提供 ACLNN 接口（L2 API）的开发指南，包括文件命名规范、核心开发流程和关键修改点",
+      "expected_output": "ACLNN 接口开发指南，包含 L2 API 和 L0 API 的开发流程",
+      "assertions": [
+        {
+          "text": "说明 L2 API 文件命名规范",
+          "type": "contains",
+          "value": "aclnn_"
+        },
+        {
+          "text": "包含 CREATE_EXECUTOR 流程",
+          "type": "contains",
+          "value": "CREATE_EXECUTOR"
+        },
+        {
+          "text": "说明 CheckParams 步骤",
+          "type": "contains",
+          "value": "CheckParams"
+        },
+        {
+          "text": "说明 L0 API 核心流程",
+          "type": "contains",
+          "value": "InferShape"
+        },
+        {
+          "text": "包含关键修改点说明",
+          "type": "contains",
+          "value": "数据类型"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

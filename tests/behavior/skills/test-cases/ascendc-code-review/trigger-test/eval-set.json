@@ -1,0 +1,62 @@
+[
+  {
+    "query": "帮我使用ascendc-code-review",
+    "should_trigger": true
+  },
+  {
+    "query": "如何使用ascendc-code-review的功能",
+    "should_trigger": true
+  },
+  {
+    "query": "ascendc-code-review怎么用",
+    "should_trigger": true
+  },
+  {
+    "query": "我想了解ascendc-code-review",
+    "should_trigger": true
+  },
+  {
+    "query": "请介绍一下ascendc-code-review",
+    "should_trigger": true
+  },
+  {
+    "query": "ascendc-code-review的使用方法",
+    "should_trigger": true
+  },
+  {
+    "query": "如何正确使用ascendc-code-review",
+    "should_trigger": true
+  },
+  {
+    "query": "ascendc-code-review有什么功能",
+    "should_trigger": true
+  },
+  {
+    "query": "今天天气怎么样",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我写一首诗",
+    "should_trigger": false
+  },
+  {
+    "query": "如何做红烧肉",
+    "should_trigger": false
+  },
+  {
+    "query": "python 怎么安装",
+    "should_trigger": false
+  },
+  {
+    "query": "推荐一部电影",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我倒杯水",
+    "should_trigger": false
+  },
+  {
+    "query": "什么是机器学习",
+    "should_trigger": false
+  }
+]

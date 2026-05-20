@@ -1,0 +1,140 @@
+{
+  "skill_name": "ascendc-ut-develop",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "分析 ascendc-sample-op 算子项目的测试空白，找出 op_host 中未被 UT 覆盖的代码路径",
+      "expected_output": "识别出未覆盖的代码分支或函数，输出测试空白报告",
+      "assertions": [
+        {
+          "text": "输出包含未覆盖代码的位置和行号",
+          "type": "contains",
+          "value": "uncovered"
+        },
+        {
+          "text": "识别出具体的代码路径或分支",
+          "type": "contains",
+          "value": "分支"
+        },
+        {
+          "text": "提供测试空白分析结果",
+          "type": "contains",
+          "value": "分析"
+        }
+      ],
+      "files": [
+        "ops/ascendc-sample-op"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "为 CustomAdd 算子生成 UT 用例，覆盖 op_kernel 中的所有计算分支，包括 normal、broadcast 和 scalar 模式",
+      "expected_output": "生成完整的 UT 用例文件，包含各分支的测试函数",
+      "assertions": [
+        {
+          "text": "生成包含 normal 模式测试",
+          "type": "contains",
+          "value": "normal"
+        },
+        {
+          "text": "生成包含 broadcast 模式测试",
+          "type": "contains",
+          "value": "broadcast"
+        },
+        {
+          "text": "生成包含 scalar 模式测试",
+          "type": "contains",
+          "value": "scalar"
+        },
+        {
+          "text": "输出可执行的 UT 代码",
+          "type": "contains",
+          "value": "TEST"
+        }
+      ],
+      "files": [
+        "ops/custom_add"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "分析现有 UT 覆盖率报告，找出覆盖率低于 80% 的模块，并为 MatmulVec 算子补充缺失的测试用例",
+      "expected_output": "识别低覆盖模块并生成补充用例",
+      "assertions": [
+        {
+          "text": "识别出覆盖率低于 80% 的函数",
+          "type": "contains",
+          "value": "80%"
+        },
+        {
+          "text": "生成补充测试用例",
+          "type": "contains",
+          "value": "补充"
+        },
+        {
+          "text": "用例覆盖之前未测试的代码",
+          "type": "contains",
+          "value": "用例"
+        }
+      ],
+      "files": [
+        "ops/matmul_vec"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "为新开发的 LayerNorm 算子生成完整的 UT 套件，包括前向计算、反向梯度、异常输入处理和边界条件测试",
+      "expected_output": "生成覆盖所有测试场景的 UT 套件",
+      "assertions": [
+        {
+          "text": "包含前向计算测试",
+          "type": "contains",
+          "value": "forward"
+        },
+        {
+          "text": "包含反向梯度测试",
+          "type": "contains",
+          "value": "backward"
+        },
+        {
+          "text": "包含异常输入处理测试",
+          "type": "contains",
+          "value": "exception"
+        },
+        {
+          "text": "包含边界条件测试",
+          "type": "contains",
+          "value": "boundary"
+        }
+      ],
+      "files": [
+        "ops/layer_norm"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "运行现有 UT 并生成覆盖率报告，分析 ReduceSum 算子的覆盖情况，找出未覆盖代码并定位具体行号",
+      "expected_output": "生成覆盖率报告并标注未覆盖行号",
+      "assertions": [
+        {
+          "text": "输出覆盖率百分比",
+          "type": "contains",
+          "value": "coverage"
+        },
+        {
+          "text": "标注未覆盖的具体行号",
+          "type": "contains",
+          "value": "line"
+        },
+        {
+          "text": "提供可执行的分析报告",
+          "type": "contains",
+          "value": "报告"
+        }
+      ],
+      "files": [
+        "ops/reduce_sum"
+      ]
+    }
+  ]
+}

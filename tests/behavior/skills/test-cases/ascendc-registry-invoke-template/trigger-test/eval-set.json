@@ -1,0 +1,82 @@
+[
+  {
+    "query": "我想创建一个完整的自定义算子工程，用 registry-invoke 方式实现，应该怎么创建？",
+    "should_trigger": true
+  },
+  {
+    "query": "有没有 Ascend C 自定义算子工程的标准目录结构模板？",
+    "should_trigger": true
+  },
+  {
+    "query": "提供一套 registry-invoke 方式的代码模板，包括 host、api、kernel 各部分的示例",
+    "should_trigger": true
+  },
+  {
+    "query": "如何为自定义算子编写 UT 和 ST 测试用例？",
+    "should_trigger": true
+  },
+  {
+    "query": "我的算子需要支持多芯片架构，应该怎么组织代码结构？",
+    "should_trigger": true
+  },
+  {
+    "query": "查找一个完整的自定义算子工程样例，包含完整的目录结构和代码实现",
+    "should_trigger": true
+  },
+  {
+    "query": "我想用 registry-invoke 方式开发算子，怎么快速搭建工程框架？",
+    "should_trigger": true
+  },
+  {
+    "query": " Ascend C 自定义算子工程的 CMakeLists.txt 和 BUILD.ga 怎么写？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何创建支持 DAV_3510 芯片的自定义算子工程？",
+    "should_trigger": true
+  },
+  {
+    "query": "需要一个完整的自定义算子项目模板，包含编译脚本和测试框架",
+    "should_trigger": true
+  },
+  {
+    "query": "Ascend C 的 kernel 怎么用 <<<>>> 方式调用？",
+    "should_trigger": false
+  },
+  {
+    "query": "我遇到算子运行时错误，错误码是 161001，怎么解决？",
+    "should_trigger": false
+  },
+  {
+    "query": "DataCopy API 的 repeatTimes 参数有什么限制？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何优化算子性能，减少核间调度开销？",
+    "should_trigger": false
+  },
+  {
+    "query": "我的算子输出精度不对，FP16 和 FP32 结果差异很大怎么办？",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C 算子开发环境怎么检查？npu-smi 显示没有设备",
+    "should_trigger": false
+  },
+  {
+    "query": "有没有 PyPTO 开发算子的教程？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子程序卡死了，没有任何输出，怎么定位问题？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何设计算子的 tiling 策略，实现多核并行？",
+    "should_trigger": false
+  },
+  {
+    "query": "我想把现有的 kernel 直调代码改成自定义算子工程，应该怎么做？",
+    "should_trigger": false
+  }
+]

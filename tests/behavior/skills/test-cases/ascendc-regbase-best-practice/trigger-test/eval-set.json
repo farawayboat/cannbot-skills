@@ -1,0 +1,82 @@
+[
+  {
+    "query": "DAV_3510 RegBase 算子的 API 约束是什么？有哪些参数限制？",
+    "should_trigger": true
+  },
+  {
+    "query": "RegBase 算子的实现结构怎么设计？有没有标准模板？",
+    "should_trigger": true
+  },
+  {
+    "query": "开发 DAV_3510 RegBase 算子时常见的陷阱有哪些？如何避免？",
+    "should_trigger": true
+  },
+  {
+    "query": "能否提供一个 DAV_3510 的真实参考算子？想要学习一下实现",
+    "should_trigger": true
+  },
+  {
+    "query": "RegBase 算子和普通算子有什么区别？DAV_3510 有什么特殊要求？",
+    "should_trigger": true
+  },
+  {
+    "query": "DAV_3510 算子的 API 使用有哪些注意事项？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何排查 RegBase 算子的实现问题？有什么常见错误？",
+    "should_trigger": true
+  },
+  {
+    "query": "有没有 DAV_3510 RegBase 算子的最佳实践参考？",
+    "should_trigger": true
+  },
+  {
+    "query": "RegBase 算子的数据结构应该怎么组织？",
+    "should_trigger": true
+  },
+  {
+    "query": "DAV_3510 平台上 RegBase 算子开发的常见问题有哪些？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何开发一个标准的 Ascend C 算子？求教程",
+    "should_trigger": false
+  },
+  {
+    "query": "aclnnMatmul 算子怎么使用？API 接口是什么？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子性能怎么优化？有哪些常用方法？",
+    "should_trigger": false
+  },
+  {
+    "query": "CANN 环境怎么安装配置？",
+    "should_trigger": false
+  },
+  {
+    "query": "PyTorch 算子怎么注册到 torch.ops？",
+    "should_trigger": false
+  },
+  {
+    "query": "模型推理遇到 RuntimeError 怎么排查？",
+    "should_trigger": false
+  },
+  {
+    "query": "TileLang 算子怎么开发？和 Ascend C 有什么区别？",
+    "should_trigger": false
+  },
+  {
+    "query": "FlashAttention 算子的精度怎么验证？",
+    "should_trigger": false
+  },
+  {
+    "query": "npugraph_ex 图模式入图失败怎么办？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何分析算子的性能瓶颈？",
+    "should_trigger": false
+  }
+]

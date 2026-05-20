@@ -1,0 +1,125 @@
+{
+  "skill_name": "ops-profiling",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我需要对一个Ascend C算子进行上板性能采集，请告诉我完整的msprof命令和步骤，包括如何设置预热和多次运行取均值",
+      "expected_output": "应包含msprof命令的正确用法、--warm-up和--launch-count参数说明、输出目录指定方法",
+      "assertions": [
+        {
+          "text": "包含msprof op命令",
+          "type": "contains",
+          "value": "msprof op"
+        },
+        {
+          "text": "说明预热参数--warm-up",
+          "type": "contains",
+          "value": "--warm-up"
+        },
+        {
+          "text": "说明多次运行参数--launch-count",
+          "type": "contains",
+          "value": "--launch-count"
+        },
+        {
+          "text": "说明输出目录参数--output",
+          "type": "contains",
+          "value": "--output"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我已经采集到性能数据，OpBasicInfo.csv显示Task Duration为500us，Block Dim为32；PipeUtilization.csv显示aiv_vec_ratio为70%，aic_cube_ratio为20%，ai*_mte2_ratio为5%。请分析这是什么类型的瓶颈，以及如何优化？",
+      "expected_output": "应识别VEC瓶颈，给出Vector计算相关的优化建议",
+      "assertions": [
+        {
+          "text": "识别为VEC Bound瓶颈",
+          "type": "contains",
+          "value": "VEC"
+        },
+        {
+          "text": "提到UB融合或减少Cast或融合指令",
+          "type": "contains",
+          "value": "UB"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "性能数据显示核间负载不均衡，三个核的ai_core_time分别为100us、150us、200us。请根据ops-profiling技能的判定标准，说明这是什么程度的问题，应该如何优化？",
+      "expected_output": "应识别核间不均衡问题，给出负载均衡优化建议",
+      "assertions": [
+        {
+          "text": "识别为核间负载均衡问题",
+          "type": "contains",
+          "value": "核间"
+        },
+        {
+          "text": "给出差异比例计算或优化建议",
+          "type": "contains",
+          "value": "均衡"
+        },
+        {
+          "text": "提到调整Tiling切分策略",
+          "type": "contains",
+          "value": "Tiling"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "我采集到的数据显示：MTE2占比为55%，VEC占比为30%，CUBE占比为10%。请根据技能中的判定标准分析这算什么问题？应该怎么优化？",
+      "expected_output": "应识别MTE2（内存搬运）瓶颈，给出数据搬运相关的优化建议",
+      "assertions": [
+        {
+          "text": "识别为MTE2 Bound或搬运瓶颈",
+          "type": "contains",
+          "value": "MTE2"
+        },
+        {
+          "text": "提到增大搬运粒度或对齐或L2 Cache",
+          "type": "contains",
+          "value": "粒度"
+        },
+        {
+          "text": "给出具体的优化建议",
+          "type": "contains",
+          "value": "优化"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "使用perf_summary.py脚本对OPPROF_20250101_123456目录进行归档，输出到operators/my_operator目录，请写出完整的命令",
+      "expected_output": "应包含正确的perf_summary.py调用命令格式",
+      "assertions": [
+        {
+          "text": "包含python3命令调用",
+          "type": "contains",
+          "value": "python3"
+        },
+        {
+          "text": "包含perf_summary.py路径",
+          "type": "contains",
+          "value": "perf_summary.py"
+        },
+        {
+          "text": "包含OPPROF目录参数",
+          "type": "contains",
+          "value": "OPPROF"
+        },
+        {
+          "text": "包含目标算子目录参数",
+          "type": "contains",
+          "value": "operators"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

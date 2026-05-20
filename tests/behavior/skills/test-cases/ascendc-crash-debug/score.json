@@ -1,0 +1,78 @@
+{
+  "skill_name": "ascendc-crash-debug",
+  "skill_type": "Debugging/Diagnostic",
+  "date": "2026-05-19",
+  "scored_by": "skill-scorer",
+  "evidence_files": [
+    "SKILL.md",
+    "references/crash_workflow.md",
+    "scripts/parse_plog.py"
+  ],
+  "prescreening": {
+    "not_pure_fact_retrieval": {
+      "pass": true,
+      "evidence": "Contains procedural debugging workflows (Kernel hang steps, Coredump steps) with concrete commands and a working parse_plog.py script"
+    },
+    "no_task_leakage": {
+      "pass": true,
+      "evidence": "Applies to a class of problems (all Ascend C crash/hang scenarios), not one specific instance; covers 8+ symptom patterns"
+    },
+    "verifiable_output_criteria": {
+      "pass": true,
+      "evidence": "parse_plog.py has exit codes (0=clean, 2=crash, 3=timeout, 4=hardware); debugging steps produce verifiable outcomes (call stack, plog entries)"
+    }
+  },
+  "veto_triggered": false,
+  "scores": {
+    "A_procedural_instruction_quality": {
+      "A1_step_by_step_action_oriented": 10,
+      "A2_output_spec_and_constraints": 10,
+      "A3_example_quality": 6,
+      "subtotal": 26
+    },
+    "B_length_structure": {
+      "B1_optimal_length_control": 10,
+      "B2_structural_clarity": 9,
+      "subtotal": 19
+    },
+    "C_error_handling_validation": {
+      "C1_exception_coverage_sanity_check": 7,
+      "C2_recovery_termination": 6,
+      "subtotal": 13
+    },
+    "D_domain_bonus": {
+      "D1_domain_bonus": 15,
+      "subtotal": 15
+    },
+    "total": 73
+  },
+  "evidence_notes": {
+    "A1": "SKILL.md provides a quick-diagnosis decision tree; crash_workflow.md has numbered steps for Kernel hang (3 steps) and Coredump (3 steps) with concrete commands. SKILL.md itself is mostly an index/triage page delegating to references, reducing direct actionability.",
+    "A2": "parse_plog.py defines structured output format (report sections) and exit codes; GDB commands listed with expected outputs. No explicit success criteria for 'debug complete' and constraints (32B alignment, buffer pairing) are mentioned but not formalized.",
+    "A3": "Code snippets for GDB commands, AscendC::PRINTF, DumpTensor usage; complete working parse_plog.py script. No end-to-end worked example tracing a full debugging session from symptom to root cause to fix.",
+    "B1": "SKILL.md ~1.5K chars + crash_workflow.md ~3K chars + parse_plog.py ~5K chars ≈ 9-10K total, falling in 8K-15K range → 10pts.",
+    "B2": "Excellent markdown structure: decision trees, symptom-cause tables, code blocks. Good separation of SKILL.md (triage index) from references (detailed workflow). High info density in lookup tables.",
+    "C1": "Covers 8 symptom categories (segfault, abort, timeout, hang, aic error, AIV hang, drain hang, stack overflow). parse_plog.py handles file-not-found and encoding errors. As a diagnostic skill at high standard, could add more edge cases (empty plog, corrupted coredump, GDB shows unreadable stack).",
+    "C2": "Workflows have natural termination (find root cause). parse_plog.py has meaningful exit codes. Lacks explicit recovery guidance when debugging fails, escalation paths, or 'when to seek help' guidance.",
+    "D1": "Ascend C/NPU hardware acceleration domain → manufacturing/hardware acceleration → 15pts."
+  },
+  "overall_risk": "NORMAL",
+  "conclusion": {
+    "score_interpretation": "73/100 — A solid diagnostic skill with good triage structure and practical tooling, but could deepen procedural detail and error resilience.",
+    "key_strengths": [
+      "Well-structured triage: symptom-cause lookup table enables rapid diagnosis across 8 crash/hang patterns",
+      "Practical tooling: parse_plog.py provides automated log analysis with categorized exit codes",
+      "Clean information architecture: SKILL.md as index, references for depth, script for automation"
+    ],
+    "key_issues": [
+      "SKILL.md is thin on direct procedural steps — most action guidance is deferred to crash_workflow.md",
+      "No end-to-end worked example showing a complete debug session from symptom to root cause to fix",
+      "Missing recovery/escalation paths when debugging stalls or produces inconclusive results"
+    ],
+    "top_improvement_priorities": [
+      "Add a complete worked example tracing one crash scenario end-to-end (symptom → plog → diagnosis → code fix)",
+      "Add explicit success criteria and escalation guidance (e.g., 'if GDB stack is corrupted, try msDebug')",
+      "Expand SKILL.md with enough procedural content to be self-contained for the most common scenario"
+    ]
+  }
+}

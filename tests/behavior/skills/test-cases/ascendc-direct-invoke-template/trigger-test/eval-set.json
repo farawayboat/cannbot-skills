@@ -1,0 +1,82 @@
+[
+  {
+    "query": "我想创建一个Ascend C Kernel直调工程，应该怎么做",
+    "should_trigger": true
+  },
+  {
+    "query": "如何使用<<<>>>语法调用kernel",
+    "should_trigger": true
+  },
+  {
+    "query": "给我一个Kernel直调的样例工程",
+    "should_trigger": true
+  },
+  {
+    "query": "我想学习Ascend C编程，从哪里开始",
+    "should_trigger": true
+  },
+  {
+    "query": "快速验证一个算子功能，用直调方式怎么做",
+    "should_trigger": true
+  },
+  {
+    "query": "kernel直调和自定义算子有什么区别",
+    "should_trigger": true
+  },
+  {
+    "query": "Ascend C的<<<>>>调用怎么写",
+    "should_trigger": true
+  },
+  {
+    "query": "创建一个kernel直调项目需要哪些文件",
+    "should_trigger": true
+  },
+  {
+    "query": "我想用直调方式测试我的算子",
+    "should_trigger": true
+  },
+  {
+    "query": "怎么搭建Ascend C开发环境来写kernel",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我创建一个registry-invoke方式的自定义算子工程",
+    "should_trigger": false
+  },
+  {
+    "query": "如何使用aclnn接口开发算子",
+    "should_trigger": false
+  },
+  {
+    "query": "算子的Tiling策略应该怎么设计",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C算子性能怎么优化",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我写一个torch的自定义算子注册到torch.ops",
+    "should_trigger": false
+  },
+  {
+    "query": "模型推理怎么配置npugraph_ex模式",
+    "should_trigger": false
+  },
+  {
+    "query": "kernel运行时崩溃了怎么调试",
+    "should_trigger": false
+  },
+  {
+    "query": "算子输出精度不对如何排查",
+    "should_trigger": false
+  },
+  {
+    "query": "FlashAttention算子怎么实现",
+    "should_trigger": false
+  },
+  {
+    "query": "如何将kernel直调改成自定义算子形式",
+    "should_trigger": false
+  }
+]

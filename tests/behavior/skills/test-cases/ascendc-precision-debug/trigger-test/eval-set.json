@@ -1,0 +1,82 @@
+[
+  {
+    "query": "我的Ascend C算子输出全是0，不是预期结果，帮忙排查精度问题",
+    "should_trigger": true
+  },
+  {
+    "query": "算子精度验证失败，rtol和atol都不达标，怎么调试",
+    "should_trigger": true
+  },
+  {
+    "query": "FP16输出精度比FP32差很多，是什么问题",
+    "should_trigger": true
+  },
+  {
+    "query": "Cast操作后数据出错，帮我看看",
+    "should_trigger": true
+  },
+  {
+    "query": "DataCopy对齐检查失败，怎么解决",
+    "should_trigger": true
+  },
+  {
+    "query": "EnQue/DeQue同步有问题，导致结果错误",
+    "should_trigger": true
+  },
+  {
+    "query": "算子输出随机值，没有正确初始化吗",
+    "should_trigger": true
+  },
+  {
+    "query": "精度比预期差，需要怎么调试Ascend C算子",
+    "should_trigger": true
+  },
+  {
+    "query": "operator output has NaN values, how to debug precision issue",
+    "should_trigger": true
+  },
+  {
+    "query": "计算结果与PyTorch参考实现差异大，如何排查精度问题",
+    "should_trigger": true
+  },
+  {
+    "query": "程序运行时提示aclnn错误码161001，怎么回事",
+    "should_trigger": false
+  },
+  {
+    "query": "NPU上板测试时kernel卡死没有任何输出",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我检查这段Ascend C代码的安全规范",
+    "should_trigger": false
+  },
+  {
+    "query": "怎么设计算子的多核tiling策略",
+    "should_trigger": false
+  },
+  {
+    "query": "算子运行很慢，如何优化性能",
+    "should_trigger": false
+  },
+  {
+    "query": "需要创建新的自定义算子工程，怎么开始",
+    "should_trigger": false
+  },
+  {
+    "query": "torch.compile入图失败，报graph break错误",
+    "should_trigger": false
+  },
+  {
+    "query": "npu-smi显示设备状态异常怎么排查",
+    "should_trigger": false
+  },
+  {
+    "query": "分布式推理时HCCL通信超时",
+    "should_trigger": false
+  },
+  {
+    "query": "如何将kernel直调改成自定义算子工程",
+    "should_trigger": false
+  }
+]

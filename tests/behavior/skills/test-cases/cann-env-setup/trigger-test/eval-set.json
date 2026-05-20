@@ -1,0 +1,74 @@
+[
+  {
+    "query": "How to install CANN on my Ascend NPU server?",
+    "should_trigger": true
+  },
+  {
+    "query": "CANN环境变量怎么配置？",
+    "should_trigger": true
+  },
+  {
+    "query": "安装CANN后还需要安装什么依赖？",
+    "should_trigger": true
+  },
+  {
+    "query": "CANN安装失败，报错找不到某个库怎么办？",
+    "should_trigger": true
+  },
+  {
+    "query": "How to check if CANN is installed correctly?",
+    "should_trigger": true
+  },
+  {
+    "query": "昇腾NPU开发环境搭建步骤是什么？",
+    "should_trigger": true
+  },
+  {
+    "query": "CANN版本和驱动版本不匹配怎么处理？",
+    "should_trigger": true
+  },
+  {
+    "query": "安装CANN时遇到权限问题怎么解决？",
+    "should_trigger": true
+  },
+  {
+    "query": "How to configure CANN for PyTorch integration?",
+    "should_trigger": true
+  },
+  {
+    "query": "CANN自定义算子包怎么安装？",
+    "should_trigger": true
+  },
+  {
+    "query": "Python环境怎么配置？",
+    "should_trigger": false
+  },
+  {
+    "query": "How to install PyTorch on NVIDIA GPU?",
+    "should_trigger": false
+  },
+  {
+    "query": "CUDA安装问题怎么解决？",
+    "should_trigger": false
+  },
+  {
+    "query": "模型推理性能怎么优化？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子精度调试方法？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何使用torch.compile进行图模式优化？",
+    "should_trigger": false
+  },
+  {
+    "query": "NPU算子开发入门？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何排查模型推理OOM问题？",
+    "should_trigger": false
+  }
+]

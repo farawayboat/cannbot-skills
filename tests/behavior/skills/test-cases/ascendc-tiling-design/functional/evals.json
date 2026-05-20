@@ -1,0 +1,125 @@
+{
+  "skill_name": "ascendc-tiling-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "设计一个 ReduceSum 算子的 Tiling 方案，输入 shape 为 [4096, 4096]，数据类型为 FP32，目标是 DAV_3510 芯片。需要给出多核切分策略、UB 切分策略和 Buffer 规划。",
+      "expected_output": "ReduceSum 算子的完整 Tiling 设计方案，包含多核切分维度、每核任务量、AI Core 数量、UB 单次处理数据量、Buffer 列表及大小计算公式",
+      "assertions": [
+        {
+          "text": "包含多核切分策略说明",
+          "type": "contains",
+          "value": "切分"
+        },
+        {
+          "text": "包含 UB 容量限制相关说明",
+          "type": "contains",
+          "value": "UB"
+        },
+        {
+          "text": "包含 Buffer 规划说明",
+          "type": "contains",
+          "value": "Buffer"
+        },
+        {
+          "text": "包含数据大小计算",
+          "type": "contains",
+          "value": "4096"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "为 Elementwise 类算子（如 Sin）设计 Tiling 方案，shape 为 [1024, 1024, 1024]，FP16 数据类型，说明不同场景下的分支处理策略。",
+      "expected_output": "Elementwise 算子的 Tiling 设计，包含大 shape 处理、分支场景覆盖（数据类型、Shape 大小、对齐等）的策略说明",
+      "assertions": [
+        {
+          "text": "包含 Elementwise 类别说明",
+          "type": "contains",
+          "value": "Elementwise"
+        },
+        {
+          "text": "包含分支场景覆盖说明",
+          "type": "contains",
+          "value": "分支"
+        },
+        {
+          "text": "包含 Shape 处理策略",
+          "type": "contains",
+          "value": "1024"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "针对 MatMul 算子设计 Tiling 方案，左矩阵 [256, 512]，右矩阵 [512, 1024]，数据类型 BF16，需要说明矩阵乘的切分方法和 Cube 单元使用策略。",
+      "expected_output": "MatMul 算子的 Tiling 设计方案，包含矩阵维度切分、Cube 单元使用、Multi-core 和 UB 切分策略",
+      "assertions": [
+        {
+          "text": "包含 MatMul 类别说明",
+          "type": "contains",
+          "value": "MatMul"
+        },
+        {
+          "text": "包含矩阵维度信息",
+          "type": "contains",
+          "value": "256"
+        },
+        {
+          "text": "包含多核或 UB 切分策略",
+          "type": "contains",
+          "value": "切分"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "设计一个 Conv2D 卷积算子的 Tiling 方案，输入 shape 为 [1, 3, 224, 224]，卷积核 [64, 3, 3, 3]，Stride 为 1。需要说明多核切分和 Buffer 规划。",
+      "expected_output": "Conv2D 算子的 Tiling 设计，包含空间维度切分、卷积核处理、Buffer 容量规划",
+      "assertions": [
+        {
+          "text": "包含卷积相关说明",
+          "type": "contains",
+          "value": "卷积"
+        },
+        {
+          "text": "包含空间维度或输出 shape 处理",
+          "type": "contains",
+          "value": "224"
+        },
+        {
+          "text": "包含 Buffer 或内存规划",
+          "type": "contains",
+          "value": "Buffer"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "对于 ReduceMin 归约算子，设计 Tiling 方案，axis=2，shape [128, 256, 512]，FP32，说明归约类算子的特殊处理逻辑和中间结果 Buffer 管理。",
+      "expected_output": "ReduceMin 归约算子的 Tiling 设计，包含轴归约处理、中间结果 Buffer 管理、归约类特有的分块策略",
+      "assertions": [
+        {
+          "text": "包含归约相关说明",
+          "type": "contains",
+          "value": "归约"
+        },
+        {
+          "text": "包含 axis 或维度信息",
+          "type": "contains",
+          "value": "axis"
+        },
+        {
+          "text": "包含中间 Buffer 或临时 Buffer 说明",
+          "type": "contains",
+          "value": "Buffer"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

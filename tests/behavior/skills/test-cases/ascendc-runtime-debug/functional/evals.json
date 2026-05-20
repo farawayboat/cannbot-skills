@@ -1,0 +1,125 @@
+{
+  "skill_name": "ascendc-runtime-debug",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "用户在运行 Ascend C 算子时遇到了返回码 507035 的错误，程序提示向量核异常。请使用 ascendc-runtime-debug skill 定位问题原因并给出排查方向。",
+      "expected_output": "应该识别这是向量核异常，并提供检查 DataCopyPad 32B对齐或 UB溢出的排查方向",
+      "assertions": [
+        {
+          "text": "识别 507035 错误码类型",
+          "type": "contains",
+          "value": "向量核异常"
+        },
+        {
+          "text": "提供排查方向",
+          "type": "contains",
+          "value": "DataCopyPad"
+        },
+        {
+          "text": "包含调试工具信息",
+          "type": "contains",
+          "value": "debug_workflow.md"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "算子运行时返回错误码 161001，这是参数错误。请使用 ascendc-runtime-debug skill 分析错误原因并给出参数检查的具体方向。",
+      "expected_output": "应识别为参数错误类型，指向 dtype/shape/nullptr 检查",
+      "assertions": [
+        {
+          "text": "识别 161xxx 错误码类型",
+          "type": "contains",
+          "value": "参数错误"
+        },
+        {
+          "text": "提供参数检查方向",
+          "type": "contains",
+          "value": "dtype"
+        },
+        {
+          "text": "引用 debug_workflow.md",
+          "type": "contains",
+          "value": "debug_workflow.md"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "用户报告自定义算子运行时返回 561003 错误，表示 Kernel 查找失败。请使用 ascendc-runtime-debug skill 给出完整的排查步骤。",
+      "expected_output": "应识别为 Kernel 未找到错误，指向算子安装/环境配置检查",
+      "assertions": [
+        {
+          "text": "识别 561003 错误码",
+          "type": "contains",
+          "value": "Kernel"
+        },
+        {
+          "text": "提供环境配置检查方向",
+          "type": "contains",
+          "value": "环境配置"
+        },
+        {
+          "text": "链接到详细排查文档",
+          "type": "contains",
+          "value": "debug_workflow.md"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "用户在调试过程中需要解析 plog 日志文件来定位运行时问题。请使用 ascendc-runtime-debug skill 说明如何使用 parse_plog.py 工具解析日志。",
+      "expected_output": "应提供 parse_plog.py 工具的使用方法",
+      "assertions": [
+        {
+          "text": "包含 parse_plog.py 工具说明",
+          "type": "contains",
+          "value": "parse_plog.py"
+        },
+        {
+          "text": "提供工具使用命令",
+          "type": "contains",
+          "value": "python3"
+        },
+        {
+          "text": "包含日志打屏方法",
+          "type": "contains",
+          "value": "ASCEND_SLOG_PRINT_TO_STDOUT"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "用户遇到了 Tiling 错误，返回码 561002，且不清楚如何排查。请使用 ascendc-runtime-debug skill 提供详细的 Tiling 错误排查方案。",
+      "expected_output": "应识别为 Tiling 错误，提供 TilingKey/TilingFunc 检查方向",
+      "assertions": [
+        {
+          "text": "识别 561002 错误类型",
+          "type": "contains",
+          "value": "Tiling错误"
+        },
+        {
+          "text": "提供 TilingKey 检查方向",
+          "type": "contains",
+          "value": "TilingKey"
+        },
+        {
+          "text": "提供 TilingFunc 检查方向",
+          "type": "contains",
+          "value": "TilingFunc"
+        },
+        {
+          "text": "引用详细排查文档",
+          "type": "contains",
+          "value": "debug_workflow.md"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

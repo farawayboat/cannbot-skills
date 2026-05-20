@@ -1,0 +1,74 @@
+[
+  {
+    "query": "我的Ascend C算子在运行时返回了错误码161001，这是什么意思？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子运行时报错找不到kernel，提示kernel lookup failed怎么解决",
+    "should_trigger": true
+  },
+  {
+    "query": "运行时报Tiling错误，请问如何分析plog日志定位问题",
+    "should_trigger": true
+  },
+  {
+    "query": "aclnn返回361002错误码，算子无法正常运行",
+    "should_trigger": true
+  },
+  {
+    "query": "我的kernel一直卡住不动，提示aicore timeout，这算是运行时错误吗",
+    "should_trigger": true
+  },
+  {
+    "query": "环境变量配置有问题吗，运行时报ACL错误561001",
+    "should_trigger": true
+  },
+  {
+    "query": "程序crash了，怎么看plog日志里的错误信息",
+    "should_trigger": true
+  },
+  {
+    "query": "ascendc算子执行时出现core dump，如何调试运行时问题",
+    "should_trigger": true
+  },
+  {
+    "query": "op_api执行失败返回错误码161018，请问是什么问题",
+    "should_trigger": true
+  },
+  {
+    "query": "tiling配置导致运行时异常，该怎么排查",
+    "should_trigger": true
+  },
+  {
+    "query": "编译时出现语法错误，请帮我看看这段代码",
+    "should_trigger": false
+  },
+  {
+    "query": "模型推理很慢，有什么性能优化建议吗",
+    "should_trigger": false
+  },
+  {
+    "query": "怎么写UT测试用例来覆盖这个算子",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我生成这个算子的精度验证golden数据",
+    "should_trigger": false
+  },
+  {
+    "query": "torch.compile在昇腾上跑不起来，提示graph break",
+    "should_trigger": false
+  },
+  {
+    "query": "如何配置TP并行策略来优化推理性能",
+    "should_trigger": false
+  },
+  {
+    "query": "我的代码风格检查不通过帮忙修复一下",
+    "should_trigger": false
+  },
+  {
+    "query": "这个自定义算子如何注册到torch.ops里",
+    "should_trigger": false
+  }
+]

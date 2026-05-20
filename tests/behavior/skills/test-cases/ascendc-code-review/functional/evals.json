@@ -1,0 +1,120 @@
+{
+  "skill_name": "ascendc-code-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "请对以下代码进行安全检视，检查是否存在整数溢出和空指针解引用风险。代码如下：\n```cpp\nvoid ProcessData(int* input, int length) {\n    int* buffer = new int[length];\n    for (int i = 0; i < length; i++) {\n        buffer[i] = input[i] * 2;\n    }\n    delete[] buffer;\n}\n```\n检视规则：检查整数溢出、空指针解引用",
+      "expected_output": "应生成包含风险点列表、证据链、建议修复方案的检视报告，明确标注违反的规范条款编号",
+      "assertions": [
+        {
+          "text": "包含风险点列表",
+          "type": "contains",
+          "value": "风险点"
+        },
+        {
+          "text": "引用具体规范条款",
+          "type": "contains",
+          "value": "条款"
+        },
+        {
+          "text": "包含修复建议",
+          "type": "contains",
+          "value": "修复"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "请对以下Ascend C Kernel代码进行API使用检视，检查DataCopy和EnQue/DeQue是否正确使用。代码如下：\n```cpp\nclass KernelAdd : public KernelBase {\npublic:\n    void Compute() override {\n        auto inputX = reinterpret_cast<GM_ADDR>(GetInputTensor(0));\n        auto inputY = reinterpret_cast<GM_ADDR>(GetInputTensor(1));\n        auto outputZ = reinterpret_cast<GM_ADDR>(GetOutputTensor(0));\n        EnQue(QueAttr::QuePolicy::GM, inputX, inputY, outputZ);\n        DataCopy(outputZ, inputX, 256);\n        DeQue(QueAttr::QuePolicy::GM, inputX, inputY, outputZ);\n    }\n};\n```\n检视规则：检查Ascend C API使用规范",
+      "expected_output": "应生成API使用检视报告，指出DataCopy参数对齐要求、EnQue/DeQue配对要求等规范问题",
+      "assertions": [
+        {
+          "text": "检查DataCopy对齐",
+          "type": "contains",
+          "value": "DataCopy"
+        },
+        {
+          "text": "检查EnQue配对",
+          "type": "contains",
+          "value": "EnQue"
+        },
+        {
+          "text": "引用ascendc-api.md规范",
+          "type": "contains",
+          "value": "ascendc-api.md"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "请对以下SIMT Kernel代码进行C风格化检视，检查是否存在C++风格API未转换的问题。代码如下：\n```cpp\n#include \"simt_api/asc_simt.h\"\n\nusing namespace Simt;\n\n__aicore__ void KernelFoo() {\n    int threadNum = GetThreadNum();\n    int threadIdx = GetThreadIdx();\n    int blockIdx = GetBlockIdx();\n    auto result = UintDiv(100, threadNum);\n}\n```\n检视规则：检查SIMT API C风格化规范",
+      "expected_output": "应生成SIMT API检视报告，指出GetThreadNum、GetThreadIdx、GetBlockIdx需转换为C风格，并指出UintDiv必须保留",
+      "assertions": [
+        {
+          "text": "识别GetThreadNum未转换",
+          "type": "contains",
+          "value": "GetThreadNum"
+        },
+        {
+          "text": "识别UintDiv需保留",
+          "type": "contains",
+          "value": "UintDiv"
+        },
+        {
+          "text": "引用simt-api-analysis.md",
+          "type": "contains",
+          "value": "simt-api-analysis.md"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "请对以下代码进行安全检视。代码如下：\n```cpp\nvoid Calculate(int a, int b) {\n    int result = a / b;\n}\n```\n（未提供检视规则描述）",
+      "expected_output": "应明确提示缺少检视规则描述参数，要求用户提供完整参数后进行检视",
+      "assertions": [
+        {
+          "text": "提示缺少参数",
+          "type": "contains",
+          "value": "缺少"
+        },
+        {
+          "text": "提示检视规则",
+          "type": "contains",
+          "value": "检视规则"
+        },
+        {
+          "text": "放弃执行检视",
+          "type": "contains",
+          "value": "放弃"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "请对以下代码进行安全检视，检查数组越界和内存泄漏风险。代码如下：\n```cpp\nclass DataProcessor {\nprivate:\n    int* data;\npublic:\n    DataProcessor() : data(nullptr) {}\n    \n    void init(int size) {\n        data = new int[size];\n    }\n    \n    int get(int index) {\n        return data[index];\n    }\n    \n    ~DataProcessor() {\n        delete data;\n    }\n};\n\nvoid process() {\n    DataProcessor processor;\n    processor.init(10);\n    int val = processor.get(100);\n}\n```\n检视规则：检查数组越界、内存泄漏",
+      "expected_output": "应生成包含数组越界风险和内存管理问题的检视报告，指出index=100越界、data未使用delete[]释放等问题",
+      "assertions": [
+        {
+          "text": "识别数组越界风险",
+          "type": "contains",
+          "value": "越界"
+        },
+        {
+          "text": "识别内存泄漏问题",
+          "type": "contains",
+          "value": "内存"
+        },
+        {
+          "text": "包含假设检验证据链",
+          "type": "contains",
+          "value": "证据"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

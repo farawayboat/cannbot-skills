@@ -1,0 +1,82 @@
+{
+  "skill_name": "torch-ops-profiler",
+  "skill_type": "Workflow/Orchestration",
+  "date": "2026-05-19",
+  "scored_by": "skill-scorer",
+  "evidence_files": [
+    "SKILL.md",
+    "references/REFERENCE_JSON_CASE_FORMAT.md",
+    "references/REFERENCE_PROFILER_AND_METRICS.md",
+    "examples/sample_perf_cases.jsonl",
+    "examples/sample_report.md",
+    "examples/layer_norm_profiler_reference/"
+  ],
+  "prescreening": {
+    "not_pure_fact_retrieval": {
+      "pass": true,
+      "evidence": "Contains detailed procedural workflow: Step 0–3 for case generation, decision tree for reference path, fixed profiler schedule, mandatory report structure, and self-check checklist."
+    },
+    "no_task_leakage": {
+      "pass": true,
+      "evidence": "Applies to any Ascend C operator via <op> placeholder; LayerNorm used only as exemplar, not the sole target."
+    },
+    "verifiable_output_criteria": {
+      "pass": true,
+      "evidence": "Machine-verifiable outputs: JSONL schema with required fields, fixed warmup=5/active=5, specific markdown report table headers, minimum 8 cases, mandatory dual-path comparison table."
+    }
+  },
+  "veto_triggered": false,
+  "scores": {
+    "A_procedural_instruction_quality": {
+      "A1_step_by_step_action_oriented": 13,
+      "A2_output_spec_and_constraints": 15,
+      "A3_example_quality": 8,
+      "subtotal": 36
+    },
+    "B_length_structure": {
+      "B1_optimal_length_control": 5,
+      "B2_structural_clarity": 10,
+      "subtotal": 15
+    },
+    "C_error_handling_validation": {
+      "C1_exception_coverage_sanity_check": 8,
+      "C2_recovery_termination": 7,
+      "subtotal": 15
+    },
+    "D_domain_bonus": {
+      "D1_domain_bonus": 15,
+      "subtotal": 15
+    },
+    "total": 81
+  },
+  "evidence_notes": {
+    "A1": "Steps 0–3 are clearly numbered and action-oriented (read test-cases.md → read design.md → design rules → verify). Includes decision tree for reference path selection, fixed profiler schedule, file naming conventions, and an 11-item self-check checklist. Loses 2pts because steps are primarily at the case-design level; the actual profiler execution/script-running phase is less step-by-step and delegates to reference implementations.",
+    "A2": "Format: complete JSONL schema with field types, required flags, and constraints (+5). Success criteria: 8+ cases, all dtypes/modes covered, checklist items machine-verifiable (+5). Constraints: warmup=5/active=5 immutable, file naming conventions, dual-path mandatory, NEVER rules, no .json files (+5).",
+    "A3": "Inline JSONL examples (LayerNorm), complete sample_report.md with realistic data, full reference implementation directory (5 files including benchmark script). Loses 2pts because examples are all LayerNorm-specific without showing adaptation to a different operator type, which is the core use case.",
+    "B1": "SKILL.md is 17865 bytes (341 lines), exceeding the 15K threshold. Substantial content is duplicated between SKILL.md and references (e.g., JSONL format spec appears in both). Could be significantly compressed by relying more on references.",
+    "B2": "Excellent markdown structure with clear hierarchical headers, decision tree, tables for specs, code blocks for examples, and a pitfalls section. Information density is high in most sections, though the JSONL spec is redundantly duplicated in SKILL.md and REFERENCE_JSON_CASE_FORMAT.md.",
+    "C1": "Dedicated '易错点' section covering 9+ common errors (wrong warmup/active, CSV BOM, custom op not registered, missing design.md read, single-path report, Python scalar loops). Verification checklist with 11 items. Fallback when test-cases.md absent. Loses 2pts: no explicit handling for profiler runtime failures, CSV parse errors, or device-side errors.",
+    "C2": "Fallback path when <op>-test-cases.md doesn't exist (design from design.md with report annotation). Decision tree for reference path selection. NEVER rules as hard stops. Loses 3pts: no guidance on what to do when profiler itself fails (OOM, device error), when CSV is malformed/missing, or when custom op registration fails mid-run.",
+    "D1": "Ascend C/NPU hardware acceleration — directly maps to manufacturing/hardware acceleration domain at the top tier (15pts)."
+  },
+  "overall_risk": "NORMAL",
+  "conclusion": {
+    "score_interpretation": "81/100 — Strong workflow skill with excellent output specs and domain relevance, penalized mainly by excessive length from content duplication.",
+    "key_strengths": [
+      "Exceptionally detailed output specification with machine-verifiable constraints (fixed warmup/active, JSONL schema, dual-path mandatory)",
+      "Comprehensive procedural steps (Step 0–3) with clear inputs/outputs and decision tree",
+      "Strong error anticipation via 9+ pitfalls section and 11-item checklist",
+      "Rich reference materials (2 reference docs, sample JSONL, sample report, full LayerNorm reference implementation)"
+    ],
+    "key_issues": [
+      "SKILL.md at 17.9K bytes exceeds 15K optimal threshold; JSONL format spec is duplicated between SKILL.md and REFERENCE_JSON_CASE_FORMAT.md",
+      "Limited recovery guidance for runtime failures (profiler OOM, CSV parse errors, device-side errors)",
+      "All examples are LayerNorm-specific; no demonstration of adapting the workflow to a structurally different operator"
+    ],
+    "top_improvement_priorities": [
+      "Remove the duplicated JSONL spec from SKILL.md, keeping only a summary and pointing to REFERENCE_JSON_CASE_FORMAT.md — could save ~2-3K bytes",
+      "Add a 'Troubleshooting' section covering profiler runtime failures, CSV parsing issues, and custom op registration problems",
+      "Add a second example (e.g., a reduction or element-wise op) showing how the workflow adapts to different operator structures"
+    ]
+  }
+}

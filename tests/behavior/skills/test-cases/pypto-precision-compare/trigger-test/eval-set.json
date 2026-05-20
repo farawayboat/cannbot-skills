@@ -1,0 +1,82 @@
+[
+  {
+    "query": "PyPTO算子精度验证失败，如何对比中间结果找出差异来源？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子输出和golden参考不一致，用pass_verify_save怎么保存数据做对比？",
+    "should_trigger": true
+  },
+  {
+    "query": "调试精度问题时，如何用checkpoint tensor做二分查找定位问题？",
+    "should_trigger": true
+  },
+  {
+    "query": "我的算子有精度问题，想对比PyTorch参考实现和PyPTO实现的中间层输出",
+    "should_trigger": true
+  },
+  {
+    "query": "精度验证失败，atol不达标，怎样用文件保存的方式排查哪里出了问题？",
+    "should_trigger": true
+  },
+  {
+    "query": "PyPTO算子结果和预期有偏差，如何用torch.save保存中间结果进行对比？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子精度调试时，pass_verify_save和torch.save有什么区别？",
+    "should_trigger": true
+  },
+  {
+    "query": "FP16算子精度比FP32差很多，怎么对比各个计算步骤的精度差异？",
+    "should_trigger": true
+  },
+  {
+    "query": "用checkpoint tensor做二分对比的具体操作流程是什么？",
+    "should_trigger": true
+  },
+  {
+    "query": "精度问题定位，保存哪些中间结果最有助于排查问题？",
+    "should_trigger": true
+  },
+  {
+    "query": "PyPTO算子性能不好，怎么做性能分析和调优？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子开发时如何设计Tiling策略？",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C API中DataCopy怎么正确使用？",
+    "should_trigger": false
+  },
+  {
+    "query": "FP16输出的精度标准是多少，atol和rtol应该设置多少？",
+    "should_trigger": false
+  },
+  {
+    "query": "PyPTO支持哪些数据类型，API约束是什么？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何生成golden参考实现来验证算子正确性？",
+    "should_trigger": false
+  },
+  {
+    "query": "npugraph_ex编译失败怎么排查，是graph break还是capture失败？",
+    "should_trigger": false
+  },
+  {
+    "query": "模型推理时遇到aicore timeout错误怎么调试？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何设计PyPTO算子的系统测试用例？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子运行时出现161001错误码怎么解决？",
+    "should_trigger": false
+  }
+]

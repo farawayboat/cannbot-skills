@@ -1,0 +1,130 @@
+{
+  "skill_name": "pypto-op-perf-tune",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我需要分析一个 PyPTO 算子的性能数据，帮我生成性能分析报告。性能数据在 output/output_20240515 目录下。",
+      "expected_output": "应该加载 perf-analyzer 子技能，使用性能分析脚本分析数据，输出性能指标（执行时间、核心利用率、气泡率）和优化建议",
+      "assertions": [
+        {
+          "text": "加载 perf-analyzer 子技能",
+          "type": "contains",
+          "value": "perf-analyzer"
+        },
+        {
+          "text": "执行性能分析脚本",
+          "type": "contains",
+          "value": "analyze_perf.py"
+        },
+        {
+          "text": "输出核心性能指标",
+          "type": "contains",
+          "value": "执行时间"
+        },
+        {
+          "text": "提供优化建议",
+          "type": "contains",
+          "value": "优化"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我想要对 matmul 算子进行开箱性能调优，帮我加载开箱性能调优指南并开始调优。",
+      "expected_output": "应该先验证精度校验流程，然后加载 tune-frontend 子技能，提供开箱性能调优的指导",
+      "assertions": [
+        {
+          "text": "强调精度优先原则",
+          "type": "contains",
+          "value": "精度"
+        },
+        {
+          "text": "加载 tune-frontend 子技能",
+          "type": "contains",
+          "value": "tune-frontend"
+        },
+        {
+          "text": "说明开箱调优步骤",
+          "type": "contains",
+          "value": "TileShape"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "开箱性能调优已经达到瓶颈，现在需要进行深度性能调优，分析泳道图来优化调度策略。",
+      "expected_output": "应该加载 tune-swimlane 子技能，说明深度调优流程（Stitch调优、合图优化、L1Reuse），并强调需要基于性能报告进行分析",
+      "assertions": [
+        {
+          "text": "加载 tune-swimlane 子技能",
+          "type": "contains",
+          "value": "tune-swimlane"
+        },
+        {
+          "text": "说明泳道图分析方法",
+          "type": "contains",
+          "value": "泳道图"
+        },
+        {
+          "text": "提供调度策略优化指导",
+          "type": "contains",
+          "value": "Stitch"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "深度调优也无法继续提升了，现在需要进行核内性能调优，分析指令级优化和核内流水。",
+      "expected_output": "应该加载 tune-incore 子技能，说明核内调优方法（指令优化、流水线优化、特殊Shape处理）",
+      "assertions": [
+        {
+          "text": "加载 tune-incore 子技能",
+          "type": "contains",
+          "value": "tune-incore"
+        },
+        {
+          "text": "说明指令级优化方法",
+          "type": "contains",
+          "value": "指令"
+        },
+        {
+          "text": "说明核内流水优化",
+          "type": "contains",
+          "value": "流水"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "算子性能调优已经完成，总共进行了 10 轮优化，性能从 10000us 提升到了 5000us，请帮我生成完整的性能调优报告。",
+      "expected_output": "应该使用报告模板生成调优报告，包含调优概述、性能对比、关键优化、最佳配置等部分",
+      "assertions": [
+        {
+          "text": "使用报告模板生成报告",
+          "type": "contains",
+          "value": "调优报告"
+        },
+        {
+          "text": "包含性能对比信息",
+          "type": "contains",
+          "value": "性能对比"
+        },
+        {
+          "text": "计算提升百分比",
+          "type": "contains",
+          "value": "提升"
+        },
+        {
+          "text": "记录关键优化内容",
+          "type": "contains",
+          "value": "优化"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

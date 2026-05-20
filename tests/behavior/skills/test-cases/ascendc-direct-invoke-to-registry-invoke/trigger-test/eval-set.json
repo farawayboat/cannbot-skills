@@ -1,0 +1,82 @@
+[
+  {
+    "query": "我有一个 Ascend C 的 kernel 直调工程，用的是 <<<>>> 调用的形式，现在想把它改成自定义算子工程，应该怎么做？",
+    "should_trigger": true
+  },
+  {
+    "query": "kernel直调转自定义算子：我有个用 kernel<<<blockNum, nullptr, stream>>> 写的算子，想接入 ACLNN 接口",
+    "should_trigger": true
+  },
+  {
+    "query": "如何把现有的 .asc 直调代码迁移成 msOpGen 格式的算子工程？",
+    "should_trigger": true
+  },
+  {
+    "query": "我想把 <<<>>> 形式的算子改成可以通过 aclnnXxx 调用的自定义算子，需要哪些步骤？",
+    "should_trigger": true
+  },
+  {
+    "query": "有个 kernel 直调的 Ascend C 项目，想要它的注册调用方式，请问怎么改造？",
+    "should_trigger": true
+  },
+  {
+    "query": "如何把 kernel 直调工程接入 GEIR 接口？有没有完整的迁移流程？",
+    "should_trigger": true
+  },
+  {
+    "query": "我有一个用 <<<>>> 调用的 Ascend C 算子，现在需要生成自定义算子包并安装，请问怎么操作？",
+    "should_trigger": true
+  },
+  {
+    "query": "现有 kernel 直调代码怎么改成自定义算子？需要拆分成 op_host 和 op_kernel 吗？",
+    "should_trigger": true
+  },
+  {
+    "query": "想把我的 Ascend C kernel 从直调改成 msOpGen 自定义算子，应该从哪个文件开始改起？",
+    "should_trigger": true
+  },
+  {
+    "query": "我的算子现在是用 <<<>>> 调用的，能否帮我改成可以用 aclnnXxxGetWorkspaceSize 调用的形式？",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我从头开发一个新的 Ascend C 算子，用自定义算子工程的形式",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C 中 <<<>>> 语法怎么使用？kernel 直调的基本写法是什么？",
+    "should_trigger": false
+  },
+  {
+    "query": "我想学习 Ascend C 算子开发，请问应该从哪个模板开始？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何用 PyTorch 写一个自定义算子然后在 NPU 上运行？",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我写一个矩阵乘法的 kernel 直调代码，要求用 <<<>>> 调用",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C 和 TileLang 有什么区别？应该学哪个？",
+    "should_trigger": false
+  },
+  {
+    "query": "我的算子在 NPU 上运行报错，显示 aicore timeout 507014，怎么排查？",
+    "should_trigger": false
+  },
+  {
+    "query": "如何优化 Ascend C 算子的性能？有哪些最佳实践？",
+    "should_trigger": false
+  },
+  {
+    "query": "CANN 环境变量怎么配置？我安装了 CANN 但找不到 msopgen 命令",
+    "should_trigger": false
+  },
+  {
+    "query": "算子精度验证失败，输出全是 nan，可能是什么原因？",
+    "should_trigger": false
+  }
+]
