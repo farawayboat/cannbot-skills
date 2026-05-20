@@ -369,14 +369,26 @@ class GateChecker:
             return (False, "", str(exc))
 
     def _cleanup_previous_run(self):
-        """清除上次运行的 logs、results 和 sandboxes 目录"""
+        """清除上次运行的 logs、results 目录，清理 sandboxes 目录内容"""
         import shutil
-        for dir_rel in ("logs", "results", "sandboxes"):
+        # logs 和 results：清空重建
+        for dir_rel in ("logs", "results"):
             target = self.test_skill_dir / dir_rel
             if target.exists():
                 shutil.rmtree(target)
                 target.mkdir()
                 logger.info("[清理] %s/ (%s)", dir_rel, target)
+
+        # sandboxes：只删除内部沙箱内容，保留目录结构供调试查看
+        sandboxes_dir = self.test_skill_dir / "sandboxes"
+        if sandboxes_dir.exists():
+            for sandbox in sandboxes_dir.iterdir():
+                if sandbox.is_dir():
+                    shutil.rmtree(sandbox)
+                    logger.info("[清理] 沙箱: %s", sandbox.name)
+            logger.info("[清理] sandboxes/ 内容已清理，目录保留")
+        else:
+            sandboxes_dir.mkdir(parents=True, exist_ok=True)
 
     def _load_config(self) -> Dict[str, Any]:
         config_path = self.test_skill_dir / "config" / "skill-test.config"

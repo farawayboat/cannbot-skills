@@ -858,13 +858,20 @@ def _extract_session_blocks(ses_messages: List[Dict]) -> List[str]:
 
 
 def _build_phase2_html_from_json(skill_name: str, eval_id):
-    """从 logs 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片。
+    """从 sandboxes 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片。
     返回 (html: str, score: int | None) 元组。"""
-    ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
-    review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
+    # 新路径：sandboxes/<skill>_eval_<id>/logs/
+    sandbox_logs_dir = SANDBOX_DIR / f"{skill_name}_eval_{eval_id}" / "logs"
 
+    ses_file = sandbox_logs_dir / f"{skill_name}_case_{eval_id}_ses.json"
+    review_file = sandbox_logs_dir / f"{skill_name}_case_{eval_id}_review_ses.json"
+
+    # 回退：尝试从旧的 LOGS_DIR 读取（兼容旧数据）
     if not review_file.exists():
-        return "", None
+        ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
+        review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
+        if not review_file.exists():
+            return "", None
 
     review_data = _load_json_file(review_file)
     review_messages = review_data.get("messages", [])
@@ -991,12 +998,11 @@ def pytest_runtest_logreport(report):
 #  Sandbox isolation fixtures
 # ═══════════════════════════════════════════════════════════════
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="function")
 def sandbox_manager() -> 'SandboxManager':
-    """提供沙箱管理器（session 级别，测试结束后自动清理）"""
+    """提供沙箱管理器（function 级别，支持并行执行）"""
     from sandbox_manager import SandboxManager
     manager = SandboxManager(FRAMEWORK_DIR)
     manager.ensure_sandbox_root()
     yield manager
-    # 测试结束后清理所有沙箱
-    manager.cleanup_all()
+    # 不在这里清理，由 main.py 统一清理
