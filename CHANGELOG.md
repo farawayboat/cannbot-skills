@@ -72,7 +72,7 @@
 
 ### 【2026-04-30】
 #### 配置 Configuration
-- 【代码仓库更名】https://gitcode.com/cann/skills 更名为 https://gitcode.com/cann/cannbot-skills ，原名称和路径可继续访问，建议使用新名称和路径。
+- 【代码仓库更名】https://gitcode.com/cann/skills 更名为 https://gitcode.com/hedi0515/cannbot-skills ，原名称和路径可继续访问，建议使用新名称和路径。
 
 ### 【2026-04-29】
 #### 新特性 New Features

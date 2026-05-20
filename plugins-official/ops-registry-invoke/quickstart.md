@@ -25,7 +25,7 @@ CANNBot 注册调用模式适用于**生产级自定义算子开发**场景，�
 ### Claude Code
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills/plugins-official/ops-registry-invoke
 bash init.sh project claude     # 项目级
 bash init.sh global claude      # 全局级
@@ -34,7 +34,7 @@ bash init.sh global claude      # 全局级
 ### OpenCode
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills/plugins-official/ops-registry-invoke
 bash init.sh project opencode   # 项目级（默认）
 bash init.sh global opencode    # 全局级
@@ -43,7 +43,7 @@ bash init.sh global opencode    # 全局级
 ### Trae
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills/plugins-official/ops-registry-invoke
 bash init.sh project trae       # 项目级
 bash init.sh global trae        # 全局级
@@ -54,7 +54,7 @@ bash init.sh global trae        # 全局级
 ### Cursor
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills/plugins-official/ops-registry-invoke
 bash init.sh project cursor     # 项目级
 bash init.sh global cursor      # 全局级

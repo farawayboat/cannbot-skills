@@ -34,7 +34,7 @@
 ### 方式一：脚本安装
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills
 ```
 
@@ -51,7 +51,7 @@ cd cannbot-skills
 
 #### Claude Code
 
-1. 注册 marketplace（首次）：`/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git`
+1. 注册 marketplace（首次）：`/plugin marketplace add https://gitcode.com/hedi0515/cannbot-skills.git`
 2. 按场景安装对应插件：
 
 | 场景 | 命令 |
@@ -68,7 +68,7 @@ cd cannbot-skills
 克隆仓库后，按需将 skills/ 或 agents/ 目录下所需的模块软链接或复制到对应工具的配置路径下。目录结构需参考各 Agent 框架的约定，例如 Claude Code 的项目级结构为 `{your-project-path}/.claude/skills/` 和 `{your-project-path}/.claude/agents/`。
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 # 示例：将 npu-arch skill 拷贝到你的 Claude Code 项目
 cp -r cannbot-skills/ops/npu-arch {your-project-path}/.claude/skills/
 ```
@@ -321,10 +321,10 @@ cannbot-skills/
 
 ## 🤝 联系我们
 ### 需求、问题、咨询、任务、文档
-通过GitCode[【Issues】](https://gitcode.com/cann/cannbot-skills/issues)提交。
+通过GitCode[【Issues】](https://gitcode.com/hedi0515/cannbot-skills/issues)提交。
    
 ### 社区互动
-通过GitCode[【讨论】](https://gitcode.com/cann/cannbot-skills/discussions)参与交流。
+通过GitCode[【讨论】](https://gitcode.com/hedi0515/cannbot-skills/discussions)参与交流。
    
 ### 联系我们
-[【微信交流群】](https://gitcode.com/cann/cannbot-skills/discussions/2)
+[【微信交流群】](https://gitcode.com/hedi0515/cannbot-skills/discussions/2)

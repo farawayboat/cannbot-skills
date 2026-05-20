@@ -13,7 +13,7 @@ CANNBot Triton-Ascend 算子生成模式适用于通过 Triton DSL 开发高性�
 **方式一：install.sh 脚本（推荐，一键完成，含 CLAUDE.md 自动配置）**
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills/plugins-official/triton-op-generator
 bash install.sh project claude     # 项目级
 bash install.sh global claude      # 全局级
@@ -23,7 +23,7 @@ bash install.sh global claude      # 全局级
 
 ```bash
 # 1. 注册 marketplace（首次，GitCode 仓库需完整 URL）
-claude plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
+claude plugin marketplace add https://gitcode.com/hedi0515/cannbot-skills.git
 
 # 2. 安装插件（安装 skills 依赖）
 claude plugin install triton-op-generator@cannbot
@@ -72,7 +72,7 @@ ln -sf "${PLUGIN_DIR%/}/AGENTS.md" ~/.claude/CLAUDE.md
 
 ```bash
 # 1. 克隆仓库
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills/plugins-official/triton-op-generator
 
 # 2. 运行安装脚本
@@ -107,7 +107,7 @@ cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh
 
 ```bash
 # 1. 克隆仓库
-git clone https://gitcode.com/cann/cannbot-skills.git
+git clone https://gitcode.com/hedi0515/cannbot-skills.git
 cd cannbot-skills/plugins-official/triton-op-generator
 
 # 2. 运行安装脚本（Trae 仅支持项目级安装）
