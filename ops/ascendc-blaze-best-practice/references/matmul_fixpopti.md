@@ -43,10 +43,10 @@ cp -r references/matmul_custom <your_project> && cd <your_project>
 |---|------|------|
 | N1 | `.cpp` 启动器 | 用 `matmul_fixpopti.cpp` 替换 `matmul_custom.cpp`，全局替换工程名 |
 | | `CMakeLists.txt` | `matmul_custom` → 目标名 |
-| | `run.sh` | `OP_NAME` → 目标名 |
+| | `run.sh` | `OP_NAME` → 目标名；`TRANS_B` 默认改为 `false`（与 FixpOpti 启动器 NN 默认一致） |
 | N2 | 启动器 `.cpp` | 修改 `AType/BType/CType`、`sizeA/B/C` 的 `sizeof` |
 | | `include/utils/matmul_tiling_constant.h` | 修改 `DATA_SIZE_FP16` |
-| N3 | `scripts/gen_data.py` | 按需改 dtype / golden / 容差（默认 transA=false, transB=false） |
+| N3 | `scripts/gen_data.py` | 按需改 dtype / golden / 容差 |
 
 ### 3.3 常改 [C]
 
@@ -62,19 +62,64 @@ cp -r references/matmul_custom <your_project> && cd <your_project>
 | A1 | 启动器 `.cpp` | `NO_FULL_LOAD_MODE` → `A_FULL_LOAD_MODE`；`MatmulTilingSwat` → `MatmulTilingAFullLoad` |
 | E1 | 启动器 `.cpp` | `IdentityEpilogue<CType>` → 自定义 Epilogue 类 |
 
-### 3.5 已交付文件清单（复制即用）
+### 3.5 BlockMmad Fixpipe 改造（必做）
 
-以下文件已在 `references/matmul_custom/` 中交付，按 §3.1 复制基底后直接可用，**不需要修改**：
+纯AIC 的 `CopyL0C2GM` 将 L0C 写到 GM，AIV 无法访问。FixpOpti 必须改为 `CopyL0C2UB` 将 L0C 写到 UB，AIV 的 Epilogue 才能读取。
+
+**文件**：`include/block/matmul_block_mmad.h`（NO_FULL_LOAD_MODE）
+
+**原代码**（纯AIC L0C→GM）：
+```cpp
+        // L0C -> GM，由 fixpipe 完成 L0C(fp32/int32) -> CType 的量化/cast。
+        auto CopyL0C2GM = AscendC::Te::MakeCopy(AscendC::Te::CopyL0C2GM{});
+        AscendC::Te::Copy(CopyL0C2GM, gmC, tensorL0C, AscendC::Te::FixpipeParams{FINAL_ACCUMULATION});
+```
+
+**替换为**（FixpOpti L0C→UB + SPLIT_M Trait）：
+```cpp
+        // FixpOpti: L0C→UB via Te::Copy(CopyL0C2UB{}) + 自定义 SPLIT_M Trait。
+        (void)gmC;
+        auto curMPad = (curM + 1L) & ~1L;
+        constexpr int64_t UB_N_ALIGN_ELEM = 32L / static_cast<int64_t>(sizeof(L0CType));
+        auto curNUbAlign = ((curN + UB_N_ALIGN_ELEM - 1L) / UB_N_ALIGN_ELEM) * UB_N_ALIGN_ELEM;
+
+        auto layoutUB = AscendC::Te::MakeFrameLayout<
+            AscendC::Te::NDExtLayoutPtn, AscendC::Std::Int<BLOCK_CUBE_L0C>>(curMPad, curNUbAlign);
+        auto ubTensor = AscendC::Te::MakeTensor(
+            AscendC::Te::MakeMemPtr<AscendC::Te::Location::UB, float>(0), layoutUB);
+
+        auto copyOp = AscendC::Te::MakeCopy(AscendC::Te::CopyL0C2UB{}, CopyL0C2UBSplitMTrait{});
+        AscendC::Te::Copy(copyOp, ubTensor, tensorL0C,
+            AscendC::Te::FixpipeParams{FINAL_ACCUMULATION});
+```
+
+**并在文件头部 `namespace Block {` 之后插入 Trait 声明**：
+```cpp
+struct CopyL0C2UBSplitMTrait {
+    using TraitType = AscendC::Te::CopyL0C2UBTrait;
+    static constexpr const TraitType value{
+        AscendC::Te::RoundMode::DEFAULT,
+        false,
+        false,
+        AscendC::Te::DualDstMode::DUAL_DST_SPLIT_M
+    };
+};
+```
+
+`DUAL_DST_SPLIT_M` 是非 fp32 输出走 SPLIT_M 的关键：fp32 输出走 DUAL_DST 单指令广播，非 fp32 必须拆为 2 条 fixpipe 指令分别路由到 AIV0/AIV1（陷阱 P5）。
+
+**同样改造 `include/block/matmul_block_mmad_a_full_load.h`**（A_FULL_LOAD_MODE 特化），Trait 声明复用 `matmul_block_mmad.h` 中的定义（A_FULL_LOAD 文件被前者 include）。
+
+### 3.6 新增文件（复制即用，无需修改）
+
+以下文件已存在于 `references/matmul_custom/`，按 §3.1 复制基底后直接可用：
 
 | 文件 | 用途 |
 |------|------|
-| `matmul_fixpopti.cpp` | FixpOpti launcher（`__mix__(1, 2)`，AIC+AIV + CV 同步） |
+| `matmul_fixpopti.cpp` | FixpOpti 启动器（`__mix__(1, 2)`，AIC+AIV + CV 同步） |
 | `include/kernel/matmul_kernel_fused.h` | AIC+AIV 统一循环驱动 |
-| `include/epilogue/identity_epilogue.h` | float→bf16 Cast + DataCopyPad + SetFlag（参考实现） |
+| `include/epilogue/identity_epilogue.h` | float→bf16 Cast + DataCopyPad + SetFlag |
 | `include/epilogue/cv_sync_constants.h` | CV Flag 常量 |
-| `include/block/matmul_block_mmad.h` | BlockMmad（与纯AIC 共享；mix 上下文下 fixpipe 自动路由） |
-
-> 启用 FixpOpti 时通过 §3.2 N1（替换 `matmul_custom.cpp` → `matmul_fixpopti.cpp` + 同步改 `CMakeLists.txt` / `run.sh::OP_NAME`）完成切换。
 
 ## 4. 常见陷阱
 
@@ -98,51 +143,7 @@ cp -r references/matmul_custom <your_project> && cd <your_project>
 | Kernel 属性 | `__cube__` | `__mix__(1, 2)` |
 | Kernel 模板 | `MatmulKernel` | `MatmulKernelFused` |
 | AIV 行为 | `return` | Epilogue 循环 |
-| BlockMmad | 同一份 `matmul_block_mmad.h`（`CopyL0C2GM` + `FixpipeParams`） | 同左（mix 上下文 fixpipe 自动路由到 UB，无需改 BlockMmad） |
+| BlockMmad | `CopyL0C2GM` | `CopyL0C2UB` + SPLIT_M Trait |
 | CV 同步 | 无 | CrossCoreSetFlag/WaitFlag |
-| 新增文件 | — | fused kernel、epilogue、cv_sync |
-| 共享文件 | common/ tiling/ scheduler/ utils/ block/ | 完全复用 |
-
-## 6. 附录：L0C→UB 显式 Trait 改造（仅原理参考）
-
-> **注意**：以下代码片段是早期 FixpOpti 设计的「显式 SPLIT_M Trait + L0C→UB Tensor 构造」演进路径。**当前已交付版本不需要该改造**——`matmul_fixpopti.cpp` 直接复用纯AIC 的 `matmul_block_mmad.h`，fixpipe 在 mix 上下文下由硬件路由到 UB。本节仅作为理解 SPLIT_M / DualDstMode 工作原理的参考资料，不属于 §3 的必做步骤。
-
-**原代码**（纯AIC L0C→GM）：
-```cpp
-        // L0C -> GM，由 fixpipe 完成 L0C(fp32/int32) -> CType 的量化/cast。
-        auto CopyL0C2GM = AscendC::Te::MakeCopy(AscendC::Te::CopyL0C2GM{});
-        AscendC::Te::Copy(CopyL0C2GM, gmC, tensorL0C, AscendC::Te::FixpipeParams{FINAL_ACCUMULATION});
-```
-
-**显式 L0C→UB 等价改造**（理解 SPLIT_M 工作机制时阅读）：
-```cpp
-        // FixpOpti: L0C→UB via Te::Copy(CopyL0C2UB{}) + 自定义 SPLIT_M Trait。
-        (void)gmC;
-        auto curMPad = (curM + 1L) & ~1L;
-        constexpr int64_t UB_N_ALIGN_ELEM = 32L / static_cast<int64_t>(sizeof(L0CType));
-        auto curNUbAlign = ((curN + UB_N_ALIGN_ELEM - 1L) / UB_N_ALIGN_ELEM) * UB_N_ALIGN_ELEM;
-
-        auto layoutUB = AscendC::Te::MakeFrameLayout<
-            AscendC::Te::NDExtLayoutPtn, AscendC::Std::Int<BLOCK_CUBE_L0C>>(curMPad, curNUbAlign);
-        auto ubTensor = AscendC::Te::MakeTensor(
-            AscendC::Te::MakeMemPtr<AscendC::Te::Location::UB, float>(0), layoutUB);
-
-        auto copyOp = AscendC::Te::MakeCopy(AscendC::Te::CopyL0C2UB{}, CopyL0C2UBSplitMTrait{});
-        AscendC::Te::Copy(copyOp, ubTensor, tensorL0C,
-            AscendC::Te::FixpipeParams{FINAL_ACCUMULATION});
-```
-
-**配套 Trait 声明**：
-```cpp
-struct CopyL0C2UBSplitMTrait {
-    using TraitType = AscendC::Te::CopyL0C2UBTrait;
-    static constexpr const TraitType value{
-        AscendC::Te::RoundMode::DEFAULT,
-        false,
-        false,
-        AscendC::Te::DualDstMode::DUAL_DST_SPLIT_M
-    };
-};
-```
-
-`DUAL_DST_SPLIT_M` 是非 fp32 输出（bf16/fp16/fp8）走 SPLIT_M 的关键开关：fp32 输出走 DUAL_DST 单指令广播，非 fp32 必须拆为 2 条 fixpipe 指令分别路由到 AIV0/AIV1，否则只有一半 rows 数据正确（陷阱 P5）。
+| 新增文件 | — | fused kernel、epilogue × 2 |
+| 共享文件 | common/ tiling/ scheduler/ utils/ | 完全复用 |

@@ -137,6 +137,8 @@ public:
                     AscendC::Te::MakeMemPtr<AscendC::Te::Location::GM>(bGmPtr), layoutB);
                 auto layoutC = AscendC::Te::MakeFrameLayout<AscendC::Te::NDExtLayoutPtn>(
                     params.problemShape.m, params.problemShape.n);
+                // gmC 仅用于 BlockMmad 签名兼容——FixpOpti 中 BlockMmad 写 UB
+                // 而非 GM，实际 GM 写回由 Epilogue 完成
                 auto gmC = AscendC::Te::MakeTensor(
                     AscendC::Te::MakeMemPtr<AscendC::Te::Location::GM>(cGmPtr), layoutC);
 

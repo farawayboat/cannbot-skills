@@ -49,7 +49,7 @@ description: Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路�
 ## 约束
 
 - **架构验证范围**：DAV_3510。其他架构因 `tensor_api` 依赖和 L1/L0 容量差异，可能不兼容。
-- **模板复制起手**：纯AIC 从 `references/matmul_custom/matmul_custom.cpp` 入手，FixpOpti 从 `references/matmul_custom/matmul_fixpopti.cpp` 入手；两条路径共享 `references/matmul_custom/` 下的 common/、tiling/、scheduler/、utils/。均按 `[MODIFY]` 标记改造（FixpOpti 比纯AIC 多一档 `[MODIFY] E` 用于自定义 Epilogue）。
+- **模板复制起手**：纯AIC 从 `references/matmul_custom/matmul_custom.cpp` 入手，FixpOpti 从 `references/matmul_custom/matmul_fixpopti.cpp` 入手；两条路径共享 `references/matmul_custom/` 下的 common/、tiling/、scheduler/、utils/。均按 `[MODIFY]` 标记改造。FixpOpti 额外需要：(1) 替换启动器 `matmul_custom.cpp`→`matmul_fixpopti.cpp`，(2) BlockMmad 的 `CopyL0C2GM` 改为 `CopyL0C2UB`+SPLIT_M Trait（见 `matmul_fixpopti.md` §3.5），(3) 新增 `matmul_kernel_fused.h` 和 epilogue 文件。比纯AIC 多一档 `[MODIFY] E` 用于自定义 Epilogue。
 - **API 签名不猜测**：`AscendC::Te::` 系列接口有大量重载和模板特化。查阅 `references/tensor_api_user_guide.md` 或官方文档。
 - **伪代码不等于可编译实现**：设计文档中的代码片段为说明概念而简化。写代码时回到对应模板工程——细节已处理好。
 - **mode 和模板选择说明依据**：在 DESIGN.md 中写清楚为何选这个 mode/模板。
