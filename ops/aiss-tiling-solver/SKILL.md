@@ -1,11 +1,11 @@
 ---
-name: tiling-solver
-description: TilingSolver CLI 工具使用指南。指导用户下载二进制（tiling_solver 和 platform_info）、采集硬件参数、构造 JSON 输入、运行求解、解读输出参数（base_m/n/k、single_core_m/n、step_ka/kb 等）和故障排查。触发：提到 tiling_solver/TilingSolver、需要自动求解 tiling 参数、拿到 tiling 结果不知如何解读、tiling 求解报错时。
+name: aiss-tiling-solver
+description: "使用 AISS-TilingSolver 工具自动求解 Ascend C 算子（MatMul / Vector）的最优 Tiling 参数，包括下载安装、构造 JSON 输入、运行求解、结果解读与故障排查。当用户需要用工具求解 tiling 参数而非自行设计 tiling 策略时使用。Triggers: tiling_solver、TilingSolver、AISS-TilingSolver、tiling 求解器、tiling 参数求解、platform_info 硬件采集、构造 tiling 输入。"
 ---
 
-# TilingSolver
+# AISS-TilingSolver
 
-指导用户使用 `TilingSolver` CLI 工具，为 Ascend C 算子自动求解最优 tiling 参数。
+指导用户使用 `AISS-TilingSolver` CLI 工具，为 Ascend C 算子自动求解最优 tiling 参数。
 
 **核心原则：引导用户使用 TilingSolver CLI 工具。不要自己手动计算 tiling、不要给通用的 GPU tiling 建议。唯一的任务就是帮用户正确调用工具并解读工具的输出。**
 
@@ -13,14 +13,14 @@ description: TilingSolver CLI 工具使用指南。指导用户下载二进制�
 
 ```bash
 # aarch64
-curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/tiling_solver_aarch64
-curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/platform_info_aarch64
+curl -LO https://gitcode.com/HIT1920/TilingSolver/releases/download/latest/tiling_solver_aarch64
+curl -LO https://gitcode.com/HIT1920/TilingSolver/releases/download/latest/platform_info_aarch64
 mv tiling_solver_aarch64 tiling_solver
 mv platform_info_aarch64 platform_info
 
 # x86_64
-curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/tiling_solver_x86_64
-curl -LO https://gitcode.com/lbenedict/TilingSolver/releases/download/latest/platform_info_x86_64
+curl -LO https://gitcode.com/HIT1920/TilingSolver/releases/download/latest/tiling_solver_x86_64
+curl -LO https://gitcode.com/HIT1920/TilingSolver/releases/download/latest/platform_info_x86_64
 mv tiling_solver_x86_64 tiling_solver
 mv platform_info_x86_64 platform_info
 
