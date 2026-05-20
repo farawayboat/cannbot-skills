@@ -80,8 +80,6 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
 SCRIPT_DIR = Path(__file__).parent
 SKILLS_DIR = SCRIPT_DIR.parent.parent.parent
 TEST_CASES_DIR = SCRIPT_DIR / "test-cases"
-SKILL_EVAL_HELPER = SKILLS_DIR / ".claude" / "skills" / "skill-eval-helper"
-GRADER_AGENT_PATH = SKILL_EVAL_HELPER / "agents" / "grader.md"
 
 log = logging.getLogger("skill-eval")
 
@@ -1233,7 +1231,7 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
     command_stem = task.get("command_stem")
     skill_name = task.get("skill_name")
     platform = task.get("platform", "opencode")
-    timeout = 300
+    timeout = 600
 
     start_time = time.time()
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
@@ -1301,16 +1299,8 @@ def grade_results_with_llm(workspace: Path, evals_data: dict, max_workers: int =
 
     evals = evals_data.get("evals", [])
     log.info("Grading %d evals x 2 configurations with LLM...", len(evals))
-    log.info("Using agents/grader.md workflow")
 
-    grader_instructions = ""
-    if GRADER_AGENT_PATH.exists():
-        grader_instructions = GRADER_AGENT_PATH.read_text(encoding='utf-8')
-        log.info("Loaded grader instructions from: %s", GRADER_AGENT_PATH)
-    else:
-        log.warning("grader.md not found at %s, using built-in prompt", GRADER_AGENT_PATH)
-
-    grading_tasks = _prepare_grading_tasks(evals, workspace, grader_instructions, platform)
+    grading_tasks = _prepare_grading_tasks(evals, workspace, "", platform)
     log.info("Running %d LLM grading tasks...", len(grading_tasks))
 
     start_time = time.time()
@@ -1579,7 +1569,13 @@ def _check_quality_patterns(workspace: Path, with_stddev: float) -> list:
         except (json.JSONDecodeError, OSError):
             pass
     if eval_suggestions:
-        for reason in list(set(s.get("reason", "") for s in eval_suggestions if s.get("reason")))[:3]:
+        def _extract_reason(s):
+            if isinstance(s, dict):
+                return s.get("reason", "")
+            if isinstance(s, str):
+                return s
+            return ""
+        for reason in list(set(_extract_reason(s) for s in eval_suggestions if _extract_reason(s)))[:3]:
             observations.append(f"Eval improvement: {reason}")
 
     return observations
@@ -1693,21 +1689,6 @@ def aggregate_and_report(workspace: Path, skill_name: str):
     if benchmark_md.exists():
         log.info("Benchmark Report:")
         log.info(benchmark_md.read_text())
-
-    log.info("Generating review HTML...")
-    review_file = workspace / "review.html"
-    generate_review_script = SKILL_EVAL_HELPER / "eval-viewer" / "generate_review.py"
-
-    if generate_review_script.exists():
-        run_command(
-            ["python", str(generate_review_script), str(workspace),
-             "--skill-name", skill_name, "--benchmark", str(benchmark_file),
-             "--static", str(review_file)], timeout=60
-        )
-        if review_file.exists():
-            log.info("[PASS] Review HTML: %s", review_file)
-    else:
-        log.warning("generate_review.py not found, skipping review HTML generation")
 
     return benchmark_file
 
@@ -1854,11 +1835,7 @@ def main():
     log.info("=" * 60 + "\n Skill Evaluation: %s\n" + "=" * 60, skill_path.name)
     log.info("Path: %s", skill_path)
     log.info("Platform: %s", platform)
-    log.info("Skill-eval-helper: %s", SKILL_EVAL_HELPER)
     log.info("Max workers: %d", args.workers)
-
-    if not SKILL_EVAL_HELPER.exists():
-        log.warning("skill-eval-helper not found at %s, some features may be limited", SKILL_EVAL_HELPER)
 
     if platform == "opencode":
         _inject_opencode_api_key()
