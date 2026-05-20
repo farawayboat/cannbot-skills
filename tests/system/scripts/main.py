@@ -71,6 +71,21 @@ class GateChecker:
         self.config = self._load_config()
         self.results: List[EvalResult] = []
 
+    def _get_parallel_workers(self) -> str:
+        """
+        解析 parallel 参数，返回实际使用的 worker 数量。
+        - "1": 顺序执行
+        - "auto": CPU 核数 - 1（至少为 1）
+        - 其他数字: 直接使用
+        """
+        if self.parallel == "1":
+            return "1"
+        if self.parallel == "auto":
+            cpu_count = os.cpu_count() or 1
+            workers = max(1, cpu_count - 1)
+            return str(workers)
+        return self.parallel
+
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -153,8 +168,8 @@ class GateChecker:
                     "--html=" + str(self.results_dir / (skill_name + "_evals_validation.html")),
                     "--self-contained-html"
                 ])
-                if self.parallel != "1":
-                    cmd.extend(["-n", self.parallel])
+                if self._get_parallel_workers() != "1":
+                    cmd.extend(["-n", self._get_parallel_workers()])
                 proc = subprocess.run(
                     cmd,
                     capture_output=True,
@@ -337,8 +352,8 @@ class GateChecker:
             "--html=" + str(self.results_dir / (ctx.skill_name + "_evals_validation.html")),
             "--self-contained-html",
         ]
-        if self.parallel != "1":
-            cmd.extend(["-n", self.parallel])
+        if self._get_parallel_workers() != "1":
+            cmd.extend(["-n", self._get_parallel_workers()])
         try:
             proc = subprocess.run(
                 cmd, capture_output=True, text=True,
@@ -354,9 +369,9 @@ class GateChecker:
             return (False, "", str(exc))
 
     def _cleanup_previous_run(self):
-        """清除上次运行的 logs 和 results 目录"""
+        """清除上次运行的 logs、results 和 sandboxes 目录"""
         import shutil
-        for dir_rel in ("logs", "results"):
+        for dir_rel in ("logs", "results", "sandboxes"):
             target = self.test_skill_dir / dir_rel
             if target.exists():
                 shutil.rmtree(target)
@@ -417,7 +432,7 @@ def main():
         type=str,
         default="1",
         help="Number of parallel pytest workers via pytest-xdist "
-             "(default: 1 = sequential, 'auto' = all CPUs, "
+             "(default: 1 = sequential, 'auto' = CPU cores - 1, "
              "or specify a number like '4')"
     )
 

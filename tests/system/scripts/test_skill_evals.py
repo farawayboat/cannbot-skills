@@ -19,9 +19,11 @@ import pytest
 
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_json, REPO_ROOT,
-    extract_review_json, get_opencode_text, strip_markdown_fence
+    extract_review_json, get_opencode_text, strip_markdown_fence,
+    FRAMEWORK_DIR, SANDBOX_DIR
 )
 from opencode_runner import OpencodeRunner
+from sandbox_manager import SandboxManager
 
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s: %(message)s", stream=sys.stderr)
 logger = logging.getLogger(__name__)
@@ -372,16 +374,6 @@ def pytest_generate_tests(metafunc):
     metafunc.parametrize("eval_case", test_cases, ids=ids, scope="function")
 
 
-@pytest.fixture
-def opencode_runner():
-    runner = OpencodeRunner(
-        keep_session=False,
-        verbose=True,
-        workdir=str(REPO_ROOT)
-    )
-    yield runner
-
-
 def _log_eval_case_header(skill_name: str, eval_id: Any, prompt: str,
                            expected_output: str) -> None:
     """打印评测用例执行前的日志头"""
@@ -435,7 +427,7 @@ def _collect_exec_output(
     return "\n".join(output_lines), error_output, session_file, success
 
 
-def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
+def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     skill_name = eval_case["skill_name"]
     eval_data = eval_case["eval"]
     skill_dir = eval_case["skill_dir"]
@@ -446,6 +438,19 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
     expectations = eval_data.get("expectations", [])
 
     assert prompt, f"Eval {eval_id}: prompt is required"
+
+    # 创建独立沙箱
+    sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
+    sandbox_manager.create_skill_link(sandbox_path, skill_dir)
+    logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
+
+    # 创建专用的 opencode_runner（使用沙箱的 logs 目录）
+    opencode_runner = OpencodeRunner(
+        keep_session=True,
+        verbose=True,
+        workdir=str(skill_dir),
+        session_dir=str(logs_dir)
+    )
 
     _log_eval_case_header(skill_name, eval_id, prompt, expected_output)
 

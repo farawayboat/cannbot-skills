@@ -28,6 +28,7 @@ CONFIG_PATH = FRAMEWORK_DIR / "config" / "skill-test.config"
 REPO_ROOT = FRAMEWORK_DIR.parent.parent  # 仓库根目录
 EVALS_CASES_DIR = FRAMEWORK_DIR / "cases"  # 集中式 evals.json 存放目录
 LOGS_DIR = FRAMEWORK_DIR / "logs"  # opencode session 导出 JSON 存放目录
+SANDBOX_DIR = FRAMEWORK_DIR / "sandboxes"  # 沙箱隔离目录
 
 
 def load_config() -> Dict[str, Any]:
@@ -984,3 +985,18 @@ def pytest_runtest_logreport(report):
 
     if extra_items:
         report.extras = extra_items
+
+
+# ═══════════════════════════════════════════════════════════════
+#  Sandbox isolation fixtures
+# ═══════════════════════════════════════════════════════════════
+
+@pytest.fixture(scope="session")
+def sandbox_manager() -> 'SandboxManager':
+    """提供沙箱管理器（session 级别，测试结束后自动清理）"""
+    from sandbox_manager import SandboxManager
+    manager = SandboxManager(FRAMEWORK_DIR)
+    manager.ensure_sandbox_root()
+    yield manager
+    # 测试结束后清理所有沙箱
+    manager.cleanup_all()
