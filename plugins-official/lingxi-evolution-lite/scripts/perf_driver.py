@@ -1,4 +1,16 @@
 #!/usr/bin/env python3
+# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 """性能评测驱动脚本 — 对比 reference 和 ascendc 实现的性能。
 
 用法:
@@ -8,6 +20,7 @@
 """
 import argparse
 import json
+import logging
 import os
 import re
 import statistics
@@ -16,9 +29,11 @@ import sys
 import time
 from pathlib import Path
 
+logger = logging.getLogger(__name__)
+
 
 def run_python(script_path, cwd=None, env=None, timeout=300):
-    """运行 Python 脚本，返回 (returncode, stdout, stderr, elapsed_ms)"""
+    """运行 Python 脚本，返回 (returncode, stdout, stderr, elapsed_ms)."""
     env = {**os.environ, **(env or {})}
     start = time.perf_counter()
     try:
@@ -35,7 +50,22 @@ def run_python(script_path, cwd=None, env=None, timeout=300):
         return -1, "", str(e), 0
 
 
+def _collect_times(perf_script, task_dir, npu, target, active):
+    """收集指定目标的性能数据，返回时间列表."""
+    times = []
+    env = {"TEST_TARGET": target, "ASCEND_RT_VISIBLE_DEVICES": npu}
+    for _ in range(active):
+        rc, out, _, _ = run_python(perf_script, cwd=task_dir, env=env, timeout=60)
+        if rc != 0:
+            continue
+        t = _extract_time(out)
+        if t is not None:
+            times.append(t)
+    return times
+
+
 def measure_perf(task_dir, warmup=5, active=20):
+    """测量任务目录中 reference 和 ascendc 实现的性能."""
     task_dir = Path(task_dir).resolve()
     model_file = task_dir / "model.py"
     gen_file = task_dir / "model_new_ascendc.py"
@@ -45,37 +75,12 @@ def measure_perf(task_dir, warmup=5, active=20):
 
     npu = os.environ.get("ASCEND_RT_VISIBLE_DEVICES", "0").split(",")[0]
 
-    # 生成临时性能测试脚本
     perf_script = task_dir / ".tmp_perf.py"
     perf_script.write_text(_generate_perf_script(warmup, active))
 
     try:
-        # 测试 reference 实现
-        ref_times = []
-        for _ in range(active):
-            rc, out, err, elapsed = run_python(
-                perf_script, cwd=task_dir,
-                env={"TEST_TARGET": "ref", "ASCEND_RT_VISIBLE_DEVICES": npu},
-                timeout=60
-            )
-            if rc == 0:
-                t = _extract_time(out)
-                if t is not None:
-                    ref_times.append(t)
-
-        # 测试 ascendc 实现
-        gen_times = []
-        for _ in range(active):
-            rc, out, err, elapsed = run_python(
-                perf_script, cwd=task_dir,
-                env={"TEST_TARGET": "gen", "ASCEND_RT_VISIBLE_DEVICES": npu},
-                timeout=60
-            )
-            if rc == 0:
-                t = _extract_time(out)
-                if t is not None:
-                    gen_times.append(t)
-
+        ref_times = _collect_times(perf_script, task_dir, npu, "ref", active)
+        gen_times = _collect_times(perf_script, task_dir, npu, "gen", active)
     finally:
         perf_script.unlink(missing_ok=True)
 
@@ -169,13 +174,13 @@ def main():
         json.dump(result, f, ensure_ascii=False, indent=2)
 
     if "error" in result:
-        print(f"[性能测试失败] {result['error']}")
+        logger.error("[性能测试失败] %s", result["error"])
         sys.exit(1)
-    else:
-        print(f"[性能测试完成] speedup={result['speedup']}x "
-              f"(ref={result['ref_time_ms']}ms, gen={result['gen_time_ms']}ms)")
-        sys.exit(0)
+    logger.info("[性能测试完成] speedup=%sx (ref=%sms, gen=%sms)",
+                result["speedup"], result["ref_time_ms"], result["gen_time_ms"])
+    sys.exit(0)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()

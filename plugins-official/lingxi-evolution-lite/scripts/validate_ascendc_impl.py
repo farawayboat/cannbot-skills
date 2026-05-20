@@ -1,7 +1,20 @@
 #!/usr/bin/env python3
-"""AscendC 实现退化检测脚本 — 通过 AST 静态分析检查生成代码是否退化为 PyTorch 原生实现。
+# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
-检测四种退化类型：
+"""AscendC 实现退化检测脚本 — 通过 AST 静态分析检查生成代码是否退化为 PyTorch 原生实现.
+
+检测四种退化类型:
   Type 1: 无 AscendC kernel 扩展导入（纯 PyTorch）
   Type 2: 有扩展导入但 forward() 未调用 kernel 函数
   Type 3: forward() 调用了 kernel 但仍有部分计算使用 torch 接口
@@ -76,87 +89,18 @@ ALLOWED_BUILTIN_FUNCS = {
 
 class AscendCImplAnalyzer(ast.NodeVisitor):
     def __init__(self):
-        self.has_ext_import = False          # Type 1
+        self.has_ext_import = False
         self.ext_module_name = None
         self.forward_func = None
-        self.forward_calls_kernel = False    # Type 2
-        self.forward_has_torch_compute = False   # Type 3
-        self.forward_has_scalar_loop = False     # Type 4
+        self.forward_calls_kernel = False
+        self.forward_has_torch_compute = False
+        self.forward_has_scalar_loop = False
         self.issues = []
 
-    def visit_Import(self, node):
-        for alias in node.names:
-            name = alias.name
-            if name.endswith("_ext") or "ascendc" in name.lower() or "custom" in name.lower():
-                self.has_ext_import = True
-                self.ext_module_name = alias.asname or name
-        self.generic_visit(node)
-
-    def visit_ImportFrom(self, node):
-        if node.module:
-            mod = node.module
-            if mod.endswith("_ext") or "ascendc" in mod.lower() or "custom" in mod.lower():
-                self.has_ext_import = True
-                self.ext_module_name = node.names[0].asname or node.names[0].name
-        self.generic_visit(node)
-
-    def visit_FunctionDef(self, node):
-        if node.name == "forward":
-            self.forward_func = node
-            self._analyze_forward(node)
-        self.generic_visit(node)
-
-    def _analyze_forward(self, node):
-        for child in ast.walk(node):
-            # Type 2: kernel 调用检测
-            if isinstance(child, ast.Call):
-                func = child.func
-                func_name = self._get_call_name(func)
-                if func_name and ("kernel" in func_name.lower() or
-                                  (self.ext_module_name and self.ext_module_name in func_name)):
-                    self.forward_calls_kernel = True
-
-                # Type 3: torch 计算调用检测
-                if func_name:
-                    parts = func_name.split(".")
-                    base = parts[-1] if parts else func_name
-                    if base in FORBIDDEN_TORCH_FUNCS:
-                        self.forward_has_torch_compute = True
-                        self.issues.append(f"Type3: forward() 中禁止调用 torch.{base}")
-
-            # Type 4: 逐元素 for 循环检测
-            if isinstance(child, ast.For):
-                if self._is_scalar_element_loop(child):
-                    self.forward_has_scalar_loop = True
-                    self.issues.append("Type4: forward() 中存在逐元素 Python for 循环")
-
-    def _get_call_name(self, node):
-        if isinstance(node, ast.Name):
-            return node.id
-        elif isinstance(node, ast.Attribute):
-            parts = []
-            n = node
-            while isinstance(n, ast.Attribute):
-                parts.append(n.attr)
-                n = n.value
-            if isinstance(n, ast.Name):
-                parts.append(n.id)
-            return ".".join(reversed(parts))
-        return None
-
-    def _is_scalar_element_loop(self, node):
-        """检测是否为逐元素遍历 tensor 的 for 循环"""
-        # 简单启发式：迭代变量在循环体内作为索引使用
-        iter_var = node.target.id if isinstance(node.target, ast.Name) else None
-        if not iter_var:
-            return False
-        for child in ast.walk(node):
-            if isinstance(child, ast.Subscript):
-                if isinstance(child.value, ast.Name) and child.value.id == iter_var:
-                    return True
-                if isinstance(child.slice, ast.Name) and child.slice.id == iter_var:
-                    return True
-        return False
+        # Bind AST visitor callbacks to snake_case methods.
+        self.visit_Import = self._visit_import
+        self.visit_ImportFrom = self._visit_import_from
+        self.visit_FunctionDef = self._visit_function_def
 
     def get_result(self):
         if not self.has_ext_import:
@@ -168,6 +112,100 @@ class AscendCImplAnalyzer(ast.NodeVisitor):
         if self.forward_has_scalar_loop:
             return "Type4", "forward() 中存在逐元素 Python for 循环"
         return None, None
+
+    def _visit_import(self, node):
+        for alias in node.names:
+            name = alias.name
+            if self._is_ext_module(name):
+                self.has_ext_import = True
+                self.ext_module_name = alias.asname or name
+        self.generic_visit(node)
+
+    def _visit_import_from(self, node):
+        if node.module and self._is_ext_module(node.module):
+            self.has_ext_import = True
+            self.ext_module_name = node.names[0].asname or node.names[0].name
+        self.generic_visit(node)
+
+    def _is_ext_module(self, name):
+        return name.endswith("_ext") or "ascendc" in name.lower() or "custom" in name.lower()
+
+    def _visit_function_def(self, node):
+        if node.name == "forward":
+            self.forward_func = node
+            self._analyze_forward(node)
+        self.generic_visit(node)
+
+    def _analyze_forward(self, node):
+        for child in ast.walk(node):
+            self._check_call(child)
+            self._check_loop(child)
+
+    def _check_call(self, node):
+        if not isinstance(node, ast.Call):
+            return
+        func_name = self._get_call_name(node.func)
+        self._detect_kernel_call(func_name)
+        self._detect_torch_compute(func_name)
+
+    def _detect_kernel_call(self, func_name):
+        if not func_name:
+            return
+        if self._is_kernel_call(func_name):
+            self.forward_calls_kernel = True
+
+    def _is_kernel_call(self, func_name):
+        has_kernel = "kernel" in func_name.lower()
+        if self.ext_module_name:
+            return has_kernel or self.ext_module_name in func_name
+        return has_kernel
+
+    def _detect_torch_compute(self, func_name):
+        if not func_name:
+            return
+        parts = func_name.split(".")
+        base = parts[-1] if parts else func_name
+        if base in FORBIDDEN_TORCH_FUNCS:
+            self.forward_has_torch_compute = True
+            self.issues.append(f"Type3: forward() 中禁止调用 torch.{base}")
+
+    def _check_loop(self, node):
+        if not isinstance(node, ast.For):
+            return
+        if self._is_scalar_element_loop(node):
+            self.forward_has_scalar_loop = True
+            self.issues.append("Type4: forward() 中存在逐元素 Python for 循环")
+
+    def _get_call_name(self, node):
+        if isinstance(node, ast.Name):
+            return node.id
+        if isinstance(node, ast.Attribute):
+            parts = []
+            n = node
+            while isinstance(n, ast.Attribute):
+                parts.append(n.attr)
+                n = n.value
+            if isinstance(n, ast.Name):
+                parts.append(n.id)
+            return ".".join(reversed(parts))
+        return None
+
+    def _is_scalar_element_loop(self, node):
+        """检测是否为逐元素遍历 tensor 的 for 循环."""
+        iter_var = node.target.id if isinstance(node.target, ast.Name) else None
+        if not iter_var:
+            return False
+        return self._has_subscript_with_var(node, iter_var)
+
+    def _has_subscript_with_var(self, node, iter_var):
+        for child in ast.walk(node):
+            if not isinstance(child, ast.Subscript):
+                continue
+            if isinstance(child.value, ast.Name) and child.value.id == iter_var:
+                return True
+            if isinstance(child.slice, ast.Name) and child.slice.id == iter_var:
+                return True
+        return False
 
 
 def main():

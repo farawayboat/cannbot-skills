@@ -1,4 +1,16 @@
 #!/usr/bin/env python3
+# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 """AscendC 功能验证脚本 — 编译并运行 model_new_ascendc.py 验证正确性。
 
 用法:
@@ -12,101 +24,13 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 
-def run_cmd(cmd, cwd=None, timeout=300):
-    """运行 shell 命令，返回 (returncode, stdout, stderr)"""
-    try:
-        result = subprocess.run(
-            cmd, shell=True, cwd=cwd, capture_output=True, text=True,
-            timeout=timeout
-        )
-        return result.returncode, result.stdout, result.stderr
-    except subprocess.TimeoutExpired:
-        return -1, "", f"Command timed out after {timeout}s"
-    except Exception as e:
-        return -1, "", str(e)
-
-
-def evaluate(task_dir):
-    task_dir = Path(task_dir).resolve()
-    model_file = task_dir / "model_new_ascendc.py"
-    ref_file = task_dir / "model.py"
-
-    if not model_file.exists():
-        return {"compilation_success": False, "precision_passed": False,
-                "error": f"model_new_ascendc.py not found in {task_dir}"}
-
-    if not ref_file.exists():
-        return {"compilation_success": False, "precision_passed": False,
-                "error": f"model.py not found in {task_dir}"}
-
-    # Step 1: 尝试编译（如果存在 build.sh 或 CMakeLists.txt）
-    compilation_success = True
-    build_error = ""
-
-    if (task_dir / "build.sh").exists():
-        rc, stdout, stderr = run_cmd("bash build.sh", cwd=task_dir, timeout=600)
-        if rc != 0:
-            compilation_success = False
-            build_error = stderr or stdout
-    elif (task_dir / "CMakeLists.txt").exists():
-        build_dir = task_dir / "build"
-        build_dir.mkdir(exist_ok=True)
-        rc, stdout, stderr = run_cmd("cmake .. && make", cwd=build_dir, timeout=600)
-        if rc != 0:
-            compilation_success = False
-            build_error = stderr or stdout
-
-    if not compilation_success:
-        return {
-            "compilation_success": False,
-            "precision_passed": False,
-            "error": f"编译失败: {build_error[:500]}",
-        }
-
-    # Step 2: 运行验证
-    # 优先使用任务目录下的 verify.py，否则生成临时验证脚本
-    verify_script = task_dir / "verify.py"
-    if not verify_script.exists():
-        verify_script = task_dir / ".tmp_verify.py"
-        verify_script.write_text(_generate_verify_script())
-        is_tmp = True
-    else:
-        is_tmp = False
-
-    rc, stdout, stderr = run_cmd(
-        f"python3 {verify_script}", cwd=task_dir, timeout=300
-    )
-
-    if is_tmp:
-        verify_script.unlink(missing_ok=True)
-
-    if rc != 0:
-        return {
-            "compilation_success": True,
-            "precision_passed": False,
-            "error": f"运行失败: {stderr or stdout}",
-        }
-
-    # Step 3: 解析输出
-    precision_passed = "[PASS]" in stdout or "precision_passed" in stdout.lower()
-    match_rate = _extract_match_rate(stdout)
-
-    return {
-        "compilation_success": True,
-        "precision_passed": precision_passed,
-        "match_rate": match_rate,
-        "output": stdout[:2000],
-    }
-
-
-def _generate_verify_script():
-    """生成默认验证脚本"""
-    return '''
+_VERIFY_SCRIPT = '''
 import torch
 import json
 import sys
@@ -174,9 +98,96 @@ else:
 '''
 
 
+def run_cmd(cmd, cwd=None, timeout=300):
+    """运行命令，返回 (returncode, stdout, stderr)."""
+    try:
+        result = subprocess.run(
+            cmd, shell=False, cwd=cwd, capture_output=True, text=True,
+            timeout=timeout
+        )
+        return result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired:
+        return -1, "", f"Command timed out after {timeout}s"
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def _compile(task_dir):
+    """编译 AscendC kernel，返回 (success, error_msg)."""
+    if (task_dir / "build.sh").exists():
+        rc, _, stderr = run_cmd(["bash", "build.sh"], cwd=task_dir, timeout=600)
+        return rc == 0, stderr
+    if (task_dir / "CMakeLists.txt").exists():
+        build_dir = task_dir / "build"
+        build_dir.mkdir(exist_ok=True)
+        rc, _, stderr = run_cmd(["cmake", ".."], cwd=build_dir, timeout=300)
+        if rc != 0:
+            return False, stderr
+        rc, _, stderr = run_cmd(["make"], cwd=build_dir, timeout=300)
+        return rc == 0, stderr
+    return True, ""
+
+
+def _verify(task_dir):
+    """运行验证，返回 (rc, stdout, stderr, is_tmp, verify_script)."""
+    verify_script = task_dir / "verify.py"
+    is_tmp = False
+    if not verify_script.exists():
+        verify_script = task_dir / ".tmp_verify.py"
+        verify_script.write_text(_VERIFY_SCRIPT)
+        is_tmp = True
+    rc, stdout, stderr = run_cmd(
+        [sys.executable, str(verify_script)], cwd=task_dir, timeout=300
+    )
+    return rc, stdout, stderr, is_tmp, verify_script
+
+
+def evaluate(task_dir):
+    """评估任务目录中的 AscendC 实现."""
+    task_dir = Path(task_dir).resolve()
+    model_file = task_dir / "model_new_ascendc.py"
+    ref_file = task_dir / "model.py"
+
+    if not model_file.exists():
+        return {"compilation_success": False, "precision_passed": False,
+                "error": f"model_new_ascendc.py not found in {task_dir}"}
+
+    if not ref_file.exists():
+        return {"compilation_success": False, "precision_passed": False,
+                "error": f"model.py not found in {task_dir}"}
+
+    compilation_success, build_error = _compile(task_dir)
+    if not compilation_success:
+        return {
+            "compilation_success": False,
+            "precision_passed": False,
+            "error": f"编译失败: {build_error[:500]}",
+        }
+
+    rc, stdout, stderr, is_tmp, verify_script = _verify(task_dir)
+    if is_tmp:
+        verify_script.unlink(missing_ok=True)
+
+    if rc != 0:
+        return {
+            "compilation_success": True,
+            "precision_passed": False,
+            "error": f"运行失败: {stderr or stdout}",
+        }
+
+    precision_passed = "[PASS]" in stdout or "precision_passed" in stdout.lower()
+    match_rate = _extract_match_rate(stdout)
+
+    return {
+        "compilation_success": True,
+        "precision_passed": precision_passed,
+        "match_rate": match_rate,
+        "output": stdout[:2000],
+    }
+
+
 def _extract_match_rate(text):
-    """从输出中提取 match_rate"""
-    import re
+    """从输出中提取 match_rate."""
     m = re.search(r"match_rate[=:]\s*([\d.]+)", text)
     if m:
         return float(m.group(1))
