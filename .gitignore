@@ -9,3 +9,5 @@ tests/.version-state/
 tests/system/logs
 tests/system/results
 tests/system/sandboxes
+
+asc-devkit/
