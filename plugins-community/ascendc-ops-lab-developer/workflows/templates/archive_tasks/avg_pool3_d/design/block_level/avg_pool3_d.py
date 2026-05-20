@@ -1,3 +1,14 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 """Block-level TileLang design for avg_pool3_d.
 
 This file mirrors tile-level mode selection and scheduling, but keeps only
@@ -60,8 +71,8 @@ def avg_pool3_d(
     assert m_num > 0
 
     num_physical_cores = 20
-    usedCoreNumM = min(num_physical_cores, m_num)
-    tasksPerCoreM = (m_num + usedCoreNumM - 1) // usedCoreNumM
+    used_core_num_m = min(num_physical_cores, m_num)
+    tasks_per_core_m = (m_num + used_core_num_m - 1) // used_core_num_m
 
     vec_num = 2
     sub_block_M = block_M // vec_num
@@ -72,8 +83,8 @@ def avg_pool3_d(
     split_block_C = block_C if block_C > 0 else 1
     c_num = C // split_block_C
     total_blocks_mc = m_num * c_num
-    usedCoreNumMC = min(num_physical_cores, total_blocks_mc)
-    tasksPerCoreMC = (total_blocks_mc + usedCoreNumMC - 1) // usedCoreNumMC
+    used_core_num_mc = min(num_physical_cores, total_blocks_mc)
+    tasks_per_core_mc = (total_blocks_mc + used_core_num_mc - 1) // used_core_num_mc
 
     split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else kW
     multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
@@ -83,15 +94,15 @@ def avg_pool3_d(
         X: T.Tensor((N_batch * in_spatial, C), dtype),
         Y: T.Tensor((M_out, C), dtype),
     ):
-        with T.Kernel(usedCoreNumM, is_npu=True) as (cid, vid):
-            coreIdx = cid
+        with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
+            core_idx = cid
 
             # Block-level persistent-kernel pipeline:
             #   1) Fixed physical cores iterate over contiguous output-row blocks.
             #   2) Each AIV sub-block handles one half block_M rows.
             #   3) generic_3d traverses full (kD, kH, kW) window per output row.
-            for localIdx in T.serial(tasksPerCoreM):
-                bx = coreIdx * tasksPerCoreM + localIdx
+            for local_idx in T.serial(tasks_per_core_m):
+                bx = core_idx * tasks_per_core_m + local_idx
 
                 with T.Scope("V"):
                     if bx < m_num:
@@ -123,14 +134,14 @@ def avg_pool3_d(
         X: T.Tensor((N_batch * in_spatial, C), dtype),
         Y: T.Tensor((M_out, C), dtype),
     ):
-        with T.Kernel(usedCoreNumM, is_npu=True) as (cid, vid):
-            coreIdx = cid
+        with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
+            core_idx = cid
 
             # Block-level persistent-kernel pipeline:
             #   1) Task mapping is same as generic_3d.
             #   2) Special shape path where only depth dimension is reduced.
-            for localIdx in T.serial(tasksPerCoreM):
-                bx = coreIdx * tasksPerCoreM + localIdx
+            for local_idx in T.serial(tasks_per_core_m):
+                bx = core_idx * tasks_per_core_m + local_idx
 
                 with T.Scope("V"):
                     if bx < m_num:
@@ -160,14 +171,14 @@ def avg_pool3_d(
         X: T.Tensor((N_batch * in_spatial, C), dtype),
         Y: T.Tensor((M_out, C), dtype),
     ):
-        with T.Kernel(usedCoreNumMC, is_npu=True) as (cid, vid):
-            coreIdx = cid
+        with T.Kernel(used_core_num_mc, is_npu=True) as (cid, vid):
+            core_idx = cid
 
             # Block-level persistent-kernel pipeline:
             #   1) Logical task is (output-row block, channel block).
             #   2) Different cores process disjoint channel tiles of one output row.
-            for localIdx in T.serial(tasksPerCoreMC):
-                task_id = coreIdx * tasksPerCoreMC + localIdx
+            for local_idx in T.serial(tasks_per_core_mc):
+                task_id = core_idx * tasks_per_core_mc + local_idx
                 bc = task_id // m_num
                 bx = task_id % m_num
 
@@ -202,14 +213,14 @@ def avg_pool3_d(
         X: T.Tensor((N_batch * in_spatial, C), dtype),
         Y: T.Tensor((M_out, C), dtype),
     ):
-        with T.Kernel(usedCoreNumM, is_npu=True) as (cid, vid):
-            coreIdx = cid
+        with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
+            core_idx = cid
 
             # Block-level persistent-kernel pipeline:
             #   1) Task mapping is same as generic_3d.
             #   2) Width reduction loop is split into chunks of split_w_step.
-            for localIdx in T.serial(tasksPerCoreM):
-                bx = coreIdx * tasksPerCoreM + localIdx
+            for local_idx in T.serial(tasks_per_core_m):
+                bx = core_idx * tasks_per_core_m + local_idx
 
                 with T.Scope("V"):
                     if bx < m_num:
@@ -241,15 +252,15 @@ def avg_pool3_d(
         X: T.Tensor((N_batch * in_spatial, C), dtype),
         Y: T.Tensor((M_out, C), dtype),
     ):
-        with T.Kernel(usedCoreNumM, is_npu=True) as (cid, vid):
-            coreIdx = cid
+        with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
+            core_idx = cid
 
             # Block-level persistent-kernel pipeline:
             #   1) Task mapping is same as generic_3d.
             #   2) For aligned ow, one task computes multi_w_window consecutive outputs.
             #   3) Prefix branch handles unaligned head of each row segment.
-            for localIdx in T.serial(tasksPerCoreM):
-                bx = coreIdx * tasksPerCoreM + localIdx
+            for local_idx in T.serial(tasks_per_core_m):
+                bx = core_idx * tasks_per_core_m + local_idx
 
                 with T.Scope("V"):
                     if bx < m_num:

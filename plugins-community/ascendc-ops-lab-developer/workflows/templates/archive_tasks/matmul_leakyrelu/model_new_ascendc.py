@@ -1,3 +1,18 @@
+<<<<<<< HEAD
+=======
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
+import math
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -30,7 +45,11 @@ class ModelNew(nn.Module):
 
     def __init__(self, negative_slope: float = 0.001) -> None:
         super().__init__()
+<<<<<<< HEAD
         if negative_slope != 0.001:
+=======
+        if not math.isclose(negative_slope, 0.001, rel_tol=1e-9):
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
             import warnings
             warnings.warn(
                 f"AscendC kernel uses negative_slope=0.001 (got {negative_slope}). "

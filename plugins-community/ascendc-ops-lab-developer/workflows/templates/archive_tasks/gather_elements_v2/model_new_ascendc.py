@@ -1,3 +1,17 @@
+<<<<<<< HEAD
+=======
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -20,6 +34,7 @@ class ModelNew(nn.Module):
     def __init__(self) -> None:
         super().__init__()
 
+<<<<<<< HEAD
     def _resolve_dim(self, x: torch.Tensor, index: torch.Tensor, dim: int) -> int:
         if x.ndim != index.ndim:
             raise ValueError(f"Expected x.ndim == index.ndim, got {x.ndim} and {index.ndim}")
@@ -70,6 +85,8 @@ class ModelNew(nn.Module):
 
         return row_map.to(torch.int32)
 
+=======
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int):
         normalized_dim = self._resolve_dim(x, index, dim)
 
@@ -127,3 +144,56 @@ class ModelNew(nn.Module):
         y_flat = y_padded[:, :idx_gather_dim]
         y_perm = y_flat.reshape(index_perm.shape)
         return y_perm.permute(inverse_perm).contiguous()
+<<<<<<< HEAD
+=======
+
+    def _resolve_dim(self, x: torch.Tensor, index: torch.Tensor, dim: int) -> int:
+        if x.ndim != index.ndim:
+            raise ValueError(f"Expected x.ndim == index.ndim, got {x.ndim} and {index.ndim}")
+        return normalize_dim(dim, x.ndim)
+
+    def _choose_mode(self, x_prefix_shape, idx_prefix_shape, x_gather_dim: int, idx_gather_dim: int) -> int:
+        # 0: last_dim, 1: transpose, 2: indexed(scalar-like fallback)
+        if x_prefix_shape == idx_prefix_shape:
+            return 0
+
+        idx_rows = 1
+        for extent in idx_prefix_shape:
+            idx_rows *= int(extent)
+
+        if idx_rows >= 64 and x_gather_dim <= TRANSPOSE_MODE_MAX_X_GATHER and idx_gather_dim <= TRANSPOSE_MODE_MAX_IDX_GATHER:
+            return 1
+        return 2
+
+    def _compute_row_map(self, x_prefix_shape, idx_prefix_shape, device):
+        if len(idx_prefix_shape) == 0:
+            return torch.zeros((1,), dtype=torch.int32, device=device)
+
+        idx_rows = 1
+        for extent in idx_prefix_shape:
+            idx_rows *= int(extent)
+
+        x_prefix_strides = []
+        running = 1
+        for extent in reversed(x_prefix_shape):
+            x_prefix_strides.append(running)
+            running *= int(extent)
+        x_prefix_strides = list(reversed(x_prefix_strides))
+
+        idx_prefix_strides = []
+        running = 1
+        for extent in reversed(idx_prefix_shape):
+            idx_prefix_strides.append(running)
+            running *= int(extent)
+        idx_prefix_strides = list(reversed(idx_prefix_strides))
+
+        row_ids = torch.arange(idx_rows, device=device, dtype=torch.int64)
+        row_map = torch.zeros((idx_rows,), device=device, dtype=torch.int64)
+        tmp = row_ids
+        for axis, idx_stride in enumerate(idx_prefix_strides):
+            coord = tmp // int(idx_stride)
+            tmp = tmp - coord * int(idx_stride)
+            row_map = row_map + coord * int(x_prefix_strides[axis])
+
+        return row_map.to(torch.int32)
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)

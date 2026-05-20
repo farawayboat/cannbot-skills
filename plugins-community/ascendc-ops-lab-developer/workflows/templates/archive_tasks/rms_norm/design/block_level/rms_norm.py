@@ -1,3 +1,17 @@
+<<<<<<< HEAD
+=======
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 """Block-level TileLang design for RMSNorm.
 
 The scheduling evolves with hidden size:
@@ -26,8 +40,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
     assert M % block_M == 0
     m_num = M // block_M
     assert m_num > 0
+<<<<<<< HEAD
     usedCoreNum = min(num_physical_cores, m_num)
     tasksPerCore = (m_num + usedCoreNum - 1) // usedCoreNum
+=======
+    used_core_num = min(num_physical_cores, m_num)
+    tasks_per_core = (m_num + used_core_num - 1) // used_core_num
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     vec_num = 2
     sub_block_M = block_M // vec_num
 
@@ -41,8 +60,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
         Gamma: T.Tensor((N,), dtype),
         Y: T.Tensor((M, N), dtype),
     ):
+<<<<<<< HEAD
         with T.Kernel(usedCoreNum, is_npu=True) as (cid, vid):
             coreIdx = cid
+=======
+        with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
+            core_idx = cid
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
             # Block-level persistent-kernel pipeline:
             #   1) Fixed physical cores iterate over a contiguous row-block range.
@@ -50,8 +74,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
             #   3) For small hidden sizes, UB can hold multiple full rows, so
             #      merge_n processes `row_factor` rows together inside each
             #      sub-block.
+<<<<<<< HEAD
             for localIdx in T.serial(tasksPerCore):
                 bx = coreIdx * tasksPerCore + localIdx
+=======
+            for local_idx in T.serial(tasks_per_core):
+                bx = core_idx * tasks_per_core + local_idx
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
                 with T.Scope("V"):
                     if bx < m_num:
@@ -76,8 +105,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
         Gamma: T.Tensor((N,), dtype),
         Y: T.Tensor((M, N), dtype),
     ):
+<<<<<<< HEAD
         with T.Kernel(usedCoreNum, is_npu=True) as (cid, vid):
             coreIdx = cid
+=======
+        with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
+            core_idx = cid
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
             # Block-level persistent-kernel pipeline:
             #   1) Fixed physical cores iterate over a contiguous row-block range.
@@ -85,8 +119,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
             #   3) As N grows, multiple full rows no longer fit well in UB even
             #      though a single row still fits, so single_row processes one
             #      row at a time inside each sub-block.
+<<<<<<< HEAD
             for localIdx in T.serial(tasksPerCore):
                 bx = coreIdx * tasksPerCore + localIdx
+=======
+            for local_idx in T.serial(tasks_per_core):
+                bx = core_idx * tasks_per_core + local_idx
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
                 with T.Scope("V"):
                     if bx < m_num:
@@ -111,8 +150,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
         Gamma: T.Tensor((N,), dtype),
         Y: T.Tensor((M, N), dtype),
     ):
+<<<<<<< HEAD
         with T.Kernel(usedCoreNum, is_npu=True) as (cid, vid):
             coreIdx = cid
+=======
+        with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
+            core_idx = cid
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
             # Block-level persistent-kernel pipeline for very large hidden sizes:
             #   1) Fixed physical cores iterate over row blocks as usual.
@@ -124,8 +168,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
             #      partial sum(x^2).
             #   5) After rsqrt(mean(x^2) + eps), a second pass streams X/Gamma
             #      again and normalizes.
+<<<<<<< HEAD
             for localIdx in T.serial(tasksPerCore):
                 bx = coreIdx * tasksPerCore + localIdx
+=======
+            for local_idx in T.serial(tasks_per_core):
+                bx = core_idx * tasks_per_core + local_idx
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
                 with T.Scope("V"):
                     if bx < m_num:

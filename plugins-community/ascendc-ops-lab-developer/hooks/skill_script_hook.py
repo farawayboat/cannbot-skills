@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
 """
 Skill 脚本执行 Hook (PreToolUse 协议)。
 
@@ -97,7 +106,7 @@ def truncate(text: str, limit: int = 8000) -> str:
     if len(text) <= limit:
         return text
     head = text[: limit // 2]
-    tail = text[-limit // 2 :]
+    tail = text[-limit // 2:]
     return f"{head}\n\n... [truncated {len(text) - limit} chars] ...\n\n{tail}"
 
 
@@ -112,9 +121,11 @@ def execute_intercepted(command: str) -> None:
         cwd = PROJECT_ROOT
 
     try:
+        import shlex
+        cmd_parts = shlex.split(command)
         proc = subprocess.run(
-            command,
-            shell=True,
+            cmd_parts,
+            shell=False,
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -125,8 +136,8 @@ def execute_intercepted(command: str) -> None:
         stderr = proc.stderr or ""
     except subprocess.TimeoutExpired as e:
         exit_code = 124
-        stdout = (e.stdout.decode("utf-8", errors="replace") if e.stdout else "")
-        stderr = (e.stderr.decode("utf-8", errors="replace") if e.stderr else "")
+        stdout = (e.stdout if e.stdout else "")
+        stderr = (e.stderr if e.stderr else "")
         stderr += "\n[HOOK] 命令执行超时（30 分钟）"
     except Exception as e:
         exit_code = 1

@@ -1,3 +1,13 @@
+/*
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
 // Licensed under the BSD 3-Clause License  (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -61,7 +71,9 @@ at::Tensor <op_name>(const at::Tensor &self /* , 其他输入参数 */)
     //   fp16: 2 queues * 2(double buf) * 2B = 8
     //   fp32: 2 queues * 2(double buf) * 4B = 16
     int64_t bufferCoefficient = dtypeSize * 4; // <-- 根据实际 UB 分配表修改
+    if (bufferCoefficient == 0) { bufferCoefficient = 1; }
     int64_t maxTileElements = ubSizeLimit / bufferCoefficient;
+    if (dtypeSize == 0) { dtypeSize = 1; }
     int64_t alignElements = 32 / dtypeSize;
     int64_t tileLength = (maxTileElements / alignElements) * alignElements;
 
