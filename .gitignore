@@ -3,7 +3,11 @@
 __pycache__/
 **/__pycache__/
 *.pyc
+
+# 测试临时文件
 tests/.version-state/
 *-workspace/
 **/evals/
 .eval-workspace/
+tests/system/logs
+tests/system/results
