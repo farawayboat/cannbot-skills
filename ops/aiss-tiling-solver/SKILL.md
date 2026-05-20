@@ -1,6 +1,6 @@
 ---
 name: aiss-tiling-solver
-description: "使用 AISS-TilingSolver 工具自动求解 Ascend C 算子（MatMul / Vector）的最优 Tiling 参数，包括下载安装、构造 JSON 输入、运行求解、结果解读与故障排查。当用户需要用工具求解 tiling 参数而非自行设计 tiling 策略时使用。Triggers: tiling_solver、TilingSolver、AISS-TilingSolver、tiling 求解器、tiling 参数求解、platform_info 硬件采集、构造 tiling 输入。"
+description: "使用 AISS-TilingSolver 工具自动求解 Ascend C 算子（MatMul / Vector）的最优 Tiling 参数，包括下载安装、构造 JSON 输入、运行求解、结果解读与故障排查。触发：当用户使用 TilingSolver 工具求解时。"
 ---
 
 # AISS-TilingSolver
