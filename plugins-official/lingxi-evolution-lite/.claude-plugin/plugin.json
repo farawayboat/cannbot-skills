@@ -1,0 +1,28 @@
+{
+  "name": "lingxi-evolution-lite",
+  "description": "AscendC 算子设计-转译-进化 Lite 版。从 TileLang 设计表达出发，完成 AscendC 转译与验证，并通过简化进化循环迭代优化性能。",
+  "version": "1.0.0",
+  "author": {
+    "name": "CANNBot"
+  },
+  "homepage": "https://gitcode.com/cann/cannbot-skills",
+  "repository": "https://gitcode.com/cann/cannbot-skills",
+  "license": "MIT",
+  "dependencies": [],
+  "skills": [
+    "ops-profiling",
+    "ascendc-precision-debug",
+    "ascendc-env-check",
+    "tilelang-op-design",
+    "ascendc-performance-best-practices",
+    "ascendc-api-best-practices",
+    "ascendc-docs-search",
+    "ascendc-tiling-design",
+    "ascendc-st-design"
+  ],
+  "agents": [
+    "./agents/lingxi-designer.md",
+    "./agents/lingxi-translator.md",
+    "./agents/lingxi-evolver.md"
+  ]
+}

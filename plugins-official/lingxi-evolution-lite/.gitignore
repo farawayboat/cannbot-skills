@@ -1,0 +1,20 @@
+# Plugin local install directories
+.claude/
+.opencode/
+.cursor/
+.trae/
+cannbot-manifest.json
+
+# Output directories
+output/
+operators/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Editor
+*.swp
+*.swo
+*~
