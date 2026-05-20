@@ -4,10 +4,6 @@ __pycache__/
 **/__pycache__/
 *.pyc
 
-# AI Agent
-.claude/
-.opencode/
-
 # 测试临时文件
 tests/.version-state/
 tests/system/logs
