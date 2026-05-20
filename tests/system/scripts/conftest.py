@@ -544,7 +544,7 @@ def _parse_reviewer_reason_block(longrepr: str, eval_id: str) -> Optional[str]:
     if "expected_output check failed" not in longrepr:
         return None
     reason_match = re.search(
-        r'Reviewer reason:\s*(.+?)(?:\n---|\nassert|\Z)',
+        r'Reviewer reason:\s*(.+?)(?:\n--- AI Response|\nassert\s|\nE\s+|\Z)',
         longrepr, re.DOTALL
     )
     reason = html_mod.escape(reason_match.group(1).strip()) if reason_match else "unknown"
@@ -700,33 +700,54 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
     )
 
 
+
+def _repair_json(text: str) -> str:
+    """Try to repair AI-generated JSON with unescaped quotes inside string values.
+
+    Two common patterns from AI output:
+    1. Unicode Chinese double quotes (U+201C/U+201D) used for emphasis
+    2. ASCII double quotes (U+0022) placed between CJK characters
+
+    Both break JSON parsing. Fix: replace with guillemets 《》.
+    """
+    text = text.replace('\u201c', '\u300a')
+    text = text.replace('\u201d', '\u300b')
+    text = re.sub(
+        r'(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])"'
+        r'(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])',
+        '\u300b', text
+    )
+    return text
+def _try_parse_review_json(candidate: str) -> Optional[Dict[str, Any]]:
+    """Try to parse a candidate string as a review JSON. Falls back to repair on failure."""
+    for attempt in (candidate, _repair_json(candidate)):
+        try:
+            result = json.loads(attempt)
+            if result.get("status") in ("pass", "fail"):
+                return result
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+    return None
+
+
 def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
     """从文本中提取评测结果 JSON，兼容 markdown 代码块和裸 JSON"""
     # 策略1: ```json ... ```
     for m in re.finditer(r'```(?:json)?\s*\n?(.*?)\n?```', text, re.DOTALL):
-        try:
-            result = json.loads(m.group(1).strip())
-            if result.get("status") in ("pass", "fail"):
-                return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            continue
+        result = _try_parse_review_json(m.group(1).strip())
+        if result:
+            return result
     # 策略2: 裸 JSON 对象含 "status": "pass"/"fail"
     for m in re.finditer(r'\{[^{}]*"status"\s*:\s*"(?:pass|fail)"[^{}]*\}', text, re.DOTALL):
-        try:
-            result = json.loads(m.group())
-            if result.get("status") in ("pass", "fail"):
-                return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            continue
+        result = _try_parse_review_json(m.group())
+        if result:
+            return result
     # 策略3: 去 markdown 围栏后解析全文
     cleaned = strip_markdown_fence(text)
     if cleaned != text:
-        try:
-            result = json.loads(cleaned)
-            if result.get("status") in ("pass", "fail"):
-                return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            pass
+        result = _try_parse_review_json(cleaned)
+        if result:
+            return result
     return None
 
 

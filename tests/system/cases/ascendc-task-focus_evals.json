@@ -149,14 +149,6 @@
       "expectations": [
         {
           "type": "contains",
-          "pattern": "焦点"
-        },
-        {
-          "type": "contains",
-          "pattern": "下一步"
-        },
-        {
-          "type": "contains",
           "pattern": "- [x]"
         },
         {

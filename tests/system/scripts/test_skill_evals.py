@@ -148,7 +148,7 @@ def create_review_prompt(
 ### 预期回复应覆盖的要点
 {expected_output}
 
-请以 JSON 格式回复（只输出 JSON，不要其他内容）：
+请以 JSON 格式回复（只输出 JSON，不要其他内容）。重要：JSON 字符串值内如需使用双引号，必须用反斜杠转义（例如 \"示例\"），以免 JSON 解析失败。
 {{"status": "pass", "score": 85, "reason": "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): 命令正确; 质量(12/20): 回复简洁; Token(8/10): 无冗余"}}
 或
 {{"status": "fail", "score": 35, "reason": "覆盖度(10/40): 遗漏要点...; 准确性(10/30): ...; 质量(10/20): ...; Token(5/10): ..."}}"""
@@ -289,6 +289,43 @@ def validate_output(ctx: ValidationContext) -> None:
             _validate_expectation(exp_ctx)
 
 
+def _parse_review_from_export(export_data: dict) -> Dict[str, Any]:
+    """从导出的 review session 数据中解析评审结果"""
+    messages = export_data.get("messages", [])
+    for msg in reversed(messages):
+        for part in msg.get("parts", []):
+            if part.get("type") != "text":
+                continue
+            text = part.get("text", "")
+            if not text or not ("pass" in text.lower() or "fail" in text.lower()):
+                continue
+            result = extract_review_json(text)
+            if result:
+                return result
+            # opencode export may double-encode the JSON text
+            # (literal \\" sequences instead of plain ")
+            unescaped = text.replace('\\"', '"')
+            if unescaped != text:
+                result = extract_review_json(unescaped)
+                if result:
+                    return result
+
+    all_text = ""
+    for msg in reversed(messages):
+        for part in msg.get("parts", []):
+            if part.get("type") != "text":
+                continue
+            t = part.get("text", "")
+            if t:
+                all_text = t + "\n" + all_text
+    if all_text:
+        result = extract_review_json(all_text)
+        if result:
+            return result
+
+    return {"status": "error", "reason": "无法从导出文件中解析判定结果"}
+
+
 def _validate_expected_output(ctx: ValidationContext) -> None:
     """验证 AI 回复是否符合预期输出"""
     reasoning = extract_reasoning(ctx.full_output)
@@ -314,28 +351,38 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
 
     assert not review_error, f"Eval {ctx.eval_id}: review session error - {review_error}"
 
-    ctx.opencode_runner.export_session_data(
-        output_file=str(ctx.opencode_runner.session_dir / f"{ctx.session_name}_review_ses.json")
-    )
+    export_file = str(ctx.opencode_runner.session_dir / f"{ctx.session_name}_review_ses.json")
+    export_result = ctx.opencode_runner.export_session_data(output_file=export_file)
 
-    result = parse_check_response(review_lines)
+    # 优先从导出数据解析（更稳定），流式行作为回退
+    review_data = export_result.get("data") if export_result.get("success") else None
+    if review_data:
+        result = _parse_review_from_export(review_data)
+    else:
+        result = {"status": "error", "reason": "export_session_data 失败"}
+
+    if result.get("status") == "error":
+        logger.info("[REVIEW] export parse failed, falling back to streaming parse")
+        result = parse_check_response(review_lines)
+
     logger.info("[REVIEW RESULT] %s", json.dumps(result, ensure_ascii=False))
 
     if not result.get("reason"):
         assert False, (
-            f"Eval {ctx.eval_id}: review result missing reason\n"
+            f"Eval {ctx.eval_id}: review result missing reason | "
             f"Review output: {json.dumps(result, ensure_ascii=False)}"
         )
 
     if result.get("status") != "pass":
         reason = result["reason"]
-        assert False, (
+        msg = (
             f"Eval {ctx.eval_id}: expected_output check failed\n"
             f"Reviewer reason: {reason}\n"
             f"--- AI Response (by execution session) ---\n"
             f"{ctx.ai_text[:ctx.truncate_len]}\n"
             f"--- End AI Response ---"
         )
+        assert False, msg
 
 
 def pytest_generate_tests(metafunc):
