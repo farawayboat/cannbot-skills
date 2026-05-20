@@ -34,8 +34,8 @@ class SandboxManager:
     沙箱目录结构：
     tests/system/sandboxes/
     ├── <skill_name>_eval_<id>/
-    │   ├── skill -> ../../ops/<skill>/  # skill 目录软链接
-    │   └── logs/                        # 该用例的 session 日志
+    │   ├── skill/          # skill 目录独立副本（文件隔离，不污染源码目录）
+    │   └── logs/           # 该用例的 session 日志
     """
 
     SANDBOX_DIR_NAME = "sandboxes"
@@ -83,35 +83,27 @@ class SandboxManager:
 
     def create_skill_link(self, sandbox_path: Path, skill_dir: Path) -> Path:
         """
-        在沙箱中创建 skill 目录软链接
+        在沙箱中复制 skill 目录（独立副本，确保文件隔离）
 
         Args:
             sandbox_path: 沙箱目录路径
             skill_dir: skill 源目录路径
 
         Returns:
-            软链接路径
+            复制后的 skill 目录路径
         """
         link_path = sandbox_path / "skill"
 
-        # 如果已存在链接则删除
+        # 如果已存在则删除
         if link_path.exists() or link_path.is_symlink():
-            link_path.unlink()
-
-        # 使用绝对路径创建软链接
-        abs_skill_dir = Path(skill_dir).resolve()
-
-        # 创建软链接（Windows 需要管理员权限，使用 junction 或复制替代）
-        try:
-            link_path.symlink_to(abs_skill_dir, target_is_directory=True)
-            logger.debug("[Sandbox] 创建软链接: %s -> %s", link_path, abs_skill_dir)
-        except OSError as e:
-            # Windows 平台不支持 symlink 或需要管理员权限
-            if sys.platform == 'win32':
-                logger.warning("[Sandbox] Windows 平台无法创建软链接，复制 skill 目录")
-                shutil.copytree(abs_skill_dir, link_path)
+            if link_path.is_dir() and not link_path.is_symlink():
+                shutil.rmtree(link_path)
             else:
-                raise e
+                link_path.unlink()
+
+        abs_skill_dir = Path(skill_dir).resolve()
+        shutil.copytree(abs_skill_dir, link_path)
+        logger.debug("[Sandbox] 复制 skill 目录: %s -> %s", abs_skill_dir, link_path)
 
         return link_path
 

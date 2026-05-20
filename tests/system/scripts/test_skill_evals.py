@@ -391,7 +391,7 @@ def _log_eval_case_header(skill_name: str, eval_id: Any, prompt: str,
 
 def _collect_exec_output(
         opencode_runner: OpencodeRunner,
-        prompt: str, skill_dir: Path, session_name: str
+        prompt: str, skill_ref: str, session_name: str
 ) -> tuple:
     """运行 exec session 并收集输出，返回 (full_output, error_output, session_file, success)"""
     output_lines = []
@@ -401,7 +401,7 @@ def _collect_exec_output(
 
     for chunk in opencode_runner.run_stream(
             prompt=prompt,
-            skill=str(skill_dir),
+            skill=skill_ref,
             session_name=session_name
     ):
         chunk_type = chunk.get("type")
@@ -444,11 +444,11 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     sandbox_manager.create_skill_link(sandbox_path, skill_dir)
     logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
 
-    # 创建专用的 opencode_runner（使用沙箱的 logs 目录）
+    # 创建专用的 opencode_runner（工作目录设为沙箱路径，AI 输出文件隔离在沙箱中）
     opencode_runner = OpencodeRunner(
         keep_session=True,
         verbose=True,
-        workdir=str(skill_dir),
+        workdir=str(sandbox_path),
         session_dir=str(logs_dir)
     )
 
@@ -457,7 +457,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     session_name = f"{skill_name}_case_{eval_id}"
 
     full_output, error_output, session_file, success = _collect_exec_output(
-        opencode_runner, prompt, skill_dir, session_name
+        opencode_runner, prompt, "skill", session_name
     )
 
     assert success, f"Eval {eval_id}: opencode run failed - {error_output}"
