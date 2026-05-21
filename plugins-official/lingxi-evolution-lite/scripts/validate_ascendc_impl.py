@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+# Copyright 2026 Huawei Technologies Co., Ltd.
+# All Rights Reserved.
+#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -28,7 +30,10 @@
 import ast
 import argparse
 import json
+import logging
 import sys
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -219,7 +224,7 @@ def main():
             source = f.read()
         tree = ast.parse(source)
     except Exception as e:
-        print(f"解析文件失败: {e}", file=sys.stderr)
+        logger.error("解析文件失败: %s", e)
         sys.exit(1)
 
     analyzer = AscendCImplAnalyzer()
@@ -236,17 +241,18 @@ def main():
     }
 
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        logger.info(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         if dtype:
-            print(f"[退化检测失败] {dtype}: {reason}")
+            logger.error("[退化检测失败] %s: %s", dtype, reason)
             for issue in analyzer.issues:
-                print(f"  - {issue}")
+                logger.warning("  - %s", issue)
         else:
-            print("[退化检测通过] 未检测到 PyTorch 退化")
+            logger.info("[退化检测通过] 未检测到 PyTorch 退化")
 
     sys.exit(0 if dtype is None else 1)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     main()
