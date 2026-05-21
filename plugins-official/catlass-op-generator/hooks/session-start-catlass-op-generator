@@ -9,7 +9,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
-# SessionStart hook for CANNBot (catlass-op-developer) plugin.
+# SessionStart hook for CANNBot (catlass-op-generator) plugin.
 #
 # On each session start:
 #   1. Ensure asc-devkit exists; clone + clean if missing (shared by all CANNBot plugins)

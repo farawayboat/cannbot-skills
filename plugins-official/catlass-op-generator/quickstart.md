@@ -2,14 +2,14 @@
 
 ## 概述
 
-`catlass-op-developer` 是 CANNBot 旗下的 catlass 算子直调开发 plugin。算子工程结构与通用 Ascend C 直调完全一致，catlass **仅决定 op_kernel 内部如何用模板拼装计算 pipeline**。
+`catlass-op-generator` 是 CANNBot 旗下的 catlass 算子直调开发 plugin。算子工程结构与通用 Ascend C 直调完全一致，catlass **仅决定 op_kernel 内部如何用模板拼装计算 pipeline**。
 
 **与其他 plugin 的关系**：
 
 | Plugin | 适用场景 |
 |--------|---------|
 | `ops-direct-invoke` | 通用 Ascend C 直调（自写 Tiling + 矢量 API） |
-| **`catlass-op-developer`（本 plugin）** | catlass 模板拼装 GEMM / Matmul + Epilogue / Quant Matmul |
+| **`catlass-op-generator`（本 plugin）** | catlass 模板拼装 GEMM / Matmul + Epilogue / Quant Matmul |
 
 ---
 
@@ -19,7 +19,7 @@
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-cd cannbot-skills/plugins-official/catlass-op-developer
+cd cannbot-skills/plugins-official/catlass-op-generator
 bash init.sh project opencode   # 项目级
 bash init.sh global opencode    # 全局级
 ```
@@ -85,7 +85,7 @@ operators/catlass_matmul_gelu/
 | `catlass-op-develop` | **强制：Developer 开发阶段** |
 | `catlass-op-perf-tune` | 性能调优阶段 |
 | `ascendc-tiling-design` | host 侧 Tiling 计算 |
-| `ascendc-npu-arch` | NPU 架构查询 |
+| `npu-arch` | NPU 架构查询 |
 | `ascendc-env-check` | 环境检查 |
 
 ---

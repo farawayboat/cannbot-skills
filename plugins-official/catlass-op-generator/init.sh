@@ -32,9 +32,23 @@ EXCLUDED_SKILL=""
 # Skill whitelist (space-separated list) - references shared ops/.
 # Catlass plugin pulls catlass-op-{design,develop,perf-tune} plus the common
 # Ascend C kernel skills used by architect/developer/reviewer subagents.
-INCLUDED_SKILLS="catlass-op-design catlass-op-develop catlass-op-perf-tune ascendc-tiling-design ascendc-npu-arch ascendc-api-best-practices ops-precision-standard ascendc-docs-search ascendc-env-check ascendc-precision-debug ops-profiling ascendc-runtime-debug ascendc-code-review torch-ascendc-op-extension"
+INCLUDED_SKILLS="catlass-op-design catlass-op-develop catlass-op-perf-tune ascendc-tiling-design npu-arch ascendc-api-best-practices ops-precision-standard ascendc-docs-search ascendc-env-check ascendc-precision-debug ops-profiling ascendc-runtime-debug ascendc-code-review torch-ascendc-op-extension"
 # Agent whitelist (shell pattern) - uses local agents/
 INCLUDED_AGENT_PATTERN="catlass-op-*"
+
+# Detect TRAE variant by scanning global config directories.
+# Sets global: TRAE_VARIANT=(ide|plugin|cli|unknown)
+detect_trae_variant() {
+    if [ -d "$HOME/.trae" ]; then
+        TRAE_VARIANT="ide"
+    elif [ -d "$HOME/.marscode" ]; then
+        TRAE_VARIANT="plugin"
+    elif [ -d "$HOME/.traecli" ]; then
+        TRAE_VARIANT="cli"
+    else
+        TRAE_VARIANT="unknown"
+    fi
+}
 
 show_banner() {
   echo ""
@@ -72,9 +86,11 @@ Examples:
   init.sh project trae         # Project-level, Trae
 
 Installation paths (CANNBot brand):
-  OpenCode: .opencode/{skills,agents}/  (auto-discovered)
-  Claude:   .claude/{skills,agents}/    (per-skill symlinks auto-created)
-  Trae:     .trae/{skills,agents}/      (symlinks, project-level only)
+  OpenCode:     .opencode/{skills,agents}/     (auto-discovered)
+  Claude:       .claude/{skills,agents}/       (per-skill symlinks auto-created)
+  Trae IDE:     .trae/{skills,agents}/         (symlinks, project-level only)
+  Trae Plugin:  .marscode/{skills,agents}/     (symlinks, project-level only)
+  Trae CLI:     .traecli/{skills,agents}/      (symlinks, project-level only)
 
 After installation, launch directly:
   OpenCode: opencode
@@ -114,12 +130,18 @@ if [ "$LEVEL" = "global" ]; then
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
+    CONFIG_ROOT_BASE="$PWD"
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.trae"
+        detect_trae_variant
+        case "$TRAE_VARIANT" in
+            plugin) CONFIG_ROOT="$CONFIG_ROOT_BASE/.marscode" ;;
+            cli)    CONFIG_ROOT="$CONFIG_ROOT_BASE/.traecli" ;;
+            *)      CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae" ;;
+        esac
     else
-        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.claude"
     fi
 fi
 
@@ -139,6 +161,26 @@ echo "  Tool:      $TOOL"
 echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
 echo ""
+
+if [ "$TOOL" = "trae" ]; then
+    case "$TRAE_VARIANT" in
+        ide)
+            info "Detected: TRAE IDE (.trae)"
+            ;;
+        plugin)
+            info "Detected: TRAE Plugin (.marscode)"
+            ;;
+        cli)
+            info "Detected: TRAE CLI (.traecli)"
+            ;;
+        unknown)
+            warn "TRAE variant not detected; defaulting to IDE path"
+            warn "If you use TRAE Plugin, ensure ~/.marscode exists before re-running"
+            warn "If you use TRAE CLI, ensure ~/.traecli exists before re-running"
+            ;;
+    esac
+    echo ""
+fi
 
 # --- Step 0: Confirmation before installation ---
 step "[0/5] Checking items to be installed..."

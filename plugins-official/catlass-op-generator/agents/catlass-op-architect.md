@@ -5,7 +5,7 @@ mode: subagent
 skills:
   - catlass-op-design
   - ascendc-tiling-design
-  - ascendc-npu-arch
+  - npu-arch
   - ascendc-api-best-practices
   - ops-precision-standard
   - ascendc-docs-search
@@ -157,7 +157,7 @@ DESIGN.md 必须覆盖：
 | §1.6 自定义 Tile 契约（如有） | `/catlass-op-design` Step 3 |
 | §2.1 TilingKey 分支条件与合法组合 | `/catlass-op-design` Step 4 |
 | §2.2 Workspace 量级来源 | `/catlass-op-design` Step 5 |
-| §2.3 实现约束 | catlass-op-developer agent 的禁项（C3/C4/C6） |
+| §2.3 实现约束 | catlass-op-generator agent 的禁项（C3/C4/C6） |
 
 PLAN.md 必须覆盖：文件清单、catlass 编译选项（`-I./catlass/include` + `-DCATLASS_ARCH=<arch>`）、测试用例（含 catlass kernel 运行期 shape 约束：避免过小 M/N，选 L1 分块 M/N 整数倍）、阶段检查项。
 

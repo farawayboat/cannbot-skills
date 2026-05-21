@@ -1,5 +1,5 @@
 ---
-name: catlass-op-developer
+name: catlass-op-generator
 description: Catlass 算子开发实现专家。根据 Architect 的 DESIGN.md 实现 op_kernel（catlass 模板拼装 + Device 调用）与 host 侧 ACL 框架，运行可执行文件验证、性能采集；在算子实现、修复、性能验收阶段调用。
 mode: subagent
 skills:

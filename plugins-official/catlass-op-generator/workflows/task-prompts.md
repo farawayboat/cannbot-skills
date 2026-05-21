@@ -11,7 +11,7 @@
 ```
 {
   "description": "catlass 算子方案设计",
-  "subagent_type": "catlass-op-developer:catlass-op-architect",
+  "subagent_type": "catlass-op-generator:catlass-op-architect",
   "prompt": "
 请为以下 catlass 算子设计方案：
 - 算子名称：{operator_name}（必须含 `catlass` 子串）
@@ -58,7 +58,7 @@
 ```
 {
   "description": "catlass 设计串讲",
-  "subagent_type": "catlass-op-developer:catlass-op-developer",
+  "subagent_type": "catlass-op-generator:catlass-op-generator",
   "prompt": "
 请以「设计串讲模式」审查以下 catlass 算子的设计方案：
 - 算子名称：{operator_name}
@@ -121,7 +121,7 @@
 ```
 {
   "description": "catlass 串讲回应",
-  "subagent_type": "catlass-op-developer:catlass-op-architect",
+  "subagent_type": "catlass-op-generator:catlass-op-architect",
   "prompt": "
 请以「串讲回应模式」回应 Developer 对 catlass 设计方案的质疑：
 - 算子名称：{operator_name}
@@ -180,7 +180,7 @@
 ```
 {
   "description": "catlass 算子开发",
-  "subagent_type": "catlass-op-developer:catlass-op-developer",
+  "subagent_type": "catlass-op-generator:catlass-op-generator",
   "prompt": "
 请先阅读以下文件：
 - operators/{operator_name}/docs/DESIGN.md — 技术设计（重点 §1.2 catlass 选型 / §1.3 参考 example / §1.4 Kernel 适配方案 / §1.5 BlockEpilogue 槽位 / §1.6 自定义 Tile 契约 / §2.1 TilingKey 分支 / §2.2 Workspace）
@@ -231,7 +231,7 @@ Step E：补 gen_data.py / verify_result.py / run.sh，跑通 Level 0~2 测试
 ```
 {
   "description": "catlass 代码审查",
-  "subagent_type": "catlass-op-developer:catlass-op-reviewer",
+  "subagent_type": "catlass-op-generator:catlass-op-reviewer",
   "prompt": "
 请审查以下 catlass 算子代码：
 - 算子名称：{operator_name}
@@ -283,7 +283,7 @@ Step E：补 gen_data.py / verify_result.py / run.sh，跑通 Level 0~2 测试
 ```
 {
   "description": "catlass 代码修复",
-  "subagent_type": "catlass-op-developer:catlass-op-developer",
+  "subagent_type": "catlass-op-generator:catlass-op-generator",
   "prompt": "
 请根据审查报告修复代码：
 - 算子名称：{operator_name}
@@ -318,7 +318,7 @@ Step E：补 gen_data.py / verify_result.py / run.sh，跑通 Level 0~2 测试
 ```
 {
   "description": "catlass 性能验收",
-  "subagent_type": "catlass-op-developer:catlass-op-developer",
+  "subagent_type": "catlass-op-generator:catlass-op-generator",
   "prompt": "
 请执行性能采集和验收：
 - 算子名称：{operator_name}
