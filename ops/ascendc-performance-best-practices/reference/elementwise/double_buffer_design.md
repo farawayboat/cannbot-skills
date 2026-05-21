@@ -2,7 +2,7 @@
  	 
  	 ## 1. 优化目标
  	 
- 	 在 memory-bound 的逐元素算子中，单缓冲（BUFFER_NUM=1）导致 MTE2（数据搬入）、Vector（计算）、MTE3（数据搬出）三个阶段串行执行，计算单元大量空闲。本优化通过双缓冲（BUFFER_NUM=2）或多级缓冲策略，使数据搬运与计算流水线并行，**隐藏内存访问延迟**。
+ 	 在 memory-bound 的逐元素算子中，单缓冲（InitBuffer num=1）导致 MTE2（数据搬入）、Vector（计算）、MTE3（数据搬出）三个阶段串行执行，计算单元大量空闲。本优化通过双缓冲（InitBuffer num=2）或多级缓冲策略，使数据搬运与计算流水线并行，**隐藏内存访问延迟**。
  	 
  	 | 指标 | naive | optimized | 收益 |
  	 |------|-------|-----------|------|
@@ -72,7 +72,7 @@
  	 |------|--------|------|
  	 | `tileSize` | 2048 / 4096 / 12288 | 需 32B 对齐；双缓冲时减半 |
  	 | `bufferNum` | 2（通用）/ 3（CV 融合） | 双缓冲为标准，三缓冲用于 Cube+Vector |
- 	 | `ubFactor` | 原值 / `bufferNum` | BUFFER_NUM 翻倍时 ub_factor 必须减半 |
+ 	 | `ubFactor` | 原值 / `bufferNum` | InitBuffer 的 num 翻倍时 ub_factor 必须减半 |
  	 
  	 **UB 内存预算校验：**
  	 ```
@@ -130,12 +130,13 @@
  	 
  	 ```cpp
  	 // 双缓冲 + 预取循环重构
- 	 // TQue 模板参数 <pos, depth> 的 depth 为队列深度（即 buffer 数量），
- 	 // InitBuffer(queue, num, size) 的 num 也是分配内存块数，二者概念一致、数值应相同。
- 	 TQue<QuePosition::VECIN,  2> inQueue;   // depth = 2（double buffer）
- 	 TQue<QuePosition::VECOUT, 2> outQueue;  // depth = 2（double buffer）
- 	 pipe.InitBuffer(inQueue,  2, tileSize * sizeof(T));  // 分配 2 块输入 buffer
- 	 pipe.InitBuffer(outQueue, 2, tileSize * sizeof(T));  // 分配 2 块输出 buffer
+ 	 // 注意：TQue 模板参数 depth 为队列深度（连续 EnQue 次数），与 double buffer 无关。
+ 	 //       非原地操作场景下 depth 推荐为 1（编译器有特殊优化）。
+ 	 //       double buffer 仅通过 InitBuffer 的 num 参数控制（num=2 开启）。
+ 	 TQue<QuePosition::VECIN,  1> inQueue;   // depth = 1（推荐值）
+ 	 TQue<QuePosition::VECOUT, 1> outQueue;  // depth = 1（推荐值）
+ 	 pipe.InitBuffer(inQueue,  2, tileSize * sizeof(T));  // num = 2 开启 double buffer
+ 	 pipe.InitBuffer(outQueue, 2, tileSize * sizeof(T));  // num = 2 开启 double buffer
  	 
  	 // 预取：加载第一个 tile
  	 CopyIn(0);
@@ -215,7 +216,7 @@
  	 
  	 | 修改项 | naive（优化前） | double_buffer（优化后） |
  	 |--------|---------------|----------------------|
- 	 | Buffer 数量 | `BUFFER_NUM = 1` | `BUFFER_NUM = 2`（或 3/4） |
+ 	 | InitBuffer 内存块数 | `num = 1` | `num = 2`（或 3/4） |
  	 | 循环结构 | `for(i) { CopyIn(i); Compute(i); CopyOut(i); }` | 预取 + `for(i) { CopyIn(i+1); Compute(i); CopyOut(i-1); }` |
  	 | UB 用量 | `tile_size × num_tensors` | `2 × tile_size × num_tensors` |
  	 | 同步方式 | 隐式（EnQue/DeQue）或 无 | HardEvent 显式同步 + PipeBarrier |
@@ -224,11 +225,11 @@
  	 
  	 ## 6. 注意事项 / 约束
  	 
- 	 1. **仅改 BUFFER_NUM 不够！必须重构循环为预取模式**。
- 	    - 错误：仅改 `BUFFER_NUM=1→2`，循环不变 → 无性能提升。
+ 	 1. **仅改 InitBuffer 的 num 不够！必须重构循环为预取模式**。
+ 	    - 错误：仅改 `InitBuffer(..., num, ...)` 的 `num=1→2`，循环不变 → 无性能提升。
  	    - 正确：必须实现预取（prefetch）循环。
  	 
- 	 2. **Tiling 联动：BUFFER_NUM 翻倍时 ub_factor 必须减半**。双缓冲使队列内存翻倍，若不调整 ub_factor，总 UB 用量超限会导致编译失败或运行时越界。
+ 	 2. **Tiling 联动：InitBuffer 的 num 翻倍时 ub_factor 必须减半**。双缓冲使队列内存翻倍，若不调整 ub_factor，总 UB 用量超限会导致编译失败或运行时越界。
  	 
  	 3. **同步指令开销**：HardEvent `SetFlag/WaitFlag` 有轻微开销，仅在必要路径使用。过度同步会抵消流水收益。
  	 
@@ -254,7 +255,7 @@
  	 | 问题 | 根因 | 解决方案 |
  	 |------|------|---------|
  	 | 启用双缓冲后无性能提升 | 循环未重构为预取模式 | 必须实现 `CopyIn(i+1); Compute(i); CopyOut(i-1)` 三级流水结构 |
- 	 | UB 溢出编译失败 | tile_size 未减半 | BUFFER_NUM: 1→2 时，ub_factor 必须同步减半 |
+ 	 | UB 溢出编译失败 | tile_size 未减半 | InitBuffer 的 num: 1→2 时，ub_factor 必须同步减半 |
  	 | 数据竞争/静默错误 | 同步缺失或事件 ID 复用 | 每对 SetFlag/WaitFlag 使用独立 event ID |
  	 | 尾 tile 处理异常 | tile 数量翻倍后尾 tile 逻辑未更新 | 更新 Host 侧 tiling 计算：tileNum = ceil(total / newTileSize) |
  	 | 三缓冲调试困难 | 三套独立 flag 管理复杂 | 使用类封装（BuffersPolicy3buff），统一 Get/GetVec/GetCube 接口 |
@@ -266,10 +267,10 @@
  	 ```
  	 if (算子是 memory-bound && MTE2 active >> VECTOR active):
  	     if (纯 Vector 算子):
- 	         → 启用 Double Buffer (BUFFER_NUM=2)
+ 	         → 启用 Double Buffer（InitBuffer num=2）
  	         → tile_size 减半，保持 UB 预算
  	     elif (Cube+Vector 融合):
- 	         → 启用 Triple Buffer (BUFFER_NUM=3)
+ 	         → 启用 Triple Buffer（InitBuffer num=3）
  	         → 搬运/Cube/Vector 三级流水
  	     elif (UB 足够大，可一次容纳所有数据):
  	         → 不使用双缓冲（减少同步开销）
@@ -280,7 +281,7 @@
  	 ### 8.2 自检清单
  	 
  	 - [ ] 循环重构为预取模式：`CopyIn(0)` + `for(i) { CopyIn(i+1); Compute(i); CopyOut(i-1); }`
- 	 - [ ] `BUFFER_NUM: 1→2` 时 `ub_factor` 同步减半
+ 	 - [ ] `InitBuffer num: 1→2` 时 `ub_factor` 同步减半
  	 - [ ] 使用 `HardEvent` 或 `PipeBarrier` 确保数据依赖正确
  	 - [ ] 尾 tile 数量随 tile_size 减半而翻倍，尾 tile 逻辑已更新
  	 - [ ] UB 内存预算校验通过：`tile_size × sizeof(dtype) × buffer_num × num_tensors < UB_capacity`
