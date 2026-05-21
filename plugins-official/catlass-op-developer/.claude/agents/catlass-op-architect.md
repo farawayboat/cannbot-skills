@@ -1,1 +1,0 @@
-/home/yuantao/cannbot-skills/plugins-official/catlass-op-developer/agents/catlass-op-architect.md
