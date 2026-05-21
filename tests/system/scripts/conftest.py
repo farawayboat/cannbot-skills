@@ -469,6 +469,8 @@ h2 { font-size: 16px; color: #334155; font-weight: 600; }
 .log-review-fail     { border-left-color: #ef4444; background: #fef2f2; }
 .log-review-prompt .log-block-label   { color: #0f766e; }
 .log-review-prompt   { border-left-color: #14b8a6; background: #f0fdfa; }
+.log-file-list .log-block-label      { color: #6d28d9; }
+.log-file-list      { border-left-color: #8b5cf6; background: #f5f3ff; }
 
 /* === Environment toggle === */
 #environment-header h2 { cursor: pointer; }
@@ -523,6 +525,8 @@ TEST_DESCRIPTIONS = {
     "test_skill_md_has_required_fields": "SKILL.md frontmatter 必填字段",
     # Phase 2: test_skill_evals.py
     "test_eval_case": "AI 语义评测",
+    # Phase 1: test_skill_basic.py eval_mode 校验
+    "test_skill_eval_mode_valid": "eval_mode 字段合法性",
 }
 
 

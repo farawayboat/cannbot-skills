@@ -53,6 +53,16 @@ def _parse_expectation_line(line: str) -> Optional[Dict[str, str]]:
     return {"type": m.group(1), "pattern": m.group(2).strip()}
 
 
+def _parse_config_lines(content: str) -> Dict[str, str]:
+    """解析 ## Config 段的键值对: - Key: value"""
+    config = {}
+    for line in content.strip().split("\n"):
+        m = re.match(r'^- *([^:]+):\s*(.+)$', line.strip())
+        if m:
+            config[m.group(1).strip().lower()] = m.group(2).strip()
+    return config
+
+
 def _split_cases(content: str) -> List[str]:
     """按 # Case <id>: <name> 标题拆分内容为单个用例块"""
     # 去掉 frontmatter
@@ -103,6 +113,7 @@ def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
     Returns:
         {
             "skill_name": "...",
+            "eval_mode": "text",  # "text" | "file_based"
             "evals": [
                 {"id": 1, "case_name": "...", "prompt": "...",
                  "expected_output": "...", "expectations": [...]}
@@ -122,6 +133,12 @@ def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
     frontmatter = _parse_frontmatter(content)
     skill_name = frontmatter.get("skill_name", "")
 
+    # 解析 eval_mode，默认 "text"
+    eval_mode = frontmatter.get("eval_mode", "text").strip().lower()
+    if eval_mode not in ("text", "file_based"):
+        logger.warning("Invalid eval_mode '%s', falling back to 'text'", eval_mode)
+        eval_mode = "text"
+
     # 按 # Case 拆分
     bullet_titles = re.findall(r'^# Case (\d+): (.+)$', content, re.MULTILINE)
 
@@ -138,6 +155,17 @@ def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
         eval_case["case_name"] = case_name
 
         sections = _parse_sections(block)
+
+        # Config — 通用 case 级别配置，覆盖 frontmatter 默认值
+        raw_config = sections.get("config", "")
+        case_config = _parse_config_lines(raw_config)
+
+        case_eval_mode = case_config.get("eval mode", eval_mode)
+        if case_eval_mode not in ("text", "file_based"):
+            logger.warning("Invalid case eval_mode '%s' in case %d, falling back to '%s'",
+                           case_eval_mode, case_id, eval_mode)
+            case_eval_mode = eval_mode
+        eval_case["eval_mode"] = case_eval_mode
 
         # Prompt
         prompt = sections.get("prompt", "")
@@ -163,5 +191,6 @@ def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
 
     return {
         "skill_name": skill_name,
+        "eval_mode": eval_mode,
         "evals": evals,
     }

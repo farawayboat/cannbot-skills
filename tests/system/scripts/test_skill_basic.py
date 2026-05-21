@@ -56,7 +56,7 @@ class TestEvalCaseStructure:
 
     @staticmethod
     def _validate_expectation(exp, exp_index, case_index, skill_name):
-        valid_types = ("contains", "not_contains", "file_exists")
+        valid_types = ("contains", "not_contains", "file_exists", "file_list")
         assert isinstance(exp, dict), \
             f"Expectation {exp_index} should be a dict in eval case {case_index} for skill: {skill_name}"
         assert "type" in exp, \
@@ -149,6 +149,18 @@ class TestEvalCaseLogic:
             if expected:
                 assert len(expected) >= 5, \
                     f"Expected output too short for eval {eval_case['id']} in skill: {skill_name}"
+
+
+class TestEvalMode:
+    """Test eval_mode field validity"""
+
+    @pytest.mark.parametrize("skill_name", get_skills_with_evals(), indirect=False)
+    def test_skill_eval_mode_valid(self, skill_name):
+        data = load_evals_md(skill_name)
+        assert data is not None, f"Could not load evals.md for skill: {skill_name}"
+        eval_mode = data.get("eval_mode", "text")
+        assert eval_mode in ("text", "file_based"), \
+            f"eval_mode '{eval_mode}' should be 'text' or 'file_based' in skill: {skill_name}"
 
 
 class TestSkillDirectory:

@@ -28,6 +28,52 @@ from sandbox_manager import SandboxManager
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s: %(message)s", stream=sys.stderr)
 logger = logging.getLogger(__name__)
 
+# file_based 模式下注入到用户 prompt 的执行要求
+FILE_BASED_HINT = """
+
+## 输出要求
+1. 完成任务后，列出所有创建/修改的文件路径清单（如 src/main.cpp）
+2. 简要说明每个文件的用途
+3. 不要输出完整的文件内容——评测系统会直接读取生成的文件
+"""
+
+
+def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Path] = None) -> List[str]:
+    """收集沙箱中新增的生成文件列表（相对路径）
+
+    排除 logs/ 目录。如果提供 original_skill_dir，则跳过原始 skill 已有的文件，
+    从而将生成在 skill/ 子目录内的新文件也纳入。
+    """
+    # 收集原始 skill 中的文件集合（相对路径，用于排除）
+    original_files: set = set()
+    if original_skill_dir and original_skill_dir.exists():
+        for entry in original_skill_dir.rglob("*"):
+            if entry.is_file():
+                try:
+                    original_files.add(str(entry.relative_to(original_skill_dir)))
+                except ValueError:
+                    pass
+
+    files = []
+    exclude_dirs = {"logs"}
+    for entry in sandbox_path.rglob("*"):
+        if not entry.is_file():
+            continue
+        if any(d in entry.parts for d in exclude_dirs):
+            continue
+
+        rel = str(entry.relative_to(sandbox_path))
+
+        # 如果在 skill/ 子目录中，判断是否属于原始 skill 文件
+        parts = entry.relative_to(sandbox_path).parts
+        if len(parts) > 1 and parts[0] == "skill":
+            skill_rel = "/".join(parts[1:])
+            if skill_rel in original_files:
+                continue  # 原始 skill 中的文件，跳过
+
+        files.append(rel)
+    return sorted(files)
+
 if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
@@ -45,6 +91,10 @@ class ValidationContext:
     eval_id: Optional[str] = None
     ai_text: str = ""
     truncate_len: int = 2000
+    # file_based 模式字段
+    eval_mode: str = "text"
+    sandbox_path: Optional[Path] = None
+    generated_files: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -54,6 +104,7 @@ class ExpectationContext:
     full_output: str
     ai_text: str
     skill_dir: Optional[Path] = None
+    sandbox_path: Optional[Path] = None
     eval_id: Optional[str] = None
     truncate_len: int = 2000
 
@@ -129,10 +180,29 @@ def create_review_prompt(
     original_prompt: str,
     ai_response: str,
     reasoning: str,
-    expected_output: str
+    expected_output: str,
+    eval_mode: str = "text",
+    file_list: Optional[List[str]] = None,
+    sandbox_path: Optional[Path] = None,
 ) -> str:
     """构造评测 session 的完整 prompt（评分机制 + 动态数据）"""
-    return f"""你是一个技能测试评审员。请对以下 AI 对话进行评分和评审。
+    file_section = ""
+    if eval_mode == "file_based" and file_list:
+        file_paths = "\n".join(f"- {f}" for f in file_list)
+        file_section = f"""
+### 生成的文件清单（路径基于沙箱目录）
+{file_paths}
+
+## 评测流程
+1. 使用 Read 工具逐一读取以上文件清单中的每个文件（文件在沙箱目录中，直接使用相对路径读取即可）
+2. 根据文件实际内容，结合预期输出要点，进行评分
+3. 文件的代码质量、结构完整性、正确性和可读性都应作为评分依据
+"""
+    if eval_mode == "file_based" and file_list:
+        header = "你是一个技能测试评审员。请对以下 AI 对话和生成的文件进行评分和评审。"
+    else:
+        header = "你是一个技能测试评审员。请对以下 AI 对话进行评分和评审。"
+    return f"""{header}
 {REVIEW_RUBRIC}
 ## 待评审对话
 
@@ -147,9 +217,9 @@ def create_review_prompt(
 
 ### 预期回复应覆盖的要点
 {expected_output}
-
+{file_section}
 请以 JSON 格式回复（只输出 JSON，不要其他内容）。重要：JSON 字符串值内如需使用双引号，必须用反斜杠转义（例如 \"示例\"），以免 JSON 解析失败。
-{{"status": "pass", "score": 85, "reason": "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): 命令正确; 质量(12/20): 回复简洁; Token(8/10): 无冗余"}}
+{{"status": "pass", "score": 85, "reason": "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): ...; 质量(12/20): 回复简洁; Token(8/10): 无冗余"}}
 或
 {{"status": "fail", "score": 35, "reason": "覆盖度(10/40): 遗漏要点...; 准确性(10/30): ...; 质量(10/20): ...; Token(5/10): ..."}}"""
 
@@ -244,12 +314,43 @@ def _check_not_contains_pattern(
 
 
 def _check_file_exists(
-        skill_dir: Optional[Path], path: str, eval_id: Optional[str]) -> None:
-    """检查文件是否存在"""
-    if skill_dir is None:
-        raise ValueError("skill_dir is required for file_exists expectation")
-    file_path = skill_dir / path
-    assert file_path.exists(), f"Eval {eval_id}: expected file not found: {file_path}"
+        skill_dir: Optional[Path], path: str, eval_id: Optional[str],
+        sandbox_path: Optional[Path] = None) -> None:
+    """检查文件是否存在
+    搜索顺序：sandbox/<path> → sandbox/skill/<path> → skill_dir/<path>
+    """
+    candidates = []
+    if sandbox_path:
+        candidates.append(sandbox_path / path)
+        candidates.append(sandbox_path / "skill" / path)
+    if skill_dir:
+        candidates.append(skill_dir / path)
+    for fp in candidates:
+        if fp.exists():
+            return
+    raise AssertionError(
+        f"Eval {eval_id}: expected file not found: '{path}' "
+        f"(checked: {[str(c) for c in candidates]})"
+    )
+
+
+def _check_file_list(
+        sandbox_path: Optional[Path], pattern: str, eval_id: Optional[str]) -> None:
+    """检查沙箱中是否存在匹配 glob pattern 的文件
+    搜索顺序：sandbox → sandbox/skill/
+    """
+    if not sandbox_path:
+        raise ValueError("sandbox_path is required for file_list expectation")
+    candidates = [sandbox_path, sandbox_path / "skill"]
+    for base in candidates:
+        if base.exists():
+            matches = list(base.glob(pattern))
+            if matches:
+                return
+    raise AssertionError(
+        f"Eval {eval_id}: no files matching pattern '{pattern}' "
+        f"(checked sandbox and skill subdir)"
+    )
 
 
 def _validate_expectation(ctx: ExpectationContext) -> None:
@@ -258,7 +359,9 @@ def _validate_expectation(ctx: ExpectationContext) -> None:
     if exp_type == "contains":
         _check_contains_pattern(ctx.full_output, ctx.ai_text, ctx.exp.get("pattern", ""), ctx.eval_id, ctx.truncate_len)
     elif exp_type == "file_exists":
-        _check_file_exists(ctx.skill_dir, ctx.exp.get("path", ""), ctx.eval_id)
+        _check_file_exists(ctx.skill_dir, ctx.exp.get("path", ""), ctx.eval_id, ctx.sandbox_path)
+    elif exp_type == "file_list":
+        _check_file_list(ctx.sandbox_path, ctx.exp.get("pattern", ""), ctx.eval_id)
     elif exp_type == "not_contains":
         _check_not_contains_pattern(
             ctx.full_output, ctx.ai_text, ctx.exp.get("pattern", ""),
@@ -283,6 +386,7 @@ def validate_output(ctx: ValidationContext) -> None:
                 full_output=ctx.full_output,
                 ai_text=ctx.ai_text,
                 skill_dir=ctx.skill_dir,
+                sandbox_path=ctx.sandbox_path,
                 eval_id=ctx.eval_id,
                 truncate_len=ctx.truncate_len
             )
@@ -338,7 +442,10 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
         original_prompt=ctx.original_prompt,
         ai_response=ctx.ai_text[:ctx.truncate_len],
         reasoning=reasoning[:ctx.truncate_len],
-        expected_output=ctx.expected_output
+        expected_output=ctx.expected_output,
+        eval_mode=ctx.eval_mode,
+        file_list=ctx.generated_files if ctx.eval_mode == "file_based" else None,
+        sandbox_path=ctx.sandbox_path if ctx.eval_mode == "file_based" else None,
     )
 
     logger.debug("--- REVIEW PROMPT ---")
@@ -413,8 +520,9 @@ def pytest_generate_tests(metafunc):
 
             test_cases.append({
                 "skill_name": skill,
+                "eval_mode": eval_item.get("eval_mode", "text"),
                 "eval": eval_item,
-                "skill_dir": skill_dir
+                "skill_dir": skill_dir,
             })
             ids.append(f"{skill}::eval_{eval_item.get('id')}")
 
@@ -478,6 +586,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     skill_name = eval_case["skill_name"]
     eval_data = eval_case["eval"]
     skill_dir = eval_case["skill_dir"]
+    eval_mode = eval_case.get("eval_mode", "text")
 
     eval_id = eval_data.get("id")
     prompt = eval_data.get("prompt", "")
@@ -485,6 +594,10 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     expectations = eval_data.get("expectations", [])
 
     assert prompt, f"Eval {eval_id}: prompt is required"
+
+    # file_based 模式：注入提示，要求输出文件清单而非文件内容
+    if eval_mode == "file_based":
+        prompt = prompt.rstrip() + FILE_BASED_HINT
 
     # 创建独立沙箱
     sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
@@ -518,6 +631,9 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         output_file=str(opencode_runner.session_dir / f"{session_name}_ses.json")
     )
 
+    # 收集生成文件（排除原始 skill 已有的文件）
+    generated_files = collect_generated_files(sandbox_path, original_skill_dir=skill_dir)
+
     ctx = ValidationContext(
         opencode_runner=opencode_runner,
         session_name=session_name,
@@ -527,7 +643,10 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         expectations=expectations,
         skill_dir=skill_dir,
         eval_id=eval_id,
-        ai_text=ai_text
+        ai_text=ai_text,
+        eval_mode=eval_mode,
+        sandbox_path=sandbox_path,
+        generated_files=generated_files,
     )
     validate_output(ctx)
     logger.info("Session file: %s", session_file)

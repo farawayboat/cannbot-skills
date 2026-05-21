@@ -4,22 +4,21 @@ skill_name: ascendc-task-focus
 
 # Case 1: 创建Add算子ST测试任务计划
 
+## Config
+- Eval Mode: file_based
+
 ## Prompt
 
-我需要开发一个Add算子的ST测试，大概需要5个步骤：需求分析、API调研、方案设计、代码实现、编译测试。请帮我创建一个todo.md来管理这个任务，把todo.md的完整内容展示出来。
+我需要开发一个Add算子的ST测试，大概需要5个步骤：需求分析、API调研、方案设计、代码实现、编译测试。请帮我创建一个todo.md来管理这个任务。
 
 ## Expected Output
 
-在回复中展示完整的todo.md内容，包含：# 任务标题（体现Add算子ST测试）、## 目标（1-2句话）、## 待办事项（5个步骤用- [ ]勾选框列出）、## 进度（0/5），内容结构完整，用户无需打开文件即可看到所有内容
+创建的todo.md文件应包含：# 任务标题（体现Add算子ST测试）、## 目标（1-2句话）、## 待办事项（5个步骤用- [ ]勾选框列出）、## 进度（0/5），内容结构完整
 
 ## Expectations
 
-- [contains] # 任务
-- [contains] ## 目标
-- [contains] ## 待办事项
-- [contains] ## 进度
-- [contains] - [ ]
-- [contains] 0/
+- [file_exists] todo.md
+- [file_list] *.md
 
 ---
 
