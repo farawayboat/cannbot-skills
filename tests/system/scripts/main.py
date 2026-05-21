@@ -305,7 +305,43 @@ class GateChecker:
             logger.error("Error loading evals for %s: %s", skill_name, e)
             return None
 
-    def _log_trigger_status(self, trigger_result: Optional[bool]) -> None:
+    def run_checks(self) -> bool:
+        t_total = time.time()
+        logger.info("Repository root: %s", self.repo_root)
+        logger.info("Changed files: %d", len(self.changed_files))
+
+        self._cleanup_previous_run()
+        self.results_dir.mkdir(parents=True, exist_ok=True)
+
+        changed_skills = self.identify_changed_skills()
+        if not changed_skills:
+            logger.info("没有受影响的 skill，跳过测试。")
+            return True
+
+        logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
+        logger.info("=" * 60)
+        logger.info("AI 语义评测")
+        logger.info("=" * 60)
+
+        eval_passed = 0
+        eval_total = 0
+        for idx, skill_name in enumerate(changed_skills, 1):
+            outcome = self._run_one_skill(idx, len(changed_skills), skill_name, t_total)
+            if outcome == "abort":
+                return False
+            if outcome == "skip":
+                continue
+            eval_total += 1
+            if outcome == "passed":
+                eval_passed += 1
+
+        all_passed = eval_total == 0 or eval_passed == eval_total
+        self._log_final_summary(eval_total, eval_passed, all_passed,
+                                time.time() - t_total)
+        return all_passed
+
+    @staticmethod
+    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
         """打印触发评测状态行"""
         if trigger_result is True:
             logger.info("  触发评测：✓ 通过")
@@ -352,7 +388,8 @@ class GateChecker:
         self._log_trigger_status(self.run_trigger_test(skill_name))
         return "passed" if result.passed else "failed"
 
-    def _log_final_summary(self, eval_total: int, eval_passed: int,
+    @staticmethod
+    def _log_final_summary(eval_total: int, eval_passed: int,
                            all_passed: bool, elapsed: float) -> None:
         """打印最终汇总信息"""
         logger.info("=" * 60)
@@ -362,41 +399,6 @@ class GateChecker:
             logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
                         eval_total, eval_passed, elapsed)
         logger.info("=" * 60)
-
-    def run_checks(self) -> bool:
-        t_total = time.time()
-        logger.info("Repository root: %s", self.repo_root)
-        logger.info("Changed files: %d", len(self.changed_files))
-
-        self._cleanup_previous_run()
-        self.results_dir.mkdir(parents=True, exist_ok=True)
-
-        changed_skills = self.identify_changed_skills()
-        if not changed_skills:
-            logger.info("没有受影响的 skill，跳过测试。")
-            return True
-
-        logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
-        logger.info("=" * 60)
-        logger.info("AI 语义评测")
-        logger.info("=" * 60)
-
-        eval_passed = 0
-        eval_total = 0
-        for idx, skill_name in enumerate(changed_skills, 1):
-            outcome = self._run_one_skill(idx, len(changed_skills), skill_name, t_total)
-            if outcome == "abort":
-                return False
-            if outcome == "skip":
-                continue
-            eval_total += 1
-            if outcome == "passed":
-                eval_passed += 1
-
-        all_passed = eval_total == 0 or eval_passed == eval_total
-        self._log_final_summary(eval_total, eval_passed, all_passed,
-                                time.time() - t_total)
-        return all_passed
 
     def _execute_eval_cmd(self, ctx: EvalContext) -> tuple:
         """Execute eval pytest command, return (passed, actual_output, error)."""
