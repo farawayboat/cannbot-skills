@@ -1,159 +1,183 @@
 ---
 name: catlass-op-design
-description: 在已有算子需求（输入输出、dtype、布局、目标芯片）的基础上，决定 op_kernel 内部如何用 catlass 模板拼装计算 pipeline——选 ArchTag / BlockMmad / BlockEpilogue / BlockScheduler / Kernel，匹配参考 example，必要时设计自定义 Tile Epilogue。本 skill **只产出 catlass kernel 代码生成所需的选型决策**，工程层（命名、目录、OpDef、Tiling 注册、构建、上库）由 cannbot 主线负责。
+description: "Analyze operator requirements and select CATLASS components (ArchTag, DispatchPolicy, TileShape, BlockMmad, BlockEpilogue, BlockScheduler, Kernel type). Use when designing new CATLASS-based Ascend C operators, selecting DispatchPolicy, determining TileShape, choosing Kernel type, or picking Epilogue components. Output: component selection tables, epilogue slot analysis, branch instantiation conditions, workspace estimation."
 ---
 
-# Catlass Kernel 设计
+# CATLASS Kernel Design
 
-> **职责边界**：本 skill 仅决定 **op_kernel 内部 catlass 模板如何拼装**。算子工程结构、目录约定、OpDef、`ASCENDC_TPL_*` 宏、TilingData 落盘位置、构建命令、UT/ST、上库流程一律不在本 skill 范围内——这些由 cannbot 主线（`ops-registry-invoke-workflow` / `ascendc-ops-architect` / `ascendc-tiling-design` / `ascendc-registry-invoke-template`）规定。
+## Source Code Locations
 
-## 输入
+CATLASS 源码位于工作区根目录 `./catlass/`。
 
-由调用方（通常是 `catlass-op-architect`）准备：
+```
+catlass/
+├── include/catlass/
+│   ├── arch/arch.hpp              # ArchTag: AtlasA2, Ascend950
+│   ├── gemm/
+│   │   ├── dispatch_policy.hpp    # DispatchPolicy 定义
+│   │   ├── block/block_mmad.hpp   # BlockMmad 模板
+│   │   ├── block/block_swizzle/   # GemmIdentityBlockSwizzle
+│   │   ├── kernel/                # BasicMatmul, MatmulActivation, SplitK 等
+│   │   ├── tile/                  # TileMmad, TileCopy
+│   │   └── gemm_type.hpp          # GemmType, GemmShape
+│   └── epilogue/
+│       ├── block/block_epilogue*.hpp  # BlockEpilogue 特化
+│       ├── tile/tile_elemwise_*.hpp   # TileElemWise 激活
+│       └── tile/tile_copy.hpp         # Epilogue TileCopy
+├── examples/                      # 60+ 算子示例
+│   ├── 00_basic_matmul/           到 42_*  # A2/A3 通用
+│   ├── 43_ascend950_* 到 57_*     # Ascend950
+│   └── advanced/basic_matmul_aclnn/  # aclnn 工程集成
+└── docs/zh/
+    ├── 2_Design/01_kernel_design/  # matmul 总结、dispatch、swizzle
+    ├── 3_API/gemm_api.md           # GEMM 分层架构
+    └── 3_API/include/catlass/      # 各组件 API 文档
+```
 
-| 字段 | 说明 |
+## Search Strategy
+
+优先用 `rg` 搜索局部目录，不要整仓加载。
+
+```bash
+# Arch & DispatchPolicy
+rg "struct.*MmadAtlasA2|struct.*MmadAscend950" catlass/include/catlass/gemm/dispatch_policy.hpp
+rg "ArchTag|AtlasA2|Ascend950" catlass/include/catlass/arch/
+
+# Block 组件
+rg "BlockMmad|DispatchPolicy|L1TileShape|L0TileShape" catlass/include/catlass/gemm/block/
+rg "GemmIdentityBlockSwizzle|Swizzle" catlass/include/catlass/gemm/block/block_swizzle/
+
+# Kernel 类型
+ls catlass/include/catlass/gemm/kernel/  # 查看全部 kernel
+rg "class BasicMatmul|class MatmulActivation|class.*Kernel" catlass/include/catlass/gemm/kernel/
+
+# Epilogue
+rg "BlockEpilogue|EpilogueAtlasA2|EpilogueAscend950" catlass/include/catlass/epilogue/block/
+rg "TileElemWise|TileCopy" catlass/include/catlass/epilogue/tile/
+
+# 参考 example
+rg "using MatmulKernel|using BlockMmad|BlockEpilogue|DispatchPolicy" catlass/examples/
+```
+
+## When to Use Each Source
+
+- 理解分层架构 → `catlass/docs/zh/3_API/gemm_api.md`
+- DispatchPolicy 选型 → `catlass/docs/zh/2_Design/01_kernel_design/03_dispatch_policies.md`
+- matmul 模板总览 → `catlass/docs/zh/2_Design/01_kernel_design/04_matmul_summary.md`
+- Swizzle 策略 → `catlass/docs/zh/2_Design/01_kernel_design/02_swizzle.md`
+- 硬件约束 → `catlass/docs/zh/2_Design/01_kernel_design/00_basics/atlasA2_hardware_info.md`
+- ArchTag 源码 → `catlass/include/catlass/arch/arch.hpp`
+- BlockEpilogue 特化 → `catlass/include/catlass/epilogue/block/block_epilogue_*.hpp`
+
+## Component Selection Methodology
+
+### Step 1: Identify Operator Type
+
+```
+量化（有 scale/dequant）？ → QuantMatmul 路径
+分组（多组独立 A×B）？     → Grouped Matmul 路径
+纯 matmul / matmul+激活？   → 标准 Matmul 路径
+├── 纯 matmul  → 场景 A
+├── + 激活     → 场景 B
+├── + Bias+激活 → 场景 C
+├── 小 shape    → 场景 D
+├── 大 K/需切K  → 场景 E
+└── 需 Preload  → 场景 F
+```
+
+### Step 2: Select DispatchPolicy
+
+```
+DispatchPolicy 选型：
+│
+├── 量化算子（AIC/AIV 协同）
+│   └── MmadAtlasA2PreloadAsyncWithCallback
+│
+├── Grouped Matmul
+│   └── MmadAtlasA2PreloadAsync
+│
+├── 常规 Matmul（A2 芯片）
+│   ├── 需要 ShuffleK or 预加载？ → MmadAtlasA2Preload
+│   └── 默认                       → MmadAtlasA2Pingpong
+│
+└── Ascend950
+    └── 参考 43_ascend950_* 到 57_ascend950_* 的 DispatchPolicy
+```
+
+### Step 3: Select Kernel Type
+
+| 条件 | Kernel | 参考 example |
+|------|--------|-------------|
+| 纯 matmul，无 Epilogue | `BasicMatmul` | 00_basic_matmul |
+| matmul + 激活（GELU/SILU/RELU） | `MatmulActivation` | 27_matmul_gelu |
+| matmul + Bias + 激活 | `MatmulActivation` | 20_matmul_bias, 27 |
+| 小 shape（taskBlocks < AIC） | `SmallMatmul` | 31_small_matmul |
+| 大 K，需切 K | `SplitkMatmul` | 09_splitk_matmul |
+| 单核切 K | `SingleCoreSlicekMatmul` | 34_single_core_splitk |
+| A 全量 L1 常驻 | `MatmulFullLoadA` | 25_matmul_full_loadA |
+| Preload 优化 | `OptimizedMatmul` | 06_optimized_matmul |
+| 量化 | `QuantMatmulMultiStageWorkspace` | 12_quant_matmul |
+
+### Step 4: Select BlockScheduler
+
+```
+M >= N → GemmIdentityBlockSwizzle<3, 0>
+M < N  → GemmIdentityBlockSwizzle<3, 1>
+```
+
+### Step 5: BlockEpilogue Slot Analysis
+
+当 BlockEpilogue ≠ void，强制执行：
+
+1. 打开对应 EpilogueDispatchPolicy 的特化头文件
+2. 读出模板形参列表（每个 = 一个 Tile 槽）
+3. 逐槽标记 ✅（现成）/ 🔧（自定义）/ ❌（槽不够）
+4. 输出槽位清单表格
+
+### Step 6: Branch Conditions
+
+枚举所有改变 catlass 模板参数的条件：
+- 输入 dtype → AType, BType, CType
+- transA / transB → LayoutA, LayoutB
+- Swizzle 方向 → BlockScheduler
+- 激活类型 → BlockEpilogue.Tile
+
+输出合法组合表。
+
+## Complete Design Output Template
+
+按 [references/design-document.md](references/design-document.md) 模板输出：
+
+1. 参考 Example 与选型理由
+2. Catlass 组件选型表（ArchTag, DispatchPolicy, TileShape, BlockMmad, BlockEpilogue, BlockScheduler, Kernel）
+3. BlockEpilogue 槽位清单（BlockEpilogue ≠ void 时）
+4. Kernel 适配方案（example main() → op_kernel Device 调用）
+5. 分支实例化条件 + 合法组合
+6. Workspace 来源
+7. 自定义 Tile 契约（如有）
+
+## Architecture Reference
+
+本 skill 的 `references/` 目录提供分层架构知识：
+
+| 文档 | 内容 |
 |------|------|
-| 算子功能 | 例如：`D = GELU(A × B)` |
-| 输入 / 输出 | dtype（fp16 / bf16 / fp32 / int8）、shape、布局（RowMajor / ColumnMajor / NZ） |
-| 目标芯片 | ascend910b / ascend910_93 / ascend950 |
-| 转置约定 | `transA` / `transB` 取值范围（来自上游算子契约） |
-| 是否量化 | W8A8 / W8A16 / 否 |
+| [architecture/00-hardware-arch.md](references/architecture/00-hardware-arch.md) | ArchTag 映射、资源约束、内存层级 |
+| [architecture/01-tile-layer.md](references/architecture/01-tile-layer.md) | Tile 原语（自动推导） |
+| [architecture/02-block-layer.md](references/architecture/02-block-layer.md) | DispatchPolicy 详解、Swizzle、Epilogue |
+| [architecture/03-kernel-layer.md](references/architecture/03-kernel-layer.md) | Kernel 类型、组装、Params |
 
-信息不全则向上游 agent 追问，**禁止臆测**。
+## Never / Always
 
-## 前置
+**NEVER**:
+- 臆测 DispatchPolicy 参数或 TileShape 值
+- 跳过 Epilogue 头文件的槽位确认
+- 输出 op_kernel 文件名、CMake、构建命令
+- 把 catlass example 整份照抄
 
-| 检查项 | 说明 |
-|--------|------|
-| Catlass 源码可读 | 工作区可访问 `catlass/include/`、`catlass/examples/`、`catlass/docs/`；缺失由调用方处理（不是本 skill 的工程职责） |
-| 必读参考 | 本 skill `references/` 下全部文件 |
-
-### 必读参考
-
-| 文件 | 用途 |
-|------|------|
-| [matmul-templates.md](references/matmul-templates.md) | catlass GEMM 模板清单与 DispatchPolicy 速查 |
-| [epilogue-components.md](references/epilogue-components.md) | Epilogue 组件（Tile / Block 两层）清单与组合模式 |
-| [custom-epilogue.md](references/custom-epilogue.md) | 自定义 Tile Epilogue 的设计契约 |
-| [design-document.md](references/design-document.md) | 选型表格章节模板（嵌入 DESIGN.md 的 catlass 部分） |
-
----
-
-## 选型方法
-
-### Step 1：定位最接近的 catlass example
-
-阅读 `catlass/examples/` 下与算子形态最接近的样例，记录路径与选型理由（例如 `00_basic_matmul` 作基线，`03_matmul_add` 看 BlockEpilogue 组装，`12_quant_matmul` 看 AIC/AIV 协同）。**只读结构、抄组件组合思路，不照搬 example 本身**。
-
-### Step 2：组件选型表格
-
-| 层级 | 字段 | 来源 |
-|------|------|------|
-| Arch | `ArchTag`（如 `Arch::AtlasA2`） | 目标芯片 → `catlass/include/catlass/arch/` |
-| BlockMmad 主算 | `DispatchPolicy` + `L1TileShape` + `L0TileShape` + `AType/BType/CType` | `catlass/include/catlass/gemm/block/` |
-| BlockEpilogue | DispatchPolicy + Tile 槽序列（详见 Step 2.5） | [epilogue-components.md](references/epilogue-components.md) |
-| BlockScheduler | Swizzle 类型（如 `GemmIdentityBlockSwizzle<offset, direction>`） | `catlass/include/catlass/gemm/block/scheduler/` |
-| Kernel 类型 | `BasicMatmul` / `MatmulEpilogue` / `MatmulActivation` / `QuantMatmulMultiStageWorkspace` 等 | `catlass/include/catlass/gemm/kernel/` |
-
-### Step 2.5：BlockEpilogue 槽位清单（关键前置）
-
-> **只要 BlockEpilogue 不是 `void`，本步骤强制执行**。catlass 的 `BlockEpilogue` 是按 `DispatchPolicy` **特化**的——每个 DispatchPolicy 对应一份 `block_epilogue_*.hpp` 中的特化模板，**Tile 槽数量、顺序、签名固定**，不能随意追加 / 删减。
-
-操作步骤：
-
-1. 选定 `EpilogueDispatchPolicy`（如 `EpilogueAtlasA2PerTokenDequant<UB_STAGES>`、`EpilogueAtlasA2ElemWiseNoSource`、`EpilogueAtlasA2ElemWiseOneSource` 等）后，立即打开 `catlass/include/catlass/epilogue/block/block_epilogue_<policy>.hpp` 对应特化。
-2. 读出该特化的**模板形参列表**（每个形参就是一个 Tile 槽），列出**槽位清单**：
-
-   | 槽位 # | 模板形参名 | 期望接口签名 | 必要的 typedef / 常量 |
-   |--------|-----------|------------|---------------------|
-   | 1 | 例如 `TileRowBroadcastMul_` | `operator()(ubOut, ubIn0, ubIn1)` | `TileShape` |
-   | 2 | 例如 `TileBroadcastOneBlk_` | `operator()(ubOut, ubIn0)` | `COMPUTE_LENGTH` |
-   | … | … | … | … |
-
-3. 逐槽决策——把每个槽标记为以下三类之一：
-
-   | 标记 | 含义 | 后续动作 |
-   |------|------|---------|
-   | ✅ 现成 | catlass 提供的现成 Tile 直接满足 | 在选型表写入现成 Tile 类名 |
-   | 🔧 粒度 A 自定义 | 现成 Tile 数学行为不匹配，但**接口签名能严格对齐** | 进入 Step 3，按粒度 A 写自定义 Tile 契约 |
-   | ❌ 槽不够 / 签名差异大 | 没有合适槽位（如想插一个 Activation 槽，但 BlockEpilogue 特化里没有） | 进入 Step 3，按粒度 B 写新 BlockEpilogue 特化（重得多，慎选） |
-
-4. **典型陷阱**（务必排查）：
-   - 想把 GELU / SILU 等 Activation 接到 dequant pipeline 末尾 → 看 `EpilogueAtlasA2PerTokenDequant` 特化，会发现**没有** Activation 槽位（5 个槽分别是 `TileRowBroadcastMul / TileBroadcastOneBlk / TileOneBlkColumnBroadcastMul / TileCopy / EpilogueTileSwizzle`）。此时**不要**误用 27_matmul_gelu 的 `EpilogueAtlasA2ElemWiseNoSource` 路径——它对应的是 `MatmulActivation` Kernel，不是 `QuantMatmulMultiStageWorkspace`。正确做法是用粒度 A：把 Activation 折进 `TileOneBlkColumnBroadcastMul_` 槽（数学上 fp32 域是结合的，融合无损）。
-   - 想新增任意 dtype Cast → `TileCopy` 槽通常已包含 `CopyUbToGmD` 的隐式 Cast，再加一遍是浪费 UB。
-
-> **本 step 输出**：槽位清单 + 每槽决策（✅ / 🔧 / ❌）。把这份清单写进 DESIGN.md 的 BlockEpilogue 选型小节。
-
-### Step 3：自定义 Tile（按 Step 2.5 的决策）
-
-按 [custom-epilogue.md](references/custom-epilogue.md) 写出契约：
-
-- **粒度 A（推荐）**：替换 BlockEpilogue 特化中某个 Tile 槽。契约必须包含「目标槽位」+「现成 Tile 的接口签名」+「数学行为差异」。**接口签名（模板形参集合 / `operator()` 入参 / 必要 typedef）必须与现成 Tile 严格对齐**，BlockEpilogue 才能直接替换。
-- **粒度 B（重）**：写新 BlockEpilogue 特化。契约必须包含「新 DispatchPolicy 类型」+「Tile 槽序列定义」+「主循环伪代码」。代码量约 500–700 行，谨慎选择。
-
-不写可编译代码。
-
-### Step 4：识别需要分支实例化的条件
-
-catlass 是模板库，**任何会改变 catlass 模板参数的条件**都需要在 op_kernel 入口分支实例化。识别清单：
-
-| 条件 | 影响 catlass 模板 |
-|------|-------------------|
-| 输入/输出 dtype | `BlockMmad` 的 `AType` / `BType` / `CType` |
-| `transA` / `transB` | catlass `LayoutA` / `LayoutB` |
-| Swizzle offset / direction | `BlockScheduler` |
-| Activation 变体（GELU / SILU / …） | BlockEpilogue 中的 Tile 组件 |
-| BUFFER_MODE / Preload 等 | DispatchPolicy |
-
-把这些条件**枚举出取值集合**——**调用方**会按主线规范将它们落到 host TilingKey 装配机制；本 skill 只产出"哪些条件、各自取值集合、合法组合"。
-
-### Step 5：Workspace 量级
-
-记录 catlass kernel 的 `GetWorkspaceSize` 来源（哪个 catlass `Kernel::GetWorkspaceSize` 函数 / 表达式），不计算具体字节数（具体计算落到主线 tiling 阶段）。
-
----
-
-## 产出
-
-按 [design-document.md](references/design-document.md) 模板，向上游 agent 提交以下章节内容（**不**关心最终落到哪个文件）：
-
-1. **参考 Example 与选型理由**
-2. **Catlass 组件选型表**（Step 2 表格填实）
-3. **BlockEpilogue 槽位清单**（Step 2.5；BlockEpilogue ≠ void 时强制）
-4. **Kernel 适配方案**：catlass example 的 `main()` host launch 拆为「上游 host tiling + op_kernel device 调用」的拆分思路；不写 host tiling 字段定义
-5. **需要分支实例化的条件**（Step 4 清单 + 合法组合）
-6. **Workspace 量级来源**（Step 5）
-7. **自定义 Tile 契约**（如有，注明粒度 A / B）
-
-调用方负责把这些内容嵌入它管理的 DESIGN.md 模板。
-
----
-
-## NEVER / ALWAYS
-
-**NEVER**：
-- 在选型输出中规定算子目录、文件名、CMake 选项、构建命令——这些是工程层职责
-- 决定 host TilingKey 装配语法（`ASCENDC_TPL_ARGS_DECL` 等是主线约定）
-- 决定 OpDef / InferShape / Tiling 注册写法
-- 把 catlass example 整份照抄进设计输出
-- 信息不全时臆测需求
-
-**ALWAYS**：
-- 选型用**表格**呈现，不贴大段代码
-- BlockEpilogue ≠ void 时**先**列槽位清单（Step 2.5），再决定 ✅ / 🔧 / ❌
-- 对每个分支条件给出取值集合与合法组合
-- 自定义 Tile 先确认 catlass 无现成组件再设计，并显式标注粒度（A / B）
-- 引用 catlass 仓库内的具体路径（`catlass/include/...` / `catlass/examples/...`）
-
----
-
-## 参考资料
-
-| 文件 | 用途 |
-|------|------|
-| [design-document.md](references/design-document.md) | catlass 章节模板 |
-| [matmul-templates.md](references/matmul-templates.md) | GEMM 模板清单 |
-| [epilogue-components.md](references/epilogue-components.md) | Epilogue 组件清单与组合 |
-| [custom-epilogue.md](references/custom-epilogue.md) | 自定义 Tile 契约 |
-| `catlass/examples/` | 选型参考 |
-| `catlass/docs/3_API/gemm_api.md` | catlass GEMM API 分层模型 |
+**ALWAYS**:
+- 先查 catlass 官方文档再选型
+- 选型用表格呈现
+- BlockEpilogue ≠ void 时先列槽位清单
+- 枚举每个分支条件的取值和合法组合
+- 引用 catlass 仓库内具体路径

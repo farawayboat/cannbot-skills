@@ -1,10 +1,11 @@
 # 自定义 Tile Epilogue 实现骨架
 
-**前置**：[catlass-op-design 的 custom-epilogue.md](../../../catlass-op-design/references/custom-epilogue.md)（设计阶段已确认无现成 Tile 并写出契约）。
+> **前端依赖**：`catlass-op-design` 的 `references/custom-epilogue.md`（设计阶段已确认无现成 Tile 并写出契约）
+> **本文件聚焦**：在设计契约基础上落盘自定义 Tile 头文件，并拼装进 BlockEpilogue。
 
-**侧重点**：在设计契约的基础上，落盘自定义 Tile 头文件，并在 catlass 拼装中 `using` 进 `BlockEpilogue` / `MatmulEpilogue`。**算子 op_kernel 必须用 Device 调用**，禁止写 `DeviceGemm` 适配器（见 [kernel-rules.md](./kernel-rules.md)）。
+## 前置：确认粒度
 
-> 头文件**具体放在哪**由主线工程模板决定（如 `op_kernel/custom_epilogue/`）。本 skill 不规定具体路径。
+由 `catlass-op-design` 设计阶段确定粒度（A：替换现有槽位 / B：重写 BlockEpilogue）。**本 skill 只处理粒度 A**；粒度 B 的完整 BlockEpilogue 重写不在此范围。
 
 ---
 
@@ -35,16 +36,24 @@ struct TileMyCustom {
 } // namespace Catlass::Epilogue::Tile
 ```
 
-- **NoSource** policy 的 Tile 若签名不同，对照 catlass 同 policy 的现有 Tile（如 `epilogue/tile/tile_elemwise_*.hpp`）。
-- 头文件 guard + `namespace Catlass::Epilogue::Tile { ... }` 与 catlass 习惯保持一致。
-- `operator()` 内**仅用** AscendC 向量 API，不调 host 类工具。
+**关键约定**：
+
+| 项 | 约定 |
+|----|------|
+| 模板形参 | `<ArchTag_, ComputeType_, COMPUTE_LENGTH_>` — 与 catlass 内置 Tile 一致 |
+| 必要 typedef | `ArchTag`, `ElementCompute`, `COMPUTE_LENGTH` — BlockEpilogue `static_assert` 会检查 |
+| `operator()` 签名 | 必须与目标槽位的接口签名对齐（参数量和类型） |
+| 命名空间 | `Catlass::Epilogue::Tile` — 与 catlass 保持一致 |
+| Guard | `#pragma once` |
+
+**NoSource policy 的 Tile** 若签名不同，对照 catlass 同 policy 的现有 Tile（如 `epilogue/tile/tile_elemwise_*.hpp`）。
 
 ---
 
 ## 2. 在 catlass 拼装中引用
 
 ```cpp
-#include "/* 主线决定的自定义 Tile 头路径 */"
+#include "/* 调用方决定的自定义 Tile 头路径 */"
 
 using TileElemWiseEpilogue = Catlass::Epilogue::Tile::TileMyCustom<
     ArchTag, ComputeType, /*COMPUTE_LENGTH=*/computeLength>;
@@ -53,13 +62,16 @@ using BlockEpilogue = Catlass::Epilogue::Block::BlockEpilogue<
     EpilogueDispatchPolicy, CType, DType, TileCopy, TileElemWiseEpilogue>;
 ```
 
-`using` 与设计文档中的契约（DispatchPolicy 类别、computeLength、组装顺序）一一对应。
+**要点**：
+- `using` 与设计文档中的契约（DispatchPolicy 类别、computeLength、组装顺序）一一对应
+- 自定义 Tile 替换对应槽位的 `using`，其余槽位不变
+- 头文件**具体放在哪**由工程模板决定（如 `op_kernel/custom_epilogue/`），本 skill 不规定具体路径
 
 ---
 
 ## 3. op_kernel 入口分支
 
-入口分支按 [kernel-rules.md](./kernel-rules.md) 的 Δ2 / Δ4 写法实例化 `Kernel` + `Kernel::Params`，调用 `Kernel{}(params)`。
+入口分支按 [rules.md](./rules.md) 的 Δ2 / Δ4 写法实例化 `Kernel` + `Kernel::Params`，调用 `Kernel{}(params)`。
 
 ---
 

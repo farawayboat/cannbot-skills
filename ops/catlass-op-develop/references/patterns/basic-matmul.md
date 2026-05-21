@@ -1,28 +1,9 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
+# 纯 Matmul — 完整代码骨架
 
-/*!
- * \file catlass_basic_matmul.cpp
- * \brief catlass kernel 拼装的最小示例。
- *
- *   - 演示 catlass 模板的 using 链：DispatchPolicy / TileShape / GemmType / BlockMmad /
- *     BlockEpilogue / BlockScheduler / MatmulKernel
- *   - 演示 Device 调用：直接构造 MatmulKernel::Params，调 MatmulKernel{}(params)
- *   - 用 AscendC::GetUserWorkspace 取 user workspace
- *
- * 注意（不在 catlass-op-develop 范围内）：
- *   op_kernel 文件名 / 模板形参声明 / 取 tiling 宏 / 模板参数装配语法 / 分支选择机制
- *   由 cannbot 主线（ascendc-registry-invoke-template）决定，本示例不规定。
- */
+> **导航**：[architecture/01-kernel-assembly.md](../architecture/01-kernel-assembly.md) 的场景 A 展开
+> 参考 example：`catlass/examples/00_basic_matmul/`
 
+```cpp
 #include "catlass/arch/arch.hpp"
 #include "catlass/catlass.hpp"
 #include "catlass/gemm/block/block_mmad.hpp"
@@ -74,13 +55,22 @@ CATLASS_DEVICE void CatlassBasicMatmulTemplate(GemmCoord problemShape,
 }
 
 } // namespace Catlass
+```
 
-/*
- * 调用方（cannbot 主线）在 op_kernel 入口对应分支内取 user workspace、构造 problemShape，
- * 转发到 Catlass::CatlassBasicMatmulTemplate<InputType, OutputType>(...)。
- *
- * 例：
- *   GM_ADDR userWs = const_cast<GM_ADDR>(AscendC::GetUserWorkspace(workspace));
- *   Catlass::GemmCoord problemShape{m, n, k};
- *   Catlass::CatlassBasicMatmulTemplate<half, half>(problemShape, gmA, gmB, gmC, userWs);
- */
+## 调用方使用方式
+
+调用方（工程模板）在 op_kernel 入口对应分支内取 user workspace、构造 problemShape，转发到模板函数：
+
+```cpp
+GM_ADDR userWs = const_cast<GM_ADDR>(AscendC::GetUserWorkspace(workspace));
+Catlass::GemmCoord problemShape{m, n, k};
+Catlass::CatlassBasicMatmulTemplate<half, float>(problemShape, gmA, gmB, gmC, userWs);
+```
+
+## 从骨架到实例化的注意事项
+
+1. **CType = float（推荐）**：MMAD 累加用 fp32，保证精度
+2. **BlockEpilogue = void**：纯 matmul 无后处理，必须为 void
+3. **Kernel = BasicMatmul**：不能用 MatmulActivation
+4. **Layout 对象需要在函数内构造**：`RowMajor{m, k}` 这样的写法是合法的（int 参数构造函数）
+5. **本文件中的函数封装（template void 函数）是可选的**：也可以直接在 op_kernel 入口分支内展开 using 链 + Device 调用。选择哪种方式由工程模板决定

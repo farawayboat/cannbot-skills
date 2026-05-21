@@ -1,6 +1,8 @@
 # Catlass 章节模板（嵌入 DESIGN.md 的 catlass 部分）
 
-> 本模板仅描述与 **catlass kernel 代码生成**直接相关的设计章节。算子需求、I/O 表、aclnn 接口、OpDef、Tiling 注册等通用算子设计章节由上游 agent 按 cannbot 主线规范（`ascendc-ops-architect`）填写。本 skill 不规定它们的格式。
+> **导航**：新架构文档已建立 → 设计时请先按 [kernels/matmul.md](kernels/matmul.md) 等 kernel 路由指南完成组件选型，再使用本模板填入选型结果。架构背景知识见 [architecture/](architecture/)。
+
+> 本模板仅描述与 **catlass kernel 代码生成**直接相关的设计章节。算子需求、I/O 表、aclnn 接口、OpDef、Tiling 注册等通用算子设计章节由上游 agent 按 通用规范填写。本 skill 不规定它们的格式。
 
 ---
 
@@ -95,7 +97,7 @@
 
 | catlass example 中 | 本算子拆分到 |
 |--------------------|-------------|
-| `main()` 内计算 problemShape / blockDim / TileShape 等常量 | 上游 host tiling（由主线 agent 按通用 tiling 规范实现） |
+| `main()` 内计算 problemShape / blockDim / TileShape 等常量 | 上游 host tiling（按通用 tiling 规范实现） |
 | `main()` 内 workspace 分配 | 上游 host tiling 计算大小，框架在运行时分配 |
 | `main()` 内 `DeviceGemm<Kernel>` host launch | op_kernel 入口直接 `typename Kernel::Params params{...}; Kernel{}(params);` |
 
@@ -122,7 +124,7 @@
 | `dtype=half, transA=0, transB=1, swizzle=3` | `BasicMatmul + Pingpong (转置 B) + Swizzle<3,0>` |
 | … | … |
 
-> **本 skill 只列条件与合法组合**。条件如何在 host 装配为 TilingKey、kernel 入口如何写分支选择，由调用方按主线（`ascendc-tiling-design`）规范实现。
+> **本 skill 只列条件与合法组合**。条件如何在 host 装配为 TilingKey、kernel 入口如何写分支选择，由调用方按 `ascendc-tiling-design` 规范实现。
 
 ---
 

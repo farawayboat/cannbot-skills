@@ -1,5 +1,7 @@
 # Catlass 后处理（Epilogue）组件清单
 
+> **导航**：新架构文档已建立 → 设计时优先阅读 [architecture/02-block-layer.md](architecture/02-block-layer.md) §2.3 BlockEpilogue 部分和 [kernels/epilogue-patterns.md](kernels/epilogue-patterns.md)。本文档作为 catlass 内置组件索引补充。
+
 **若下表无所需运算**：先走 [custom-epilogue.md](./custom-epilogue.md)（设计：确认 catlass 是否已有 Tile → 无则先设计自定义 Tile），再在 codegen 中落盘 `op_kernel/custom_epilogue/`。
 
 Epilogue 组件分为 **Tile 级**（单 tile 内操作）和 **Block 级**（协调多个 tile）两层，按功能分为以下类别。

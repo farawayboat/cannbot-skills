@@ -1,0 +1,11 @@
+{
+  "brand": "CANNBot",
+  "version": "1.0.0",
+  "team": "catlass-op-developer",
+  "level": "project",
+  "tool": "claude",
+  "installed_skills": ["ascendc-api-best-practices", "ascendc-code-review", "ascendc-docs-search", "ascendc-env-check", "ascendc-npu-arch", "ascendc-precision-debug", "ascendc-runtime-debug", "ascendc-tiling-design", "catlass-op-design", "catlass-op-develop", "catlass-op-perf-tune", "ops-precision-standard", "ops-profiling", "torch-ascendc-op-extension"],
+  "installed_agents": ["catlass-op-architect.md", "catlass-op-developer.md", "catlass-op-reviewer.md"],
+  "brand_dir": "/home/yuantao/cannbot-skills/plugins-official/catlass-op-developer/.claude",
+  "install_time": "2026-05-20T14:28:01Z"
+}

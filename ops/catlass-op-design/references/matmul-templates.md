@@ -1,5 +1,7 @@
 # Catlass 矩阵乘法模板清单
 
+> **导航**：新架构文档已建立 → 设计时优先阅读 [architecture/02-block-layer.md](architecture/02-block-layer.md)（Block 组件选型）和 [kernels/matmul.md](kernels/matmul.md)（Matmul 算子完整指南）。本文档作为 catlass example 的速查索引，与架构文档互补。
+
 ## 模板速查表
 
 | 模板名 | 类型 | 核心特性 | 适用场景 |
@@ -68,7 +70,7 @@
 |------|------|------|
 | tiling.h | `advanced/basic_matmul_aclnn/op_host/catlass_basic_matmul_tiling.h` | Tiling 数据结构（宏定义方式） |
 | def+infershape+tiling | `advanced/basic_matmul_aclnn/op_host/catlass_basic_matmul.cpp` | OpDef 注册、InferShape、TilingFunc 合一 |
-| op_kernel | `advanced/basic_matmul_aclnn/op_kernel/catlass_basic_matmul.cpp` | Device 调用：`CatlassBasicMatmulTemplate` 封装 Kernel；**注意**：catlass example 内的 host launch / 分支选择风格只供阅读，op_kernel 内的入口与分支机制由 cannbot 主线工程模板决定 |
+| op_kernel | `advanced/basic_matmul_aclnn/op_kernel/catlass_basic_matmul.cpp` | Device 调用：`CatlassBasicMatmulTemplate` 封装 Kernel；**注意**：catlass example 内的 host launch / 分支选择风格只供阅读，op_kernel 内的入口与分支机制由 工程模板决定 |
 | test_aclnn | `advanced/basic_matmul_aclnn/basic_matmul_aclnn.cpp` | aclnn 两段式调用示例 |
 
 该示例展示了 00_basic_matmul 从 standalone example 到 op_host/op_kernel 分离工程的**适配方式**。
