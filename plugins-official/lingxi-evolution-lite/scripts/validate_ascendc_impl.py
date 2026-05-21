@@ -93,6 +93,12 @@ ALLOWED_BUILTIN_FUNCS = {
 # ---------------------------------------------------------------------------
 
 class AscendCImplAnalyzer(ast.NodeVisitor):
+    _VISIT_METHODS = {
+        ast.Import: '_visit_import',
+        ast.ImportFrom: '_visit_import_from',
+        ast.FunctionDef: '_visit_function_def',
+    }
+
     def __init__(self):
         self.has_ext_import = False
         self.ext_module_name = None
@@ -102,10 +108,12 @@ class AscendCImplAnalyzer(ast.NodeVisitor):
         self.forward_has_scalar_loop = False
         self.issues = []
 
-        # Bind AST visitor callbacks to snake_case methods.
-        self.visit_Import = self._visit_import
-        self.visit_ImportFrom = self._visit_import_from
-        self.visit_FunctionDef = self._visit_function_def
+    def visit(self, node):
+        method_name = self._VISIT_METHODS.get(type(node))
+        if method_name:
+            method = getattr(self, method_name, self.generic_visit)
+            return method(node)
+        return self.generic_visit(node)
 
     def get_result(self):
         if not self.has_ext_import:
