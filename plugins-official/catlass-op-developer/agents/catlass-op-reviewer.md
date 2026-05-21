@@ -102,7 +102,7 @@ python3 workflows/scripts/verify_cmake_config.py operators/{operator_name}/CMake
 
 校验：
 - 通用 Ascend C 构建项（`find_package(ASC REQUIRED)`、`LANGUAGES ASC CXX`、`--npu-arch`、`tiling_api`）
-- **catlass 专属注入**：`-I${CMAKE_SOURCE_DIR}/../../catlass/include`（或等价路径） + `-DCATLASS_ARCH=<arch>`；量化算子追加 `-DBUILD_CATLASS_MODULE=ON`
+- **catlass 专属注入**：`-I${CMAKE_SOURCE_DIR}/../../catlass/include`（或等价路径） + `-DCATLASS_ARCH=<arch>`
 
 任一缺失则在 REVIEW.md 标记必须修复项。
 
@@ -116,7 +116,7 @@ python3 workflows/scripts/verify_cmake_config.py operators/{operator_name}/CMake
 |---|--------|---------|---------|
 | C1 | `{operator_name}` 含 `catlass` 子串（snake_case），CamelCase 类名一致映射 | 文件名 / namespace / 类名 grep | 阻塞 |
 | C2 | catlass 源码位于工作区根 `./catlass/`，**未**克隆到 `operators/{operator_name}/` 内 | `ls operators/{operator_name}/catlass` 应不存在 | 阻塞 |
-| C3 | CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<arch>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`） | grep `target_compile_options` | 阻塞 |
+| C3 | CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<arch>` | grep `target_compile_options` | 阻塞 |
 | C4 | op_kernel **禁用** catlass `DeviceGemm` 适配器；必须直接实例化 `Kernel` + `Kernel::Params`，并 `Kernel{}(params)` | grep `DeviceGemm` 应不存在；grep `Kernel{}` 应存在 | 阻塞 |
 | C5 | op_kernel **禁止**自实现矩阵乘 / 逐元素 / 拷贝循环（必须委托 catlass `Kernel`/`Block*`/`Tile*`） | 目视 + grep `for.*matmul`、`for.*Add` | 阻塞 |
 | C6 | 必须 `AscendC::GetUserWorkspace(workspace)`；**禁用** `SetSysWorkspaceForce` | grep | 阻塞 |

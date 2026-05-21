@@ -62,7 +62,6 @@ ${OPERATOR_NAME}/
 编译时需注入 catlass 头文件与架构号：
 - \`-I\$\{CMAKE_SOURCE_DIR\}/../../catlass/include\`
 - \`-DCATLASS_ARCH=<架构号>\`（910b/910_93=2201；950=3510）
-- 量化算子追加 \`-DBUILD_CATLASS_MODULE=ON\`
 README_EOF
     echo "  ✓ README.md"
 fi

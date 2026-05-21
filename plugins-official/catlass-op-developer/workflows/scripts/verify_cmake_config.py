@@ -9,8 +9,7 @@ Catlass CMake 配置验证脚本
 功能（在通用 Ascend C 校验基础上扩展 catlass 检视项）：
 1. 通用：find_package(ASC REQUIRED)、LANGUAGES ASC CXX、--npu-arch、tiling_api 等
 2. catlass：必须注入 -I<catlass>/include + -DCATLASS_ARCH=<arch>
-3. catlass 量化（可选）：BUILD_CATLASS_MODULE=ON
-4. 禁用 catlass DeviceGemm 适配器（仅 example 用）
+3. 禁用 catlass DeviceGemm 适配器（仅 example 用）
 
 用法：
 python verify_cmake_config.py operators/{operator_name}/CMakeLists.txt
@@ -131,7 +130,6 @@ def main():
         print("   4. target_compile_options 注入：")
         print("      $<$<COMPILE_LANGUAGE:ASC>:-I${CMAKE_SOURCE_DIR}/../../catlass/include>")
         print("      $<$<COMPILE_LANGUAGE:ASC>:-DCATLASS_ARCH=<架构号>>")
-        print("      （量化算子追加 BUILD_CATLASS_MODULE=ON）")
         print("   5. target_compile_options 注入 --npu-arch=dav-2201")
         sys.exit(1)
     else:

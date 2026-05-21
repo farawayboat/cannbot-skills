@@ -10,7 +10,7 @@
 |---|--------|---------|---------|
 | C1 | `{operator_name}` 含 `catlass` 子串（snake_case），CamelCase 一致映射 | 文件名 / namespace / 类名 grep | 阻塞 |
 | C2 | catlass 源码位于工作区根 `./catlass/`，**未**克隆到 `operators/{operator_name}/` 内 | `find operators -name catlass -type d` 应不命中 | 阻塞 |
-| C3 | CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<arch>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`） | `verify_cmake_config.py` | 阻塞 |
+| C3 | CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<arch>` | `verify_cmake_config.py` | 阻塞 |
 | C4 | op_kernel **禁用** `DeviceGemm` 适配器；必须直接 `Kernel` + `Kernel::Params` + `Kernel{}(params)` | `grep -n DeviceGemm op_kernel/*.asc` 应不命中；`grep -n 'Kernel{}'` 应命中 | 阻塞 |
 | C5 | op_kernel **禁止**自实现矩阵乘 / 逐元素 / 拷贝循环 | 目视 + grep 标量循环模式 | 阻塞 |
 | C6 | 必须 `AscendC::GetUserWorkspace(workspace)`；**禁用** `SetSysWorkspaceForce` | `grep -n 'GetUserWorkspace\|SetSysWorkspaceForce' op_kernel/*.asc` | 阻塞 |

@@ -26,7 +26,7 @@
 | 需求类型 | 特定用例（M/N/K=..., dtype=...） / 通用 |
 | 支持数据类型 | A/B/C 各自的 dtype |
 | 目标 SoC | Atlas A2 / A3 / A5 |
-| 是否量化 | 是 / 否（量化则编译时追加 `-DBUILD_CATLASS_MODULE=ON`） |
+| 是否量化 | 是 / 否 |
 | 转置约定 | A: {NN/TN/NT/TT} |
 | 特殊约束 | M/N/K 上下界、对齐、是否带 bias 等 |
 
@@ -144,7 +144,7 @@ struct {TileName} {
 
 | 约束 | 说明 |
 |------|------|
-| C3 编译选项 | CMakeLists.txt 必须注入 `-I<catlass>/include` + `-DCATLASS_ARCH={arch}`（量化追加 `-DBUILD_CATLASS_MODULE=ON`） |
+| C3 编译选项 | CMakeLists.txt 必须注入 `-I<catlass>/include` + `-DCATLASS_ARCH={arch}` |
 | C4 Device 调用 | 直接 `Kernel{}(params)`；**禁用** `DeviceGemm` |
 | C5 自实现禁项 | op_kernel 不得自实现矩阵乘 / 逐元素 / 拷贝循环 |
 | C6 Workspace | 必须 `AscendC::GetUserWorkspace(workspace)`；**禁用** `SetSysWorkspaceForce` |

@@ -159,7 +159,7 @@ target_compile_options(<kernel_target> PRIVATE
     $<$<COMPILE_LANGUAGE:ASC>:-I${CMAKE_SOURCE_DIR}/../../catlass/include>
     $<$<COMPILE_LANGUAGE:ASC>:-DCATLASS_ARCH=<架构号>>  # 如 2201 / 3510
 )
-# 量化算子追加：-DBUILD_CATLASS_MODULE=ON
+# -DCATLASS_ARCH=2201
 ```
 
 准出条件：空 kernel 骨架编译通过（`mkdir build && cd build && cmake .. && make`）。
@@ -312,7 +312,7 @@ target_compile_options(<kernel_target> PRIVATE
 | C3 | **禁止**op_kernel 中自实现矩阵乘 / 逐元素 / 拷贝循环 | catlass 实现约束 |
 | C4 | **必须**`AscendC::GetUserWorkspace(workspace)`；**禁用** `SetSysWorkspaceForce` | catlass 实现约束 |
 | C5 | **禁止**op_kernel `#include` 算子自身的 tiling 实现文件 | catlass 实现约束 |
-| C6 | **必须**在 CMakeLists.txt 注入 `-I<CATLASS_DIR>/include` + `-DCATLASS_ARCH=<架构号>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`） | 编译选项 |
+| C6 | **必须**在 CMakeLists.txt 注入 `-I<CATLASS_DIR>/include` + `-DCATLASS_ARCH=<架构号>` | 编译选项 |
 | C7 | **必须**测试 shape 满足 catlass 运行期约束（避免过小 M/N，选 L1 分块整数倍） | 测试约束 |
 | C8 | **必须**调优时加载 `/catlass-op-perf-tune` 并按 `10_matmul_optimization.md` 执行；每次只动一个变量；产出 PRE/POST 对比 | 调优规范 |
 | C9 | **禁止**写死硬件参数（blockDim/blockIdx/UB 大小） | 硬件适配 |

@@ -54,7 +54,7 @@ target_compile_options(catlass_xxx_op PRIVATE
 )
 
 # 量化算子追加：
-# target_compile_definitions(catlass_xxx_op PRIVATE BUILD_CATLASS_MODULE=ON)
+# -DCATLASS_ARCH=2201
 
 target_link_libraries(catlass_xxx_op PRIVATE
     tiling_api

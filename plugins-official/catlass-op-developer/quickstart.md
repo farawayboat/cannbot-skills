@@ -98,7 +98,6 @@ operators/catlass_matmul_gelu/
 |------|-----|
 | `-I` | `<catlass>/include` |
 | `-DCATLASS_ARCH` | 2201（910b）/ 3510（950） |
-| `-DBUILD_CATLASS_MODULE=ON` | 仅量化算子 |
 
 **不使用 catlass 仓库自身的 CMake 函数**。算子工程使用标准 Ascend C CMake 构建方式。
 
