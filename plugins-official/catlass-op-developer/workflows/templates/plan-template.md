@@ -37,7 +37,6 @@ CMakeLists.txt 必须注入：
 |------|------|-----|
 | `-I<catlass>/include` | catlass 头文件路径 | `-I${CMAKE_SOURCE_DIR}/../../catlass/include` |
 | `-DCATLASS_ARCH` | 芯片架构号 | 2201（910b）/ 3510（950） |
-| `-DBUILD_CATLASS_MODULE` | 量化算子必需 | ON（量化）/ 不需要（非量化） |
 
 ---
 

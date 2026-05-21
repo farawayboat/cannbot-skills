@@ -39,7 +39,7 @@
   - §2.1 TilingKey 分支条件与合法组合
   - §2.2 Workspace 量级来源（`AscendC::GetUserWorkspace`）
   - §2.3 实现约束（C3/C4/C6 等 catlass 禁项）
-- PLAN.md 包含：文件清单、catlass 编译选项（`-I./catlass/include` + `-DCATLASS_ARCH=<arch>`，量化追加 `-DBUILD_CATLASS_MODULE=ON`）、catlass kernel 运行期 shape 约束（避免过小 M/N，选 L1 分块整数倍）
+- PLAN.md 包含：文件清单、catlass 编译选项（`-I./catlass/include` + `-DCATLASS_ARCH=<arch>`）、catlass kernel 运行期 shape 约束（避免过小 M/N，选 L1 分块整数倍）
 
 【约束】
 - 禁止：写实现代码（设计阶段只产文档）
@@ -203,7 +203,7 @@ Step E：补 gen_data.py / verify_result.py / run.sh，跑通 Level 0~2 测试
 - op_kernel 内**禁止**自实现矩阵乘 / 逐元素 / 拷贝循环（只能用 catlass `Kernel`/`Block*`/`Tile*`）
 - Workspace 必须用 `AscendC::GetUserWorkspace(workspace)`；**禁用** `SetSysWorkspaceForce`
 - op_kernel **禁止** `#include` 算子自身的 tiling 实现文件（仅可 include 共享 POD `*_tiling.h`）
-- CMakeLists.txt 必须用标准 Ascend C CMake 构建，仅追加 catlass 编译选项：`-I${CMAKE_SOURCE_DIR}/../../catlass/include` + `-DCATLASS_ARCH=<架构号>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`）。**禁止**使用 catlass 仓库自身的 CMake 函数（它们是 example 构建辅助，不适用于算子工程）。
+- CMakeLists.txt 必须用标准 Ascend C CMake 构建，仅追加 catlass 编译选项：`-I${CMAKE_SOURCE_DIR}/../../catlass/include` + `-DCATLASS_ARCH=<架构号>`。**禁止**使用 catlass 仓库自身的 CMake 函数（它们是 example 构建辅助，不适用于算子工程）。
 
 【参考文档】
 - 编码规范与审查清单：workflows/development-guide.md
@@ -252,7 +252,7 @@ Step E：补 gen_data.py / verify_result.py / run.sh，跑通 Level 0~2 测试
 【catlass 专项检视项 C1–C11】（必须逐条覆盖并在 REVIEW.md 中列表呈现）
 - C1 命名含 `catlass`，snake_case ↔ CamelCase 一致映射
 - C2 catlass 源码位于 `./catlass/`，未克隆到 `operators/{operator_name}/` 内
-- C3 CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<arch>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`）
+- C3 CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<arch>`
 - C4 op_kernel 直接 `Kernel` + `Kernel::Params` + `Kernel{}(params)`；禁用 `DeviceGemm` 适配器
 - C5 op_kernel 不自实现矩阵乘 / 逐元素 / 拷贝循环
 - C6 Workspace 用 `AscendC::GetUserWorkspace(workspace)`；禁用 `SetSysWorkspaceForce`
