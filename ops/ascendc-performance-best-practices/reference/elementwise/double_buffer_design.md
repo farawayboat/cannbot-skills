@@ -130,13 +130,12 @@
  	 
  	 ```cpp
  	 // 双缓冲 + 预取循环重构
- 	 // 注意：TQue 模板参数 <pos, depth> 中 depth 是队列深度标识，
- 	 //       InitBuffer(queue, num, size) 的 num 才是实际 buffer 块数。
- 	 //       二者概念不同，不可混用同一常量。
- 	 TQue<QuePosition::VECIN,  1> inQueue;   // depth = 1（默认队列标识）
- 	 TQue<QuePosition::VECOUT, 1> outQueue;  // depth = 1（默认队列标识）
- 	 pipe.InitBuffer(inQueue,  2, tileSize * sizeof(T));  // 实际分配 2 块输入 buffer
- 	 pipe.InitBuffer(outQueue, 2, tileSize * sizeof(T));  // 实际分配 2 块输出 buffer
+ 	 // TQue 模板参数 <pos, depth> 的 depth 为队列深度（即 buffer 数量），
+ 	 // InitBuffer(queue, num, size) 的 num 也是分配内存块数，二者概念一致、数值应相同。
+ 	 TQue<QuePosition::VECIN,  2> inQueue;   // depth = 2（double buffer）
+ 	 TQue<QuePosition::VECOUT, 2> outQueue;  // depth = 2（double buffer）
+ 	 pipe.InitBuffer(inQueue,  2, tileSize * sizeof(T));  // 分配 2 块输入 buffer
+ 	 pipe.InitBuffer(outQueue, 2, tileSize * sizeof(T));  // 分配 2 块输出 buffer
  	 
  	 // 预取：加载第一个 tile
  	 CopyIn(0);
