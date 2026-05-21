@@ -85,7 +85,7 @@ operators/catlass_matmul_gelu/
 | `catlass-op-develop` | **强制：Developer 开发阶段** |
 | `catlass-op-perf-tune` | 性能调优阶段 |
 | `ascendc-tiling-design` | host 侧 Tiling 计算 |
-| `ascendc-npu-arch` | NPU 架构查询 |
+| `npu-arch` | NPU 架构查询 |
 | `ascendc-env-check` | 环境检查 |
 
 ---
