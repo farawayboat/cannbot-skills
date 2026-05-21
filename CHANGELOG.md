@@ -1,5 +1,8 @@
 ## 🔥 更新日志
 ### 【2026-05-21】
+#### 新特性 New Features
+- 【PyPTO 看护】接入 `pypto-op-lint` 看护：新增 `hooks/pypto-lint` 调度器，`hooks.json` 注册 PostToolUse(Write/Edit/MultiEdit→post-edit、Bash→post-bash)、PreToolUse(Write/Edit/MultiEdit→pre-edit-backup)、Stop(交付门禁) 四类钩子。lint 规则引擎复用运行时 clone 的 pypto 源仓（`pypto/.agents/hooks/pypto-op-lint/`），与 pypto 零漂移；pypto 未就绪时钩子安全空转、不阻断会话。
+
 #### 特性增强 Feature Enhancement
 - 【PyPTO 编排】同步 3 个 Subagent（analyst / developer / perf-tuner）正文至 pypto 最新版，保留 cannbot 侧 `tools:` frontmatter；agent 正文内 pypto 仓相对路径统一加 `pypto/` 前缀。
 - 【PyPTO 算子】从 pypto 源仓全量同步 8 个算子开发 Skill（api-explore / golden-generate / intent-understand / op-design / op-develop / op-perf-tune / precision-compare / precision-debug），对齐最新 `docs/zh` 文档探索流程，pypto 仓内相对路径统一改写为 `pypto/` 前缀（复用 session-start/init.sh 注入机制）。

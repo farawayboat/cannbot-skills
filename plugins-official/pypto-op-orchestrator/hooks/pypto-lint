@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# pypto-op-lint dispatcher for CANNBot (Claude Code plugin path).
+#
+# Forwards the Claude Code hook payload (delivered on stdin) to the
+# pypto-op-lint Python engine. The engine is the single source of truth and
+# ships inside the runtime-cloned pypto repo (cloned by session-start-pypto /
+# init.sh into ${PLUGIN_ROOT}/pypto), so it stays byte-identical to pypto with
+# zero drift.
+#
+# Usage (from hooks.json): run-hook.cmd pypto-lint <phase>
+#   phase ∈ { post-edit | post-bash | pre-edit-backup | stop }
+#
+# Fails open: if pypto has not been cloned yet (first session) or python3 is
+# unavailable, the hook no-ops so it never blocks a session.
+set -euo pipefail
+
+PHASE="${1:-}"
+[ -n "$PHASE" ] || exit 0
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+LINT="${PLUGIN_ROOT}/pypto/.agents/hooks/pypto-op-lint/pypto_op_lint.py"
+
+[ -f "$LINT" ] || exit 0
+command -v python3 >/dev/null 2>&1 || exit 0
+
+# exec preserves stdin so the engine's _load_hook_input() reads the Claude Code
+# payload directly; its exit code / decision JSON propagate unchanged.
+exec python3 "$LINT" --hook "$PHASE"
