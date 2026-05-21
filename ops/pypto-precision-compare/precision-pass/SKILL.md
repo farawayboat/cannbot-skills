@@ -1,6 +1,6 @@
 ---
 name: precision-pass
-description: Pass精度校验子技能。开启PreCheck/PostCheck进行全链路Pass校验，通过pass校验定位报错Pass，使用pass_compare逐Op对比定位具体问题Op，支持动态shape上板数据打印验证和IR图分析辅助定位。
+description: Pass精度校验子技能。开启PreCheck/PostCheck进行全链路Pass校验，通过pass校验定位报错Pass，使用pass_compare逐Op对比定位具体问题Op，支持动态shape上板数据打印验证和IR图分析辅助定位。 当需要通过 Pass 校验（PreCheck/PostCheck）定位报错 Pass 或具体问题 Op 时使用此技能。
 ---
 
 ## 快速诊断
