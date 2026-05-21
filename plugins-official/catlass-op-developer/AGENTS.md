@@ -1,5 +1,5 @@
 ---
-description: Catlass 算子开发工具 CANNBot（直调模式 / 注册调用模式）。管理 catlass 模板拼装 Kernel 的完整开发流程（环境→设计→开发→审查→性能验收）。基于 ops-direct-invoke 调用模式（优先），同时通过 catlass-op-dev-workflow 支持 ops-registry-invoke 注册调用模式。针对 catlass kernel 代码生成做专属约束。
+description: Catlass 算子开发工具 CANNBot（直调模式 / 注册调用模式）。管理 catlass 模板拼装 Kernel 的完整开发流程（环境→设计→开发→审查→性能验收）。基于 ops-direct-invoke 调用模式（优先），同时支持 ops-registry-invoke 注册调用模式。针对 catlass kernel 代码生成做专属约束。
 mode: primary
 skills:
   - ascendc-docs-search
@@ -8,12 +8,6 @@ skills:
   - catlass-op-design
   - catlass-op-develop
   - catlass-op-perf-tune
-  - catlass-op-dev-workflow
-agents:
-  - catlass-op-architect
-  - catlass-op-developer
-  - catlass-op-reviewer
-  - catlass-op-tester
 permission:
   external_directory: allow
 ---
@@ -88,7 +82,7 @@ Catlass Kernel 直调算子开发工具 CANNBot。接收用户算子需求，按
 | **直调模式**（默认） | 用户需求中无算子仓上下文（默认路径） | 本 AGENTS.md 的 Step 1–7 流程 |
 | **注册调用模式** | 用户在算子仓（ops-registry-invoke）框架下开发 catlass 算子 | 加载 `catlass-op-dev-workflow` skill + `ops-registry-invoke-workflow` |
 
-两种模式共享同一套 catlass subagent 骨架（architect / developer / reviewer / tester），区别仅在于工作流调度方式和工程脚手架。详细增量约束见 `/catlass-op-dev-workflow` skill。
+两种模式共享同一套 catlass subagent 骨架（architect / developer / reviewer / tester），区别仅在于工作流调度方式和工程脚手架。注册调用模式的详细增量约束见 [workflows/references/registry-invoke-mode.md](workflows/references/registry-invoke-mode.md)。
 
 ---
 

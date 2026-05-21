@@ -158,7 +158,6 @@ operators/catlass_matmul_add/
 | `catlass-op-design` | catlass 组件选型（ArchTag/BlockMmad/BlockEpilogue/...） | **强制：Architect 设计阶段** |
 | `catlass-op-develop` | op_kernel 内 catlass 模板拼装 + Device 调用 | **强制：Developer 开发阶段** |
 | `catlass-op-perf-tune` | catlass 拼装类调优（DispatchPolicy / TileShape / Swizzle / Kernel） | 性能调优阶段 |
-| `catlass-op-dev-workflow` | catlass 多模式开发约束层（直调 + 注册调用） | 注册调用模式下加载 |
 | `ascendc-tiling-design` | host 侧 Tiling 计算 | Architect 设计阶段 |
 | `ascendc-npu-arch` | NPU 架构知识 | 查询芯片特性 |
 | `ascendc-api-best-practices` | 自定义 Tile 内 API 使用最佳实践 | 编写自定义 Tile 时 |

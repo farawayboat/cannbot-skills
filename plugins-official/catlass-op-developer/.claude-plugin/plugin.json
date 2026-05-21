@@ -1,6 +1,6 @@
 {
   "name": "catlass-op-developer",
-  "description": "Catlass Kernel 算子开发 Team（直调 + 注册调用双模式）。基于 ops-direct-invoke / ops-registry-invoke 调用模式，针对 catlass 模板拼装 Kernel：含完整工作流（设计→实现→审查→测试→性能验收）、4 个 catlass 专属 Agent，复用 catlass-op-{design,develop,perf-tune,dev-workflow} 与 ascendc 通用 skill。",
+  "description": "Catlass Kernel 算子开发 Team（直调 + 注册调用双模式）。基于 ops-direct-invoke / ops-registry-invoke 调用模式，针对 catlass 模板拼装 Kernel：含完整工作流（设计→实现→审查→测试→性能验收）、4 个 catlass 专属 Agent，复用 catlass-op-{design,develop,perf-tune} 与 ascendc 通用 skill。",
   "version": "1.0.0",
   "author": {
     "name": "CANNBot"
