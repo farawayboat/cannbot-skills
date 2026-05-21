@@ -1,61 +1,41 @@
-#!/usr/bin/env python3
-# Copyright (C) 2026 CANN. All rights reserved.
-# SPDX-License-Identifier: Apache-2.0
+# -----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# -----------------------------------------------------------------------------------------------------------
+
 """Shared utilities for skill evaluation scripts."""
 
+import re
 from pathlib import Path
 
+import yaml
 
-def _parse_frontmatter_continuation(lines: list[str], start_idx: int) -> tuple[str, int]:
-    """Parse a multi-line frontmatter value (YAML >, |, >-, |-).
-
-    Returns (joined_value, next_index_after_continuation).
-    """
-    continuation: list[str] = []
-    i = start_idx
-    while i < len(lines) and (
-        lines[i].startswith("  ") or lines[i].startswith("\t")
-    ):
-        continuation.append(lines[i].strip())
-        i += 1
-    return " ".join(continuation), i
+_FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 
 def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
-    """Parse a SKILL.md file, returning (name, description, full_content)."""
-    content = (skill_path / "SKILL.md").read_text()
-    lines = content.split("\n")
+    """Parse a SKILL.md file, returning (name, description, full_content).
 
-    if lines[0].strip() != "---":
-        raise ValueError("SKILL.md missing frontmatter (no opening ---)")
+    Frontmatter is extracted via regex and parsed with PyYAML to avoid
+    re-implementing YAML semantics for multi-line scalars (>, |, >-, |-).
+    """
+    skill_md = skill_path / "SKILL.md"
+    content = skill_md.read_text(encoding="utf-8")
 
-    end_idx = None
-    for i, line in enumerate(lines[1:], start=1):
-        if line.strip() == "---":
-            end_idx = i
-            break
+    match = _FRONTMATTER_RE.match(content)
+    if match is None:
+        raise ValueError(f"SKILL.md missing or malformed frontmatter: {skill_md}")
 
-    if end_idx is None:
-        raise ValueError("SKILL.md missing frontmatter (no closing ---)")
+    try:
+        meta = yaml.safe_load(match.group(1)) or {}
+    except yaml.YAMLError as exc:
+        raise ValueError(f"SKILL.md frontmatter is not valid YAML: {exc}") from exc
 
-    name = ""
-    description = ""
-    frontmatter_lines = lines[1:end_idx]
-    i = 0
-    while i < len(frontmatter_lines):
-        line = frontmatter_lines[i]
-        if line.startswith("name:"):
-            name = line[len("name:"):].strip().strip('"').strip("'")
-        elif line.startswith("description:"):
-            value = line[len("description:"):].strip()
-            if value in (">", "|", ">-", "|-"):
-                description, i = _parse_frontmatter_continuation(
-                    frontmatter_lines, i + 1
-                )
-                continue
-            else:
-                description = value.strip('"').strip("'")
-        i += 1
-
+    name = str(meta.get("name", "")).strip()
+    description = str(meta.get("description", "")).strip()
     return name, description, content
-
