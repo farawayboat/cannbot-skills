@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 CANN. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 # =============================================================================
 # Test: Skill Evaluation (Trigger + Functional)
 # =============================================================================
@@ -31,47 +33,7 @@ from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
 
-# Inline parse_skill_md (avoids dependency on skill-eval-helper module path)
-def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
-    """Parse a SKILL.md file, returning (name, description, full_content)."""
-    content = (skill_path / "SKILL.md").read_text()
-    lines = content.split("\n")
-
-    if lines[0].strip() != "---":
-        raise ValueError("SKILL.md missing frontmatter (no opening ---)")
-
-    end_idx = None
-    for i, line in enumerate(lines[1:], start=1):
-        if line.strip() == "---":
-            end_idx = i
-            break
-
-    if end_idx is None:
-        raise ValueError("SKILL.md missing frontmatter (no closing ---)")
-
-    name = ""
-    description = ""
-    frontmatter_lines = lines[1:end_idx]
-    i = 0
-    while i < len(frontmatter_lines):
-        line = frontmatter_lines[i]
-        if line.startswith("name:"):
-            name = line[len("name:"):].strip().strip('"').strip("'")
-        elif line.startswith("description:"):
-            value = line[len("description:"):].strip()
-            if value in (">", "|", ">-", "|-"):
-                continuation_lines: list[str] = []
-                i += 1
-                while i < len(frontmatter_lines) and (frontmatter_lines[i].startswith("  ") or frontmatter_lines[i].startswith("\t")):
-                    continuation_lines.append(frontmatter_lines[i].strip())
-                    i += 1
-                description = " ".join(continuation_lines)
-                continue
-            else:
-                description = value.strip('"').strip("'")
-        i += 1
-
-    return name, description, content
+from _skill_eval_shared import parse_skill_md
 
 # =============================================================================
 # Configuration
@@ -86,6 +48,7 @@ log = logging.getLogger("skill-eval")
 # =============================================================================
 # Data Classes
 # =============================================================================
+
 
 @dataclass
 class SubagentResult:
@@ -113,6 +76,7 @@ class GradingResult:
 # =============================================================================
 # Helper Functions
 # =============================================================================
+
 
 def run_command(cmd: list, timeout: int = 300, cwd: Path = None) -> tuple:
     """Run a command and return (success, stdout, stderr)."""
@@ -292,54 +256,86 @@ def _parse_claude_event(event: dict, config: str, command_stem: str = None) -> P
     return parsed
 
 
-def _parse_opencode_event(event: dict, config: str, skill_name: str = None, skill_path: str = None) -> ParsedEvent:
-    """Parse an OpenCode JSON event."""
+def _check_skill_trigger(tool_name: str, tool_input: dict,
+                         config: str, skill_name: str,
+                         skill_path: str, parsed: ParsedEvent):
+    """Check if a tool_use event indicates skill trigger or leak."""
+    if config == "with_skill":
+        if tool_name == "Skill" and skill_name:
+            skill_input_name = tool_input.get("name", "")
+            if skill_input_name == skill_name or skill_name in str(tool_input):
+                parsed.skill_triggered = True
+        elif tool_name == "Read" and skill_path:
+            file_path = tool_input.get("filePath", "")
+            if skill_path in file_path and "SKILL.md" in file_path:
+                parsed.skill_triggered = True
+    elif config == "without_skill" and skill_path:
+        if tool_name in ("Read", "Glob"):
+            target = (
+                str(tool_input.get("filePath", ""))
+                + str(tool_input.get("pattern", ""))
+            )
+            if skill_path in target or (skill_name and skill_name in target):
+                parsed.skill_leaked = True
+
+
+def _parse_tool_use_event(part: dict, config: str,
+                          skill_name: str, skill_path: str) -> ParsedEvent:
+    """Parse an OpenCode tool_use event into transcript and trigger info."""
     parsed = ParsedEvent()
+    raw_tool = part.get("tool", "")
+    tool_name = TOOL_NAME_MAP.get(raw_tool, raw_tool)
+    state = part.get("state", {})
+    tool_input = state.get("input", {})
+    tool_output = state.get("output", "")
+    parsed.total_tool_calls_delta = 1
+    parsed.tool_calls_delta = {tool_name: 1}
+    if tool_name == "Write" and "content" in tool_input:
+        write_path = tool_input.get(
+            "file_path", tool_input.get("filePath", "")
+        )
+        write_content = tool_input["content"]
+        parsed.transcript_parts.append(
+            f"## Tool: Write -> {write_path}\n{write_content}"
+        )
+    else:
+        parsed.transcript_parts.append(
+            f"## Tool: {tool_name}\n```json\n"
+            f"{json.dumps(tool_input, ensure_ascii=False, indent=2)}\n```"
+        )
+    if tool_output and isinstance(tool_output, str) and len(tool_output) > 50:
+        parsed.transcript_parts.append(
+            f"## Tool Output ({tool_name})\n{tool_output[:3000]}"
+        )
+    _check_skill_trigger(
+        tool_name, tool_input, config, skill_name, skill_path, parsed
+    )
+    return parsed
+
+
+def _parse_opencode_event(event: dict, config: str,
+                          skill_name: str = None,
+                          skill_path: str = None) -> ParsedEvent:
+    """Parse an OpenCode JSON event."""
     event_type = event.get("type")
     part = event.get("part", {})
 
     if event_type == "text":
         text = part.get("text", "")
+        parsed = ParsedEvent()
         parsed.output_content = text
         parsed.transcript_parts.append(f"## Assistant\n{text}")
+        return parsed
 
-    elif event_type == "tool_use":
-        raw_tool = part.get("tool", "")
-        tool_name = TOOL_NAME_MAP.get(raw_tool, raw_tool)
-        state = part.get("state", {})
-        tool_input = state.get("input", {})
-        tool_output = state.get("output", "")
-        parsed.total_tool_calls_delta = 1
-        parsed.tool_calls_delta = {tool_name: 1}
-        if tool_name == "Write" and "content" in tool_input:
-            write_path = tool_input.get("file_path", tool_input.get("filePath", ""))
-            write_content = tool_input["content"]
-            parsed.transcript_parts.append(f"## Tool: Write -> {write_path}\n{write_content}")
-        else:
-            parsed.transcript_parts.append(
-                f"## Tool: {tool_name}\n```json\n{json.dumps(tool_input, ensure_ascii=False, indent=2)}\n```"
-            )
-        if tool_output and isinstance(tool_output, str) and len(tool_output) > 50:
-            parsed.transcript_parts.append(f"## Tool Output ({tool_name})\n{tool_output[:3000]}")
-        if config == "with_skill":
-            if tool_name == "Skill" and skill_name:
-                skill_input_name = tool_input.get("name", "")
-                if skill_input_name == skill_name or skill_name in str(tool_input):
-                    parsed.skill_triggered = True
-            elif tool_name == "Read" and skill_path:
-                file_path = tool_input.get("filePath", "")
-                if skill_path in file_path and "SKILL.md" in file_path:
-                    parsed.skill_triggered = True
-        elif config == "without_skill" and skill_path:
-            if tool_name in ("Read", "Glob"):
-                target = str(tool_input.get("filePath", "")) + str(tool_input.get("pattern", ""))
-                if skill_path in target or (skill_name and skill_name in target):
-                    parsed.skill_leaked = True
+    if event_type == "tool_use":
+        return _parse_tool_use_event(part, config, skill_name, skill_path)
 
-    elif event_type == "step_finish":
+    if event_type == "step_finish":
+        parsed = ParsedEvent()
         parsed.tokens = part.get("tokens", {})
+        return parsed
 
-    return parsed
+    return ParsedEvent()
 
 # =============================================================================
 # Step 0: Skill Quality Scoring
@@ -396,12 +392,24 @@ ONLY valid JSON (no markdown, no commentary). Do NOT Unicode-escape non-ASCII.
 ```json
 {
   "skill_name": "", "skill_type": "", "date": "", "scored_by": "skill-scorer",
-  "evidence_files": [], "prescreening": {"not_pure_fact_retrieval": {"pass": true, "evidence": ""}, "no_task_leakage": {"pass": true, "evidence": ""}, "verifiable_output_criteria": {"pass": true, "evidence": ""}},
+  "evidence_files": [],
+  "prescreening": {
+    "not_pure_fact_retrieval": {"pass": true, "evidence": ""},
+    "no_task_leakage": {"pass": true, "evidence": ""},
+    "verifiable_output_criteria": {"pass": true, "evidence": ""}
+  },
   "veto_triggered": false,
   "scores": {
-    "A_procedural_instruction_quality": {"A1_step_by_step_action_oriented": 0, "A2_output_spec_and_constraints": 0, "A3_example_quality": 0, "subtotal": 0},
+    "A_procedural_instruction_quality": {
+      "A1_step_by_step_action_oriented": 0,
+      "A2_output_spec_and_constraints": 0,
+      "A3_example_quality": 0, "subtotal": 0
+    },
     "B_length_structure": {"B1_optimal_length_control": 0, "B2_structural_clarity": 0, "subtotal": 0},
-    "C_error_handling_validation": {"C1_exception_coverage_sanity_check": 0, "C2_recovery_termination": 0, "subtotal": 0},
+    "C_error_handling_validation": {
+      "C1_exception_coverage_sanity_check": 0,
+      "C2_recovery_termination": 0, "subtotal": 0
+    },
     "D_domain_bonus": {"D1_domain_bonus": 0, "subtotal": 0},
     "total": 0
   },
@@ -486,6 +494,7 @@ def score_skill(skill_path: Path, platform: str = "opencode"):
 # =============================================================================
 # Step 1: Generate Trigger Test Cases
 # =============================================================================
+
 
 def _generate_trigger_cases_llm(skill_name: str, description: str,
                                 output_path: Path, platform: str):
@@ -585,7 +594,10 @@ def create_default_trigger_cases(skill_name: str, description: str, output_path:
 # Step 2: Run Trigger Tests
 # =============================================================================
 
-def run_trigger_tests(skill_path: Path, eval_set_path: Path, runs_per_query: int = 3, platform: str = "opencode") -> dict:
+
+def run_trigger_tests(skill_path: Path, eval_set_path: Path,
+                      runs_per_query: int = 3,
+                      platform: str = "opencode") -> dict:
     """Run trigger tests using test-skill-trigger-eval.py."""
     log.info("=" * 60 + "\n Step 2: Running Trigger Tests\n" + "=" * 60)
 
@@ -632,6 +644,7 @@ def run_trigger_tests(skill_path: Path, eval_set_path: Path, runs_per_query: int
 # =============================================================================
 # Step 3: Generate Functional Test Cases
 # =============================================================================
+
 
 def _generate_functional_cases_llm(skill_name: str, description: str,
                                    output_path: Path, platform: str):
@@ -757,6 +770,7 @@ def create_default_functional_cases(skill_name: str, description: str, output_pa
 # Step 4: Run Functional Tests (Parallel Subagents with Real Skill Triggering)
 # =============================================================================
 
+
 def create_skill_command_file(skill_name: str, skill_description: str, skill_content: str, project_root: Path) -> Path:
     """Create a temporary command file so the skill appears in Claude's available skills."""
     unique_id = uuid.uuid4().hex[:8]
@@ -825,7 +839,8 @@ Save your final output to the specified output directory."""
 - Save outputs to: {workspace}/eval-{eval_id}/without_skill/outputs/
 - Outputs to save: the generated content or results
 
-IMPORTANT: Do NOT read any files under {skill_path} or its references/ directory. You must complete this task using only your own knowledge, without any skill or reference documents.
+IMPORTANT: Do NOT read any files under {skill_path} or its references/ directory.
+You must complete this task using only your own knowledge, without any skill or reference documents.
 
 Save your final output to the specified output directory."""
 
@@ -932,7 +947,9 @@ def _report_subagent_stats(results: list):
                     without_leaked, without_total)
 
 
-def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_workers: int = 2, platform: str = "opencode") -> Path:
+def run_functional_tests_parallel(skill_path: Path, evals_path: Path,
+                                  max_workers: int = 2,
+                                  platform: str = "opencode") -> Path:
     """Run functional tests using parallel subagents with real skill triggering."""
     log.info("=" * 60 + "\n Step 4: Running Functional Tests (Parallel Subagents)\n" + "=" * 60)
 
@@ -972,6 +989,7 @@ def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_worker
 # =============================================================================
 # Subagent streaming and result processing
 # =============================================================================
+
 
 def _stream_subagent_output(process, platform, config, command_stem,
                             skill_name, skill_path, timeout, start_time):
@@ -1068,7 +1086,7 @@ def _enrich_subagent_output(output_content: str, output_dir: Path,
                     if content.strip():
                         output_content = content
                         break
-                except Exception:
+                except (OSError, UnicodeDecodeError):
                     pass
 
     if len(output_content.strip()) < 100 and transcript_parts:
@@ -1189,7 +1207,7 @@ def _postprocess_streamed(streamed: dict, process, platform: str, config: str,
 
     try:
         stderr_output = process.stderr.read().decode("utf-8", errors="replace") if process.stderr else ""
-    except Exception:
+    except (OSError, UnicodeDecodeError):
         stderr_output = ""
     if stderr_output and not output_content.strip():
         transcript_parts.append(f"## stderr\n{stderr_output[:1000]}")
@@ -1273,6 +1291,7 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
 # Step 5: Grade Results with LLM Grader Subagent
 # =============================================================================
 
+
 def _prepare_grading_tasks(evals: list, workspace: Path,
                            grader_instructions: str, platform: str) -> list:
     """Build the list of grading task dicts for parallel execution."""
@@ -1349,8 +1368,14 @@ def _load_grading_inputs(task: dict) -> dict:
     user_notes_file = eval_dir / "outputs" / "user_notes.md"
 
     output_content = output_file.read_text(encoding='utf-8', errors='replace') if output_file.exists() else ""
-    transcript_content = transcript_file.read_text(encoding='utf-8', errors='replace') if transcript_file.exists() else ""
-    user_notes_content = user_notes_file.read_text(encoding='utf-8', errors='replace') if user_notes_file.exists() else ""
+    transcript_content = (
+        transcript_file.read_text(encoding='utf-8', errors='replace')
+        if transcript_file.exists() else ""
+    )
+    user_notes_content = (
+        user_notes_file.read_text(encoding='utf-8', errors='replace')
+        if user_notes_file.exists() else ""
+    )
 
     metrics = json.loads(metrics_file.read_text()) if metrics_file.exists() else {}
     timing = json.loads(timing_file.read_text()) if timing_file.exists() else {}
@@ -1368,7 +1393,11 @@ def _build_grading_prompt(expectations_texts: list, output_content: str,
                           transcript_file: Path) -> str:
     """Build the LLM grading prompt from inputs and grader instructions."""
     if grader_instructions:
-        grader_context = f"You are a Grader Agent. Follow these instructions exactly:\n\n{grader_instructions}\n\n---\n\nNow apply the above process to grade this specific run:\n\n"
+        grader_context = (
+            f"You are a Grader Agent. Follow these instructions exactly:\n\n"
+            f"{grader_instructions}\n\n---\n\n"
+            f"Now apply the above process to grade this specific run:\n\n"
+        )
     else:
         grader_context = "You are a Grader Agent. Evaluate the following execution results against expectations.\n\n"
 
@@ -1397,7 +1426,8 @@ def _build_grading_prompt(expectations_texts: list, output_content: str,
     grading_prompt += """
 ## Required Output Format
 
-Output ONLY a JSON object with this exact structure (do NOT fill execution_metrics or timing — those will be added programmatically):
+Output ONLY a JSON object with this exact structure
+(do NOT fill execution_metrics or timing — those will be added programmatically):
 
 ```json
 {
@@ -1451,7 +1481,10 @@ def run_grader_subagent(task: dict) -> dict:
         return grading_result
 
     except Exception as e:
-        return fallback_grading(inputs["output_content"], expectations_texts, inputs["metrics"], inputs["timing"], str(e))
+        return fallback_grading(
+            inputs["output_content"], expectations_texts,
+            inputs["metrics"], inputs["timing"], str(e)
+        )
 
 
 def fallback_grading(output: str, expectations: List[str], metrics: dict, timing: dict, error: str = None) -> dict:
@@ -1486,6 +1519,7 @@ def fallback_grading(output: str, expectations: List[str], metrics: dict, timing
 # =============================================================================
 # Step 6: Aggregate and Generate Report with Analyst Pass
 # =============================================================================
+
 
 def _check_pass_rate_patterns(with_pass_rate: float, without_pass_rate: float) -> list:
     """Check pass rate observations (non-discriminating tests and skill value)."""
@@ -1628,15 +1662,29 @@ def aggregate_benchmark_inline(workspace: Path, skill_name: str):
     delta_pass = with_mean - without_mean
     run_summary["delta"] = {"pass_rate": f"{delta_pass:+.2f}"}
 
-    benchmark = {"skill_name": skill_name, "timestamp": datetime.now(timezone.utc).isoformat(), "run_summary": run_summary}
+    benchmark = {
+        "skill_name": skill_name,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "run_summary": run_summary,
+    }
     (workspace / "benchmark.json").write_text(json.dumps(benchmark, ensure_ascii=False, indent=2))
 
     ws = run_summary.get("with_skill", {}).get("pass_rate", {})
     wos = run_summary.get("without_skill", {}).get("pass_rate", {})
-    md_lines = [f"# Benchmark: {skill_name}", "",
-                "| Config | Mean | StdDev | Min | Max | Runs |", "|--------|------|--------|-----|-----|------|",
-                f"| with_skill | {ws.get('mean',0)*100:.1f}% | {ws.get('stddev',0)*100:.1f}% | {ws.get('min',0)*100:.1f}% | {ws.get('max',0)*100:.1f}% | {ws.get('count',0)} |",
-                f"| without_skill | {wos.get('mean',0)*100:.1f}% | {wos.get('stddev',0)*100:.1f}% | {wos.get('min',0)*100:.1f}% | {wos.get('max',0)*100:.1f}% | {wos.get('count',0)} |",
+    md_lines = [
+        f"# Benchmark: {skill_name}", "",
+        "| Config | Mean | StdDev | Min | Max | Runs |",
+        "|--------|------|--------|-----|-----|------|",
+        f"| with_skill | {ws.get('mean', 0) * 100:.1f}% "
+        f"| {ws.get('stddev', 0) * 100:.1f}% "
+        f"| {ws.get('min', 0) * 100:.1f}% "
+        f"| {ws.get('max', 0) * 100:.1f}% "
+        f"| {ws.get('count', 0)} |",
+        f"| without_skill | {wos.get('mean', 0) * 100:.1f}% "
+        f"| {wos.get('stddev', 0) * 100:.1f}% "
+        f"| {wos.get('min', 0) * 100:.1f}% "
+        f"| {wos.get('max', 0) * 100:.1f}% "
+        f"| {wos.get('count', 0)} |",
                 f"| delta | {delta_pass:+.2f} | | | | |"]
     (workspace / "benchmark.md").write_text("\n".join(md_lines) + "\n")
 
@@ -1695,6 +1743,7 @@ def aggregate_and_report(workspace: Path, skill_name: str):
 # =============================================================================
 # CI Output Generation
 # =============================================================================
+
 
 def _build_ci_test_results(benchmark: dict) -> tuple:
     """Build CI test results list from benchmark data.
@@ -1772,6 +1821,7 @@ def generate_ci_output(workspace: Path, skill_name: str, output_path: Path = Non
 # Main
 # =============================================================================
 
+
 def _run_eval_pipeline(args, skill_path: Path, platform: str):
     """Execute the full eval pipeline (Steps 0-6)."""
     start_time = time.time()
@@ -1845,3 +1895,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

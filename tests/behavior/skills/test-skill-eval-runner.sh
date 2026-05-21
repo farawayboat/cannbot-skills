@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 CANN. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 # =============================================================================
 # Test: Skill Eval Runner
 # =============================================================================

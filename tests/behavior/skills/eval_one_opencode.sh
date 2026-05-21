@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 CANN. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 # Generated blackbox skill evaluator (OpenCode backend).
 # Embeds the rubric at build time — no external file dependencies at runtime.
 # Usage: ./eval_one.sh <path-to-skill-directory>

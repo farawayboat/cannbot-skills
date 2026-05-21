@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 CANN. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 """Run trigger evaluation for a skill description.
 
 Tests whether a skill's description causes the AI CLI to trigger (read the skill)
@@ -11,6 +13,7 @@ Supports both claude and opencode platforms:
 
 import argparse
 import json
+import logging
 import os
 import select
 import subprocess
@@ -21,56 +24,15 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Optional
 
+from _skill_eval_shared import parse_skill_md
 
-# =============================================================================
-# Inline parse_skill_md (avoids dependency on skill-eval-helper module path)
-# =============================================================================
-
-def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
-    """Parse a SKILL.md file, returning (name, description, full_content)."""
-    content = (skill_path / "SKILL.md").read_text()
-    lines = content.split("\n")
-
-    if lines[0].strip() != "---":
-        raise ValueError("SKILL.md missing frontmatter (no opening ---)")
-
-    end_idx = None
-    for i, line in enumerate(lines[1:], start=1):
-        if line.strip() == "---":
-            end_idx = i
-            break
-
-    if end_idx is None:
-        raise ValueError("SKILL.md missing frontmatter (no closing ---)")
-
-    name = ""
-    description = ""
-    frontmatter_lines = lines[1:end_idx]
-    i = 0
-    while i < len(frontmatter_lines):
-        line = frontmatter_lines[i]
-        if line.startswith("name:"):
-            name = line[len("name:"):].strip().strip('"').strip("'")
-        elif line.startswith("description:"):
-            value = line[len("description:"):].strip()
-            if value in (">", "|", ">-", "|-"):
-                continuation_lines: list[str] = []
-                i += 1
-                while i < len(frontmatter_lines) and (frontmatter_lines[i].startswith("  ") or frontmatter_lines[i].startswith("\t")):
-                    continuation_lines.append(frontmatter_lines[i].strip())
-                    i += 1
-                description = " ".join(continuation_lines)
-                continue
-            else:
-                description = value.strip('"').strip("'")
-        i += 1
-
-    return name, description, content
+log = logging.getLogger("skill-trigger-eval")
 
 
 # =============================================================================
 # Helpers
 # =============================================================================
+
 
 def find_project_root() -> Path:
     """Find the project root by walking up from cwd looking for .claude/ or .opencode/."""
@@ -84,6 +46,7 @@ def find_project_root() -> Path:
 # =============================================================================
 # Claude stream event detection
 # =============================================================================
+
 
 def _detect_claude_trigger(event: dict, clean_name: str,
                            pending_tool_name: Optional[str],
@@ -143,6 +106,7 @@ def _detect_claude_fallback(message: dict, clean_name: str) -> Optional[bool]:
 # OpenCode stream event detection
 # =============================================================================
 
+
 def _detect_opencode_trigger(event: dict, skill_name: str,
                              skill_path: str) -> tuple:
     """Process a single OpenCode JSON event for trigger detection.
@@ -180,6 +144,7 @@ def _detect_opencode_trigger(event: dict, skill_name: str,
 # =============================================================================
 # Single query evaluation — Claude
 # =============================================================================
+
 
 def _stream_claude_query(process, timeout: int, start_time: float,
                          clean_name: str) -> bool:
@@ -287,6 +252,7 @@ def run_single_query_claude(
 # Single query evaluation — OpenCode
 # =============================================================================
 
+
 def _stream_opencode_query(process, timeout: int, start_time: float,
                            skill_name: str, skill_path: str) -> bool:
     """Stream OpenCode process output and detect skill triggering.
@@ -383,6 +349,7 @@ def run_single_query(
 # Trigger result aggregation
 # =============================================================================
 
+
 def _aggregate_trigger_results(query_triggers: dict, query_items: dict,
                                trigger_threshold: float) -> list:
     """Compute pass/fail for each query from raw trigger results."""
@@ -406,6 +373,7 @@ def _aggregate_trigger_results(query_triggers: dict, query_items: dict,
 # =============================================================================
 # Full eval run
 # =============================================================================
+
 
 def run_eval(
     eval_set: list[dict],
@@ -442,7 +410,7 @@ def run_eval(
             try:
                 query_triggers[query].append(future.result())
             except Exception as e:
-                print(f"Warning: query failed: {e}", file=sys.stderr)
+                log.warning("query failed: %s", e)
                 query_triggers[query].append(False)
 
     results = _aggregate_trigger_results(query_triggers, query_items, trigger_threshold)
@@ -462,7 +430,13 @@ def run_eval(
 # Main
 # =============================================================================
 
+
 def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        stream=sys.stderr,
+    )
     parser = argparse.ArgumentParser(description="Run trigger evaluation for a skill description")
     parser.add_argument("--eval-set", required=True, help="Path to eval set JSON file")
     parser.add_argument("--skill-path", required=True, help="Path to skill directory")
@@ -482,7 +456,7 @@ def main():
     skill_path = Path(args.skill_path)
 
     if not (skill_path / "SKILL.md").exists():
-        print(f"Error: No SKILL.md found at {skill_path}", file=sys.stderr)
+        log.error("No SKILL.md found at %s", skill_path)
         sys.exit(1)
 
     name, original_description, content = parse_skill_md(skill_path)
@@ -490,8 +464,8 @@ def main():
     project_root = find_project_root()
 
     if args.verbose:
-        print(f"Platform: {args.platform}", file=sys.stderr)
-        print(f"Evaluating: {description}", file=sys.stderr)
+        log.info("Platform: %s", args.platform)
+        log.info("Evaluating: %s", description)
 
     output = run_eval(
         eval_set=eval_set,
@@ -509,14 +483,16 @@ def main():
 
     if args.verbose:
         summary = output["summary"]
-        print(f"Results: {summary['passed']}/{summary['total']} passed", file=sys.stderr)
+        log.info("Results: %d/%d passed", summary['passed'], summary['total'])
         for r in output["results"]:
             status = "PASS" if r["pass"] else "FAIL"
             rate_str = f"{r['triggers']}/{r['runs']}"
-            print(f"  [{status}] rate={rate_str} expected={r['should_trigger']}: {r['query'][:70]}", file=sys.stderr)
+            log.info("  [%s] rate=%s expected=%s: %s",
+                     status, rate_str, r['should_trigger'], r['query'][:70])
 
-    print(json.dumps(output, indent=2))
+    log.info(json.dumps(output, indent=2))
 
 
 if __name__ == "__main__":
     main()
+

@@ -57,6 +57,8 @@ tests/
 │   ├── skills/
 │   │   ├── test-skill-eval.py         # 主评测脚本（触发 + 功能）
 │   │   ├── test-skill-trigger-eval.py # 独立触发评测脚本
+│   │   ├── _skill_eval_shared.py      # 共享工具（parse_skill_md 等）
+│   │   ├── eval_one_opencode.sh       # 单 skill 评测入口（OpenCode）
 │   │   ├── test-skill-eval-runner.sh  # Shell 入口（由 run-tests.sh 调用）
 │   │   └── test-cases/               # 持久化测试用例（可提交）
 │   │       ├── ascendc-npu-arch/
@@ -176,6 +178,8 @@ tests/
 
 ### 测试用例管理
 
+**共享模块：** `parse_skill_md` 等工具函数提取在 `_skill_eval_shared.py` 中，评测脚本通过 `from _skill_eval_shared import parse_skill_md` 引用，避免重复代码。
+
 **路径：** `tests/behavior/skills/test-cases/<skill-name>/`
 
 ```
@@ -270,7 +274,7 @@ Eval: Incremental (2 changed skill(s))
 | `--platform PLATFORM` | 指定平台（claude/opencode，默认: opencode） |
 | `--skill PATH` | 指定 skill 路径运行评测 |
 | `--test`, `-t NAME` | 运行指定测试 |
-| `--timeout SECONDS` | 设置超时时间（默认: 300） |
+| `--timeout SECONDS` | 设置超时时间（默认: 600） |
 | `--verbose`, `-v` | 显示详细输出 |
 | `--output FORMAT` | 输出格式（text/json） |
 | `--list`, `-l` | 列出所有可用测试 |
@@ -349,6 +353,8 @@ Eval: Incremental (2 changed skill(s))
 
 ## CI/CD 集成
 
+> **注意：** 评测（eval/score）测试结果不影响 CI 通过标准，仅在 summary 中单独展示。CI 通过与否仅取决于单元测试和行为触发测试。
+
 ```bash
 # 默认模式：unit + 变更 skill 的 eval
 ./run-tests.sh --output json
@@ -406,6 +412,8 @@ npm install -g @anthropic/claude-code
 ```bash
 ./run-tests.sh --timeout 900
 ```
+
+子代理（subagent）默认超时为 600 秒，可在 `test-skill-eval.py` 的 `--timeout` 参数中调整。
 
 ### 无 CLI 环境
 
