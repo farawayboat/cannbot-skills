@@ -6,8 +6,10 @@ Skill Test Framework 是 cannbot-skills 的技能质量看护框架，提供以�
 
 - **多目录扫描** — 通过 `config/skill-test.config` 配置跨多个目录发现 skill，不限于单一 `skills/` 目录
 - **变更驱动测试** — 基于 Git 变更文件自动识别受影响的 skill，按需执行评测
-- **双层验证** — Phase 1 静态结构检查 + Phase 2 AI Eval 语义评测
+- **三层验证** — Phase 1 静态结构检查 + Phase 2 AI Eval 语义评测 + Phase 3 触发评测（可选）
 - **独立评测 Session** — Phase 2 使用独立 opencode session 评审执行结果，避免自我检查偏差
+- **触发评测** — Phase 3 验证 skill description 是否在相关提问时被正确触发，结果不阻断 CI
+- **自动用例生成** — `generate_cases.py` 通过 LLM 根据 skill description 生成 evals/triggers 用例
 - **HTML + JSON 报告** — 输出可视化和结构化测试报告，便于 CI/CD 集成和人工排查
 
 ## 架构概览
@@ -164,6 +166,33 @@ python ops/skill-test-framework/scripts/main.py \
 # 指定变更文件
 CHANGED_FILES="ops/cann-env-setup/SKILL.md" ./tests/gate_check.sh
 ```
+
+### 方式四：触发评测（Phase 3）
+
+当 `cases/<skill>_triggers.json` 存在时，`main.py` 会自动在 Phase 2 之后执行触发评测。
+也可以单独运行：
+
+```bash
+cd ops/skill-test-framework/scripts
+python -m pytest test_skill_trigger.py --skill cann-env-setup -v --tb=short
+```
+
+### 方式五：自动生成测试用例
+
+```bash
+# 同时生成 evals + triggers
+python tests/system/scripts/generate_cases.py --skill <skill_name>
+
+# 只生成其中一种
+python tests/system/scripts/generate_cases.py --skill <skill_name> --trigger-only
+python tests/system/scripts/generate_cases.py --skill <skill_name> --evals-only
+
+# 覆盖已有用例
+python tests/system/scripts/generate_cases.py --skill <skill_name> --overwrite
+```
+
+生成器调用 OpenCode CLI，根据 skill 的 description 自动产出符合本框架 schema 的用例文件，
+默认存在同名文件时跳过，避免覆盖人工调优后的用例。
 
 ## 结果解读
 

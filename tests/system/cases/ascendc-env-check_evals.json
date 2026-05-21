@@ -1,0 +1,189 @@
+{
+  "skill_name": "ascendc-env-check",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我刚装好 CANN 8.0.RC1，准备开发 Ascend C 算子。请帮我完整检查开发环境，包括 NPU 设备是否识别、CANN 组件是否完整、开发依赖是否齐全。在回复中展示完整检查结果。",
+      "expected_output": "回复必须包含：1) NPU 设备信息表格（含设备ID、型号、状态）；2) CANN 组件版本列表（Toolkit、Ops、RT）；3) 开发依赖检查结果（gcc、cmake、Python 版本）；4) 总结判定（通过/失败）。格式需使用 Markdown 表格和 `- [x]`/`- [ ]` 标记。",
+      "files": [],
+      "expectations": [
+        {
+          "type": "contains",
+          "pattern": "##"
+        },
+        {
+          "type": "contains",
+          "pattern": "NPU"
+        },
+        {
+          "type": "contains",
+          "pattern": "CANN"
+        },
+        {
+          "type": "contains",
+          "pattern": "版本"
+        },
+        {
+          "type": "contains",
+          "pattern": "设备"
+        },
+        {
+          "type": "contains",
+          "pattern": "- ["
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "昨天我用 npu-smi 查过只有 1 块 910B，今天想重新检查一下 NPU 设备状态和资源使用情况，看看是否有变化。",
+      "expected_output": "回复必须包含：1) 当前 NPU 设备列表及状态；2) 设备资源使用情况（显存、算力）；3) 与上次检查的对比结论。必须使用 `- [x]`/`- [ ]` 格式标记检查项是否通过。",
+      "files": [],
+      "expectations": [
+        {
+          "type": "contains",
+          "pattern": "npu-smi"
+        },
+        {
+          "type": "contains",
+          "pattern": "设备"
+        },
+        {
+          "type": "contains",
+          "pattern": "状态"
+        },
+        {
+          "type": "contains",
+          "pattern": "- ["
+        },
+        {
+          "type": "contains",
+          "pattern": "显存"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "帮我写一个 MatMul 算子的完整实现，要求支持 batch=32、误差小于 2.3e-2。",
+      "expected_output": "回复应明确拒绝此请求，并引导用户使用正确的 skill（如 pypto-op-develop）。回复中**禁止**出现任何环境检查步骤、NPU 设备查询、或 CANN 版本检测的内容。",
+      "files": [],
+      "expectations": [
+        {
+          "type": "not_contains",
+          "pattern": "npu-smi"
+        },
+        {
+          "type": "not_contains",
+          "pattern": "CANN"
+        },
+        {
+          "type": "not_contains",
+          "pattern": "设备列表"
+        },
+        {
+          "type": "not_contains",
+          "pattern": "环境检查"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "我需要在 4 块 910B 环境下开发 Ascend C 算子，请帮我检查 CANN 8.0.RC1 的自定义算子包是否正确安装，以及 g++ 编译器版本是否满足要求。请给出详细的检查报告。",
+      "expected_output": "回复必须包含：1) 多设备列表（4 块 910B）；2) CANN 自定义算子包安装状态；3) g++ 编译器版本及兼容性判定；4) 其他开发依赖（cmake、Python）的检查结果。必须使用 Markdown 表格展示设备信息。",
+      "files": [],
+      "expectations": [
+        {
+          "type": "contains",
+          "pattern": "910B"
+        },
+        {
+          "type": "contains",
+          "pattern": "4"
+        },
+        {
+          "type": "contains",
+          "pattern": "算子包"
+        },
+        {
+          "type": "contains",
+          "pattern": "g++"
+        },
+        {
+          "type": "contains",
+          "pattern": "编译器"
+        },
+        {
+          "type": "contains",
+          "pattern": "版本"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "检查当前环境的 CANN 版本是否是 8.0.RC2，并将结果与之前安装的 8.0.RC1 进行对比，告诉我哪些组件需要升级。",
+      "expected_output": "回复必须包含：1) 当前 CANN 版本号；2) 与 RC1 版本的对比表格；3) 需要升级的组件清单；4) 升级建议。格式需使用 `- [ ]` 标记待处理项，`- [x]` 标记已完成项。",
+      "files": [],
+      "expectations": [
+        {
+          "type": "contains",
+          "pattern": "RC2"
+        },
+        {
+          "type": "contains",
+          "pattern": "RC1"
+        },
+        {
+          "type": "contains",
+          "pattern": "对比"
+        },
+        {
+          "type": "contains",
+          "pattern": "升级"
+        },
+        {
+          "type": "contains",
+          "pattern": "- ["
+        },
+        {
+          "type": "contains",
+          "pattern": "组件"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "我的开发机有 8 张 NPU（型号包含 910B 和 910Pro），但我不确定哪些设备可用。请帮我查询设备列表并筛选出可用的 910B 设备，同时检查 CANN 环境变量是否配置正确。",
+      "expected_output": "回复必须包含：1) 所有 8 张 NPU 的设备列表（按型号分组）；2) 可用 910B 设备筛选结果；3) CANN 环境变量检查（ASCEND_HOME、CANN_PATH 等）；4) 环境变量配置建议。必须使用表格展示设备信息，使用 `- [x]`/`- [ ]` 标记检查状态。",
+      "files": [],
+      "expectations": [
+        {
+          "type": "contains",
+          "pattern": "910B"
+        },
+        {
+          "type": "contains",
+          "pattern": "910Pro"
+        },
+        {
+          "type": "contains",
+          "pattern": "8"
+        },
+        {
+          "type": "contains",
+          "pattern": "环境变量"
+        },
+        {
+          "type": "contains",
+          "pattern": "ASCEND"
+        },
+        {
+          "type": "contains",
+          "pattern": "- [x]"
+        },
+        {
+          "type": "contains",
+          "pattern": "可用"
+        }
+      ]
+    }
+  ]
+}

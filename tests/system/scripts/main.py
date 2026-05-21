@@ -78,6 +78,57 @@ class GateChecker:
                 return candidate
         return None
 
+    def run_trigger_test(self, skill_name: str) -> Optional[bool]:
+        """Phase 3: skill 触发评测。
+
+        若 cases/<skill>_triggers.json 不存在则跳过（返回 None）。
+        触发结果不阻断 CI 通过状态，仅打印并写入结果目录。
+        """
+        triggers_file = self.evals_cases_dir / f"{skill_name}_triggers.json"
+        if not triggers_file.exists():
+            return None
+
+        skill_dir = self.get_skill_dir(skill_name)
+        if not skill_dir:
+            logger.warning("触发测试跳过：skill 目录未找到 %s", skill_name)
+            return None
+
+        trigger_script = self.test_skill_dir / "scripts" / "test_skill_trigger.py"
+        if not trigger_script.exists():
+            logger.warning("test_skill_trigger.py not found, skipping trigger test")
+            return None
+
+        logger.info("=" * 60)
+        logger.info("触发评测 — %s", skill_name)
+        logger.info("=" * 60)
+
+        cmd = [
+            sys.executable, "-m", "pytest", str(trigger_script),
+            "--skill", skill_name, "-v", "--tb=short",
+            "--html=" + str(self.results_dir / f"{skill_name}_trigger_validation.html"),
+            "--self-contained-html",
+        ]
+        if self.parallel != "1":
+            cmd.extend(["-n", self.parallel])
+
+        env = os.environ.copy()
+        env["SKILL_DIR"] = str(skill_dir)
+
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True,
+                encoding="utf-8", errors="replace",
+                env=env, timeout=1200, cwd=str(skill_dir),
+            )
+            logger.info(proc.stdout)
+            return proc.returncode == 0
+        except subprocess.TimeoutExpired:
+            logger.error("Trigger test timed out for %s", skill_name)
+            return False
+        except Exception as e:
+            logger.error("Trigger test error for %s: %s", skill_name, e)
+            return False
+
     def run_basic_validation(self, skill_name: str) -> bool:
         """
         skill基本拦截，用例检查
@@ -310,6 +361,14 @@ class GateChecker:
                 eval_passed += 1
             status = "✓ 通过" if result.passed else "✗ 失败"
             logger.info("  %s (%.1fs)", status, elapsed)
+
+            trigger_result = self.run_trigger_test(skill_name)
+            if trigger_result is True:
+                logger.info("  触发评测：✓ 通过")
+            elif trigger_result is False:
+                logger.warning("  触发评测：✗ 失败（不阻断 CI）")
+            else:
+                logger.info("  触发评测：— 无 *_triggers.json，跳过")
 
         all_passed = eval_total == 0 or eval_passed == eval_total
 

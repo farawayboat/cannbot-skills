@@ -15,7 +15,8 @@
     │
     ├─ 步骤3：执行评测
     │   ├─ Phase 1: 静态结构验证（test_skill_basic.py）
-    │   └─ Phase 2: AI 语义评测（test_skill_evals.py）
+    │   ├─ Phase 2: AI 语义评测（test_skill_evals.py）
+    │   └─ Phase 3: 触发评测（test_skill_trigger.py，可选）
     │
     ├─ 步骤4：保存结果
     │   └─ 输出到 tests/system/results/
@@ -83,6 +84,47 @@
 - **执行 Session**：向 skill 发送 prompt，收集 AI 回复
 - **评测 Session**：独立评测模型评审回复质量（信息覆盖度 40 分、技术准确性 30 分、回复质量 20 分、Token 消耗 10 分，总分 >= 60 通过）
 - **断言验证**：检查 expectations 中的 `contains` / `not_contains` / `file_exists` 模式
+
+### Phase 3：触发评测（test_skill_trigger.py，可选）
+
+验证 skill 的 description 是否能让 OpenCode 在用户提问时正确触发，以及在无关提问时不会被误触发。
+
+- 当 `cases/<skill>_triggers.json` 存在时自动启用
+- 对每条 query 重复运行 N 次（默认 3 次），统计触发率
+- `should_trigger=true` 的 query 触发率需 ≥ 阈值；`should_trigger=false` 的 query 触发率需 ≤ (1 - 阈值)
+- **触发结果不阻断 CI 通过状态**，仅打印并写入 `results/<skill>_trigger_validation.html`
+
+## 触发用例文件 `<skill>_triggers.json`
+
+```json
+{
+  "skill_name": "cann-env-setup",
+  "trigger_threshold": 0.5,
+  "runs_per_query": 3,
+  "queries": [
+    {"query": "我想检查 NPU 驱动是否安装", "should_trigger": true},
+    {"query": "帮我写一段 Python 排序算法", "should_trigger": false}
+  ]
+}
+```
+
+## 自动生成测试用例（generate_cases.py）
+
+通过 LLM 根据 skill 的 description 自动生成 `*_evals.json` 与 `*_triggers.json`，无需手工编写。
+
+```bash
+# 同时生成 evals 和 triggers 两份用例
+python tests/system/scripts/generate_cases.py --skill cann-env-setup
+
+# 仅生成触发用例 / 仅生成评测用例
+python tests/system/scripts/generate_cases.py --skill cann-env-setup --trigger-only
+python tests/system/scripts/generate_cases.py --skill cann-env-setup --evals-only
+
+# 已有用例时强制覆盖
+python tests/system/scripts/generate_cases.py --skill cann-env-setup --overwrite
+```
+
+默认行为：若目标用例文件已存在则**跳过**，避免覆盖人工调优后的用例。
 
 ## evals.json 格式
 
@@ -180,8 +222,11 @@ tests/system/
     ├── main.py                  # CI 门禁主入口
     ├── conftest.py              # pytest 共享配置与工具函数
     ├── opencode_runner.py       # opencode CLI 封装
+    ├── _skill_eval_shared.py    # 共享工具（parse_skill_md 等）
     ├── test_skill_basic.py      # Phase 1: 静态结构验证
     ├── test_skill_evals.py      # Phase 2: AI 语义评测
+    ├── test_skill_trigger.py    # Phase 3: 触发评测
+    ├── generate_cases.py        # LLM 自动生成评测/触发用例
     ├── run_eval.py              # 命令行评测启动脚本
     ├── session_stats.py         # Session 数据统计工具
     ├── pytest.ini               # pytest 渲染配置
