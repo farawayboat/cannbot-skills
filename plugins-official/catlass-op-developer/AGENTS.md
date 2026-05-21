@@ -251,7 +251,7 @@ Step 7: 完成汇报
 |---|------|----------|
 | G1 | `operator_name` 含 `catlass` 子串（snake_case） | Step 1 |
 | G2 | 工作区根 `./catlass/` 存在（含 `include/`、`examples/`），缺失自动克隆 | Step 1 |
-| G3 | CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<架构号>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`） | Step 3 |
+| G3 | CMakeLists.txt 注入 `-I<catlass>/include` + `-DCATLASS_ARCH=<架构号>` | Step 3 |
 | G4 | op_kernel 直接 `Kernel{}(params)`，禁用 `DeviceGemm`；禁用自实现矩阵乘/逐元素/拷贝循环；禁用 `SetSysWorkspaceForce` | Step 4 |
 
 ### 高风险行为限制
