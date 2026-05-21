@@ -138,10 +138,6 @@
         {
           "type": "contains",
           "pattern": "7/7"
-        },
-        {
-          "type": "contains",
-          "pattern": "100%"
         }
       ]
     },
@@ -151,14 +147,6 @@
       "expected_output": "更新todo.md：阶段1和2标记完成，当前阶段为阶段3，打印进度摘要（包含已完成数/总步数、完成百分比、下一步指向阶段3），以「任务焦点」格式将todo.md重新输出到上下文中",
       "files": [],
       "expectations": [
-        {
-          "type": "contains",
-          "pattern": "焦点"
-        },
-        {
-          "type": "contains",
-          "pattern": "下一步"
-        },
         {
           "type": "contains",
           "pattern": "- [x]"

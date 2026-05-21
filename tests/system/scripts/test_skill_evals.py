@@ -19,9 +19,11 @@ import pytest
 
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_json, REPO_ROOT,
-    extract_review_json, get_opencode_text, strip_markdown_fence
+    extract_review_json, get_opencode_text, strip_markdown_fence,
+    FRAMEWORK_DIR, SANDBOX_DIR
 )
 from opencode_runner import OpencodeRunner
+from sandbox_manager import SandboxManager
 
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s: %(message)s", stream=sys.stderr)
 logger = logging.getLogger(__name__)
@@ -146,7 +148,7 @@ def create_review_prompt(
 ### 预期回复应覆盖的要点
 {expected_output}
 
-请以 JSON 格式回复（只输出 JSON，不要其他内容）：
+请以 JSON 格式回复（只输出 JSON，不要其他内容）。重要：JSON 字符串值内如需使用双引号，必须用反斜杠转义（例如 \"示例\"），以免 JSON 解析失败。
 {{"status": "pass", "score": 85, "reason": "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): 命令正确; 质量(12/20): 回复简洁; Token(8/10): 无冗余"}}
 或
 {{"status": "fail", "score": 35, "reason": "覆盖度(10/40): 遗漏要点...; 准确性(10/30): ...; 质量(10/20): ...; Token(5/10): ..."}}"""
@@ -287,6 +289,43 @@ def validate_output(ctx: ValidationContext) -> None:
             _validate_expectation(exp_ctx)
 
 
+def _parse_review_from_export(export_data: dict) -> Dict[str, Any]:
+    """从导出的 review session 数据中解析评审结果"""
+    messages = export_data.get("messages", [])
+    for msg in reversed(messages):
+        for part in msg.get("parts", []):
+            if part.get("type") != "text":
+                continue
+            text = part.get("text", "")
+            if not text or not ("pass" in text.lower() or "fail" in text.lower()):
+                continue
+            result = extract_review_json(text)
+            if result:
+                return result
+            # opencode export may double-encode the JSON text
+            # (literal \\" sequences instead of plain ")
+            unescaped = text.replace('\\"', '"')
+            if unescaped != text:
+                result = extract_review_json(unescaped)
+                if result:
+                    return result
+
+    all_text = ""
+    for msg in reversed(messages):
+        for part in msg.get("parts", []):
+            if part.get("type") != "text":
+                continue
+            t = part.get("text", "")
+            if t:
+                all_text = t + "\n" + all_text
+    if all_text:
+        result = extract_review_json(all_text)
+        if result:
+            return result
+
+    return {"status": "error", "reason": "无法从导出文件中解析判定结果"}
+
+
 def _validate_expected_output(ctx: ValidationContext) -> None:
     """验证 AI 回复是否符合预期输出"""
     reasoning = extract_reasoning(ctx.full_output)
@@ -312,28 +351,38 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
 
     assert not review_error, f"Eval {ctx.eval_id}: review session error - {review_error}"
 
-    ctx.opencode_runner.export_session_data(
-        output_file=str(ctx.opencode_runner.session_dir / f"{ctx.session_name}_review_ses.json")
-    )
+    export_file = str(ctx.opencode_runner.session_dir / f"{ctx.session_name}_review_ses.json")
+    export_result = ctx.opencode_runner.export_session_data(output_file=export_file)
 
-    result = parse_check_response(review_lines)
+    # 优先从导出数据解析（更稳定），流式行作为回退
+    review_data = export_result.get("data") if export_result.get("success") else None
+    if review_data:
+        result = _parse_review_from_export(review_data)
+    else:
+        result = {"status": "error", "reason": "export_session_data 失败"}
+
+    if result.get("status") == "error":
+        logger.info("[REVIEW] export parse failed, falling back to streaming parse")
+        result = parse_check_response(review_lines)
+
     logger.info("[REVIEW RESULT] %s", json.dumps(result, ensure_ascii=False))
 
     if not result.get("reason"):
         assert False, (
-            f"Eval {ctx.eval_id}: review result missing reason\n"
+            f"Eval {ctx.eval_id}: review result missing reason | "
             f"Review output: {json.dumps(result, ensure_ascii=False)}"
         )
 
     if result.get("status") != "pass":
         reason = result["reason"]
-        assert False, (
+        msg = (
             f"Eval {ctx.eval_id}: expected_output check failed\n"
             f"Reviewer reason: {reason}\n"
             f"--- AI Response (by execution session) ---\n"
             f"{ctx.ai_text[:ctx.truncate_len]}\n"
             f"--- End AI Response ---"
         )
+        assert False, msg
 
 
 def pytest_generate_tests(metafunc):
@@ -372,16 +421,6 @@ def pytest_generate_tests(metafunc):
     metafunc.parametrize("eval_case", test_cases, ids=ids, scope="function")
 
 
-@pytest.fixture
-def opencode_runner():
-    runner = OpencodeRunner(
-        keep_session=False,
-        verbose=True,
-        workdir=str(REPO_ROOT)
-    )
-    yield runner
-
-
 def _log_eval_case_header(skill_name: str, eval_id: Any, prompt: str,
                            expected_output: str) -> None:
     """打印评测用例执行前的日志头"""
@@ -399,7 +438,7 @@ def _log_eval_case_header(skill_name: str, eval_id: Any, prompt: str,
 
 def _collect_exec_output(
         opencode_runner: OpencodeRunner,
-        prompt: str, skill_dir: Path, session_name: str
+        prompt: str, skill_ref: str, session_name: str
 ) -> tuple:
     """运行 exec session 并收集输出，返回 (full_output, error_output, session_file, success)"""
     output_lines = []
@@ -409,7 +448,7 @@ def _collect_exec_output(
 
     for chunk in opencode_runner.run_stream(
             prompt=prompt,
-            skill=str(skill_dir),
+            skill=skill_ref,
             session_name=session_name
     ):
         chunk_type = chunk.get("type")
@@ -435,7 +474,7 @@ def _collect_exec_output(
     return "\n".join(output_lines), error_output, session_file, success
 
 
-def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
+def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     skill_name = eval_case["skill_name"]
     eval_data = eval_case["eval"]
     skill_dir = eval_case["skill_dir"]
@@ -447,12 +486,25 @@ def test_eval_case(eval_case: Dict[str, Any], opencode_runner: OpencodeRunner):
 
     assert prompt, f"Eval {eval_id}: prompt is required"
 
+    # 创建独立沙箱
+    sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
+    sandbox_manager.create_skill_link(sandbox_path, skill_dir)
+    logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
+
+    # 创建专用的 opencode_runner（工作目录设为沙箱路径，AI 输出文件隔离在沙箱中）
+    opencode_runner = OpencodeRunner(
+        keep_session=True,
+        verbose=True,
+        workdir=str(sandbox_path),
+        session_dir=str(logs_dir)
+    )
+
     _log_eval_case_header(skill_name, eval_id, prompt, expected_output)
 
     session_name = f"{skill_name}_case_{eval_id}"
 
     full_output, error_output, session_file, success = _collect_exec_output(
-        opencode_runner, prompt, skill_dir, session_name
+        opencode_runner, prompt, "skill", session_name
     )
 
     assert success, f"Eval {eval_id}: opencode run failed - {error_output}"
