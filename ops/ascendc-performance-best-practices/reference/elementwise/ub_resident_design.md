@@ -11,8 +11,6 @@
 | Vector 单 Repeat 周期 | 多拍（bank 冲突，因芯片而异） | 1-2 拍（无冲突） | 计算速度提升数倍 |
 | 代码复杂度 | 低 | 中（需生命周期管理） | 常驻 buffer + 分区 offset |
 
-> 适用算子族：`elementwise`（`rms_norm`、`layer_norm`、`conv1d`、`aggregate_hidden` 等含小参数或跨迭代状态的算子）。
-
 ## 2. 架构概览
 
 ### 2.1 常驻复用 vs 分时复用
