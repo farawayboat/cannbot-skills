@@ -305,6 +305,64 @@ class GateChecker:
             logger.error("Error loading evals for %s: %s", skill_name, e)
             return None
 
+    def _log_trigger_status(self, trigger_result: Optional[bool]) -> None:
+        """打印触发评测状态行"""
+        if trigger_result is True:
+            logger.info("  触发评测：✓ 通过")
+        elif trigger_result is False:
+            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
+        else:
+            logger.info("  触发评测：— 无 *_triggers.json，跳过")
+
+    def _run_one_skill(self, idx: int, total: int, skill_name: str,
+                       t_total: float) -> str:
+        """对单个 skill 跑完 Phase 1/2/3。
+
+        返回值：
+        - "abort"   Phase 1 失败，应立即终止 run_checks
+        - "skip"    无 evals 用例可跑
+        - "passed"  Phase 2 通过
+        - "failed"  Phase 2 失败
+        """
+        logger.info("[%d/%d] %s — 基础验证", idx, total, skill_name)
+        if not self.run_basic_validation(skill_name):
+            logger.info("基础验证失败，终止流程 (%.1fs)", time.time() - t_total)
+            return "abort"
+
+        evals_data = self.load_evals(skill_name)
+        eval_cases = evals_data.get("evals", []) if evals_data else []
+        if not eval_cases:
+            logger.info("[%d/%d] %s — 无评测用例，跳过", idx, total, skill_name)
+            return "skip"
+
+        logger.info("[%d/%d] %s — %d 个评测用例", idx, total, skill_name, len(eval_cases))
+        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
+        if not skill_test_script.exists():
+            logger.info("  test_skill_evals.py 不存在，跳过")
+            return "skip"
+
+        self.results = []
+        t_skill = time.time()
+        result = self.run_skill_eval(skill_name)
+        self.results.append(result)
+        logger.info("  %s (%.1fs)",
+                    "✓ 通过" if result.passed else "✗ 失败",
+                    time.time() - t_skill)
+
+        self._log_trigger_status(self.run_trigger_test(skill_name))
+        return "passed" if result.passed else "failed"
+
+    def _log_final_summary(self, eval_total: int, eval_passed: int,
+                           all_passed: bool, elapsed: float) -> None:
+        """打印最终汇总信息"""
+        logger.info("=" * 60)
+        if all_passed:
+            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, elapsed)
+        else:
+            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
+                        eval_total, eval_passed, elapsed)
+        logger.info("=" * 60)
+
     def run_checks(self) -> bool:
         t_total = time.time()
         logger.info("Repository root: %s", self.repo_root)
@@ -314,72 +372,30 @@ class GateChecker:
         self.results_dir.mkdir(parents=True, exist_ok=True)
 
         changed_skills = self.identify_changed_skills()
-
         if not changed_skills:
             logger.info("没有受影响的 skill，跳过测试。")
             return True
 
         logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
-
-        # ── AI 语义评测 ──
         logger.info("=" * 60)
         logger.info("AI 语义评测")
         logger.info("=" * 60)
 
         eval_passed = 0
         eval_total = 0
-
         for idx, skill_name in enumerate(changed_skills, 1):
-            # 基础验证（前置校验）
-            logger.info("[%d/%d] %s — 基础验证", idx, len(changed_skills), skill_name)
-            if not self.run_basic_validation(skill_name):
-                logger.info("基础验证失败，终止流程 (%.1fs)", time.time() - t_total)
+            outcome = self._run_one_skill(idx, len(changed_skills), skill_name, t_total)
+            if outcome == "abort":
                 return False
-
-            evals_data = self.load_evals(skill_name)
-            eval_cases = evals_data.get("evals", []) if evals_data else []
-
-            if not eval_cases:
-                logger.info("[%d/%d] %s — 无评测用例，跳过", idx, len(changed_skills), skill_name)
+            if outcome == "skip":
                 continue
-
             eval_total += 1
-            logger.info("[%d/%d] %s — %d 个评测用例", idx, len(changed_skills), skill_name, len(eval_cases))
-
-            skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-            if not skill_test_script.exists():
-                logger.info("  test_skill_evals.py 不存在，跳过")
-                continue
-
-            self.results = []
-            t_skill = time.time()
-            result = self.run_skill_eval(skill_name)
-            self.results.append(result)
-            elapsed = time.time() - t_skill
-
-            if result.passed:
+            if outcome == "passed":
                 eval_passed += 1
-            status = "✓ 通过" if result.passed else "✗ 失败"
-            logger.info("  %s (%.1fs)", status, elapsed)
-
-            trigger_result = self.run_trigger_test(skill_name)
-            if trigger_result is True:
-                logger.info("  触发评测：✓ 通过")
-            elif trigger_result is False:
-                logger.warning("  触发评测：✗ 失败（不阻断 CI）")
-            else:
-                logger.info("  触发评测：— 无 *_triggers.json，跳过")
 
         all_passed = eval_total == 0 or eval_passed == eval_total
-
-        logger.info("=" * 60)
-        if all_passed:
-            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, time.time() - t_total)
-        else:
-            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
-                        eval_total, eval_passed, time.time() - t_total)
-        logger.info("=" * 60)
-
+        self._log_final_summary(eval_total, eval_passed, all_passed,
+                                time.time() - t_total)
         return all_passed
 
     def _execute_eval_cmd(self, ctx: EvalContext) -> tuple:

@@ -81,6 +81,17 @@ class TriggerOutcome:
     error: str = ""
 
 
+@dataclass
+class TriggerEvalContext:
+    """单条 trigger query 的评测上下文"""
+    runner: OpencodeRunner
+    query_item: Dict[str, Any]
+    skill_name: str
+    skill_dir: Path
+    runs_per_query: int
+    threshold: float
+
+
 def _check_event_for_trigger(event: Dict[str, Any], skill_name: str,
                              skill_dir: Path) -> Optional[bool]:
     """检查单个 OpenCode 事件是否构成 skill 触发。
@@ -123,36 +134,34 @@ def _detect_trigger_from_stream(runner: OpencodeRunner, query: str,
     return outcome
 
 
-def _evaluate_query(runner: OpencodeRunner, query_item: Dict[str, Any],
-                    skill_name: str, skill_dir: Path,
-                    runs_per_query: int, threshold: float) -> Dict[str, Any]:
+def _evaluate_query(ctx: TriggerEvalContext) -> Dict[str, Any]:
     """对单个 query 重复运行 N 次，统计触发率"""
-    query = query_item["query"]
-    should_trigger = query_item["should_trigger"]
+    query = ctx.query_item["query"]
+    should_trigger = ctx.query_item["should_trigger"]
 
     triggers = 0
     errors: List[str] = []
-    for i in range(runs_per_query):
-        session_name = f"{skill_name}_trigger_{abs(hash(query)) % 10**6}_{i}"
+    for i in range(ctx.runs_per_query):
+        session_name = f"{ctx.skill_name}_trigger_{abs(hash(query)) % 10**6}_{i}"
         outcome = _detect_trigger_from_stream(
-            runner, query, skill_name, skill_dir, session_name
+            ctx.runner, query, ctx.skill_name, ctx.skill_dir, session_name
         )
         if outcome.error:
             errors.append(outcome.error)
         if outcome.triggered:
             triggers += 1
 
-    rate = triggers / runs_per_query if runs_per_query else 0.0
+    rate = triggers / ctx.runs_per_query if ctx.runs_per_query else 0.0
     if should_trigger:
-        passed = rate >= threshold
+        passed = rate >= ctx.threshold
     else:
-        passed = rate <= (1.0 - threshold)
+        passed = rate <= (1.0 - ctx.threshold)
 
     return {
         "query": query,
         "should_trigger": should_trigger,
         "triggers": triggers,
-        "runs": runs_per_query,
+        "runs": ctx.runs_per_query,
         "rate": round(rate, 3),
         "pass": passed,
         "errors": errors,
@@ -203,7 +212,7 @@ def trigger_runner():
 
 def test_skill_trigger(trigger_case: Dict[str, Any], trigger_runner: OpencodeRunner):
     """触发评测主用例"""
-    result = _evaluate_query(
+    ctx = TriggerEvalContext(
         runner=trigger_runner,
         query_item=trigger_case["query_item"],
         skill_name=trigger_case["skill_name"],
@@ -211,6 +220,7 @@ def test_skill_trigger(trigger_case: Dict[str, Any], trigger_runner: OpencodeRun
         runs_per_query=trigger_case["runs_per_query"],
         threshold=trigger_case["trigger_threshold"],
     )
+    result = _evaluate_query(ctx)
 
     logger.info("[TRIGGER RESULT] %s", json.dumps(result, ensure_ascii=False))
 
