@@ -9,11 +9,15 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
+import logging
 import os
 import re
 import glob
 import argparse
 import sys
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 def extract_table_data(trace_file_path):
     """
@@ -90,28 +94,28 @@ def main():
 
     # --- 2. 校验输入路径 ---
     if not os.path.exists(base_dir):
-        print(f"❌ 错误：源目录不存在 -> {base_dir}")
+        logger.error("源目录不存在 -> %s", base_dir)
         sys.exit(1)
-    
+
     if not os.path.isdir(base_dir):
-        print(f"❌ 错误：输入的路径不是目录 -> {base_dir}")
+        logger.error("输入的路径不是目录 -> %s", base_dir)
         sys.exit(1)
 
     # --- 3. 动态搜索文件 ---
     # 匹配 base_dir 下任意一级子目录中的 trace.md
     search_pattern = os.path.join(base_dir, '*', 'trace.md')
     trace_files = glob.glob(search_pattern)
-    
+
     # 排序以保证输出顺序一致
     trace_files.sort()
 
     if not trace_files:
-        print(f"⚠️ 警告：在 {base_dir} 下未找到任何算子 trace.md 文件")
-        print("   请检查目录结构是否包含 '子目录/trace.md'")
+        logger.warning("在 %s 下未找到任何算子 trace.md 文件", base_dir)
+        logger.warning("   请检查目录结构是否包含 '子目录/trace.md'")
         sys.exit(0)
 
-    print(f"📂 正在扫描目录: {base_dir}")
-    print(f"🔍 找到 {len(trace_files)} 个算子报告，正在处理...")
+    logger.info("正在扫描目录: %s", base_dir)
+    logger.info("找到 %d 个算子报告，正在处理...", len(trace_files))
 
     # --- 4. 收集数据 ---
     all_rows = []
@@ -120,9 +124,7 @@ def main():
         if rows:
             all_rows.extend(rows)
             # 打印简单的进度点
-            print(".", end="", flush=True)
-    
-    print("\n") # 换行
+            logger.debug(".")
 
     # --- 5. 写入汇总文件 ---
     # 确保输出文件的目录存在
@@ -141,11 +143,11 @@ def main():
             f.write("## 📊 算子批量测试汇总报告\n\n")
             f.write("\n".join(header) + "\n")
             f.write("\n".join(all_rows) + "\n")
-        
-        print(f"✅ 处理完成！")
-        print(f"📄 报告已保存至: {os.path.abspath(output_path)}")
+
+        logger.info("处理完成！")
+        logger.info("报告已保存至: %s", os.path.abspath(output_path))
     except Exception as e:
-        print(f"❌ 写入文件失败: {e}")
+        logger.error("写入文件失败: %s", e)
         sys.exit(1)
 
 if __name__ == "__main__":

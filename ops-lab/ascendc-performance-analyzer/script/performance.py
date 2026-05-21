@@ -19,6 +19,7 @@ import copy
 import importlib.util
 import inspect
 import json
+import logging
 import os
 import shutil
 import statistics
@@ -29,6 +30,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 
 # ============================================================================
@@ -367,11 +371,11 @@ def _measure_single_with_profiler(model, inputs, warmup: int, repeats: int, prof
         profile_path = _run_profiler_with_config(test_fn, warmup, repeats, profile_name)
         operators, latency_ms = _parse_operator_latency(profile_path, repeats)
     except Exception as e:
-        print(f"  torch_npu.profiler 获取数据失败: {e}，使用兜底测试机制...")
+        logger.warning("torch_npu.profiler 获取数据失败: %s，使用兜底测试机制...", e)
         operators, latency_ms = None, None
 
     if operators is None or latency_ms is None or latency_ms <= 0.0001:
-        print(f"  警告: profiler 无法获取有效时延数据（当前:{latency_ms} ms），将使用 time.perf_counter() 兜底...")
+        logger.warning("profiler 无法获取有效时延数据（当前:%s ms），将使用 time.perf_counter() 兜底...", latency_ms)
         return _measure_single_fallback(model, inputs, warmup, repeats, device)
 
     peak_memory = torch.npu.max_memory_allocated() / (1024 * 1024)
@@ -527,41 +531,44 @@ def run_performance(output_dir: str, warmup: int = WARMUP_DEFAULT, repeats: int 
 
 
 def _print_report(report: dict):
-    print("=" * 88)
-    print("Performance Report (AscendC)")
-    print("=" * 88)
-    print(f"Operator    : {report['op']}")
-    print(f"Output Dir  : {report['output_dir']}")
-    print(f"JSON Path   : {report['json_path']}")
-    print(f"Device      : {report['device']}")
-    print(f"Warmup      : {report['warmup']}")
-    print(f"Repeat      : {report['repeats']}")
-    print(f"Seed        : {report['seed']}")
-    print("-" * 88)
+    lines = []
+    lines.append("=" * 88)
+    lines.append("Performance Report (AscendC)")
+    lines.append("=" * 88)
+    lines.append(f"Operator    : {report['op']}")
+    lines.append(f"Output Dir  : {report['output_dir']}")
+    lines.append(f"JSON Path   : {report['json_path']}")
+    lines.append(f"Device      : {report['device']}")
+    lines.append(f"Warmup      : {report['warmup']}")
+    lines.append(f"Repeat      : {report['repeats']}")
+    lines.append(f"Seed        : {report['seed']}")
+    lines.append("-" * 88)
 
     # Impl summary
     for impl in ("reference", "ascendc"):
         r = report[impl]
         status = "OK" if r["ok"] else "ERROR"
-        print(f"{impl:<12} {status:<8} {r['model_path']}")
+        lines.append(f"{impl:<12} {status:<8} {r['model_path']}")
         if not r["ok"]:
-            print(f"  error: {r['error']}")
+            lines.append(f"  error: {r['error']}")
 
     # Per-case speedup
     if report["per_case_speedup"]:
-        print("-" * 88)
-        print("Per-Case Speedup (reference / ascendc)")
-        print("-" * 88)
-        print(f"{'Case':<8} {'Ref(ms)':>12} {'AscendC(ms)':>14} {'Speedup':>10}")
-        print("-" * 88)
+        lines.append("-" * 88)
+        lines.append("Per-Case Speedup (reference / ascendc)")
+        lines.append("-" * 88)
+        lines.append(f"{'Case':<8} {'Ref(ms)':>12} {'AscendC(ms)':>14} {'Speedup':>10}")
+        lines.append("-" * 88)
         for case in report["per_case_speedup"]:
-            print(
+            lines.append(
                 f"[{case['index']:<5}] {case['reference_ms']:>12.4f} "
                 f"{case['ascendc_ms']:>14.4f} {case['speedup']:>10.2f}x"
             )
-        print("-" * 88)
-        print(f"Overall speedup: {report['overall_speedup']:.2f}x")
-        print("=" * 88)
+        lines.append("-" * 88)
+        lines.append(f"Overall speedup: {report['overall_speedup']:.2f}x")
+        lines.append("=" * 88)
+
+    logger.info("\n".join(lines))
 
 
 def _report_to_markdown(report: dict) -> str:
@@ -625,7 +632,7 @@ def main():
         if os.path.isdir(args.output):
             # 2. 如果是目录，自动拼接一个默认的文件名 (例如 report.json)
             save_path = os.path.join(args.output, "preformance.json")
-            print(f"提示: 检测到输出路径为目录，将自动保存为: {save_path}")
+            logger.info("提示: 检测到输出路径为目录，将自动保存为: %s", save_path)
         else:
             # 3. 如果不是目录，则按原样处理（视为文件路径）
             # 注意：这里也可以增加检查父目录是否存在的逻辑，防止路径错误
@@ -637,14 +644,14 @@ def main():
         # 5. 安全地写入文件
         with open(save_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2, ensure_ascii=False)
-        print(f"\nJSON report saved to: {save_path}")    
+        logger.info("JSON report saved to: %s", save_path)
     
 
     if args.markdown:
         md = _report_to_markdown(report)
         with open(args.markdown, "w", encoding="utf-8") as f:
             f.write(md)
-        print(f"Markdown report saved to: {args.markdown}")
+        logger.info("Markdown report saved to: %s", args.markdown)
 
 
 if __name__ == "__main__":

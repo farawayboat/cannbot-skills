@@ -24,8 +24,12 @@
 import ast
 import argparse
 import json
+import logging
 import re
 import sys
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -712,7 +716,7 @@ def main():
         if args.json:
             print(json.dumps({"valid": False, "error": f"文件不存在: {args.file}"}))
         else:
-            print(f"[ERROR] 文件不存在: {args.file}")
+            logger.error("文件不存在: %s", args.file)
         sys.exit(1)
 
     result = validate(code, filepath=args.file)
@@ -723,13 +727,13 @@ def main():
         if result["valid"]:
             exts = result["checks"]["ascendc_ext_imported"]["extensions"]
             called = result["checks"]["kernel_called_from_forward"]["called"]
-            print("[PASS] AscendC 实现验证通过")
-            print(f"  - 导入 {len(exts)} 个扩展模块: "
-                  f"{', '.join(e['used_name'] for e in exts)}")
-            print(f"  - forward() 调用: "
-                  f"{', '.join(c['call'] for c in called)}")
-            print("  - forward() 中无禁止的 PyTorch 计算操作")
-            print("  - forward() 中无逐元素 Python for 循环")
+            logger.info("[PASS] AscendC 实现验证通过")
+            logger.info("  - 导入 %d 个扩展模块: %s",
+                        len(exts), ', '.join(e['used_name'] for e in exts))
+            logger.info("  - forward() 调用: %s",
+                        ', '.join(c['call'] for c in called))
+            logger.info("  - forward() 中无禁止的 PyTorch 计算操作")
+            logger.info("  - forward() 中无逐元素 Python for 循环")
         else:
             rtype = result["regression_type"]
             type_desc = {
@@ -738,31 +742,31 @@ def main():
                 3: "部分计算仍使用 PyTorch（需全部移入 AscendC kernel）",
                 4: "存在逐元素 Python for 循环（需使用向量化操作）",
             }
-            print(f"[FAIL] 检测到 PyTorch 退化 — Type {rtype}: "
-                  f"{type_desc.get(rtype, '未知')}")
+            logger.error("[FAIL] 检测到 PyTorch 退化 — Type %d: %s",
+                         rtype, type_desc.get(rtype, '未知'))
 
             for check_name, check_result in result["checks"].items():
                 status = "PASS" if check_result["passed"] else "FAIL"
-                print(f"  [{status}] {check_name}")
+                logger.info("  [%s] %s", status, check_name)
                 if check_result["error"]:
-                    print(f"         {check_result['error']}")
+                    logger.info("         %s", check_result["error"])
 
             # 显示 torch 操作违规详情
             torch_violations = result["checks"]["no_forbidden_torch_ops"]["violations"]
             if torch_violations:
-                print("  torch 操作违规详情:")
+                logger.info("  torch 操作违规详情:")
                 for v in torch_violations:
-                    print(f"    第 {v['line']} 行: {v['call']} — {v['reason']}")
+                    logger.info("    第 %d 行: %s — %s", v['line'], v['call'], v['reason'])
 
             # 显示 for 循环违规详情
             loop_violations = result["checks"]["no_scalar_for_loops"]["violations"]
             if loop_violations:
-                print("  for 循环违规详情:")
+                logger.info("  for 循环违规详情:")
                 for v in loop_violations:
-                    print(f"    第 {v['line']} 行: for {v['loop_var']} in range(...)"
-                          f" — {v['reason']}")
+                    logger.info("    第 %d 行: for %s in range(...) — %s",
+                                v['line'], v['loop_var'], v['reason'])
 
-            print(f"\n  修复建议: {result['suggestion']}")
+            logger.info("  修复建议: %s", result['suggestion'])
 
     sys.exit(0 if result["valid"] else 1)
 

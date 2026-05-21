@@ -16,10 +16,14 @@ This script tests the ascend_kernel avg_pool3d operator by comparing
 its output with PyTorch's native avg_pool3d implementation.
 """
 
+import logging
 import torch
 import torch_npu
 import pytest
 import numpy as np
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 # Load the ascend_kernel library
 try:
@@ -304,16 +308,16 @@ def run_simple_test():
     without verifying numerical accuracy.
     """
     if not is_npu_available():
-        print("NPU not available, skipping test")
+        logger.warning("NPU not available, skipping test")
         return False
 
     device = torch.device("npu:0")
-    print(f"Running simple test on {device}...")
+    logger.info("Running simple test on %s...", device)
 
     try:
         # Create input tensor
         x = torch.randn(1, 3, 8, 16, 16, dtype=torch.float32, device=device)
-        print(f"Input shape: {x.shape}")
+        logger.info("Input shape: %s", x.shape)
 
         # Run avg_pool3d
         result = torch.ops.npu.avg_pool3d(
@@ -325,13 +329,13 @@ def run_simple_test():
             count_include_pad=True,
             divisor_override=None
         )
-        print(f"Output shape: {result.shape}")
+        logger.info("Output shape: %s", result.shape)
 
-        print("Test PASSED! Operator runs successfully.")
+        logger.info("Test PASSED! Operator runs successfully.")
         return True
 
     except Exception as e:
-        print(f"Test FAILED with error: {e}")
+        logger.error("Test FAILED with error: %s", e)
         import traceback
         traceback.print_exc()
         return False

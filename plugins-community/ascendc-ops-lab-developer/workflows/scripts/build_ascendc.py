@@ -9,11 +9,15 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 import argparse
+import logging
 import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -176,7 +180,7 @@ set_target_properties(pybind11_lib PROPERTIES
 
 
 def _run(cmd: list[str], cwd: Path, env: dict[str, str]) -> None:
-    print(f"[build_ascendc] Running: {' '.join(cmd)}")
+    logger.info("[build_ascendc] Running: %s", ' '.join(cmd))
     subprocess.run(cmd, cwd=cwd, env=env, check=True)
 
 
@@ -244,7 +248,7 @@ def main() -> None:
         build_type=args.build_type,
         clean=args.clean,
     )
-    print(f"[build_ascendc] Build completed: {build_dir}")
+    logger.info("[build_ascendc] Build completed: %s", build_dir)
 
 
 if __name__ == "__main__":

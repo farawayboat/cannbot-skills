@@ -12,6 +12,7 @@
 import copy
 import importlib.util
 import inspect
+import logging
 import os
 import sys
 import traceback
@@ -19,6 +20,9 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -595,48 +599,51 @@ def verify(op: str) -> bool:
 
 def _print_report(report):
     status = "PASS" if report["ok"] else "FAIL"
-    print("=" * 72)
-    print("AscendC Verification Report")
-    print("=" * 72)
-    print(f"Status    : {status}")
-    print(f"Operator  : {report['op']}")
-    print(f"Device    : {report['device']}")
-    print(f"Task Dir  : {report['task_dir']}")
-    print(f"Reference : {report['reference']}")
-    print(f"Candidate : {report['candidate']}")
-    print(f"Kernel    : {report['kernel_build_dir']}")
+    lines = []
+    lines.append("=" * 72)
+    lines.append("AscendC Verification Report")
+    lines.append("=" * 72)
+    lines.append(f"Status    : {status}")
+    lines.append(f"Operator  : {report['op']}")
+    lines.append(f"Device    : {report['device']}")
+    lines.append(f"Task Dir  : {report['task_dir']}")
+    lines.append(f"Reference : {report['reference']}")
+    lines.append(f"Candidate : {report['candidate']}")
+    lines.append(f"Kernel    : {report['kernel_build_dir']}")
 
     if report["inputs"]:
-        print("-" * 72)
-        print("Inputs")
-        print("-" * 72)
+        lines.append("-" * 72)
+        lines.append("Inputs")
+        lines.append("-" * 72)
         for line in report["inputs"]:
-            print(line)
+            lines.append(line)
 
-    print("-" * 72)
-    print("Comparison")
-    print("-" * 72)
+    lines.append("-" * 72)
+    lines.append("Comparison")
+    lines.append("-" * 72)
     if report["comparison"]:
-        print(report["comparison"])
+        lines.append(report["comparison"])
     elif report["error"]:
-        print(report["error"])
+        lines.append(report["error"])
     else:
-        print("No comparison information available")
+        lines.append("No comparison information available")
 
     if report["error"] and os.environ.get("VERIFICATION_ASCENDC_DEBUG") == "1":
-        print("-" * 72)
-        print("Traceback")
-        print("-" * 72)
-        print(report.get("traceback", ""))
+        lines.append("-" * 72)
+        lines.append("Traceback")
+        lines.append("-" * 72)
+        lines.append(report.get("traceback", ""))
 
-    print("-" * 72)
-    print(f"Result: {'pass' if report['ok'] else 'fail'}")
+    lines.append("-" * 72)
+    lines.append(f"Result: {'pass' if report['ok'] else 'fail'}")
+
+    logger.info("\n".join(lines))
 
 
 def main():
     if len(sys.argv) != 2:
-        print("Usage: python utils/verification_ascendc.py <op>")
-        print("Result: fail")
+        logger.error("Usage: python utils/verification_ascendc.py <op>")
+        logger.error("Result: fail")
         raise SystemExit(1)
 
     report = _run_verification(sys.argv[1])
