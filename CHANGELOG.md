@@ -1,5 +1,9 @@
 ## 🔥 更新日志
 ### 【2026-05-21】
+#### 重构 Refactor
+- 【PyPTO 编排】orchestrator（`AGENTS.md`）正文升级至 pypto 最新版的 `state_transition` 状态机模型：新增「门禁失败处理流程」、Stage5/6 调度模型、「禁止 Orchestrator 自行修复」约束，并修正 Stage5 重试上限（10→5）；保留 cannbot 侧 `tools:` frontmatter，子 Agent 引用统一为裸名。
+- 【文档】quickstart 新增「运行时支持矩阵」（OpenCode 一等 / Claude Code lint+状态机降级 / Trae·Cursor 待验证），并说明 `state_transition` 与 lint 引擎的来源。
+
 #### 新特性 New Features
 - 【PyPTO 看护】接入 `pypto-op-lint` 看护：新增 `hooks/pypto-lint` 调度器，`hooks.json` 注册 PostToolUse(Write/Edit/MultiEdit→post-edit、Bash→post-bash)、PreToolUse(Write/Edit/MultiEdit→pre-edit-backup)、Stop(交付门禁) 四类钩子。lint 规则引擎复用运行时 clone 的 pypto 源仓（`pypto/.agents/hooks/pypto-op-lint/`），与 pypto 零漂移；pypto 未就绪时钩子安全空转、不阻断会话。
 
