@@ -5,7 +5,7 @@ mode: subagent
 skills:
   - catlass-op-design
   - ascendc-tiling-design
-  - ascendc-npu-arch
+  - npu-arch
   - ascendc-api-best-practices
   - ops-precision-standard
   - ascendc-docs-search
