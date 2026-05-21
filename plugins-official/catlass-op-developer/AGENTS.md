@@ -164,7 +164,7 @@ Step 7: 完成汇报
    ```bash
    bash workflows/scripts/verify_catlass_ready.sh
    ```
-   缺失则提示用户在工作目录根执行 `git clone https://gitcode.com/cann/catlass.git`，**禁止**克隆到 `operators/{operator_name}/` 内。
+   缺失则自动克隆 `git clone https://gitcode.com/cann/catlass.git`，**禁止**克隆到 `operators/{operator_name}/` 内。
 
 **失败处理**：
 - 命名不含 `catlass` → 告知用户并要求改名，**禁止进入 Step 2**

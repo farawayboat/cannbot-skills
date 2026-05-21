@@ -22,13 +22,19 @@ echo "================================================================"
 echo ""
 
 if [ ! -d "$CATLASS_DIR" ]; then
-    echo -e "${RED}❌ 错误：工作区根未发现 ./catlass/ 目录${NC}"
+    echo -e "  ${YELLOW}⚠${NC} ./catlass/ 不存在，正在自动克隆..."
+    if git clone --quiet https://gitcode.com/cann/catlass.git "$CATLASS_DIR" 2>/dev/null; then
+        echo -e "  ${GREEN}✓${NC} catlass 已克隆到 ./catlass/"
+    else
+        echo -e "${RED}❌ 错误：catlass 克隆失败${NC}"
+        echo ""
+        echo "请手动在工作目录根（与 operators/ 平级）执行："
+        echo "  git clone https://gitcode.com/cann/catlass.git"
+        echo ""
+        echo "⚠️  禁止：将 catlass 克隆到 operators/{operator_name}/ 内（C2 检视项）"
+        exit 1
+    fi
     echo ""
-    echo "请在工作目录根（与 operators/ 平级）执行："
-    echo "  git clone https://gitcode.com/cann/catlass.git"
-    echo ""
-    echo "⚠️  禁止：将 catlass 克隆到 operators/{operator_name}/ 内（C2 检视项）"
-    exit 1
 fi
 
 ERRORS=0
