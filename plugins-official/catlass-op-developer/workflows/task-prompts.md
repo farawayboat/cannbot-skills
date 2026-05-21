@@ -203,14 +203,14 @@ Step E：补 gen_data.py / verify_result.py / run.sh，跑通 Level 0~2 测试
 - op_kernel 内**禁止**自实现矩阵乘 / 逐元素 / 拷贝循环（只能用 catlass `Kernel`/`Block*`/`Tile*`）
 - Workspace 必须用 `AscendC::GetUserWorkspace(workspace)`；**禁用** `SetSysWorkspaceForce`
 - op_kernel **禁止** `#include` 算子自身的 tiling 实现文件（仅可 include 共享 POD `*_tiling.h`）
-- CMakeLists.txt 必须注入 `-I${CMAKE_SOURCE_DIR}/../../catlass/include` + `-DCATLASS_ARCH=<架构号>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`）
+- CMakeLists.txt 必须用标准 Ascend C CMake 构建，仅追加 catlass 编译选项：`-I${CMAKE_SOURCE_DIR}/../../catlass/include` + `-DCATLASS_ARCH=<架构号>`（量化追加 `-DBUILD_CATLASS_MODULE=ON`）。**禁止**使用 catlass 仓库自身的 CMake 函数（它们是 example 构建辅助，不适用于算子工程）。
 
 【参考文档】
 - 编码规范与审查清单：workflows/development-guide.md
 - 工程模板：workflows/templates/
 
 【输出】
-- 算子代码：operators/{operator_name}/（含 op_host/、op_kernel/、scripts/、CMakeLists.txt、run.sh）
+- 算子代码：operators/{operator_name}/（含 .asc kernel + .asc host、CMakeLists.txt、run.sh、gen_data.py、golden.py、verify_result.py）
 - 更新进度：operators/{operator_name}/docs/PLAN.md
 
 【验收标准】
