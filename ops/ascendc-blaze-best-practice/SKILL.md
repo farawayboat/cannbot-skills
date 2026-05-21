@@ -1,6 +1,6 @@
 ---
 name: ascendc-blaze-best-practice
-description: Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路径）。当用户提到 matmul、矩阵乘、GEMM、Mmad、matmul_custom、kernel 直调、CopyGM2L1、MatmulTiling、bias 融合、量化 matmul（mxfp8）时必须使用此 skill。覆盖纯AIC/StreamK/FixpOpti 三模板选型、改造、Tiling 及排错。不适用 Vector 逐元素/归约算子或非 Blaze 路径。
+description: Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路径）。当用户提到 Blaze 时必须使用此 skill。覆盖纯AIC/StreamK/FixpOpti 三模板选型、改造、Tiling 及排错。不适用 Vector 逐元素/归约算子或非 Blaze 路径。
 ---
 
 # Ascend C Matmul 单算子生成（Blaze 路径）
@@ -16,7 +16,7 @@ description: Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路�
 满足以下任一条件时使用该能力：
 
 - 算子类型为 Matmul 族（GEMM/BMM/量化 matmul/matmul+bias/mxfp8 matmul）。
-- 代码或讨论中出现 `Mmad`、`CopyGM2L1`、`MatmulTiling`、`matmul_custom`、`MakeMemPtr`、`MakeFrameLayout`、`AscendC::Te::`、`__aicore__ __cube__` 等信号。
+- 代码或讨论中出现 `tensor_api`、`blaze` 等信号。
 - 需要选择模板（纯AIC/StreamK/FixpOpti）、切换 dispatch mode（NO_FULL/A_FULL/B_FULL_LOAD）、进行 Tiling 改造或流水排错。
 
 不要把该能力当成默认算子开发路径的通用替代品。Vector 类逐元素/归约算子、matmul+eltwise 深度融合（含激活/残差等 Vector 后处理）、matmul+softmax 等不在本 skill 模板直接覆盖范围内；这些场景使用本 skill 的 FixpOpti 模板做 Cube 段，epilogue 部分需自行扩展。
@@ -58,6 +58,6 @@ description: Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路�
 
 | CANNBot 阶段 | 调用方 | 加载方式 |
 |---|---|---|
-| Step 2 设计 | Architect Subagent | 当用户需求路径判定为「tensor_api / CUTLASS 风格高阶 API」时显式加载本 skill |
+| Step 2 设计 | Architect Subagent | 当用户需求路径判定为「tensor_api / CUTLASS 风格 API」时显式加载本 skill |
 | Step 3 开发 | Developer Subagent | 按设计选定模板，复用模板工程 |
 | Step 4 审查 | Reviewer Subagent | 用 `matmul_pattern.md` §8 排障速查交叉验证 |
