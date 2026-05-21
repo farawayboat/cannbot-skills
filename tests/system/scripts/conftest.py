@@ -26,7 +26,7 @@ if sys.platform == 'win32':
 FRAMEWORK_DIR = Path(__file__).parent.parent  # skill-test-framework/
 CONFIG_PATH = FRAMEWORK_DIR / "config" / "skill-test.config"
 REPO_ROOT = FRAMEWORK_DIR.parent.parent  # 仓库根目录
-EVALS_CASES_DIR = FRAMEWORK_DIR / "cases"  # 集中式 evals.json 存放目录
+EVALS_CASES_DIR = FRAMEWORK_DIR / "cases"  # 集中式 evals 存放目录
 LOGS_DIR = FRAMEWORK_DIR / "logs"  # opencode session 导出 JSON 存放目录
 SANDBOX_DIR = FRAMEWORK_DIR / "sandboxes"  # 沙箱隔离目录
 
@@ -135,7 +135,7 @@ def get_all_skills() -> List[str]:
 
 def get_skills_with_evals() -> List[str]:
     """
-    扫描 cases/ 目录，返回有 *_evals.json 文件的 skill 名称列表。
+    扫描 cases/ 目录，返回有 *_evals.md 文件的 skill 名称列表。
     如果配置了 skill_whitelist，则只返回白名单中的 skill。
     """
     skills = []
@@ -143,24 +143,20 @@ def get_skills_with_evals() -> List[str]:
     if not EVALS_CASES_DIR.exists():
         return skills
     for f in EVALS_CASES_DIR.iterdir():
-        if f.is_file() and f.name.endswith("_evals.json"):
-            skill_name = f.name[:-len("_evals.json")]
+        if f.is_file() and f.name.endswith("_evals.md"):
+            skill_name = f.name[:-len("_evals.md")]
             if skill_whitelist and skill_name not in skill_whitelist:
                 continue
             skills.append(skill_name)
     return sorted(skills)
 
 
-def load_evals_json(skill_name: str) -> Optional[Dict[str, Any]]:
-    """从 cases/<skill_name>_evals.json 加载评测用例"""
-    evals_path = EVALS_CASES_DIR / f"{skill_name}_evals.json"
-    if not evals_path.exists():
-        return None
-    try:
-        with open(evals_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except (json.JSONDecodeError, IOError):
-        return None
+def load_evals_md(skill_name: str) -> Optional[Dict[str, Any]]:
+    """从 cases/<skill_name>_evals.md 加载评测用例"""
+    from evals_parser import parse_evals_md
+
+    evals_path = EVALS_CASES_DIR / f"{skill_name}_evals.md"
+    return parse_evals_md(evals_path)
 
 
 @pytest.fixture(scope="session")
@@ -181,9 +177,9 @@ def skills_with_evals() -> List[str]:
 @pytest.fixture
 def evals_data(request, skills_with_evals) -> Dict[str, Any]:
     skill_name = request.param
-    data = load_evals_json(skill_name)
+    data = load_evals_md(skill_name)
     if data is None:
-        pytest.skip(f"No evals.json found for skill: {skill_name}")
+        pytest.skip(f"No evals.md found for skill: {skill_name}")
     return data
 
 
@@ -505,16 +501,16 @@ def _extract_skill_name(nodeid: str) -> str:
 
 
 TEST_DESCRIPTIONS = {
-    # TestEvalsJsonStructure
-    "test_evals_json_exists": "evals.json 文件存在性",
-    "test_evals_json_valid": "evals.json JSON 格式合法性",
-    "test_evals_json_has_skill_name": "evals.json 包含 skill_name 字段",
-    "test_evals_json_has_evals_list": "evals.json 包含 evals 列表",
+    # TestEvalsMdStructure
+    "test_evals_md_exists": "evals.md 文件存在性",
+    "test_evals_md_valid": "evals.md 格式合法性",
+    "test_evals_md_has_skill_name": "evals.md 包含 skill_name 字段",
+    "test_evals_md_has_evals_list": "evals.md 包含 evals 列表",
     # TestEvalCaseStructure
     "test_eval_cases_have_id": "评测用例具有 id 字段",
+    "test_eval_cases_have_name": "评测用例具有 case_name 字段",
     "test_eval_cases_have_prompt": "评测用例具有 prompt 字段",
     "test_eval_cases_have_expected_output": "评测用例具有 expected_output 字段",
-    "test_eval_cases_have_files": "评测用例具有 files 字段",
     "test_eval_cases_expectations_format": "expectations 字段格式合法",
     # TestEvalCaseLogic
     "test_eval_ids_are_unique": "用例 ID 唯一性",

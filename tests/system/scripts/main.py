@@ -259,13 +259,13 @@ class GateChecker:
         return sorted(list(changed_skills))
 
     def load_evals(self, skill_name: str) -> Optional[Dict[str, Any]]:
-        evals_path = self.evals_cases_dir / f"{skill_name}_evals.json"
+        evals_path = self.evals_cases_dir / f"{skill_name}_evals.md"
         if not evals_path.exists():
             return None
         try:
-            with open(evals_path, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except (json.JSONDecodeError, IOError) as e:
+            from evals_parser import parse_evals_md
+            return parse_evals_md(evals_path)
+        except Exception as e:
             logger.error("Error loading evals for %s: %s", skill_name, e)
             return None
 
@@ -402,8 +402,8 @@ class GateChecker:
         if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
             return
         filename = parts[-1]
-        if filename.endswith("_evals.json"):
-            skill_name = filename[:-len("_evals.json")]
+        if filename.endswith("_evals.md"):
+            skill_name = filename[:-len("_evals.md")]
             if self.get_skill_dir(skill_name):
                 changed_skills.add(skill_name)
 

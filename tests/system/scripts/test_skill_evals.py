@@ -18,7 +18,7 @@ from typing import Dict, Any, List, Optional
 import pytest
 
 from conftest import (
-    get_skill_path, get_skills_with_evals, load_evals_json, REPO_ROOT,
+    get_skill_path, get_skills_with_evals, load_evals_md, REPO_ROOT,
     extract_review_json, get_opencode_text, strip_markdown_fence,
     FRAMEWORK_DIR, SANDBOX_DIR
 )
@@ -401,7 +401,7 @@ def pytest_generate_tests(metafunc):
         if skill_name and skill != skill_name:
             continue
 
-        evals_data = load_evals_json(skill)
+        evals_data = load_evals_md(skill)
         if not evals_data:
             continue
 
