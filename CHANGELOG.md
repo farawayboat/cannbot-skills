@@ -1,6 +1,7 @@
 ## 🔥 更新日志
 ### 【2026-05-21】
 #### 特性增强 Feature Enhancement
+- 【PyPTO 编排】同步 3 个 Subagent（analyst / developer / perf-tuner）正文至 pypto 最新版，保留 cannbot 侧 `tools:` frontmatter；agent 正文内 pypto 仓相对路径统一加 `pypto/` 前缀。
 - 【PyPTO 算子】从 pypto 源仓全量同步 8 个算子开发 Skill（api-explore / golden-generate / intent-understand / op-design / op-develop / op-perf-tune / precision-compare / precision-debug），对齐最新 `docs/zh` 文档探索流程，pypto 仓内相对路径统一改写为 `pypto/` 前缀（复用 session-start/init.sh 注入机制）。
 - 【安装部署】修复 `pypto-op-orchestrator/init.sh` skill 白名单缺失 `pypto-precision-compare`，与 marketplace/quickstart 声明的 8 个 skill 对齐。
 
