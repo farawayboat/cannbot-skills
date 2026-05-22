@@ -103,17 +103,48 @@ def _parse_sections(block: str) -> Dict[str, str]:
     return sections
 
 
+def _parse_expectations(exp_raw: str) -> List[Dict[str, str]]:
+    """解析 expectations 文本块为结构化列表"""
+    expectations = []
+    for line in exp_raw.split("\n"):
+        parsed = _parse_expectation_line(line)
+        if parsed:
+            expectations.append(parsed)
+        elif line.strip():
+            logger.debug("Unparseable expectation line: %s", line.strip())
+    return expectations
+
+
+def _parse_single_case(block: str, case_id: int, case_name: str,
+                       default_eval_mode: str) -> Dict[str, Any]:
+    """解析单个评测用例块"""
+    eval_case: Dict[str, Any] = {"id": case_id, "case_name": case_name}
+    sections = _parse_sections(block)
+
+    raw_config = sections.get("config", "")
+    case_config = _parse_config_lines(raw_config)
+
+    case_eval_mode = case_config.get("eval mode", default_eval_mode)
+    if case_eval_mode not in ("text", "file_based"):
+        logger.warning("Invalid case eval_mode '%s' in case %d, falling back to '%s'",
+                       case_eval_mode, case_id, default_eval_mode)
+        case_eval_mode = default_eval_mode
+    eval_case["eval_mode"] = case_eval_mode
+
+    eval_case["prompt"] = sections.get("prompt", "")
+    eval_case["expected_output"] = sections.get("expected output", "")
+    eval_case["expectations"] = _parse_expectations(sections.get("expectations", ""))
+    return eval_case
+
+
 def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
     """
     解析 MD 评测用例文件
 
-    Args:
-        file_path: evals markdown 文件路径
-
     Returns:
         {
             "skill_name": "...",
-            "eval_mode": "text",  # "text" | "file_based"
+            "eval_mode": "text",
             "evals": [
                 {"id": 1, "case_name": "...", "prompt": "...",
                  "expected_output": "...", "expectations": [...]}
@@ -133,61 +164,19 @@ def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
     frontmatter = _parse_frontmatter(content)
     skill_name = frontmatter.get("skill_name", "")
 
-    # 解析 eval_mode，默认 "text"
     eval_mode = frontmatter.get("eval_mode", "text").strip().lower()
     if eval_mode not in ("text", "file_based"):
         logger.warning("Invalid eval_mode '%s', falling back to 'text'", eval_mode)
         eval_mode = "text"
 
-    # 按 # Case 拆分
     bullet_titles = re.findall(r'^# Case (\d+): (.+)$', content, re.MULTILINE)
-
-    evals: List[Dict[str, Any]] = []
     case_blocks = _split_cases(content)
 
+    evals: List[Dict[str, Any]] = []
     for idx, block in enumerate(case_blocks):
-        eval_case: Dict[str, Any] = {}
-
-        # 用例 ID
         case_id = int(bullet_titles[idx][0]) if idx < len(bullet_titles) else (idx + 1)
         case_name = bullet_titles[idx][1] if idx < len(bullet_titles) else ""
-        eval_case["id"] = case_id
-        eval_case["case_name"] = case_name
-
-        sections = _parse_sections(block)
-
-        # Config — 通用 case 级别配置，覆盖 frontmatter 默认值
-        raw_config = sections.get("config", "")
-        case_config = _parse_config_lines(raw_config)
-
-        case_eval_mode = case_config.get("eval mode", eval_mode)
-        if case_eval_mode not in ("text", "file_based"):
-            logger.warning("Invalid case eval_mode '%s' in case %d, falling back to '%s'",
-                           case_eval_mode, case_id, eval_mode)
-            case_eval_mode = eval_mode
-        eval_case["eval_mode"] = case_eval_mode
-
-        # Prompt
-        prompt = sections.get("prompt", "")
-        eval_case["prompt"] = prompt
-
-        # Expected Output
-        expected = sections.get("expected output", "")
-        eval_case["expected_output"] = expected
-
-        # Expectations
-        exp_raw = sections.get("expectations", "")
-        expectations = []
-        if exp_raw:
-            for line in exp_raw.split("\n"):
-                parsed = _parse_expectation_line(line)
-                if parsed:
-                    expectations.append(parsed)
-                elif line.strip():
-                    logger.debug("Unparseable expectation line: %s", line.strip())
-        eval_case["expectations"] = expectations
-
-        evals.append(eval_case)
+        evals.append(_parse_single_case(block, case_id, case_name, eval_mode))
 
     return {
         "skill_name": skill_name,

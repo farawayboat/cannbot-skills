@@ -3,7 +3,7 @@
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
@@ -81,7 +81,8 @@ class SandboxManager:
         logger.debug("[Sandbox] 创建沙箱: %s", sandbox_path)
         return sandbox_path
 
-    def create_skill_link(self, sandbox_path: Path, skill_dir: Path) -> Path:
+    @staticmethod
+    def create_skill_link(sandbox_path: Path, skill_dir: Path) -> Path:
         """
         在沙箱中复制 skill 目录（独立副本，确保文件隔离）
 
@@ -107,7 +108,8 @@ class SandboxManager:
 
         return link_path
 
-    def cleanup_sandbox(self, sandbox_path: Path) -> None:
+    @staticmethod
+    def cleanup_sandbox(sandbox_path: Path) -> None:
         """
         清理单个沙箱目录
 
@@ -134,6 +136,7 @@ class SandboxManager:
         """获取指定用例的沙箱路径（不创建）"""
         return self.sandbox_root / f"{skill_name}_eval_{eval_id}"
 
-    def get_logs_dir(self, sandbox_path: Path) -> Path:
+    @staticmethod
+    def get_logs_dir(sandbox_path: Path) -> Path:
         """获取沙箱的 logs 目录路径"""
         return sandbox_path / "logs"

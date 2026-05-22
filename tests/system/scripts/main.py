@@ -71,21 +71,6 @@ class GateChecker:
         self.config = self._load_config()
         self.results: List[EvalResult] = []
 
-    def _get_parallel_workers(self) -> str:
-        """
-        解析 parallel 参数，返回实际使用的 worker 数量。
-        - "1": 顺序执行
-        - "auto": CPU 核数 - 1（至少为 1）
-        - 其他数字: 直接使用
-        """
-        if self.parallel == "1":
-            return "1"
-        if self.parallel == "auto":
-            cpu_count = os.cpu_count() or 1
-            workers = max(1, cpu_count - 1)
-            return str(workers)
-        return self.parallel
-
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -419,6 +404,21 @@ class GateChecker:
             skill_dir = self.repo_root / skill_dir_rel / skill_name
             if skill_dir.exists() and skill_dir.is_dir():
                 changed_skills.add(skill_name)
+
+    def _get_parallel_workers(self) -> str:
+        """
+        解析 parallel 参数，返回实际使用的 worker 数量。
+        - "1": 顺序执行
+        - "auto": CPU 核数 - 1（至少为 1）
+        - 其他数字: 直接使用
+        """
+        if self.parallel == "1":
+            return "1"
+        if self.parallel == "auto":
+            cpu_count = os.cpu_count() or 1
+            workers = max(1, cpu_count - 1)
+            return str(workers)
+        return self.parallel
 
 
 def main():

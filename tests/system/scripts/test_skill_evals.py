@@ -38,21 +38,26 @@ FILE_BASED_HINT = """
 """
 
 
+def _collect_original_files(original_skill_dir: Path) -> set:
+    """收集原始 skill 中的文件相对路径集合，用于排除已有文件"""
+    original_files: set = set()
+    for entry in original_skill_dir.rglob("*"):
+        if entry.is_file():
+            try:
+                original_files.add(str(entry.relative_to(original_skill_dir)))
+            except ValueError:
+                pass
+    return original_files
+
+
 def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Path] = None) -> List[str]:
     """收集沙箱中新增的生成文件列表（相对路径）
 
     排除 logs/ 目录。如果提供 original_skill_dir，则跳过原始 skill 已有的文件，
     从而将生成在 skill/ 子目录内的新文件也纳入。
     """
-    # 收集原始 skill 中的文件集合（相对路径，用于排除）
-    original_files: set = set()
-    if original_skill_dir and original_skill_dir.exists():
-        for entry in original_skill_dir.rglob("*"):
-            if entry.is_file():
-                try:
-                    original_files.add(str(entry.relative_to(original_skill_dir)))
-                except ValueError:
-                    pass
+    original_files = _collect_original_files(original_skill_dir) if (
+        original_skill_dir and original_skill_dir.exists()) else set()
 
     files = []
     exclude_dirs = {"logs"}
@@ -64,12 +69,11 @@ def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Pat
 
         rel = str(entry.relative_to(sandbox_path))
 
-        # 如果在 skill/ 子目录中，判断是否属于原始 skill 文件
         parts = entry.relative_to(sandbox_path).parts
         if len(parts) > 1 and parts[0] == "skill":
             skill_rel = "/".join(parts[1:])
             if skill_rel in original_files:
-                continue  # 原始 skill 中的文件，跳过
+                continue
 
         files.append(rel)
     return sorted(files)
@@ -176,19 +180,23 @@ REVIEW_RUBRIC = """
 """
 
 
-def create_review_prompt(
-    original_prompt: str,
-    ai_response: str,
-    reasoning: str,
-    expected_output: str,
-    eval_mode: str = "text",
-    file_list: Optional[List[str]] = None,
-    sandbox_path: Optional[Path] = None,
-) -> str:
+@dataclass
+class ReviewPromptContext:
+    """封装 create_review_prompt 的评审参数"""
+    original_prompt: str
+    ai_response: str
+    reasoning: str
+    expected_output: str
+    eval_mode: str = "text"
+    file_list: Optional[List[str]] = None
+    sandbox_path: Optional[Path] = None
+
+
+def create_review_prompt(ctx: ReviewPromptContext) -> str:
     """构造评测 session 的完整 prompt（评分机制 + 动态数据）"""
     file_section = ""
-    if eval_mode == "file_based" and file_list:
-        file_paths = "\n".join(f"- {f}" for f in file_list)
+    if ctx.eval_mode == "file_based" and ctx.file_list:
+        file_paths = "\n".join(f"- {f}" for f in ctx.file_list)
         file_section = f"""
 ### 生成的文件清单（路径基于沙箱目录）
 {file_paths}
@@ -198,7 +206,7 @@ def create_review_prompt(
 2. 根据文件实际内容，结合预期输出要点，进行评分
 3. 文件的代码质量、结构完整性、正确性和可读性都应作为评分依据
 """
-    if eval_mode == "file_based" and file_list:
+    if ctx.eval_mode == "file_based" and ctx.file_list:
         header = "你是一个技能测试评审员。请对以下 AI 对话和生成的文件进行评分和评审。"
     else:
         header = "你是一个技能测试评审员。请对以下 AI 对话进行评分和评审。"
@@ -207,16 +215,16 @@ def create_review_prompt(
 ## 待评审对话
 
 ### 用户原始问题
-{original_prompt}
+{ctx.original_prompt}
 
 ### AI 的思考过程与工具调用
-{reasoning}
+{ctx.reasoning}
 
 ### AI 的最终回复
-{ai_response}
+{ctx.ai_response}
 
 ### 预期回复应覆盖的要点
-{expected_output}
+{ctx.expected_output}
 {file_section}
 请以 JSON 格式回复（只输出 JSON，不要其他内容）。重要：JSON 字符串值内如需使用双引号，必须用反斜杠转义（例如 \"示例\"），以免 JSON 解析失败。
 {{"status": "pass", "score": 85, "reason": "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): ...; 质量(12/20): 回复简洁; Token(8/10): 无冗余"}}
@@ -393,6 +401,17 @@ def validate_output(ctx: ValidationContext) -> None:
             _validate_expectation(exp_ctx)
 
 
+def _try_extract_review_result(text: str) -> Optional[Dict[str, Any]]:
+    """尝试从文本中提取评审结果，兼容 opencode 双编码 JSON"""
+    result = extract_review_json(text)
+    if result:
+        return result
+    unescaped = text.replace('\\"', '"')
+    if unescaped != text:
+        return extract_review_json(unescaped)
+    return None
+
+
 def _parse_review_from_export(export_data: dict) -> Dict[str, Any]:
     """从导出的 review session 数据中解析评审结果"""
     messages = export_data.get("messages", [])
@@ -403,16 +422,9 @@ def _parse_review_from_export(export_data: dict) -> Dict[str, Any]:
             text = part.get("text", "")
             if not text or not ("pass" in text.lower() or "fail" in text.lower()):
                 continue
-            result = extract_review_json(text)
+            result = _try_extract_review_result(text)
             if result:
                 return result
-            # opencode export may double-encode the JSON text
-            # (literal \\" sequences instead of plain ")
-            unescaped = text.replace('\\"', '"')
-            if unescaped != text:
-                result = extract_review_json(unescaped)
-                if result:
-                    return result
 
     all_text = ""
     for msg in reversed(messages):
@@ -438,7 +450,7 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
     logger.debug(reasoning[:2000] if reasoning else "(无思考过程)")
     logger.debug("--- END AI REASONING ---")
 
-    review_prompt = create_review_prompt(
+    review_prompt = create_review_prompt(ReviewPromptContext(
         original_prompt=ctx.original_prompt,
         ai_response=ctx.ai_text[:ctx.truncate_len],
         reasoning=reasoning[:ctx.truncate_len],
@@ -446,7 +458,7 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
         eval_mode=ctx.eval_mode,
         file_list=ctx.generated_files if ctx.eval_mode == "file_based" else None,
         sandbox_path=ctx.sandbox_path if ctx.eval_mode == "file_based" else None,
-    )
+    ))
 
     logger.debug("--- REVIEW PROMPT ---")
     logger.debug(review_prompt)

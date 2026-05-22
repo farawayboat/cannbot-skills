@@ -718,6 +718,8 @@ def _repair_json(text: str) -> str:
         '\u300b', text
     )
     return text
+
+
 def _try_parse_review_json(candidate: str) -> Optional[Dict[str, Any]]:
     """Try to parse a candidate string as a review JSON. Falls back to repair on failure."""
     for attempt in (candidate, _repair_json(candidate)):
