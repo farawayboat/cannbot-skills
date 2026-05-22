@@ -356,6 +356,21 @@ class GateChecker:
     def _cleanup_previous_run(self):
         """清除上次运行的 logs、results 目录，清理 sandboxes 目录内容"""
         import shutil
+
+        # sandboxes：先清理沙箱，避免 logs/results 清空后 sandbox 清理失败导致不一致状态
+        sandboxes_dir = self.test_skill_dir / "sandboxes"
+        if sandboxes_dir.exists():
+            for sandbox in sandboxes_dir.iterdir():
+                if sandbox.is_dir():
+                    try:
+                        shutil.rmtree(sandbox)
+                        logger.info("[清理] 沙箱: %s", sandbox.name)
+                    except OSError as e:
+                        logger.warning("[清理] 跳过沙箱 %s，删除失败: %s", sandbox.name, e)
+            logger.info("[清理] sandboxes/ 内容已清理，目录保留")
+        else:
+            sandboxes_dir.mkdir(parents=True, exist_ok=True)
+
         # logs 和 results：清空重建
         for dir_rel in ("logs", "results"):
             target = self.test_skill_dir / dir_rel
@@ -363,17 +378,6 @@ class GateChecker:
                 shutil.rmtree(target)
                 target.mkdir()
                 logger.info("[清理] %s/ (%s)", dir_rel, target)
-
-        # sandboxes：只删除内部沙箱内容，保留目录结构供调试查看
-        sandboxes_dir = self.test_skill_dir / "sandboxes"
-        if sandboxes_dir.exists():
-            for sandbox in sandboxes_dir.iterdir():
-                if sandbox.is_dir():
-                    shutil.rmtree(sandbox)
-                    logger.info("[清理] 沙箱: %s", sandbox.name)
-            logger.info("[清理] sandboxes/ 内容已清理，目录保留")
-        else:
-            sandboxes_dir.mkdir(parents=True, exist_ok=True)
 
     def _load_config(self) -> Dict[str, Any]:
         config_path = self.test_skill_dir / "config" / "skill-test.config"
