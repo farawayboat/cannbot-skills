@@ -1,6 +1,6 @@
 # 精度问题现象-根因映射表
 
-> 基于28个真实精度问题案例总结，提供从现象到根因的快速诊断指南。
+> 基于真实精度问题案例总结，提供从现象到根因的快速诊断指南。
 
 ---
 
@@ -25,7 +25,7 @@
 │ Nan/Inf溢出                       │ 量化与数值    │ [4]             │
 │ 图外执行失败                      │ 框架与图编译  │ [5]             │
 │ 空Tensor报错                      │ 框架与图编译  │ [5]             │
-│ 多卡/8卡失败                      │ 集合通信与API │ [6]             │
+
 │ 多路径结果不一致 ⭐NEW            │ 实现一致性    │ [7]             │
 │ 参数语义变化 ⭐NEW                │ 实现一致性    │ [7]             │
 │ 状态管理错误 ⭐NEW                │ 实现一致性    │ [7]             │
@@ -460,83 +460,7 @@ class ModelMX:
 
 ---
 
-## [6] 集合通信与 API 问题
 
-### 核心特征
-
-| 现象 | 说明 |
-|-----|------|
-| **多卡/8卡失败** | 8卡场景精度失败 |
-| **特定API失败** | 集合通信API（AllReduce, Dispatch等）失败 |
-| **批跑失败** | 单跑通过，批跑失败 |
-
-### 根因分析
-
-| 问题类型 | 原因 | 影响 |
-|---------|------|------|
-| shmem_signal寻址 | SetVecTile影响寻址 | 功能异常 |
-| Base对齐 | BaseM/BaseN/BaseK未按分形对齐 | 8卡失败 |
-| 流水同步 | 多卡流水同步不合理 | 概率性失败 |
-
-### 典型案例映射
-
-| 案例ID | 算子 | 现象 | 根因 |
-|-------|------|------|------|
-| #3 | Allreduce | 精度失败 | setvectile影响shmem_signal寻址 |
-| #19 | Moe dispatch API | 8卡失败 | FFNSched 512对齐；SendToRouting同步不合理 |
-| #21 | AllReduce API | 批跑失败 | 单跑通过批跑失败（流水同步） |
-| #28 | allgatherv1 | 8p失败 | BaseM/BaseN/BaseK需分形对齐 |
-
-### 排查要点
-
-```cpp
-// 1. 检查集合通信 API Base 对齐（分形对齐）
-// 高阶 API 要求：
-// BaseM, BaseN, BaseK 需按分形对齐
-
-// 2. 检查 shmem_signal 寻址
-// SetVecTile 是否影响寻址？
-// 切块方式改变后，信号地址是否正确？
-
-// 3. 检查多卡流水同步
-// SendToRouting 二重循环同步
-// Token 拷贝与三元组拷贝同步
-```
-
-### 分形对齐计算
-
-```cpp
-// 分形对齐要求
-// 典型分形大小：16, 32, 64 等
-
-// 检查 BaseM/BaseN/BaseK
-int fractal_size = 16;  // 根据具体硬件
-
-// 对齐检查
-bool is_aligned_M = (BaseM % fractal_size == 0);
-bool is_aligned_N = (BaseN % fractal_size == 0);
-bool is_aligned_K = (BaseK % fractal_size == 0);
-
-// 若不对齐，调整
-BaseM = ((BaseM + fractal_size - 1) / fractal_size) * fractal_size;
-```
-
-### 诊断流程
-
-```
-集合通信/API问题？
-│
-├─ [1] 检查多卡场景
-│   └─ 8卡失败 → 检查 Base 分形对齐
-│
-├─ [2] 检查 SetVecTile 影响
-│   └─ 寻址异常 → 检查 shmem_signal 地址
-│
-└─ [3] 检查流水同步
-    └─ 批跑失败 → 检查多卡同步机制
-```
-
----
 
 ## [7] 实现一致性问题 ⭐NEW
 
@@ -805,12 +729,6 @@ def get_input_weight(self, weight_same=0):
 │       ├─ 检查空Tensor拦截统一性
 │       └─ 检查 Transpose融合
 │
-└─ 现象：多卡失败 / 批跑失败
-    └─ 类别：集合通信与API [6]
-        ├─ 检查 Base分形对齐
-        ├─ 检查 shmem_signal寻址
-        └─ 检查多卡流水同步
-│
 └─ 现象：多路径不一致 / 参数语义变化 / 状态错误 ⭐NEW
     └─ 类别：实现一致性 [7]
         ├─ 检查多路径权重传递 ⭐⭐⭐
@@ -824,7 +742,7 @@ def get_input_weight(self, weight_same=0):
 
 ## 案例索引表
 
-按问题类别索引31个案例：
+按问题类别索引案例：
 
 | 类别 | 案例ID | 算子名称 | 关键根因 |
 |-----|-------|---------|---------|
@@ -833,5 +751,5 @@ def get_input_weight(self, weight_same=0):
 | **Tiling与边界** | #8, #10, #14, #25, #27 | alltoallv_quant_gmm, quantgmmalltoallv, alltoallvquantgmm, QuantMatmuAllReduceV4, DispatchV2/Combine/V2 | M=0、Token=0、三维合轴、专家数更新 |
 | **量化与数值** | #1, #5, #7, #12, #17, #22 | MOEDistributeDispatchV2, combine, QuantMatmulAllreduceV4, allgathermatmulv2, dispatchv2, matmuAllReduceV2 | Golden版本、量化模式、Scale对齐、边界值 |
 | **框架与图编译** | #13, #15, #25 | aclnnAlltoAllQuantMatmul, allgatherv2, QuantMatmuAllReduceV4 | Fusion Pass、空Tensor、Transpose融合 |
-| **集合通信与API** | #3, #19, #21, #28 | Allreduce, Moe dispatch API, AllReduce API, allgatherv1 | shmem_signal、Base对齐、流水同步 |
+
 | **实现一致性** ⭐NEW | #29, #30, #31 | alltoallvgroupedmatmul, alltoallvquantgroupedmatmul, groupedmatmulallreduce | 权重转置不一致、scale维度变化、参数语义差异 |

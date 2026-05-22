@@ -1,6 +1,6 @@
 ---
 name: ascendc-precision-debug
-description: Ascend C 算子精度调试技能，提供精度问题诊断和解决方法。触发：输出异常（全为0、随机值、未初始化）、精度验证失败（rtol/atol 不达标）、FP16 精度差于预期、Cast 后数据错误、需要排查流水线同步（EnQue/DeQue）或 DataCopy 对齐问题、量化场景Scale错误、集合通信多卡失败、偶现精度问题。
+description: Ascend C 算子精度调试技能，提供精度问题诊断和解决方法。触发：输出异常（全为0、随机值、未初始化）、精度验证失败（rtol/atol 不达标）、FP16 精度差于预期、Cast 后数据错误、需要排查流水线同步（EnQue/DeQue）或 DataCopy 对齐问题、量化场景Scale错误、偶现精度问题。
 ---
 
 # Ascend C 算子精度调试
@@ -16,7 +16,7 @@ description: Ascend C 算子精度调试技能，提供精度问题诊断和解�
 
 ## 使用时机
 
-**适用**：精度验证失败（rtol/atol 不达标）、输出全为0或随机值、FP16差于FP32、特定数值范围误差大、流水线同步问题、DataCopy对齐问题、**量化场景Scale错误、集合通信多卡失败、偶现精度问题、Tiling参数异常**
+**适用**：精度验证失败（rtol/atol 不达标）、输出全为0或随机值、FP16差于FP32、特定数值范围误差大、流水线同步问题、DataCopy对齐问题、**量化场景Scale错误、偶现精度问题、Tiling参数异常**
 
 **不适用**（功能问题）：编译错误、运行时错误、逻辑异常
 
@@ -118,7 +118,6 @@ mkdir -p build/input build/output
 | **Nan/Inf溢出** | 量化与数值 | 边界值处理差异 | 检查数值保护、溢出位置 |
 | **图外执行失败** | 框架与图编译 | Fusion Pass未识别 | 检查.t()是否在forward内 |
 | **空Tensor报错** | 框架与图编译 | m=0与n=0处理不统一 | 统一拦截逻辑 |
-| **多卡/8卡失败** | 集合通信与API | Base分形对齐、shmem_signal寻址 | 检查BaseM/N/K对齐、流水同步 |
 | **多路径结果不一致** ⭐NEW | 实现一致性 | 权重转置不一致、参数语义差异 | 对比CPU/HCCL/NPU路径、检查before_trans状态 ⭐⭐⭐ |
 | **量化维度变化** ⭐NEW | 实现一致性 | 权重转置后scale不匹配 | 检查scale维度跟随调整 ⭐⭐ |
 

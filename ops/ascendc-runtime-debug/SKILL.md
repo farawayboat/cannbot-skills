@@ -1,11 +1,11 @@
 ---
 name: ascendc-runtime-debug
-description: Ascend C 算子运行时错误调试技能。用于处理算子运行时问题：(1) aclnn 返回错误码（161xxx/361xxx/561xxx，包括环境配置、Tiling、Kernel 查找等错误），(2) 需要解析 plog 日志定位问题。触发关键词：运行时错误、错误码、Tiling错误、Kernel查找失败、环境变量、plog。
+description: Ascend C 算子运行时错误调试技能。用于处理算子运行时问题：(1) aclnn 返回错误码（161xxx/361xxx/561xxx，包括环境配置、Tiling、Kernel 查找等错误），(2) 集合通信错误（多卡失败、通信API报错、HCCL同步异常），(3) 需要解析 plog 日志定位问题。触发关键词：运行时错误、错误码、Tiling错误、Kernel查找失败、环境变量、plog、集合通信、多卡失败、HCCL、AllReduce。
 ---
 
 # Ascend C 算子运行时错误调试
 
-系统化调试 Ascend C 算子运行时错误，包括错误码处理、环境检查。
+系统化调试 Ascend C 算子运行时错误，包括错误码处理、集合通信调试、环境检查。
 
 ## 快速诊断
 
@@ -18,6 +18,11 @@ description: Ascend C 算子运行时错误调试技能。用于处理算子运�
     │   ├─ 507035 → 向量核异常 → 见 debug_workflow.md#507035-向量核异常
     │   └─ 561xxx → 内部错误 → 见高频错误速查 / debug_workflow.md
     │
+    ├─ 集合通信错误？
+    │   ├─ 多卡失败 → 见 debug_workflow.md#集合通信错误
+    │   ├─ HCCL同步异常 → 见 debug_workflow.md#集合通信错误
+    │   └─ 通信API报错 → 见 debug_workflow.md#集合通信错误
+    │
     └─ 复杂场景 → 开启日志调试
 ```
 
@@ -29,6 +34,7 @@ description: Ascend C 算子运行时错误调试技能。用于处理算子运�
 | 161xxx | 参数错误 | 检查 dtype/shape/nullptr | [debug_workflow.md](references/debug_workflow.md#161xxx---参数错误) |
 | 561002 | Tiling错误 | 检查 TilingKey/TilingFunc | [debug_workflow.md](references/debug_workflow.md#561002---tiling错误) |
 | 561003 | Kernel未找到 | 检查算子安装/环境配置 | [debug_workflow.md](references/debug_workflow.md#561003---kernel查找失败) |
+| 多卡/8卡失败 | 集合通信 | 检查 Base分形对齐 / HCCL同步 / shmem_signal寻址 | [debug_workflow.md](references/debug_workflow.md#集合通信错误) |
 
 更多错误码见 [error_codes.md](references/error_codes.md)
 

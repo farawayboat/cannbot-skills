@@ -262,6 +262,147 @@ uint32_t testTileRows = 1;  // 最小测试
 
 使用 [ascendc-env-check skill](skill:ascendc-env-check) 进行环境检查
 
+### 流程5：集合通信错误
+
+#### 核心现象
+
+| 现象 | 说明 |
+|-----|------|
+| **多卡/8卡失败** | 多卡场景运行时错误或结果异常 |
+| **HCCL同步异常** | 集合通信API返回错误码 |
+| **通信API报错** | AllReduce、AllGather、Dispatch等API失败 |
+| **单卡通过多卡失败** | 单卡执行正常，多卡执行报错 |
+
+#### 根因分类
+
+```
+集合通信错误
+    │
+    ├─ 高置信度
+    │   ├─ Base分形对齐不足
+    │   │   ├─ BaseM/BaseN/BaseK 未按分形对齐 → 多卡失败
+    │   │   └─ 对齐计算公式：BaseM = ((BaseM + fractal_size - 1) / fractal_size) * fractal_size
+    │   │
+    │   └─ shmem_signal寻址异常
+    │   │   ├─ SetVecTile影响寻址 → 信号地址错误
+    │   │   └─ 切块方式改变后信号地址未更新
+    │   │
+    │   └─ 地址对齐不足
+    │   │   └─ FFNSched输出需512B对齐 → 8卡场景失败
+    │   │
+    ├─ 中置信度
+    │   └─ 多卡流水同步不合理
+    │   │   ├─ SendToRouting二重循环同步缺失 → 概率性失败
+    │   │   ├─ Token拷贝与三元组拷贝同步缺失
+    │   │   └─ 单跑通过但批跑失败
+    │   │
+    │   └─ HCCL配置问题
+    │   │   ├─ HCCL通信组未正确初始化
+    │   │   └─ Rank映射错误
+    │   │
+    └─ 低置信度
+        └─ 环境与设备问题
+            ├─ 多卡间CANN版本不一致
+            └─ 设备状态异常（npu-smi检查）
+```
+
+#### 典型案例映射
+
+| 案例ID | 算子 | 现象 | 根因 |
+|-------|------|------|------|
+| #3 | Allreduce | 运行失败 | setvectile影响shmem_signal寻址 |
+| #19 | Moe dispatch API | 8卡失败 | FFNSched 512对齐；SendToRouting同步不合理 |
+| #21 | AllReduce API | 批跑失败 | 单跑通过批跑失败（流水同步） |
+| #28 | allgatherv1 | 8卡失败 | BaseM/BaseN/BaseK需分形对齐 |
+
+#### 诊断步骤
+
+**Step 1: 确认问题范围**
+
+```bash
+# 单卡是否通过？
+# 若单卡通过 → 集合通信相关
+# 若单卡也失败 → 先按错误码流程排查
+
+# 检查设备状态
+npu-smi info
+```
+
+**Step 2: 检查 Base 分形对齐**
+
+```cpp
+// 集合通信API要求 BaseM/BaseN/BaseK 按分形对齐
+// 典型分形大小：16, 32, 64 等（根据具体硬件）
+
+int fractal_size = 16;  // 根据具体硬件
+
+bool is_aligned_M = (BaseM % fractal_size == 0);
+bool is_aligned_N = (BaseN % fractal_size == 0);
+bool is_aligned_K = (BaseK % fractal_size == 0);
+
+// 若不对齐，调整
+BaseM = ((BaseM + fractal_size - 1) / fractal_size) * fractal_size;
+BaseN = ((BaseN + fractal_size - 1) / fractal_size) * fractal_size;
+BaseK = ((BaseK + fractal_size - 1) / fractal_size) * fractal_size;
+```
+
+**Step 3: 检查 shmem_signal 寻址**
+
+```cpp
+// SetVecTile 是否影响寻址？
+// 切块方式改变后，信号地址是否正确？
+
+// 检查信号地址计算逻辑
+// 切块参数变化 → 重新计算 shmem_signal 地址
+```
+
+**Step 4: 检查流水同步**
+
+```cpp
+// 多卡场景的流水同步
+// SendToRouting 二重循环同步
+// Token 拷贝与三元组拷贝同步
+
+// 检查是否有缺失的同步操作
+// 批跑失败但单跑通过 → 通常是同步问题
+```
+
+**Step 5: 检查地址对齐（512B）**
+
+```cpp
+// 部分通信API输出要求512B对齐
+// 如 FFNSched 输出地址
+
+// 检查输出地址是否512B对齐
+size_t align_512 = 512;
+bool is_output_aligned = (output_addr % align_512 == 0);
+```
+
+#### 诊断流程
+
+```
+集合通信错误？
+│
+├─ [1] 确认问题范围
+│   ├─ 单卡通过 → 集合通信问题
+│   └─ 单卡也失败 → 先按错误码流程
+│
+├─ [2] 检查 Base 分形对齐
+│   └─ BaseM/N/K不对齐 → 调整为分形对齐
+│
+├─ [3] 检查 shmem_signal 寻址
+│   └─ 寻址异常 → 检查 SetVecTile 影响、信号地址计算
+│
+├─ [4] 检查流水同步
+│   └─ 批跑失败 → 检查多卡同步机制
+│
+├─ [5] 检查地址对齐
+│   └─ 512B不对齐 → 调整输出地址对齐
+│
+└─ [6] 检查 HCCL 环境
+    └─ HCCL配置 → 检查通信组、Rank映射
+```
+
 ## 调试工具速查
 
 | 工具/方法 | 用途 | 使用场景 | 适用错误 |
