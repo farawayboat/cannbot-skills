@@ -55,9 +55,11 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 ### 二、领域特定规则
 
+> **重要**：领域特定规则需先分析代码所属的适用场景，再启用对应的领域检视规则，不应无条件全量启用。
+
 | 文档名称 | 文档路径 | 检视范围 | 适用场景 | 条款数 |
 |---------|---------|---------|---------|-------|
-| **MC2 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束 | 仅适用于 ops-transformer 仓库 mc2 目录下算子检视 | 17 条 |
+| **MC2 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束、HCCL通信API | MC2（Matrix Computation Communication）通算融合与大EP分发算子检视。检视方法见 `references/mc2-specific.md` 的「PR 差异→规则速查」表 | 19 条 |
 
 ## API 文档检索
 
