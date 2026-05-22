@@ -60,7 +60,6 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 | 文档名称 | 文档路径 | 检视范围 | 适用场景 | 条款数 |
 |---------|---------|---------|---------|-------|
 | **MC2 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束、HCCL通信API | 仅适用于 ops-transformer 仓库 mc2 目录下算子检视 | 19 条 |
-| **MC2 检视参考案例** | `references/mc2-review-cases.md` | 过往真实问题代码和检视意见 | MC2 算子检视时的模式学习参考 | 12 个案例 |
 
 **领域规则启用决策**：当代码位于 ops-transformer/mc2 目录或涉及以下通信算子时，启用 MC2 领域规则：
 - `AlltoAllvGroupedMatMul` / `AlltoAllvQuantGroupedMatMul`（EP专家分发场景）
