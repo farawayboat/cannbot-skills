@@ -1,4 +1,9 @@
 ## 🔥 更新日志
+### 【2026-05-21】
+#### 特性增强 Feature Enhancement
+- 【PyPTO 算子】优化 8 个算子开发 Skill（api-explore / golden-generate / intent-understand / op-design / op-develop / op-perf-tune / precision-compare / precision-debug）。
+- 【安装部署】修复 `pypto-op-orchestrator/init.sh` skill 白名单缺失 `pypto-precision-compare`。
+
 ### 【2026-05-19】
 #### 新特性 New Features
 - 新增支持 Triton 算子生成，适用于通过 Triton 开发高性能 Ascend NPU 算子。
