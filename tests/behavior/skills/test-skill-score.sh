@@ -10,7 +10,7 @@
 # ----------------------------------------------------------------------------------------------------------
 # Generated blackbox skill evaluator (OpenCode backend).
 # Embeds the rubric at build time — no external file dependencies at runtime.
-# Usage: ./eval_one.sh <path-to-skill-directory>
+# Usage: python3 test-skill-score.sh <path-to-skill-directory>
 # Output: JSON evaluation printed to stdout
 #
 # Prerequisites:
@@ -76,13 +76,18 @@ def check_environment() -> None:
         )
 
 
+def _project_root() -> Path:
+    """Return the repository root derived from this script's location."""
+    return Path(__file__).resolve().parent.parent.parent
+
+
 def call_opencode(prompt: str, skill_dir: Path) -> str:
     model = os.environ.get("OPENCODE_MODEL", "")
 
     cmd = [
         "opencode", "run",
         "--format", "json",
-        "--dir", str(skill_dir.parent.parent),  # project root (skills/)
+        "--dir", str(_project_root()),
     ]
     if model:
         cmd.extend(["--model", model])
