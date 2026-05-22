@@ -55,22 +55,11 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 ### 二、领域特定规则
 
-> **渐进式披露**：领域特定规则以独立入口并列于通用规则，Agent 先识别代码所属领域再选取规则子集。
-
 | 文档名称 | 文档路径 | 检视范围 | 适用场景 | 条款数 |
 |---------|---------|---------|---------|-------|
-| **MC2 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束、HCCL通信API | 仅适用于 ops-transformer 仓库 mc2 目录下算子检视 | 19 条 |
+| **MC2 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束、HCCL通信API | MC2 算子检视 | 19 条 |
 
-**领域规则启用决策**：当代码位于 ops-transformer/mc2 目录或涉及以下通信算子时，启用 MC2 领域规则：
-- `AlltoAllvGroupedMatMul` / `AlltoAllvQuantGroupedMatMul`（EP专家分发场景）
-- `AllGatherMatmul` / `AllGatherMatmulV2`（TP权重聚合场景）
-- `MatmulReduceScatter` / `MatmulReduceScatterV2`（TP输出分发场景）
-- `MatmulAllReduce`（全局归约场景）
-- `GroupedMatmulAlltoAllv`（分组矩阵乘法+AllToAllv）
-- `MoeDistributeDispatch` / `MoeDistributeCombine` 系列（MoE专家分发与组合）
-- `MegaMoe`（MoE超级算子）
-
-**Agent 识别提示词**：MC2 = Matrix Computation Communication（矩阵计算通信融合算子框架）。检视 MC2 算子时，先查看 PR 差异关键词，对照 `references/mc2-specific.md` 的「PR 差异→规则速查」表，仅阅读对应分类的规则，无需一次阅读全部规则。然后搜索通信 API（HcomAllGather / HcomAllToAllv / HcomReduceScatter / HcomAllReduce）确认通信场景，再按场景选取对应检视规则子集。
+> **MC2 = Matrix Computation Communication**（矩阵计算通信融合算子框架），将 HCCL 集合通信与矩阵乘法融合为单一算子。识别到代码涉及 MC2 算子（如 AllGatherMatmul、MatmulReduceScatter、MatmulAllReduce、AlltoAllvGroupedMatMul、MoeDistributeDispatch/Combine 等）时，启用 MC2 领域规则。检视方法见 `references/mc2-specific.md` 的「PR 差异→规则速查」表。
 
 ## API 文档检索
 
