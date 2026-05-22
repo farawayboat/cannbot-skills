@@ -1,7 +1,0 @@
-interface:
-  display_name: "CUDA Transporter"
-  short_description: "Migrate CUDA code to Ascend C SIMT"
-  default_prompt: "Use $cuda-transporter to migrate a CUDA operator or kernel to Ascend C SIMT, generate Chinese migration documents, and validate on Ascend 950 PR hardware."
-
-policy:
-  allow_implicit_invocation: true
