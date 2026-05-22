@@ -39,6 +39,21 @@
       ]
     },
     {
+      "name": "aiss-tiling-solver",
+      "description": "AISS-TilingSolver：Ascend C 算子 Tiling 参数自动求解工具（MatMul / Vector）。下载安装、构造 JSON 输入、运行求解、结果解读与故障排查。",
+      "source": "./ops",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "AISS Group at HIT"
+      },
+      "keywords": ["tiling_solver", "MatMul", "Vector"],
+      "category": "skills",
+      "skills": [
+        "./aiss-tiling-solver"
+      ]
+    },
+    {
       "name": "pypto-op-orchestrator-skills",
       "description": "PyPTO 算子开发 Skills（8 个）。API 探索、Golden 生成、需求理解、算子设计与开发、性能调优、精度调试。",
       "source": "./ops",
@@ -68,7 +83,7 @@
       "description": "Ascend C 代码审查 Skills（2 个）。代码审查规范和 API 文档检索。",
       "source": "./ops",
       "strict": false,
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "CANNBot"
       },
@@ -160,7 +175,7 @@
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
       "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "author": {
         "name": "CANNBot"
       },
@@ -198,7 +213,7 @@
       "name": "ops-code-reviewer",
       "source": "./plugins-official/ops-code-reviewer",
       "description": "Ascend C 算子代码审查 Team。含独立审查 Agent，支持 PR diff 审查和代码质量评估。",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": {
         "name": "CANNBot"
       },
@@ -237,7 +252,7 @@
       "name": "model-infer-optimize",
       "source": "./plugins-official/model-infer-optimize",
       "description": "NPU 模型推理端到端优化 Team。含 workflow、分析/实施/验证 Subagent，覆盖并行、KVCache/FA、融合算子、图模式、多流、预取和 SuperKernel。",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "CANNBot"
       },
@@ -264,6 +279,40 @@
       "category": "development",
       "dependencies": [
         "tilelang-op-orchestrator-skills"
+      ]
+    },
+    {
+      "name": "triton-op-generator-skills",
+      "description": "Triton-Ascend 算子代码生成与优化 Skills（6 个）。任务提取、算法设计、代码生成、功能验证、性能优化，以及 NPU 架构参考。",
+      "source": "./ops",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["triton", "ascend", "skills", "operator", "generator"],
+      "category": "skills",
+      "skills": [
+        "./triton-task-extractor",
+        "./triton-op-designer",
+        "./triton-op-coding",
+        "./triton-op-verifier",
+        "./triton-latency-optimizer",
+        "./npu-arch"
+      ]
+    },
+    {
+      "name": "triton-op-generator",
+      "source": "./plugins-official/triton-op-generator",
+      "description": "Triton-Ascend 算子代码生成与优化 Team。采用直接执行模式（CLAUDE.md/AGENTS.md），含 6 个专业 Skill（含 NPU 架构参考 npu-arch），支持在当前会话实时显示所有执行阶段。",
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["triton", "ascend", "operator", "generator", "npu"],
+      "category": "development",
+      "dependencies": [
+        "triton-op-generator-skills"
       ]
     }
   ]
