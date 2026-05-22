@@ -59,7 +59,7 @@ pip install -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet
 # =========================================================================
 echo "=== Phase 4: Run Gate Check ==="
 
-python "$FRAMEWORK_DIR/scripts/main.py" \
+python3 "$FRAMEWORK_DIR/scripts/main.py" \
     --repo-root "$REPO_ROOT" \
     --changed-files "${changed_files_array[@]}"
 
