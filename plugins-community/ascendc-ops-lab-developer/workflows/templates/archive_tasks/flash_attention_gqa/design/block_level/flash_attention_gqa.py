@@ -61,10 +61,10 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting
-        Q: T.Tensor(q_shape, dtype),
-        K: T.Tensor(kv_shape, dtype),
-        V: T.Tensor(kv_shape, dtype),
-        Output: T.Tensor(output_shape, dtype),
+        q: T.Tensor(q_shape, dtype),
+        k: T.Tensor(kv_shape, dtype),
+        v: T.Tensor(kv_shape, dtype),
+        output: T.Tensor(output_shape, dtype),
         workspace_s: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], accum_dtype),
         workspace_p: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], dtype),
         workspace_o: T.Tensor([block_num, ring_slots, block_q_packed, dim], accum_dtype),
@@ -73,7 +73,7 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bkvh_block_id = cid
 
-            _ = (Q, K, V, Output, workspace_s, workspace_p, workspace_o, workspace_meta, bkvh_block_id, vid)  # noqa: TileLang IR tracing
+            _ = (q, k, v, output, workspace_s, workspace_p, workspace_o, workspace_meta, bkvh_block_id, vid)  # noqa: TileLang IR tracing
 
             # Packed GQA: global_bkvh = batch_id * kv_heads + kv_head_id.
             # Q=[B*N2, group*S_q, D], K/V=[B*N2, S_kv, D], Output=[B*N2, group*S_q, D].

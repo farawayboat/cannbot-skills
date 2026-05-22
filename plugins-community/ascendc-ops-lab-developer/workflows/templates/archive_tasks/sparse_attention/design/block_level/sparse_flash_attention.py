@@ -60,11 +60,11 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments
-        Q: T.Tensor(q_shape, dtype),
-        K: T.Tensor(kv_shape, dtype),
-        V: T.Tensor(kv_shape, dtype),
-        SparseIndex: T.Tensor(sparse_index_shape, "int32"),
-        Output: T.Tensor(output_shape, dtype),
+        q: T.Tensor(q_shape, dtype),
+        k: T.Tensor(kv_shape, dtype),
+        v: T.Tensor(kv_shape, dtype),
+        sparse_index: T.Tensor(sparse_index_shape, "int32"),
+        output: T.Tensor(output_shape, dtype),
         workspace_scores: T.Tensor([block_num, block_group, block_sparse], accum_dtype),
         workspace_probs: T.Tensor([block_num, block_group, block_sparse], dtype),
         workspace_out: T.Tensor([block_num, block_group, dim], accum_dtype),
@@ -77,7 +77,7 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
             subgroup = block_group // 2
             subgroup_begin = vid * subgroup
 
-            _ = (Q, K, V, SparseIndex, Output,
+            _ = (q, k, v, sparse_index, output,
                  workspace_scores, workspace_probs, workspace_out, workspace_k, workspace_v,
                  global_bkvh, q_idx, subgroup_begin)  # noqa: TileLang IR tracing
 

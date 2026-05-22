@@ -46,46 +46,46 @@ from avg_pool3_d_common import (  # noqa: E402
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
 def avg_pool3_d(  # noqa: huawei-too-many-arguments
-    N_batch,
-    C,
-    D,
-    H,
-    W,
-    OD,
-    OH,
-    OW,
-    kD,
-    kH,
-    kW,
-    sD,
-    sH,
-    sW,
-    pD,
-    pH,
-    pW,
+    n_batch,
+    c_dim,
+    d_dim,
+    h_dim,
+    w_dim,
+    out_d,
+    out_h,
+    out_w,
+    k_d,
+    k_h,
+    k_w,
+    s_d,
+    s_h,
+    s_w,
+    p_d,
+    p_h,
+    p_w,
     count_include_pad,
     divisor_override,
-    block_C=0,
+    block_c=0,
     dtype="float32",
     split_mode=0,
     split_w_tile_kw=0,
     multi_w_window_w_num=1,
 ):
-    in_spatial = D * H * W
-    out_spatial = OD * OH * OW
-    M_out = N_batch * out_spatial
+    in_spatial = d_dim * h_dim * w_dim
+    out_spatial = out_d * out_h * out_w
+    m_out = n_batch * out_spatial
 
-    block_M = 0
+    block_m = 0
     for candidate in (64, 32, 16, 8, 4, 2):
-        if candidate <= M_out and M_out % candidate == 0:
-            block_M = candidate
+        if candidate <= m_out and m_out % candidate == 0:
+            block_m = candidate
             break
-    if block_M == 0:
+    if block_m == 0:
         raise ValueError(
-            f"Unsupported output spatial size: M_out={M_out} is not divisible by any block_M in [2,4,8,16,32,64]"
+            f"Unsupported output spatial size: M_out={m_out} is not divisible by any block_M in [2,4,8,16,32,64]"
         )
 
-    m_num = M_out // block_M
+    m_num = m_out // block_m
     if m_num <= 0:
         raise ValueError(f"m_num must be positive, got {m_num}")
 
@@ -94,24 +94,24 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
     tasks_per_core_m = (m_num + used_core_num_m - 1) // used_core_num_m
 
     vec_num = 2
-    sub_block_M = block_M // vec_num
+    sub_block_m = block_m // vec_num
 
-    pool_size = kD * kH * kW
-    HW = H * W
+    pool_size = k_d * k_h * k_w
+    hw = h_dim * w_dim
 
-    split_block_C = block_C if block_C > 0 else 1
-    c_num = C // split_block_C
+    split_block_c = block_c if block_c > 0 else 1
+    c_num = c_dim // split_block_c
     total_blocks_mc = m_num * c_num
     used_core_num_mc = min(num_physical_cores, total_blocks_mc)
     tasks_per_core_mc = (total_blocks_mc + used_core_num_mc - 1) // used_core_num_mc
 
-    split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else kW
+    split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else k_w
     multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
 
     @T.prim_func
     def generic_3d(  # noqa: huawei-deep-nesting
-        X: T.Tensor((N_batch * in_spatial, C), dtype),
-        Y: T.Tensor((M_out, C), dtype),
+        x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
+        y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -125,23 +125,23 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_M + vid * sub_block_M
-                        for m in T.serial(sub_block_M):
+                        row_base = bx * block_m + vid * sub_block_m
+                        for m in T.serial(sub_block_m):
                             out_row = row_base + m
 
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, OH, OW)
+                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                             # TODO(tile-level):
                             # - allocate/load UB tiles for one output row on channel span C
                             # - traverse (kd, kh, kw), check boundaries, and accumulate X
                             # - apply avg divisor (divisor_override / pool_size / valid_pool)
                             # - store result to Y[out_row, :]
-                            _ = (X, Y, n_idx, od, oh, ow)
+                            _ = (x_in, y_out, n_idx, od, oh, ow)
 
     @T.prim_func
     def reduce_d(  # noqa: huawei-deep-nesting
-        X: T.Tensor((N_batch * in_spatial, C), dtype),
-        Y: T.Tensor((M_out, C), dtype),
+        x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
+        y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -154,21 +154,21 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_M + vid * sub_block_M
-                        for m in T.serial(sub_block_M):
+                        row_base = bx * block_m + vid * sub_block_m
+                        for m in T.serial(sub_block_m):
                             out_row = row_base + m
 
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, OH, OW)
+                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                             # TODO(tile-level):
                             # - load one (oh, ow) location and reduce only along kD
                             # - apply avg divisor policy and store Y[out_row, :]
-                            _ = (X, Y, n_idx, od, oh, ow)
+                            _ = (x_in, y_out, n_idx, od, oh, ow)
 
     @T.prim_func
     def split_c(  # noqa: huawei-deep-nesting
-        X: T.Tensor((N_batch * in_spatial, C), dtype),
-        Y: T.Tensor((M_out, C), dtype),
+        x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
+        y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_mc, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -183,23 +183,23 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if task_id < total_blocks_mc:
-                        row_base = bx * block_M + vid * sub_block_M
-                        c_base = bc * split_block_C
+                        row_base = bx * block_m + vid * sub_block_m
+                        c_base = bc * split_block_c
 
-                        for m in T.serial(sub_block_M):
+                        for m in T.serial(sub_block_m):
                             out_row = row_base + m
 
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, OH, OW)
+                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                             # TODO(tile-level):
                             # - process pooling window for channel tile [c_base:c_base+split_block_C)
                             # - apply avg divisor policy and store Y[out_row, c_base:...]
-                            _ = (X, Y, c_base, n_idx, od, oh, ow)
+                            _ = (x_in, y_out, c_base, n_idx, od, oh, ow)
 
     @T.prim_func
     def split_w(  # noqa: huawei-deep-nesting
-        X: T.Tensor((N_batch * in_spatial, C), dtype),
-        Y: T.Tensor((M_out, C), dtype),
+        x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
+        y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -212,22 +212,22 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_M + vid * sub_block_M
-                        for m in T.serial(sub_block_M):
+                        row_base = bx * block_m + vid * sub_block_m
+                        for m in T.serial(sub_block_m):
                             out_row = row_base + m
 
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, OH, OW)
+                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                             # TODO(tile-level):
                             # - split kw traversal into kw_base/kw_local by split_w_step
                             # - accumulate pooled value for full channel span C
                             # - apply avg divisor policy and store Y[out_row, :]
-                            _ = (X, Y, split_w_step, n_idx, od, oh, ow)
+                            _ = (x_in, y_out, split_w_step, n_idx, od, oh, ow)
 
     @T.prim_func
     def multi_w(  # noqa: huawei-deep-nesting
-        X: T.Tensor((N_batch * in_spatial, C), dtype),
-        Y: T.Tensor((M_out, C), dtype),
+        x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
+        y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -241,37 +241,37 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_M + vid * sub_block_M
-                        for m in T.serial(sub_block_M):
+                        row_base = bx * block_m + vid * sub_block_m
+                        for m in T.serial(sub_block_m):
                             out_row = row_base + m
 
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, OH, OW)
+                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                             if multi_w_window > 1:
                                 if ow % multi_w_window == 0:
                                     for local_w in T.serial(multi_w_window):
-                                        if local_w < sub_block_M - m:
-                                            if local_w < OW - ow:
+                                        if local_w < sub_block_m - m:
+                                            if local_w < out_w - ow:
                                                 cur_ow = ow + local_w
                                                 # TODO(tile-level):
                                                 # - compute one output at (od, oh, cur_ow)
                                                 # - apply divisor_override/count_include_pad policy
                                                 # - store Y[out_row + local_w, :]
-                                                _ = (X, Y, n_idx, od, oh, cur_ow)
+                                                _ = (x_in, y_out, n_idx, od, oh, cur_ow)
                                 elif m == 0:
                                     prefix_len = multi_w_window - (ow % multi_w_window)
                                     for local_w in T.serial(multi_w_window):
                                         if local_w < prefix_len:
-                                            if local_w < sub_block_M - m:
-                                                if local_w < OW - ow:
+                                            if local_w < sub_block_m - m:
+                                                if local_w < out_w - ow:
                                                     cur_ow = ow + local_w
                                                     # TODO(tile-level):
                                                     # - handle unaligned prefix outputs before steady-state multi_w
                                                     # - store Y[out_row + local_w, :]
-                                                    _ = (X, Y, n_idx, od, oh, cur_ow)
+                                                    _ = (x_in, y_out, n_idx, od, oh, cur_ow)
 
-    split_c_ready = block_C > 0 and C % block_C == 0
-    window = PoolSpatialWindow(kH=kH, kW=kW, sH=sH, sW=sW, pH=pH, pW=pW)
+    split_c_ready = block_c > 0 and c_dim % block_c == 0
+    window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)
     impls = KernelImpls(generic_3d=generic_3d, reduce_d=reduce_d,
                         split_c=split_c, split_w=split_w, multi_w=multi_w)
     return _resolve_kernel_mode(split_mode, split_c_ready, multi_w_window,

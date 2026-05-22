@@ -56,10 +56,10 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting, huawei-too-large-function
-        Q: T.Tensor(q_shape, dtype),  # type: ignore
-        K: T.Tensor(kv_shape, dtype),  # type: ignore
-        V: T.Tensor(kv_shape, dtype),  # type: ignore
-        Output: T.Tensor(output_shape, dtype),  # type: ignore
+        q: T.Tensor(q_shape, dtype),  # type: ignore
+        k: T.Tensor(kv_shape, dtype),  # type: ignore
+        v: T.Tensor(kv_shape, dtype),  # type: ignore
+        output: T.Tensor(output_shape, dtype),  # type: ignore
         workspace_1: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], accum_dtype),
         workspace_2: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], dtype),
         workspace_3: T.Tensor([block_num, ring_slots, block_q_packed, dim], accum_dtype),
@@ -102,7 +102,7 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                 if global_bkvh < total_bkvh:
                     with T.Scope("C"):
                         T.copy(
-                            Q[
+                            q[
                                 global_bkvh,
                                 q_block_idx * block_q_packed:(q_block_idx + 1) * block_q_packed,
                                 :,
@@ -118,7 +118,7 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                         if t < kv_loops:
                             slot_prod = t % ring_slots
                             with T.Scope("C"):
-                                T.copy(K[global_bkvh, t * block_kv_seq:(t + 1) * block_kv_seq, :], k_l1)
+                                T.copy(k[global_bkvh, t * block_kv_seq:(t + 1) * block_kv_seq, :], k_l1)
                                 T.gemm_v0(q_l1, k_l1, acc_s_l0c, transpose_B=True, init=True)
                                 T.copy(acc_s_l0c, workspace_1[cid, slot_prod, :, :])
                                 T.set_cross_flag("FIX", 0)
@@ -179,7 +179,7 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                                 T.wait_cross_flag(1)
                                 T.copy(workspace_2[cid, slot_cons, :, :], acc_s_l1)
                                 T.copy(
-                                    V[global_bkvh, now_k * block_kv_seq:(now_k + 1) * block_kv_seq, :],
+                                    v[global_bkvh, now_k * block_kv_seq:(now_k + 1) * block_kv_seq, :],
                                     v_l1,
                                 )
                                 T.gemm_v0(acc_s_l1, v_l1, acc_o_l0c, init=True)
@@ -225,7 +225,7 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                         q_col_end = q_col_start + block_q_packed // 2
                         T.copy(
                             acc_o_half,
-                            Output[global_bkvh, q_col_start:q_col_end, :],
+                            output[global_bkvh, q_col_start:q_col_end, :],
                         )
 
     return main
