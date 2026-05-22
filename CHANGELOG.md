@@ -1,4 +1,13 @@
 ## 🔥 更新日志
+### 【2026-05-21】
+#### 新特性 New Features
+- 【PyPTO 看护】新增 `pypto-op-lint` 质量看护：`hooks.json` 注册 PostToolUse（产物 lint / 测试三态判定）、PreToolUse（Stage6 编辑前备份）、Stop（交付门禁）四类钩子；依赖未就绪时安全空转、不阻断会话。
+
+#### 特性增强 Feature Enhancement
+- 【PyPTO 编排】优化 3 个 Subagent（analyst / developer / perf-tuner）。
+- 【PyPTO 算子】优化 8 个算子开发 Skill（api-explore / golden-generate / intent-understand / op-design / op-develop / op-perf-tune / precision-compare / precision-debug）。
+- 【安装部署】修复 `pypto-op-orchestrator/init.sh` skill 白名单缺失 `pypto-precision-compare`。
+
 ### 【2026-05-19】
 #### 新特性 New Features
 - 新增支持 Triton 算子生成，适用于通过 Triton 开发高性能 Ascend NPU 算子。
