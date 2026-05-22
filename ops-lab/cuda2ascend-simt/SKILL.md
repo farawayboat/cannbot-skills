@@ -1,9 +1,9 @@
 ---
-name: cuda-transporter
+name: cuda2ascend-simt
 description: Use when migrating CUDA operators, kernels, or related CUDA implementations to Ascend C SIMT. Suitable for CUDA-to-Ascend migration, CUDA kernel porting, CUDA runtime or device API translation, or delivering a migrated result as a standalone sample, a torch_npu extension project, or a pybind extension project. This skill produces Chinese migration execution documents.
 ---
 
-# cuda-transporter
+# cuda2ascend-simt
 
 ## Overview
 
