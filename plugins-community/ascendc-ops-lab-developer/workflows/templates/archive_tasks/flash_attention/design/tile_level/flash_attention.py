@@ -27,7 +27,7 @@ def flash_attention_fwd(
     heads,
     dim,
 ):
-    block_M, block_N = 64, 64
+    block_m, block_n = 64, 64
     prelaunch = 2
     ring_slots = prelaunch + 1
 
@@ -37,54 +37,54 @@ def flash_attention_fwd(
     sm_scale = (1.0 / dim) ** 0.5
 
     shape = [batch, heads, seq_len, dim]
-    block_num = seq_len // block_M * heads * batch
-    kv_loops = T.ceildiv(seq_len, block_N)
+    block_num = seq_len // block_m * heads * batch
+    kv_loops = T.ceildiv(seq_len, block_n)
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting, huawei-too-large-function
-        Q: T.Tensor(shape, dtype),  # type: ignore
-        K: T.Tensor(shape, dtype),  # type: ignore
-        V: T.Tensor(shape, dtype),  # type: ignore
-        Output: T.Tensor(shape, dtype),  # type: ignore
-        workspace_1: T.Tensor([block_num, ring_slots, block_M, block_N], accum_dtype),
-        workspace_2: T.Tensor([block_num, ring_slots, block_M, block_N], dtype),
-        workspace_3: T.Tensor([block_num, ring_slots, block_M, dim], accum_dtype),
-        workspace_meta: T.Tensor([block_num, ring_slots, block_M, 2], accum_dtype),
+        q: T.Tensor(shape, dtype),  # type: ignore
+        k: T.Tensor(shape, dtype),  # type: ignore
+        v: T.Tensor(shape, dtype),  # type: ignore
+        output: T.Tensor(shape, dtype),  # type: ignore
+        workspace_1: T.Tensor([block_num, ring_slots, block_m, block_n], accum_dtype),
+        workspace_2: T.Tensor([block_num, ring_slots, block_m, block_n], dtype),
+        workspace_3: T.Tensor([block_num, ring_slots, block_m, dim], accum_dtype),
+        workspace_meta: T.Tensor([block_num, ring_slots, block_m, 2], accum_dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
-            bx = cid % (seq_len // block_M)
-            by = cid // (seq_len // block_M) % heads
-            bz = cid // (seq_len // block_M) // heads % batch
+            bx = cid % (seq_len // block_m)
+            by = cid // (seq_len // block_m) % heads
+            bz = cid // (seq_len // block_m) // heads % batch
 
-            q_l1 = T.alloc_L1([block_M, dim], dtype)
-            k_l1 = T.alloc_L1([block_N, dim], dtype)
-            v_l1 = T.alloc_L1([block_N, dim], dtype)
+            q_l1 = T.alloc_L1([block_m, dim], dtype)
+            k_l1 = T.alloc_L1([block_n, dim], dtype)
+            v_l1 = T.alloc_L1([block_n, dim], dtype)
 
-            acc_s_l1 = T.alloc_L1([block_M, block_N], dtype)
+            acc_s_l1 = T.alloc_L1([block_m, block_n], dtype)
 
-            acc_s_l0c = T.alloc_L0C([block_M, block_N], accum_dtype)
-            acc_o_l0c = T.alloc_L0C([block_M, dim], accum_dtype)
+            acc_s_l0c = T.alloc_L0C([block_m, block_n], accum_dtype)
+            acc_o_l0c = T.alloc_L0C([block_m, dim], accum_dtype)
 
-            acc_o = T.alloc_ub([block_M // 2, dim], accum_dtype)
-            sumexp = T.alloc_ub([block_M // 2], accum_dtype)
-            m_i = T.alloc_ub([block_M // 2], accum_dtype)
+            acc_o = T.alloc_ub([block_m // 2, dim], accum_dtype)
+            sumexp = T.alloc_ub([block_m // 2], accum_dtype)
+            m_i = T.alloc_ub([block_m // 2], accum_dtype)
 
-            acc_s_ub = T.alloc_ub([block_M // 2, block_N], accum_dtype)
-            m_i_prev = T.alloc_ub([block_M // 2], accum_dtype)
-            acc_s_ub_ = T.alloc_ub([block_M // 2, block_N], accum_dtype)
+            acc_s_ub = T.alloc_ub([block_m // 2, block_n], accum_dtype)
+            m_i_prev = T.alloc_ub([block_m // 2], accum_dtype)
+            acc_s_ub_ = T.alloc_ub([block_m // 2, block_n], accum_dtype)
             tmp_ub = T.alloc_ub(
-                [3 * DataType(accum_dtype).bits // 8 * block_M // 2 * block_N],
+                [3 * DataType(accum_dtype).bits // 8 * block_m // 2 * block_n],
                 "uint8",
             )
-            sumexp_i_ub = T.alloc_ub([block_M // 2], accum_dtype)
-            acc_s_half = T.alloc_ub([block_M // 2, block_N], dtype)
-            acc_o_ub = T.alloc_ub([block_M // 2, dim], accum_dtype)
-            acc_o_half = T.alloc_ub([block_M // 2, dim], dtype)
-            alpha_ub = T.alloc_ub([block_M // 2], accum_dtype)
-            sumexp_meta_ub = T.alloc_ub([block_M // 2], accum_dtype)
+            sumexp_i_ub = T.alloc_ub([block_m // 2], accum_dtype)
+            acc_s_half = T.alloc_ub([block_m // 2, block_n], dtype)
+            acc_o_ub = T.alloc_ub([block_m // 2, dim], accum_dtype)
+            acc_o_half = T.alloc_ub([block_m // 2, dim], dtype)
+            alpha_ub = T.alloc_ub([block_m // 2], accum_dtype)
+            sumexp_meta_ub = T.alloc_ub([block_m // 2], accum_dtype)
 
             with T.Scope("C"):
-                T.copy(Q[bz, by, bx * block_M:(bx + 1) * block_M, :], q_l1)
+                T.copy(q[bz, by, bx * block_m:(bx + 1) * block_m, :], q_l1)
             with T.Scope("V"):
                 T.tile.fill(acc_o, 0.0)
                 T.tile.fill(sumexp, 0.0)
@@ -94,7 +94,7 @@ def flash_attention_fwd(
                 if t < kv_loops:
                     slot_prod = t % ring_slots
                     with T.Scope("C"):
-                        T.copy(K[bz, by, t * block_N:(t + 1) * block_N, :], k_l1)
+                        T.copy(k[bz, by, t * block_n:(t + 1) * block_n, :], k_l1)
                         T.gemm_v0(q_l1, k_l1, acc_s_l0c, transpose_B=True, init=True)
                         T.copy(acc_s_l0c, workspace_1[cid, slot_prod, :, :])
                         T.set_cross_flag("FIX", 0)
@@ -107,7 +107,7 @@ def flash_attention_fwd(
                             workspace_1[
                                 cid,
                                 slot_prod,
-                                vid * block_M // 2:vid * block_M // 2 + block_M // 2,
+                                vid * block_m // 2:vid * block_m // 2 + block_m // 2,
                                 :,
                             ],
                             acc_s_ub_,
@@ -118,7 +118,7 @@ def flash_attention_fwd(
                         T.tile.max(m_i, m_i, m_i_prev)
                         T.tile.sub(m_i_prev, m_i_prev, m_i)
                         T.tile.exp(m_i_prev, m_i_prev)
-                        for h_i in range(block_M // 2):
+                        for h_i in range(block_m // 2):
                             T.tile.sub(acc_s_ub[h_i, :], acc_s_ub[h_i, :], m_i[h_i])
                         T.tile.exp(acc_s_ub, acc_s_ub)
                         T.reduce_sum(acc_s_ub, sumexp_i_ub, tmp_ub, dim=-1)
@@ -129,21 +129,21 @@ def flash_attention_fwd(
                             workspace_2[
                                 cid,
                                 slot_prod,
-                                vid * block_M // 2:vid * block_M // 2 + block_M // 2,
+                                vid * block_m // 2:vid * block_m // 2 + block_m // 2,
                                 :,
                             ],
                         )
-                        for h_i in range(block_M // 2):
+                        for h_i in range(block_m // 2):
                             workspace_meta[
                                 cid,
                                 slot_prod,
-                                vid * block_M // 2 + h_i,
+                                vid * block_m // 2 + h_i,
                                 0,
                             ] = m_i_prev[h_i]
                             workspace_meta[
                                 cid,
                                 slot_prod,
-                                vid * block_M // 2 + h_i,
+                                vid * block_m // 2 + h_i,
                                 1,
                             ] = sumexp_i_ub[h_i]
                         T.set_cross_flag("MTE3", 1)
@@ -154,52 +154,52 @@ def flash_attention_fwd(
                     with T.Scope("C"):
                         T.wait_cross_flag(1)
                         T.copy(workspace_2[cid, slot_cons, :, :], acc_s_l1)
-                        T.copy(V[bz, by, now_k * block_N:(now_k + 1) * block_N, :], v_l1)
+                        T.copy(v[bz, by, now_k * block_n:(now_k + 1) * block_n, :], v_l1)
                         T.gemm_v0(acc_s_l1, v_l1, acc_o_l0c, init=True)
                         T.copy(acc_o_l0c, workspace_3[cid, slot_cons, :, :])
                         T.set_cross_flag("FIX", 2)
 
                     with T.Scope("V"):
                         T.wait_cross_flag(2)
-                        for h_i in range(block_M // 2):
+                        for h_i in range(block_m // 2):
                             alpha_ub[h_i] = workspace_meta[
                                 cid,
                                 slot_cons,
-                                vid * block_M // 2 + h_i,
+                                vid * block_m // 2 + h_i,
                                 0,
                             ]
                             sumexp_meta_ub[h_i] = workspace_meta[
                                 cid,
                                 slot_cons,
-                                vid * block_M // 2 + h_i,
+                                vid * block_m // 2 + h_i,
                                 1,
                             ]
                         T.copy(
                             workspace_3[
                                 cid,
                                 slot_cons,
-                                vid * block_M // 2:vid * block_M // 2 + block_M // 2,
+                                vid * block_m // 2:vid * block_m // 2 + block_m // 2,
                                 :,
                             ],
                             acc_o_ub,
                         )
-                        for h_i in range(block_M // 2):
+                        for h_i in range(block_m // 2):
                             T.tile.mul(acc_o[h_i, :], acc_o[h_i, :], alpha_ub[h_i])
                         T.tile.add(acc_o, acc_o, acc_o_ub)
                         T.tile.mul(sumexp, sumexp, alpha_ub)
                         T.tile.add(sumexp, sumexp, sumexp_meta_ub)
 
             with T.Scope("V"):
-                for h_i in range(block_M // 2):
+                for h_i in range(block_m // 2):
                     T.tile.div(acc_o[h_i, :], acc_o[h_i, :], sumexp[h_i])
 
                 T.copy(acc_o, acc_o_half)
                 T.copy(
                     acc_o_half,
-                    Output[
+                    output[
                         bz,
                         by,
-                        bx * block_M + vid * block_M // 2:bx * block_M + vid * block_M // 2 + block_M // 2,
+                        bx * block_m + vid * block_m // 2:bx * block_m + vid * block_m // 2 + block_m // 2,
                         :,
                     ],
                 )

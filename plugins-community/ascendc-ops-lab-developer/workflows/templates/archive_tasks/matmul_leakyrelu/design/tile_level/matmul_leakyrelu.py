@@ -22,23 +22,23 @@ pass_configs = {
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
 def matmul_leakyrelu(  # noqa: huawei-too-many-arguments
-    M,
-    N,
-    K,
+    m_size,
+    n_size,
+    k_size,
     dtype="float16",
     accum_dtype="float",
     negative_slope=0.01,
 ):
-    baseM, baseN, baseK, l1Prefetch = 128, 128, 128, 4
+    base_m, base_n, base_k, l1_prefetch = 128, 128, 128, 4
     num_physical_cores = 20
-    if M % baseM != 0:
-        raise ValueError(f"M={M} must be divisible by baseM={baseM}")
-    if N % baseN != 0:
-        raise ValueError(f"N={N} must be divisible by baseN={baseN}")
-    if K % (l1Prefetch * baseK) != 0:
-        raise ValueError(f"K={K} must be divisible by l1Prefetch*baseK={l1Prefetch * baseK}")
-    m_num = M // baseM
-    n_num = N // baseN
+    if m_size % base_m != 0:
+        raise ValueError(f"M={m_size} must be divisible by baseM={base_m}")
+    if n_size % base_n != 0:
+        raise ValueError(f"N={n_size} must be divisible by baseN={base_n}")
+    if k_size % (l1_prefetch * base_k) != 0:
+        raise ValueError(f"K={k_size} must be divisible by l1Prefetch*baseK={l1_prefetch * base_k}")
+    m_num = m_size // base_m
+    n_num = n_size // base_n
     total_blocks = m_num * n_num
     if total_blocks <= 0:
         raise ValueError(f"total_blocks must be positive, got {total_blocks}")
@@ -50,59 +50,59 @@ def matmul_leakyrelu(  # noqa: huawei-too-many-arguments
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting, huawei-too-large-function
-        A: T.Tensor((M, K), dtype),
-        B: T.Tensor((K, N), dtype),
-        C: T.Tensor((M, N), "float32"),
+        a_mat: T.Tensor((m_size, k_size), dtype),
+        b_mat: T.Tensor((k_size, n_size), dtype),
+        c_mat: T.Tensor((m_size, n_size), "float32"),
         # Persistent-kernel workspace: one tile buffer per physical core.
-        workspace: T.Tensor((used_core_num, baseM, baseN), accum_dtype),
+        workspace: T.Tensor((used_core_num, base_m, base_n), accum_dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
 
-            A_L1 = T.alloc_L1((baseM, l1Prefetch * baseK), dtype)
-            B_L1 = T.alloc_L1((l1Prefetch * baseK, baseN), dtype)
+            a_l1 = T.alloc_L1((base_m, l1_prefetch * base_k), dtype)
+            b_l1 = T.alloc_L1((l1_prefetch * base_k, base_n), dtype)
             T.annotate_layout({
-                A_L1: make_zn_layout(A_L1),
-                B_L1: make_zn_layout(B_L1),
+                a_l1: make_zn_layout(a_l1),
+                b_l1: make_zn_layout(b_l1),
             })
-            A_L0 = T.alloc_L0A((baseM, baseK), dtype)
-            B_L0 = T.alloc_L0B((baseK, baseN), dtype)
-            C_L0 = T.alloc_L0C((baseM, baseN), accum_dtype)
+            a_l0 = T.alloc_L0A((base_m, base_k), dtype)
+            b_l0 = T.alloc_L0B((base_k, base_n), dtype)
+            c_l0 = T.alloc_L0C((base_m, base_n), accum_dtype)
 
-            c_accum_ub = T.alloc_ub((baseM // vec_num, baseN), accum_dtype)
-            c_out_ub = T.alloc_ub((baseM // vec_num, baseN), "float32")
+            c_accum_ub = T.alloc_ub((base_m // vec_num, base_n), accum_dtype)
+            c_out_ub = T.alloc_ub((base_m // vec_num, base_n), "float32")
 
             # Fixed physical cores; each core walks a contiguous task range.
             for local_idx in T.serial(tasks_per_core):
                 task_id = core_idx * tasks_per_core + local_idx
-                mIdx = task_id // n_num
-                nIdx = task_id % n_num
+                m_idx = task_id // n_num
+                n_idx = task_id % n_num
 
                 with T.Scope("C"):
                     if task_id < total_blocks:
-                        loop_k = K // (l1Prefetch * baseK)
+                        loop_k = k_size // (l1_prefetch * base_k)
                         for k in T.serial(loop_k):
-                            outer = k * l1Prefetch
-                            T.copy(A[mIdx * baseM, outer * baseK], A_L1)
-                            T.copy(B[outer * baseK, nIdx * baseN], B_L1)
-                            for kk in T.serial(l1Prefetch):
-                                T.copy(A_L1[0, kk * baseK], A_L0)
-                                T.copy(B_L1[kk * baseK, 0], B_L0)
+                            outer = k * l1_prefetch
+                            T.copy(a_mat[m_idx * base_m, outer * base_k], a_l1)
+                            T.copy(b_mat[outer * base_k, n_idx * base_n], b_l1)
+                            for kk in T.serial(l1_prefetch):
+                                T.copy(a_l1[0, kk * base_k], a_l0)
+                                T.copy(b_l1[kk * base_k, 0], b_l0)
                                 T.mma(
-                                    A_L0,
-                                    B_L0,
-                                    C_L0,
+                                    a_l0,
+                                    b_l0,
+                                    c_l0,
                                     init=T.And(k == 0, kk == 0),
                                 )
 
-                        T.copy(C_L0, workspace[core_idx, 0, 0])
+                        T.copy(c_l0, workspace[core_idx, 0, 0])
                         T.set_cross_flag("FIX", 0)
 
                 with T.Scope("V"):
                     if task_id < total_blocks:
                         T.wait_cross_flag(0)
                         T.copy(
-                            workspace[core_idx, vid * baseM // vec_num, 0],
+                            workspace[core_idx, vid * base_m // vec_num, 0],
                             c_accum_ub,
                         )
                         if use_float_accum:
@@ -112,9 +112,9 @@ def matmul_leakyrelu(  # noqa: huawei-too-many-arguments
                                 c_out_ub,
                                 c_accum_ub,
                                 mode="CAST_NONE",
-                                count=(baseM // vec_num) * baseN,
+                                count=(base_m // vec_num) * base_n,
                             )
                         T.tile.leaky_relu(c_out_ub, c_out_ub, negative_slope_const)
-                        T.copy(c_out_ub, C[mIdx * baseM + vid * baseM // vec_num, nIdx * baseN])
+                        T.copy(c_out_ub, c_mat[m_idx * base_m + vid * base_m // vec_num, n_idx * base_n])
 
     return main

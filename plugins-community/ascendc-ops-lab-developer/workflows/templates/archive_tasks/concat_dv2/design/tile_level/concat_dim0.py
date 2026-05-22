@@ -45,124 +45,124 @@ def _kernel_config(total_m):
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
-def concat_dim0_1(M0, N, dtype="float32"):
-    total_m = M0
+def concat_dim0_1(m0, n_dim, dtype="float32"):
+    total_m = m0
     block_m, sub_block_m, block_num = _kernel_config(total_m)
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
             row_base = bx * block_m + vid * sub_block_m
-            row_ub = T.alloc_ub((1, N), dtype)
+            row_ub = T.alloc_ub((1, n_dim), dtype)
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
                     row_idx = row_base + r
                     if row_idx < total_m:
-                        T.copy(X0[row_idx, :], row_ub)
-                        T.copy(row_ub, Y[row_idx, :])
+                        T.copy(x0[row_idx, :], row_ub)
+                        T.copy(row_ub, y_out[row_idx, :])
 
     return main
 
 
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
-def concat_dim0_2(M0, M1, N, dtype="float32"):
-    total_m = M0 + M1
+def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
+    total_m = m0 + m1
     block_m, sub_block_m, block_num = _kernel_config(total_m)
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        X1: T.Tensor((M1, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        x1: T.Tensor((m1, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
             row_base = bx * block_m + vid * sub_block_m
-            row_ub = T.alloc_ub((1, N), dtype)
+            row_ub = T.alloc_ub((1, n_dim), dtype)
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
                     row_idx = row_base + r
                     if row_idx < total_m:
-                        if row_idx < M0:
-                            T.copy(X0[row_idx, :], row_ub)
+                        if row_idx < m0:
+                            T.copy(x0[row_idx, :], row_ub)
                         else:
-                            T.copy(X1[row_idx - M0, :], row_ub)
-                        T.copy(row_ub, Y[row_idx, :])
+                            T.copy(x1[row_idx - m0, :], row_ub)
+                        T.copy(row_ub, y_out[row_idx, :])
 
     return main
 
 
 @tilelang.jit(out_idx=[3], pass_configs=pass_configs)
-def concat_dim0_3(M0, M1, M2, N, dtype="float32"):
-    total_m = M0 + M1 + M2
+def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
+    total_m = m0 + m1 + m2
     block_m, sub_block_m, block_num = _kernel_config(total_m)
-    prefix01 = M0 + M1
+    prefix01 = m0 + m1
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        X1: T.Tensor((M1, N), dtype),
-        X2: T.Tensor((M2, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        x1: T.Tensor((m1, n_dim), dtype),
+        x2: T.Tensor((m2, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
             row_base = bx * block_m + vid * sub_block_m
-            row_ub = T.alloc_ub((1, N), dtype)
+            row_ub = T.alloc_ub((1, n_dim), dtype)
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
                     row_idx = row_base + r
                     if row_idx < total_m:
-                        if row_idx < M0:
-                            T.copy(X0[row_idx, :], row_ub)
+                        if row_idx < m0:
+                            T.copy(x0[row_idx, :], row_ub)
                         elif row_idx < prefix01:
-                            T.copy(X1[row_idx - M0, :], row_ub)
+                            T.copy(x1[row_idx - m0, :], row_ub)
                         else:
-                            T.copy(X2[row_idx - prefix01, :], row_ub)
-                        T.copy(row_ub, Y[row_idx, :])
+                            T.copy(x2[row_idx - prefix01, :], row_ub)
+                        T.copy(row_ub, y_out[row_idx, :])
 
     return main
 
 
 @tilelang.jit(out_idx=[4], pass_configs=pass_configs)
-def concat_dim0_4(M0, M1, M2, M3, N, dtype="float32"):  # noqa: huawei-too-many-arguments
-    total_m = M0 + M1 + M2 + M3
+def concat_dim0_4(m0, m1, m2, m3, n_dim, dtype="float32"):  # noqa: huawei-too-many-arguments
+    total_m = m0 + m1 + m2 + m3
     block_m, sub_block_m, block_num = _kernel_config(total_m)
-    prefix01 = M0 + M1
-    prefix012 = M0 + M1 + M2
+    prefix01 = m0 + m1
+    prefix012 = m0 + m1 + m2
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        X1: T.Tensor((M1, N), dtype),
-        X2: T.Tensor((M2, N), dtype),
-        X3: T.Tensor((M3, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        x1: T.Tensor((m1, n_dim), dtype),
+        x2: T.Tensor((m2, n_dim), dtype),
+        x3: T.Tensor((m3, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
             row_base = bx * block_m + vid * sub_block_m
-            row_ub = T.alloc_ub((1, N), dtype)
+            row_ub = T.alloc_ub((1, n_dim), dtype)
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
                     row_idx = row_base + r
                     if row_idx < total_m:
-                        if row_idx < M0:
-                            T.copy(X0[row_idx, :], row_ub)
+                        if row_idx < m0:
+                            T.copy(x0[row_idx, :], row_ub)
                         elif row_idx < prefix01:
-                            T.copy(X1[row_idx - M0, :], row_ub)
+                            T.copy(x1[row_idx - m0, :], row_ub)
                         elif row_idx < prefix012:
-                            T.copy(X2[row_idx - prefix01, :], row_ub)
+                            T.copy(x2[row_idx - prefix01, :], row_ub)
                         else:
-                            T.copy(X3[row_idx - prefix012, :], row_ub)
-                        T.copy(row_ub, Y[row_idx, :])
+                            T.copy(x3[row_idx - prefix012, :], row_ub)
+                        T.copy(row_ub, y_out[row_idx, :])
 
     return main

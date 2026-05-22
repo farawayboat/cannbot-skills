@@ -36,8 +36,8 @@ def _select_block_m(total_m: int) -> int:
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
-def concat_dim0_1(M0, N, dtype="float32"):
-    total_m = M0
+def concat_dim0_1(m0, n_dim, dtype="float32"):
+    total_m = m0
     block_m = _select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
@@ -45,8 +45,8 @@ def concat_dim0_1(M0, N, dtype="float32"):
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
@@ -59,14 +59,14 @@ def concat_dim0_1(M0, N, dtype="float32"):
                         # TODO(tile-level):
                         # - load X0[row_idx, :] into UB
                         # - store the row to Y[row_idx, :]
-                        _ = (X0, Y, row_idx)
+                        _ = (x0, y_out, row_idx)
 
     return main
 
 
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
-def concat_dim0_2(M0, M1, N, dtype="float32"):
-    total_m = M0 + M1
+def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
+    total_m = m0 + m1
     block_m = _select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
@@ -74,9 +74,9 @@ def concat_dim0_2(M0, M1, N, dtype="float32"):
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        X1: T.Tensor((M1, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        x1: T.Tensor((m1, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
@@ -90,14 +90,14 @@ def concat_dim0_2(M0, M1, N, dtype="float32"):
                         # - if row_idx < M0, read X0[row_idx, :]
                         # - else read X1[row_idx - M0, :]
                         # - store the selected row into Y[row_idx, :]
-                        _ = (X0, X1, Y, row_idx)
+                        _ = (x0, x1, y_out, row_idx)
 
     return main
 
 
 @tilelang.jit(out_idx=[3], pass_configs=pass_configs)
-def concat_dim0_3(M0, M1, M2, N, dtype="float32"):
-    total_m = M0 + M1 + M2
+def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
+    total_m = m0 + m1 + m2
     block_m = _select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
@@ -105,10 +105,10 @@ def concat_dim0_3(M0, M1, M2, N, dtype="float32"):
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        X1: T.Tensor((M1, N), dtype),
-        X2: T.Tensor((M2, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        x1: T.Tensor((m1, n_dim), dtype),
+        x2: T.Tensor((m2, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
@@ -123,14 +123,14 @@ def concat_dim0_3(M0, M1, M2, N, dtype="float32"):
                         # - elif row_idx < M0 + M1, read X1[row_idx - M0, :]
                         # - else read X2[row_idx - M0 - M1, :]
                         # - store the selected row into Y[row_idx, :]
-                        _ = (X0, X1, X2, Y, row_idx)
+                        _ = (x0, x1, x2, y_out, row_idx)
 
     return main
 
 
 @tilelang.jit(out_idx=[4], pass_configs=pass_configs)
-def concat_dim0_4(M0, M1, M2, M3, N, dtype="float32"):  # noqa: huawei-too-many-arguments
-    total_m = M0 + M1 + M2 + M3
+def concat_dim0_4(m0, m1, m2, m3, n_dim, dtype="float32"):  # noqa: huawei-too-many-arguments
+    total_m = m0 + m1 + m2 + m3
     block_m = _select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
@@ -138,11 +138,11 @@ def concat_dim0_4(M0, M1, M2, M3, N, dtype="float32"):  # noqa: huawei-too-many-
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        X0: T.Tensor((M0, N), dtype),
-        X1: T.Tensor((M1, N), dtype),
-        X2: T.Tensor((M2, N), dtype),
-        X3: T.Tensor((M3, N), dtype),
-        Y: T.Tensor((total_m, N), dtype),
+        x0: T.Tensor((m0, n_dim), dtype),
+        x1: T.Tensor((m1, n_dim), dtype),
+        x2: T.Tensor((m2, n_dim), dtype),
+        x3: T.Tensor((m3, n_dim), dtype),
+        y_out: T.Tensor((total_m, n_dim), dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx = cid
@@ -158,6 +158,6 @@ def concat_dim0_4(M0, M1, M2, M3, N, dtype="float32"):  # noqa: huawei-too-many-
                         # - elif row_idx < M0 + M1 + M2, read X2[row_idx - M0 - M1, :]
                         # - else read X3[row_idx - M0 - M1 - M2, :]
                         # - store the selected row into Y[row_idx, :]
-                        _ = (X0, X1, X2, X3, Y, row_idx)
+                        _ = (x0, x1, x2, x3, y_out, row_idx)
 
     return main

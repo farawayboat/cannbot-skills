@@ -33,7 +33,7 @@ def flash_attention_fwd(
     heads,
     dim,
 ):
-    block_M, block_N = 64, 64
+    block_m, block_n = 64, 64
     prelaunch = 2
     ring_slots = prelaunch + 1
 
@@ -41,26 +41,26 @@ def flash_attention_fwd(
     accum_dtype = "float"
 
     shape = [batch, heads, seq_len, dim]
-    block_num = seq_len // block_M * heads * batch
-    kv_loops = T.ceildiv(seq_len, block_N)
+    block_num = seq_len // block_m * heads * batch
+    kv_loops = T.ceildiv(seq_len, block_n)
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting
-        Q: T.Tensor(shape, dtype),
-        K: T.Tensor(shape, dtype),
-        V: T.Tensor(shape, dtype),
-        Output: T.Tensor(shape, dtype),
-        workspace_s: T.Tensor([block_num, ring_slots, block_M, block_N], accum_dtype),
-        workspace_p: T.Tensor([block_num, ring_slots, block_M, block_N], dtype),
-        workspace_o: T.Tensor([block_num, ring_slots, block_M, dim], accum_dtype),
-        workspace_meta: T.Tensor([block_num, ring_slots, block_M, 2], accum_dtype),
+        q: T.Tensor(shape, dtype),
+        k: T.Tensor(shape, dtype),
+        v: T.Tensor(shape, dtype),
+        output: T.Tensor(shape, dtype),
+        workspace_s: T.Tensor([block_num, ring_slots, block_m, block_n], accum_dtype),
+        workspace_p: T.Tensor([block_num, ring_slots, block_m, block_n], dtype),
+        workspace_o: T.Tensor([block_num, ring_slots, block_m, dim], accum_dtype),
+        workspace_meta: T.Tensor([block_num, ring_slots, block_m, 2], accum_dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
-            bx = cid % (seq_len // block_M)
-            by = cid // (seq_len // block_M) % heads
-            bz = cid // (seq_len // block_M) // heads % batch
+            bx = cid % (seq_len // block_m)
+            by = cid // (seq_len // block_m) % heads
+            bz = cid // (seq_len // block_m) // heads % batch
 
-            _ = (Q, K, V, Output, workspace_s, workspace_p, workspace_o, workspace_meta, bx, by, bz, vid)  # noqa: TileLang IR tracing
+            _ = (q, k, v, output, workspace_s, workspace_p, workspace_o, workspace_meta, bx, by, bz, vid)  # noqa: TileLang IR tracing
 
             # Block-level task partition: each kernel instance handles one
             # (batch, head, q-block) tile. Ring pipeline timeline (prelaunch=2):

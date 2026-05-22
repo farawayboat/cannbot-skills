@@ -49,11 +49,11 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting, huawei-too-large-function
-        Q: T.Tensor(q_shape, dtype),  # type: ignore
-        K: T.Tensor(kv_shape, dtype),  # type: ignore
-        V: T.Tensor(kv_shape, dtype),  # type: ignore
-        SparseIndex: T.Tensor(sparse_index_shape, "int32"),  # type: ignore
-        Output: T.Tensor(output_shape, dtype),  # type: ignore
+        q: T.Tensor(q_shape, dtype),  # type: ignore
+        k: T.Tensor(kv_shape, dtype),  # type: ignore
+        v: T.Tensor(kv_shape, dtype),  # type: ignore
+        sparse_index: T.Tensor(sparse_index_shape, "int32"),  # type: ignore
+        output: T.Tensor(output_shape, dtype),  # type: ignore
         workspace_scores: T.Tensor([block_num, block_group, block_sparse], accum_dtype),
         workspace_probs: T.Tensor([block_num, block_group, block_sparse], dtype),
         workspace_out: T.Tensor([block_num, block_group, dim], accum_dtype),
@@ -88,7 +88,7 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
 
             with T.Scope("C"):
                 T.wait_cross_flag(0)
-                T.copy(Q[global_bkvh, q_idx, :, :], q_l1)
+                T.copy(q[global_bkvh, q_idx, :, :], q_l1)
                 T.copy(workspace_k[cid, :, :], k_l1)
                 T.gemm_v0(q_l1, k_l1, scores_l0c, transpose_B=True, init=True)
                 T.copy(scores_l0c, workspace_scores[cid, :, :])
@@ -104,8 +104,8 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
             with T.Scope("V"):
                 T.tile.fill(selected_k_ub, 0.0)
                 for sparse_i in range(sparse_size):
-                    token_idx = SparseIndex[global_bkvh, q_idx, sparse_i]
-                    T.copy(K[global_bkvh, token_idx, :], selected_k_ub[sparse_i, :])
+                    token_idx = sparse_index[global_bkvh, q_idx, sparse_i]
+                    T.copy(k[global_bkvh, token_idx, :], selected_k_ub[sparse_i, :])
                 T.copy(selected_k_ub, workspace_k[cid, :, :])
                 T.set_cross_flag("MTE3", 0)
 
@@ -140,8 +140,8 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
                 )
                 T.tile.fill(selected_v_ub, 0.0)
                 for sparse_i in range(sparse_size):
-                    token_idx = SparseIndex[global_bkvh, q_idx, sparse_i]
-                    T.copy(V[global_bkvh, token_idx, :], selected_v_ub[sparse_i, :])
+                    token_idx = sparse_index[global_bkvh, q_idx, sparse_i]
+                    T.copy(v[global_bkvh, token_idx, :], selected_v_ub[sparse_i, :])
                 T.copy(selected_v_ub, workspace_v[cid, :, :])
                 T.set_cross_flag("MTE3", 2)
 
@@ -157,7 +157,7 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
                 T.copy(out_ub, out_half)
                 T.copy(
                     out_half,
-                    Output[
+                    output[
                         global_bkvh,
                         q_idx,
                         subgroup_begin:subgroup_begin + subgroup,

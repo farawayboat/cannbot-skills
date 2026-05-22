@@ -36,29 +36,29 @@ pass_configs = {
 
 
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
-def rms_norm(M, N, eps=1e-5, dtype="float32"):
-    block_M = 64
-    block_N = 1024
+def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
+    block_m = 64
+    block_n = 1024
     num_physical_cores = 20
-    if M % block_M != 0:
-        raise ValueError(f"M={M} must be divisible by block_M={block_M}")
-    m_num = M // block_M
+    if m_size % block_m != 0:
+        raise ValueError(f"M={m_size} must be divisible by block_M={block_m}")
+    m_num = m_size // block_m
     if m_num <= 0:
         raise ValueError(f"m_num must be positive, got {m_num}")
     used_core_num = min(num_physical_cores, m_num)
     tasks_per_core = (m_num + used_core_num - 1) // used_core_num
     vec_num = 2
-    sub_block_M = block_M // vec_num
+    sub_block_m = block_m // vec_num
 
     row_factor = 8
-    row_loops = sub_block_M // row_factor
-    n_num = (N + block_N - 1) // block_N
+    row_loops = sub_block_m // row_factor
+    n_num = (n_size + block_n - 1) // block_n
 
     @T.prim_func
     def merge_n(  # noqa: huawei-deep-nesting
-        X: T.Tensor((M, N), dtype),
-        Gamma: T.Tensor((N,), dtype),
-        Y: T.Tensor((M, N), dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        gamma: T.Tensor((n_size,), dtype),
+        y_out: T.Tensor((m_size, n_size), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -75,7 +75,7 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                 with T.Scope("V"):
                     if bx < m_num:
                         for r in T.serial(row_loops):
-                            row_base = bx * block_M + vid * sub_block_M + r * row_factor
+                            row_base = bx * block_m + vid * sub_block_m + r * row_factor
 
                             # TODO(tile-level):
                             # - load row_factor rows from X[row_base:row_base + row_factor, :]
@@ -84,13 +84,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                             # - broadcast rstd to width N
                             # - apply RMSNorm: out = x * rstd * gamma
                             # - store the normalized rows back to Y
-                            _ = (X, Gamma, Y, row_base)
+                            _ = (x_in, gamma, y_out, row_base)
 
     @T.prim_func
     def single_row(  # noqa: huawei-deep-nesting
-        X: T.Tensor((M, N), dtype),
-        Gamma: T.Tensor((N,), dtype),
-        Y: T.Tensor((M, N), dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        gamma: T.Tensor((n_size,), dtype),
+        y_out: T.Tensor((m_size, n_size), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -106,8 +106,8 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        for row in T.serial(sub_block_M):
-                            row_idx = bx * block_M + vid * sub_block_M + row
+                        for row in T.serial(sub_block_m):
+                            row_idx = bx * block_m + vid * sub_block_m + row
 
                             # TODO(tile-level):
                             # - load one row from X[row_idx, :]
@@ -116,13 +116,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                             # - broadcast inv_rms to width N
                             # - apply RMSNorm: out = x * inv_rms * gamma
                             # - store the normalized row back to Y
-                            _ = (X, Gamma, Y, row_idx)
+                            _ = (x_in, gamma, y_out, row_idx)
 
     @T.prim_func
     def splitd(  # noqa: huawei-deep-nesting
-        X: T.Tensor((M, N), dtype),
-        Gamma: T.Tensor((N,), dtype),
-        Y: T.Tensor((M, N), dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        gamma: T.Tensor((n_size,), dtype),
+        y_out: T.Tensor((m_size, n_size), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -142,8 +142,8 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        for row in T.serial(sub_block_M):
-                            row_idx = bx * block_M + vid * sub_block_M + row
+                        for row in T.serial(sub_block_m):
+                            row_idx = bx * block_m + vid * sub_block_m + row
 
                             # TODO(tile-level):
                             """
@@ -158,12 +158,12 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                             #   - store back to Y
                             # - handle the last N tile by zero-filling / partial copy
                             """
-                            _ = (X, Gamma, Y, row_idx, n_num)
+                            _ = (x_in, gamma, y_out, row_idx, n_num)
 
     _ = eps
 
-    if N <= 1024:
+    if n_size <= 1024:
         return merge_n
-    if N > 8192:
+    if n_size > 8192:
         return splitd
     return single_row

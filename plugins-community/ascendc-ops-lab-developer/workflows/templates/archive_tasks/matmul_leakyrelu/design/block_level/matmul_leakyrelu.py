@@ -26,20 +26,20 @@ pass_configs = {
 
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
-def matmul_leakyrelu(M,  # noqa: huawei-too-many-arguments
-                     N,
-                     K,
+def matmul_leakyrelu(m_size,  # noqa: huawei-too-many-arguments
+                     n_size,
+                     k_size,
                      dtype="float16",
                      accum_dtype="float",
                      negative_slope=0.01):
-    block_M, block_N, block_K, K_L1 = 128, 256, 64, 256
+    block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
     num_physical_cores = 20
-    if M % block_M != 0:
-        raise ValueError(f"M={M} must be divisible by block_M={block_M}")
-    if N % block_N != 0:
-        raise ValueError(f"N={N} must be divisible by block_N={block_N}")
-    m_num = M // block_M
-    n_num = N // block_N
+    if m_size % block_m != 0:
+        raise ValueError(f"M={m_size} must be divisible by block_M={block_m}")
+    if n_size % block_n != 0:
+        raise ValueError(f"N={n_size} must be divisible by block_N={block_n}")
+    m_num = m_size // block_m
+    n_num = n_size // block_n
     total_blocks = m_num * n_num
     if total_blocks <= 0:
         raise ValueError(f"total_blocks must be positive, got {total_blocks}")
@@ -48,10 +48,10 @@ def matmul_leakyrelu(M,  # noqa: huawei-too-many-arguments
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting
-        A: T.Tensor((M, K), dtype),
-        B: T.Tensor((K, N), dtype),
-        C: T.Tensor((M, N), dtype),
-        workspace: T.Tensor((M, N), dtype),
+        a_mat: T.Tensor((m_size, k_size), dtype),
+        b_mat: T.Tensor((k_size, n_size), dtype),
+        c_mat: T.Tensor((m_size, n_size), dtype),
+        workspace: T.Tensor((m_size, n_size), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
@@ -82,9 +82,9 @@ def matmul_leakyrelu(M,  # noqa: huawei-too-many-arguments
                         # - write final tile result to C
                         _ = negative_slope
                         _ = workspace
-                        _ = A
-                        _ = B
-                        _ = C
+                        _ = a_mat
+                        _ = b_mat
+                        _ = c_mat
                         _ = bx
                         _ = by
                         _ = vid
