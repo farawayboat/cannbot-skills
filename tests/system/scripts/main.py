@@ -361,12 +361,13 @@ class GateChecker:
         sandboxes_dir = self.test_skill_dir / "sandboxes"
         if sandboxes_dir.exists():
             for sandbox in sandboxes_dir.iterdir():
-                if sandbox.is_dir():
-                    try:
-                        shutil.rmtree(sandbox)
-                        logger.info("[清理] 沙箱: %s", sandbox.name)
-                    except OSError as e:
-                        logger.warning("[清理] 跳过沙箱 %s，删除失败: %s", sandbox.name, e)
+                if not sandbox.is_dir():
+                    continue
+                try:
+                    shutil.rmtree(sandbox)
+                    logger.info("[清理] 沙箱: %s", sandbox.name)
+                except OSError as e:
+                    logger.warning("[清理] 跳过沙箱 %s，删除失败: %s", sandbox.name, e)
             logger.info("[清理] sandboxes/ 内容已清理，目录保留")
         else:
             sandboxes_dir.mkdir(parents=True, exist_ok=True)
