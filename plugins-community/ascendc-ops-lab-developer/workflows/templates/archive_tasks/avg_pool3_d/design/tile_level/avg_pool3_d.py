@@ -31,14 +31,6 @@ from avg_pool3_d_common import (  # noqa: E402
 )
 
 
-# NOTE: Each @T.prim_func below (generic_3d, reduce_d, split_c, split_w, multi_w)
-# shares the same pipeline boilerplate (Kernel setup, row decomposition, UB
-# allocation, fill-accumulate-store skeleton).  This is intentional: T.lang
-# prim_funcs compile their body into separate compute graphs and *cannot* share
-# DSL code via a Python helper.  The common structure is listed in full for
-# clarity of each variant's inner logic.
-
-
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
 def avg_pool3_d(  # noqa: huawei-too-many-arguments
     n_batch,
@@ -93,7 +85,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
     multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
 
     @T.prim_func
-    def generic_3d(  # noqa: huawei-deep-nesting
+    def generic_3d(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
@@ -108,26 +100,22 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             with T.Scope("V"):
                 for m in T.serial(sub_block_m):
                     out_row = row_base + m
-
                     n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                     T.tile.fill(acc_ub, T.float32(0.0))
 
                     for kd in T.serial(k_d):
                         id_val = od * s_d - p_d + kd
-                        if id_val >= 0:
-                            if id_val < d_dim:
-                                for kh in T.serial(k_h):
-                                    ih_val = oh * s_h - p_h + kh
-                                    if ih_val >= 0:
-                                        if ih_val < h_dim:
-                                            for kw in T.serial(k_w):
-                                                iw_val = ow * s_w - p_w + kw
-                                                if iw_val >= 0:
-                                                    if iw_val < w_dim:
-                                                        in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
-                                                        T.copy(x_in[in_row, 0], inp_ub)
-                                                        T.tile.add(acc_ub, acc_ub, inp_ub)
+                        if 0 <= id_val < d_dim:
+                            for kh in T.serial(k_h):
+                                ih_val = oh * s_h - p_h + kh
+                                if 0 <= ih_val < h_dim:
+                                    for kw in T.serial(k_w):
+                                        iw_val = ow * s_w - p_w + kw
+                                        if 0 <= iw_val < w_dim:
+                                            in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
+                                            T.copy(x_in[in_row, 0], inp_ub)
+                                            T.tile.add(acc_ub, acc_ub, inp_ub)
 
                     if divisor_override > 0:
                         T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
@@ -137,7 +125,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     T.copy(out_ub, y_out[out_row, 0])
 
     @T.prim_func
-    def reduce_d(  # noqa: huawei-deep-nesting
+    def reduce_d(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
@@ -152,18 +140,16 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             with T.Scope("V"):
                 for m in T.serial(sub_block_m):
                     out_row = row_base + m
-
                     n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                     T.tile.fill(acc_ub, T.float32(0.0))
 
                     for kd in T.serial(k_d):
                         id_val = od * s_d - p_d + kd
-                        if id_val >= 0:
-                            if id_val < d_dim:
-                                in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, oh, w_dim, ow)
-                                T.copy(x_in[in_row, 0], inp_ub)
-                                T.tile.add(acc_ub, acc_ub, inp_ub)
+                        if 0 <= id_val < d_dim:
+                            in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, oh, w_dim, ow)
+                            T.copy(x_in[in_row, 0], inp_ub)
+                            T.tile.add(acc_ub, acc_ub, inp_ub)
 
                     if divisor_override > 0:
                         T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
@@ -173,7 +159,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     T.copy(out_ub, y_out[out_row, 0])
 
     @T.prim_func
-    def split_c(  # noqa: huawei-deep-nesting
+    def split_c(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
@@ -190,26 +176,22 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             with T.Scope("V"):
                 for m in T.serial(sub_block_m):
                     out_row = row_base + m
-
                     n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                     T.tile.fill(acc_ub, T.float32(0.0))
 
                     for kd in T.serial(k_d):
                         id_val = od * s_d - p_d + kd
-                        if id_val >= 0:
-                            if id_val < d_dim:
-                                for kh in T.serial(k_h):
-                                    ih_val = oh * s_h - p_h + kh
-                                    if ih_val >= 0:
-                                        if ih_val < h_dim:
-                                            for kw in T.serial(k_w):
-                                                iw_val = ow * s_w - p_w + kw
-                                                if iw_val >= 0:
-                                                    if iw_val < w_dim:
-                                                        in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
-                                                        T.copy(x_in[in_row, c_base], inp_ub)
-                                                        T.tile.add(acc_ub, acc_ub, inp_ub)
+                        if 0 <= id_val < d_dim:
+                            for kh in T.serial(k_h):
+                                ih_val = oh * s_h - p_h + kh
+                                if 0 <= ih_val < h_dim:
+                                    for kw in T.serial(k_w):
+                                        iw_val = ow * s_w - p_w + kw
+                                        if 0 <= iw_val < w_dim:
+                                            in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
+                                            T.copy(x_in[in_row, c_base], inp_ub)
+                                            T.tile.add(acc_ub, acc_ub, inp_ub)
 
                     if divisor_override > 0:
                         T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
@@ -219,7 +201,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     T.copy(out_ub, y_out[out_row, c_base])
 
     @T.prim_func
-    def split_w(  # noqa: huawei-deep-nesting
+    def split_w(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
@@ -234,29 +216,25 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             with T.Scope("V"):
                 for m in T.serial(sub_block_m):
                     out_row = row_base + m
-
                     n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
                     T.tile.fill(acc_ub, T.float32(0.0))
 
                     for kd in T.serial(k_d):
                         id_val = od * s_d - p_d + kd
-                        if id_val >= 0:
-                            if id_val < d_dim:
-                                for kh in T.serial(k_h):
-                                    ih_val = oh * s_h - p_h + kh
-                                    if ih_val >= 0:
-                                        if ih_val < h_dim:
-                                            for kw_base in T.serial((k_w + split_w_step - 1) // split_w_step):
-                                                for kw_local in T.serial(split_w_step):
-                                                    kw = kw_base * split_w_step + kw_local
-                                                    if kw < k_w:
-                                                        iw_val = ow * s_w - p_w + kw
-                                                        if iw_val >= 0:
-                                                            if iw_val < w_dim:
-                                                                in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
-                                                                T.copy(x_in[in_row, 0], inp_ub)
-                                                                T.tile.add(acc_ub, acc_ub, inp_ub)
+                        if 0 <= id_val < d_dim:
+                            for kh in T.serial(k_h):
+                                ih_val = oh * s_h - p_h + kh
+                                if 0 <= ih_val < h_dim:
+                                    for kw_base in T.serial((k_w + split_w_step - 1) // split_w_step):
+                                        for kw_local in T.serial(split_w_step):
+                                            kw = kw_base * split_w_step + kw_local
+                                            if kw < k_w:
+                                                iw_val = ow * s_w - p_w + kw
+                                                if 0 <= iw_val < w_dim:
+                                                    in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
+                                                    T.copy(x_in[in_row, 0], inp_ub)
+                                                    T.tile.add(acc_ub, acc_ub, inp_ub)
 
                     if divisor_override > 0:
                         T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
@@ -266,7 +244,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     T.copy(out_ub, y_out[out_row, 0])
 
     @T.prim_func
-    def multi_w(  # noqa: huawei-deep-nesting, huawei-too-large-function, huawei-too-complex
+    def multi_w(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
@@ -281,76 +259,65 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             with T.Scope("V"):
                 for m in T.serial(sub_block_m):
                     out_row = row_base + m
-
                     n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
-                    if multi_w_window > 1:
-                        if ow % multi_w_window == 0:
-                            for local_w in T.serial(multi_w_window):
-                                if local_w < sub_block_m - m:
-                                    if local_w < out_w - ow:
-                                        cur_ow = ow + local_w
-                                        T.tile.fill(acc_ub, T.float32(0.0))
+                    if multi_w_window > 1 and ow % multi_w_window == 0:
+                        for local_w in T.serial(multi_w_window):
+                            if local_w < sub_block_m - m and local_w < out_w - ow:
+                                cur_ow = ow + local_w
+                                T.tile.fill(acc_ub, T.float32(0.0))
 
-                                        for kd in T.serial(k_d):
-                                            id_val = od * s_d - p_d + kd
-                                            if id_val >= 0:
-                                                if id_val < d_dim:
-                                                    for kh in T.serial(k_h):
-                                                        ih_val = oh * s_h - p_h + kh
-                                                        if ih_val >= 0:
-                                                            if ih_val < h_dim:
-                                                                for kw in T.serial(k_w):
-                                                                    iw_val = cur_ow * s_w - p_w + kw
-                                                                    if iw_val >= 0:
-                                                                        if iw_val < w_dim:
-                                                                            in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
-                                                                            T.copy(x_in[in_row, 0], inp_ub)
-                                                                            T.tile.add(acc_ub, acc_ub, inp_ub)
+                                for kd in T.serial(k_d):
+                                    id_val = od * s_d - p_d + kd
+                                    if 0 <= id_val < d_dim:
+                                        for kh in T.serial(k_h):
+                                            ih_val = oh * s_h - p_h + kh
+                                            if 0 <= ih_val < h_dim:
+                                                for kw in T.serial(k_w):
+                                                    iw_val = cur_ow * s_w - p_w + kw
+                                                    if 0 <= iw_val < w_dim:
+                                                        in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
+                                                        T.copy(x_in[in_row, 0], inp_ub)
+                                                        T.tile.add(acc_ub, acc_ub, inp_ub)
 
-                                        divisor = _compute_pool_divisor(
-                                            od, oh, cur_ow, k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
-                                            d_dim, h_dim, w_dim, count_include_pad, divisor_override, pool_size)
-                                        if divisor > 0:
-                                            T.tile.mul(out_ub, acc_ub, T.float32(divisor))
-                                        else:
-                                            T.tile.fill(out_ub, T.float32(0.0))
+                                divisor = _compute_pool_divisor(
+                                    od, oh, cur_ow, k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
+                                    d_dim, h_dim, w_dim, count_include_pad, divisor_override, pool_size)
+                                if divisor > 0:
+                                    T.tile.mul(out_ub, acc_ub, T.float32(divisor))
+                                else:
+                                    T.tile.fill(out_ub, T.float32(0.0))
 
-                                        T.copy(out_ub, y_out[out_row + local_w, 0])
-                        elif m == 0:
-                            prefix_len = multi_w_window - (ow % multi_w_window)
-                            for local_w in T.serial(multi_w_window):
-                                if local_w < prefix_len:
-                                    if local_w < sub_block_m - m:
-                                        if local_w < out_w - ow:
-                                            cur_ow = ow + local_w
-                                            T.tile.fill(acc_ub, T.float32(0.0))
+                                T.copy(out_ub, y_out[out_row + local_w, 0])
+                    elif m == 0:
+                        prefix_len = multi_w_window - (ow % multi_w_window)
+                        for local_w in T.serial(multi_w_window):
+                            if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
+                                cur_ow = ow + local_w
+                                T.tile.fill(acc_ub, T.float32(0.0))
 
-                                            for kd in T.serial(k_d):
-                                                id_val = od * s_d - p_d + kd
-                                                if id_val >= 0:
-                                                    if id_val < d_dim:
-                                                        for kh in T.serial(k_h):
-                                                            ih_val = oh * s_h - p_h + kh
-                                                            if ih_val >= 0:
-                                                                if ih_val < h_dim:
-                                                                    for kw in T.serial(k_w):
-                                                                        iw_val = cur_ow * s_w - p_w + kw
-                                                                        if iw_val >= 0:
-                                                                            if iw_val < w_dim:
-                                                                                in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
-                                                                                T.copy(x_in[in_row, 0], inp_ub)
-                                                                                T.tile.add(acc_ub, acc_ub, inp_ub)
+                                for kd in T.serial(k_d):
+                                    id_val = od * s_d - p_d + kd
+                                    if 0 <= id_val < d_dim:
+                                        for kh in T.serial(k_h):
+                                            ih_val = oh * s_h - p_h + kh
+                                            if 0 <= ih_val < h_dim:
+                                                for kw in T.serial(k_w):
+                                                    iw_val = cur_ow * s_w - p_w + kw
+                                                    if 0 <= iw_val < w_dim:
+                                                        in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, ih_val, w_dim, iw_val)
+                                                        T.copy(x_in[in_row, 0], inp_ub)
+                                                        T.tile.add(acc_ub, acc_ub, inp_ub)
 
-                                            divisor = _compute_pool_divisor(
-                                                od, oh, cur_ow, k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
-                                                d_dim, h_dim, w_dim, count_include_pad, divisor_override, pool_size)
-                                            if divisor > 0:
-                                                T.tile.mul(out_ub, acc_ub, T.float32(divisor))
-                                            else:
-                                                T.tile.fill(out_ub, T.float32(0.0))
+                                divisor = _compute_pool_divisor(
+                                    od, oh, cur_ow, k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
+                                    d_dim, h_dim, w_dim, count_include_pad, divisor_override, pool_size)
+                                if divisor > 0:
+                                    T.tile.mul(out_ub, acc_ub, T.float32(divisor))
+                                else:
+                                    T.tile.fill(out_ub, T.float32(0.0))
 
-                                            T.copy(out_ub, y_out[out_row + local_w, 0])
+                                T.copy(out_ub, y_out[out_row + local_w, 0])
 
     split_c_ready = block_c > 0 and c_dim % block_c == 0
     window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)

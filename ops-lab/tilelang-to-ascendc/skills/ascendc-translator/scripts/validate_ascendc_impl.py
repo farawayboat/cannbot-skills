@@ -299,10 +299,8 @@ def _node_calls_ext(node, ext_names):
     for child in ast.walk(node):
         if isinstance(child, ast.Call):
             resolved = _resolve_call_name(child)
-            if resolved:
-                qual, _ = resolved
-                if qual in ext_names:
-                    return True
+            if resolved and resolved[0] in ext_names:
+                return True
     return False
 
 

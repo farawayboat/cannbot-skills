@@ -225,17 +225,13 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                             _ = (x_in, y_out, split_w_step, n_idx, od, oh, ow)
 
     @T.prim_func
-    def multi_w(  # noqa: huawei-deep-nesting
+    def multi_w(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
 
-            # Block-level persistent-kernel pipeline:
-            #   1) Task mapping is same as generic_3d.
-            #   2) For aligned ow, one task computes multi_w_window consecutive outputs.
-            #   3) Prefix branch handles unaligned head of each row segment.
             for local_idx in T.serial(tasks_per_core_m):
                 bx = core_idx * tasks_per_core_m + local_idx
 
@@ -244,31 +240,19 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                         row_base = bx * block_m + vid * sub_block_m
                         for m in T.serial(sub_block_m):
                             out_row = row_base + m
-
                             n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
 
-                            if multi_w_window > 1:
-                                if ow % multi_w_window == 0:
-                                    for local_w in T.serial(multi_w_window):
-                                        if local_w < sub_block_m - m:
-                                            if local_w < out_w - ow:
-                                                cur_ow = ow + local_w
-                                                # TODO(tile-level):
-                                                # - compute one output at (od, oh, cur_ow)
-                                                # - apply divisor_override/count_include_pad policy
-                                                # - store Y[out_row + local_w, :]
-                                                _ = (x_in, y_out, n_idx, od, oh, cur_ow)
-                                elif m == 0:
-                                    prefix_len = multi_w_window - (ow % multi_w_window)
-                                    for local_w in T.serial(multi_w_window):
-                                        if local_w < prefix_len:
-                                            if local_w < sub_block_m - m:
-                                                if local_w < out_w - ow:
-                                                    cur_ow = ow + local_w
-                                                    # TODO(tile-level):
-                                                    # - handle unaligned prefix outputs before steady-state multi_w
-                                                    # - store Y[out_row + local_w, :]
-                                                    _ = (x_in, y_out, n_idx, od, oh, cur_ow)
+                            if multi_w_window > 1 and ow % multi_w_window == 0:
+                                for local_w in T.serial(multi_w_window):
+                                    if local_w < sub_block_m - m and local_w < out_w - ow:
+                                        cur_ow = ow + local_w
+                                        _ = (x_in, y_out, n_idx, od, oh, cur_ow)
+                            elif m == 0:
+                                prefix_len = multi_w_window - (ow % multi_w_window)
+                                for local_w in T.serial(multi_w_window):
+                                    if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
+                                        cur_ow = ow + local_w
+                                        _ = (x_in, y_out, n_idx, od, oh, cur_ow)
 
     split_c_ready = block_c > 0 and c_dim % block_c == 0
     window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)

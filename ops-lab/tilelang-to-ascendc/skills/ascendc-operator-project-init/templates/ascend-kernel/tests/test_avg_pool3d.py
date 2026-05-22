@@ -27,6 +27,20 @@ logger = logging.getLogger(__name__)
 
 K222 = [2, 2, 2]  # default 3D kernel size
 
+
+def _npu_avg_pool3d(x, kernel_size=None, stride=None, padding=None,
+                    ceil_mode=False, count_include_pad=True, divisor_override=None):
+    """Call torch.ops.npu.avg_pool3d with sensible defaults."""
+    return torch.ops.npu.avg_pool3d(
+        x,
+        kernel_size=K222 if kernel_size is None else kernel_size,
+        stride=[] if stride is None else stride,
+        padding=[0, 0, 0] if padding is None else padding,
+        ceil_mode=ceil_mode,
+        count_include_pad=count_include_pad,
+        divisor_override=divisor_override,
+    )
+
 # Load the ascend_kernel library
 try:
     import ascend_kernel
@@ -66,23 +80,26 @@ class TestAvgPool3d:
     """Test cases for avg_pool3d operator."""
 
     @staticmethod
+    def _cpu_ref_avg_pool3d(x, kernel_size, stride=None, padding=0,
+                             ceil_mode=False, count_include_pad=True):
+        """Compute CPU reference result using torch.nn.functional.avg_pool3d."""
+        return torch.nn.functional.avg_pool3d(
+            x.cpu(),
+            kernel_size=kernel_size,
+            stride=stride if stride is not None else kernel_size,
+            padding=padding,
+            ceil_mode=ceil_mode,
+            count_include_pad=count_include_pad,
+        )
+
+    @staticmethod
     def test_output_shape_4d_input(device):
         """Test with 4D input (without channel dimension)."""
         # Note: avg_pool3d typically expects 5D input, but the implementation
         # supports 4D as well (treats as single channel)
         x = torch.randn(2, 8, 16, 16, dtype=torch.float32, device=device)
-        kernel_size = K222
 
-        # NPU result
-        npu_result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=kernel_size,
-            stride=[],
-            padding=[0, 0, 0],
-            ceil_mode=False,
-            count_include_pad=True,
-            divisor_override=None
-        )
+        npu_result = _npu_avg_pool3d(x)
 
         # Check output shape
         expected_shape = (2, 4, 8, 8)  # (N, D//2, H//2, W//2)
@@ -93,18 +110,8 @@ class TestAvgPool3d:
     def test_output_shape_5d_input(device):
         """Test with 5D input (standard NCDHW format)."""
         x = torch.randn(2, 3, 8, 16, 16, dtype=torch.float32, device=device)
-        kernel_size = K222
 
-        # NPU result
-        npu_result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=kernel_size,
-            stride=[],
-            padding=[0, 0, 0],
-            ceil_mode=False,
-            count_include_pad=True,
-            divisor_override=None
-        )
+        npu_result = _npu_avg_pool3d(x)
 
         # Check output shape
         expected_shape = (2, 3, 4, 8, 8)  # (N, C, D//2, H//2, W//2)
@@ -120,31 +127,9 @@ class TestAvgPool3d:
         Input shape: (N, C, D, H, W).
         """
         x = torch.randn(batch_size, channels, 8, 16, 16, dtype=dtype, device=device)
-        kernel_size = K222
 
-        # NPU result
-        npu_result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=kernel_size,
-            stride=[],
-            padding=[0, 0, 0],
-            ceil_mode=False,
-            count_include_pad=True,
-            divisor_override=None
-        )
-
-        # CPU reference result
-        x_cpu = x.cpu()
-        cpu_result = torch.nn.functional.avg_pool3d(
-            x_cpu,
-            kernel_size=kernel_size,
-            stride=kernel_size,
-            padding=0,
-            ceil_mode=False,
-            count_include_pad=True
-        )
-
-        # Compare
+        npu_result = _npu_avg_pool3d(x)
+        cpu_result = TestAvgPool3d._cpu_ref_avg_pool3d(x, K222)
         if dtype == torch.float32:
             TestAvgPool3d._assert_close(npu_result, cpu_result, rtol=1e-5, atol=1e-5)
         else:
@@ -159,29 +144,9 @@ class TestAvgPool3d:
         """Test with different kernel sizes and padding."""
         x = torch.randn(1, 3, 8, 16, 16, dtype=torch.float32, device=device)
 
-        # NPU result
-        npu_result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=list(kernel_size),
-            stride=[],
-            padding=list(padding),
-            ceil_mode=False,
-            count_include_pad=True,
-            divisor_override=None
-        )
-
-        # CPU reference result
-        x_cpu = x.cpu()
-        cpu_result = torch.nn.functional.avg_pool3d(
-            x_cpu,
-            kernel_size=kernel_size,
-            stride=kernel_size,
-            padding=padding,
-            ceil_mode=False,
-            count_include_pad=True
-        )
-
-        # Compare
+        npu_result = _npu_avg_pool3d(x, kernel_size=list(kernel_size), padding=list(padding))
+        cpu_result = TestAvgPool3d._cpu_ref_avg_pool3d(
+            x, kernel_size, padding=padding)
         TestAvgPool3d._assert_close(npu_result, cpu_result)
 
     @pytest.mark.parametrize("stride", [
@@ -192,63 +157,21 @@ class TestAvgPool3d:
     def test_different_strides(self, device, stride):
         """Test with different stride values."""
         x = torch.randn(1, 3, 8, 16, 16, dtype=torch.float32, device=device)
-        kernel_size = K222
 
-        # NPU result
-        npu_result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=kernel_size,
-            stride=stride,
-            padding=[0, 0, 0],
-            ceil_mode=False,
-            count_include_pad=True,
-            divisor_override=None
-        )
-
-        # CPU reference result
-        x_cpu = x.cpu()
-        cpu_result = torch.nn.functional.avg_pool3d(
-            x_cpu,
-            kernel_size=kernel_size,
-            stride=stride,
-            padding=0,
-            ceil_mode=False,
-            count_include_pad=True
-        )
-
-        # Compare
+        npu_result = _npu_avg_pool3d(x, stride=stride)
+        cpu_result = TestAvgPool3d._cpu_ref_avg_pool3d(
+            x, K222, stride=stride)
         TestAvgPool3d._assert_close(npu_result, cpu_result)
 
     @pytest.mark.parametrize("ceil_mode", [False, True])
     def test_ceil_mode(self, device, ceil_mode):
         """Test ceil_mode parameter."""
         x = torch.randn(1, 3, 7, 15, 15, dtype=torch.float32, device=device)
-        kernel_size = K222
         stride = [2, 2, 2]
 
-        # NPU result
-        npu_result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=kernel_size,
-            stride=stride,
-            padding=[0, 0, 0],
-            ceil_mode=ceil_mode,
-            count_include_pad=True,
-            divisor_override=None
-        )
-
-        # CPU reference result
-        x_cpu = x.cpu()
-        cpu_result = torch.nn.functional.avg_pool3d(
-            x_cpu,
-            kernel_size=kernel_size,
-            stride=stride,
-            padding=0,
-            ceil_mode=ceil_mode,
-            count_include_pad=True
-        )
-
-        # Compare
+        npu_result = _npu_avg_pool3d(x, stride=stride, ceil_mode=ceil_mode)
+        cpu_result = TestAvgPool3d._cpu_ref_avg_pool3d(
+            x, K222, stride=stride, ceil_mode=ceil_mode)
         TestAvgPool3d._assert_close(npu_result, cpu_result)
 
     @pytest.mark.parametrize("count_include_pad", [True, False])
@@ -259,29 +182,12 @@ class TestAvgPool3d:
         stride = [1, 1, 1]
         padding = [1, 1, 1]
 
-        # NPU result
-        npu_result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=kernel_size,
-            stride=stride,
-            padding=padding,
-            ceil_mode=False,
-            count_include_pad=count_include_pad,
-            divisor_override=None
-        )
-
-        # CPU reference result
-        x_cpu = x.cpu()
-        cpu_result = torch.nn.functional.avg_pool3d(
-            x_cpu,
-            kernel_size=kernel_size,
-            stride=stride,
-            padding=padding,
-            ceil_mode=False,
-            count_include_pad=count_include_pad
-        )
-
-        # Compare
+        npu_result = _npu_avg_pool3d(
+            x, kernel_size=kernel_size, stride=stride,
+            padding=padding, count_include_pad=count_include_pad)
+        cpu_result = TestAvgPool3d._cpu_ref_avg_pool3d(
+            x, kernel_size, stride=stride, padding=padding,
+            count_include_pad=count_include_pad)
         TestAvgPool3d._assert_close(npu_result, cpu_result)
 
     @staticmethod
@@ -313,15 +219,7 @@ def run_simple_test():
         logger.info("Input shape: %s", x.shape)
 
         # Run avg_pool3d
-        result = torch.ops.npu.avg_pool3d(
-            x,
-            kernel_size=K222,
-            stride=[],
-            padding=[0, 0, 0],
-            ceil_mode=False,
-            count_include_pad=True,
-            divisor_override=None
-        )
+        result = _npu_avg_pool3d(x)
         logger.info("Output shape: %s", result.shape)
 
         logger.info("Test PASSED! Operator runs successfully.")

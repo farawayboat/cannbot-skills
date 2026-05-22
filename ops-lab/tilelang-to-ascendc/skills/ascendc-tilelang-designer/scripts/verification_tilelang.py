@@ -9,9 +9,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
-import copy
-import importlib.util
-import inspect
 import logging
 import math
 import os
@@ -20,9 +17,7 @@ import traceback
 from pathlib import Path
 
 import torch
-import torch.nn as nn
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 
