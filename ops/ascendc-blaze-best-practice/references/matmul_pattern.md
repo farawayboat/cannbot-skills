@@ -30,23 +30,30 @@ bash run.sh
 
 ## 0. 模式总览
 
-`matmul_custom/` 模板支持三种 dispatch mode，通过 `MatmulMultiBlockPolicy<MODE>` 区分：
+`matmul_custom/` 模板当前**已交付两种** dispatch mode（NO_FULL_LOAD / A_FULL_LOAD），通过 `MatmulMultiBlockPolicy<MODE>` 区分。B_FULL_LOAD 见表后 NOTE，仅有设计草案，工程代码未交付：
 
-| 维度 | NO_FULL_LOAD_MODE（默认） | A_FULL_LOAD_MODE | B_FULL_LOAD_MODE |
-|---|---|---|---|
-| Dispatch tag | `MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>` | `MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>` | `MatmulMultiBlockPolicy<B_FULL_LOAD_MODE>` |
-| 数据流 | A、B 每轮 GM→L1 | A 首轮搬入驻留，B 每轮搬 | B 首轮搬入驻留，A 每轮搬 |
-| L1 布局 | `[A0\|B0] / [A1\|B1]` | A 驻留 offset=0，B 双缓冲紧跟 | B 驻留 offset=0，A 双缓冲紧跟 |
-| L1 容量假设 | `(baseM+baseN)·kL1·dtype·2 ≤ L1` | `Align(m,16)·Align(k,16)·dtype + 2·baseN·kL1·dtype ≤ L1` | `Align(n,16)·Align(k,16)·dtype + 2·baseM·kL1·dtype ≤ L1` |
-| 跨核切分 | M、N 双向 serpentine | 仅 N 切；mCnt=1 | 仅 M 切；nCnt=1 |
-| 尾块约束 | 无 | `mTailTile=1` | `nTailTile=1` |
-| 适用 shape | 通用 | M·K·sizeof(A) ≤ ~256KB，N ≫ M | N·K·sizeof(B) ≤ ~256KB，M ≫ N |
-| 关键文件 | `matmul_block_mmad.h` | `matmul_block_mmad_a_full_load.h` + `MatmulTilingAFullLoad` | `matmul_block_mmad_b_full_load.h` + `MatmulTilingBFullLoad`（**草案**） |
-| 交付状态 | **已交付** | **已交付** | **草案**（对称设计，工程模板尚未交付） |
+| 维度 | NO_FULL_LOAD_MODE（默认） | A_FULL_LOAD_MODE |
+|---|---|---|
+| Dispatch tag | `MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>` | `MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>` |
+| 数据流 | A、B 每轮 GM→L1 | A 首轮搬入驻留，B 每轮搬 |
+| L1 布局 | `[A0\|B0] / [A1\|B1]` | A 驻留 offset=0，B 双缓冲紧跟 |
+| L1 容量假设 | `(baseM+baseN)·kL1·dtype·2 ≤ L1` | `Align(m,16)·Align(k,16)·dtype + 2·baseN·kL1·dtype ≤ L1` |
+| 跨核切分 | M、N 双向 serpentine | 仅 N 切；mCnt=1 |
+| 尾块约束 | 无 | `mTailTile=1`（= `tilingData.mTailCnt=1`，Tiling 引擎自动锁） |
+| 适用 shape | 通用 | M·K·sizeof(A) ≤ ~256KB，N ≫ M |
+| 关键文件 | `matmul_block_mmad.h` | `matmul_block_mmad_a_full_load.h` + `MatmulTilingAFullLoad` |
+| 交付状态 | **已交付** | **已交付** |
 
 **选 A 全载**：当 `Align(m,16)·Align(k,16)·sizeof(A) ≤ ~256KB`（bf16，dav-3510 L1=512KB）且 `N ≥ 1024`。
 
-**选 B 全载**：当 `Align(n,16)·Align(k,16)·sizeof(B) ≤ ~256KB` 且 `M ≥ 1024`（A 全载的对称情形）。**B_FULL_LOAD 当前为设计草案，工程模板尚未交付，需按 `matmul_full_load.md` 自行搭建。**
+> ⚠️ **B_FULL_LOAD_MODE [未实现]**：本仓库中**不存在**以下任一符号——
+> - 常量 `B_FULL_LOAD_MODE`（`common_utils.h` 仅定义 NO_FULL_LOAD=0 / A_FULL_LOAD=1）
+> - `MatmulMultiBlockPolicy<B_FULL_LOAD_MODE>` SFINAE 特化
+> - `MatmulSwatScheduler<B_FULL_LOAD_MODE>` selector（`matmul_block_scheduler.h` 只注册 NO/A）
+> - `MatmulTilingBFullLoad` 类（`matmul_tiling.h` 仅有 SWAT + AFullLoad）
+> - 头文件 `matmul_block_mmad_b_full_load.h`
+>
+> 对称设计（M ≫ N 场景，B 驻留 L1）仅在 [`matmul_full_load.md`](matmul_full_load.md) §3.2 / §4.2 / §4.3 以伪代码+对称差异表呈现。需要时按该文档镜像 A 全载实现一遍（约半天～1 天，含编译验证）。**不要尝试套用本节后续的 3 行切换 diff——所引用的所有符号都不存在，会立刻编译失败。**
 
 不满足则保持 NO_FULL_LOAD_MODE。
 
@@ -89,10 +96,9 @@ cp -r references/matmul_custom <your_project_name> && cd <your_project_name>
 | `include/kernel/matmul_kernel.h` | Kernel 层：GM Tensor 构造 + scheduler/mmad 驱动 |
 | `include/block/matmul_block_mmad.h` | NO_FULL_LOAD_MODE 特化 + 末尾注入全载特化 |
 | `include/block/matmul_block_mmad_a_full_load.h` | A_FULL_LOAD_MODE 特化（A 单缓冲 + abL1LoopCnt_） |
-| `include/block/matmul_block_mmad_b_full_load.h` | B_FULL_LOAD_MODE 特化（B 单缓冲，A 全载对称实现） |
-| `include/block/matmul_block_scheduler.h` | Serpentine 调度器，同时注册三种 mode |
-| `include/tiling/matmul_tiling.h` | `MatmulTilingSwat` + `MatmulTilingAFullLoad` + `MatmulTilingBFullLoad` 并存 |
-| `include/policy/dispatch_policy.h` | `MatmulMultiBlockPolicy<MODE>` dispatch tag |
+| `include/block/matmul_block_scheduler.h` | Serpentine 调度器，注册 NO_FULL_LOAD / A_FULL_LOAD 两个 mode（B_FULL_LOAD 未注册） |
+| `include/tiling/matmul_tiling.h` | `MatmulTilingSwat` + `MatmulTilingAFullLoad`（`MatmulTilingBFullLoad` 未实现） |
+| `include/policy/dispatch_policy.h` | `MatmulMultiBlockPolicy<MODE>` dispatch tag（`common_utils.h` 仅定义 NO_FULL_LOAD=0 / A_FULL_LOAD=1） |
 | `run.sh` | 一键编译+生成数据+运行+校验；`--skip-build` 跳过编译 |
 
 ### 0.5.3 mode 切换：3 行 diff
@@ -111,24 +117,11 @@ cp -r references/matmul_custom <your_project_name> && cd <your_project_name>
 +    MatmulTilingAFullLoad tilingEngine;
 ```
 
-**切到 B_FULL_LOAD_MODE**（对称）：
+> ⚠️ **B_FULL_LOAD_MODE 切换 diff 不提供**：B 全载所需的 4 个符号（`B_FULL_LOAD_MODE` 常量、`MatmulMultiBlockPolicy<B_FULL_LOAD_MODE>` 特化、`MatmulSwatScheduler<B_FULL_LOAD_MODE>` selector、`MatmulTilingBFullLoad` 类）**均不在仓库中**——任何"对称 3 行 diff"照搬都会编译失败。需 B 全载时，先按 [`matmul_full_load.md`](matmul_full_load.md) §3.2 / §4.2 / §4.3 镜像 A 全载补齐这些符号，再写 launcher diff。
 
-```diff
- // ① launcher 体内
--    using BlockScheduler = MatmulSwatScheduler<NO_FULL_LOAD_MODE>;
--    using DispatchPolicy = MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>;
-+    using BlockScheduler = MatmulSwatScheduler<B_FULL_LOAD_MODE>;
-+    using DispatchPolicy = MatmulMultiBlockPolicy<B_FULL_LOAD_MODE>;
-
- // ② host main 内
--    MatmulTilingSwat tilingEngine;
-+    MatmulTilingBFullLoad tilingEngine;
-```
-
-**全载模式共同要求**：
+**A 全载切换共同要求**：
 - 锁 `transA=transB=false`
-- A 全载：`run.sh` 改为 `M=128 K=256 N=4096 TRANS_B=false`，锁 `mTailTile=1`
-- B 全载：`run.sh` 改为 `M=4096 K=256 N=128 TRANS_B=false`，锁 `nTailTile=1`
+- `run.sh` 改为 `M=128 K=256 N=4096 TRANS_B=false`，锁 `mTailTile=1`（Tiling 引擎自动设 `tilingData.mTailCnt=1`）
 - 不满足 L1 容量时 Tiling 直接 throw，提示退回 NO_FULL_LOAD_MODE
 
 ## 1. 四层抽象
@@ -392,7 +385,7 @@ Matmul 单算子需求
 | 迁出 → 迁入 | 关键改造 | 工作量估计 |
 |-------------|---------|----------|
 | 纯AIC → A_FULL_LOAD | launcher 3 行 diff + 锁 transA/B + 锁 mTailTile=1 + run.sh 改默认 shape | 5 分钟 |
-| 纯AIC → B_FULL_LOAD | 同 A 全载但对称：锁 nTailTile=1 + shape 改为 `M=4096 N=128` | 5 分钟（草案） |
+| 纯AIC → B_FULL_LOAD | **代码全未交付**：先补 `B_FULL_LOAD_MODE` 常量 + dispatch/scheduler 特化 + `MatmulTilingBFullLoad` + `matmul_block_mmad_b_full_load.h`（~300 行对称代码，按 `matmul_full_load.md` §3.2/§4.2/§4.3 镜像），再做 launcher 切换 | 半天～1 天 |
 | 纯AIC → StreamK | 替换 scheduler + tiling 引擎 + Kernel 改 AIC/AIV 统一循环 + 新增 epilogue + host 侧分配 workspace | 数小时 |
 | 纯AIC → FixpOpti | 切换 launcher 至 `matmul_fixpopti.cpp`（`MatmulKernelFused` + `IdentityEpilogue` + CV 同步均已交付），按 `matmul_fixpopti.md` §3 改造 | 5 分钟（基底切换）+ 自定义 Epilogue 视复杂度而定 |
 | 纯AIC → L1 stage 4 | 改 `L1_BUFFER_NUM` + dispatch_policy 新增 STAGES_ 模板参数 + 重算 L1 偏移 + tiling 缩小 kL1 | 30 分钟 |
