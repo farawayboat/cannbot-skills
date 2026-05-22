@@ -33,6 +33,8 @@ RUN_INTEGRATION=false
 RUN_FAST=false
 RUN_ALL=false
 RUN_EVAL_RESULTS=false
+RUN_SKILL_SCORE=false
+SKILL_SCORE_PATH=""
 PLATFORM="opencode"
 OUTPUT_FORMAT="text"
 VERBOSE=true
@@ -89,6 +91,9 @@ Skill Evaluation Options:
   --threshold RATE     Override pass rate threshold (0.0-1.0)
   --detect-regression  Enable regression detection between iterations
 
+  --skill-score        Run skill score evaluation on all skills (disabled by default)
+  --skill-score-path P Run skill score on a specific skill directory
+
 Test Categories:
   unit          - Unit tests (structure, dependencies, content)
   behavior      - Behavior tests (requires CLI)
@@ -107,6 +112,8 @@ Examples:
   $0 --eval-results               # Check skill evaluation results
   $0 --eval-results --workspace ../skills/ascendc-stc-design-workspace
   $0 --eval-results --threshold 0.9 --detect-regression
+  $0 --skill-score                    # Evaluate all skills
+  $0 --skill-score-path model/model-infer-superkernel  # Evaluate one skill
 
 EOF
     exit 0
@@ -200,6 +207,17 @@ parse_args() {
                 RUN_EVAL_RESULTS=true
                 has_mode_flag=true
                 shift
+                ;;
+            --skill-score)
+                RUN_SKILL_SCORE=true
+                has_mode_flag=true
+                shift
+                ;;
+            --skill-score-path)
+                SKILL_SCORE_PATH="$2"
+                RUN_SKILL_SCORE=true
+                has_mode_flag=true
+                shift 2
                 ;;
             --platform)
                 PLATFORM="$2"
@@ -874,6 +892,89 @@ EOF
 }
 
 # =============================================================================
+# Skill Score Evaluation
+# =============================================================================
+
+run_skill_score() {
+    local score_script="$SCRIPT_DIR/behavior/skills/test-skill-score.sh"
+
+    if [ ! -f "$score_script" ]; then
+        echo "[ERROR] Skill score script not found: $score_script"
+        return 1
+    fi
+
+    print_test_banner "Skill Score Evaluation" "
+Repository: $SKILLS_DIR
+Test time: $(date '+%Y-%m-%d %H:%M:%S')
+"
+
+    local skill_dirs=()
+    if [ -n "$SKILL_SCORE_PATH" ]; then
+        local full_path="$SKILLS_DIR/$SKILL_SCORE_PATH"
+        if [ ! -d "$full_path" ]; then
+            echo "[ERROR] Skill directory not found: $full_path"
+            return 1
+        fi
+        skill_dirs+=("$full_path")
+    else
+        while IFS= read -r skill_md; do
+            skill_dirs+=("$(dirname "$skill_md")")
+        done < <(find "$SKILLS_DIR" -maxdepth 3 -name "SKILL.md" -type f 2>/dev/null)
+    fi
+
+    if [ ${#skill_dirs[@]} -eq 0 ]; then
+        echo "[WARN] No skill directories found"
+        return 0
+    fi
+
+    local total_failed=0
+    local total_skills=${#skill_dirs[@]}
+    local current=0
+
+    for skill_dir in "${skill_dirs[@]}"; do
+        current=$((current + 1))
+        local rel_dir="${skill_dir#$SKILLS_DIR/}"
+        print_section "Evaluating skill [$current/$total_skills]: $rel_dir"
+
+        local start_time=$(date +%s)
+        local status="pass"
+        local output=""
+
+        if output=$(python3 "$score_script" "$skill_dir" 2>&1); then
+            status="pass"
+        else
+            status="fail"
+        fi
+
+        local end_time=$(date +%s)
+        local duration=$((end_time - start_time))
+
+        case "$status" in
+            pass)
+                print_pass "(${duration}s)"
+                # Print JSON summary (first 5 lines) for visibility
+                echo "$output" | head -5 | sed 's/^/    /'
+                ;;
+            fail)
+                print_fail "(${duration}s)"
+                if [[ -n "$output" ]]; then
+                    echo -e "  ${YELLOW}--- Failure Details ---${NC}"
+                    echo "$output" | sed 's/^/    /'
+                    echo -e "  ${YELLOW}--- End ---${NC}"
+                fi
+                total_failed=$((total_failed + 1))
+                ;;
+        esac
+    done
+
+    echo ""
+    echo "Skill score evaluation complete: $((total_skills - total_failed))/$total_skills passed"
+    echo ""
+
+    [ "$total_failed" -eq 0 ]
+}
+
+# =============================================================================
 # Skill Evaluation Results Test
 # =============================================================================
 
@@ -984,6 +1085,12 @@ master() {
     # Handle --eval-results mode
     if $RUN_EVAL_RESULTS; then
         run_eval_results || exit_code=$?
+        exit $exit_code
+    fi
+
+    # Handle --skill-score mode
+    if $RUN_SKILL_SCORE; then
+        run_skill_score || exit_code=$?
         exit $exit_code
     fi
 
