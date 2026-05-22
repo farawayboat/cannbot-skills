@@ -36,20 +36,20 @@ MIN_FP32 = T.float32(-3.4e38)
 
 @tilelang.jit(out_idx=[2, 3], pass_configs=pass_configs)
 def kv_sort(total_length, dtype="int32"):
-    NUM_CORES = 20
-    UB_SORT_CAPACITY = 2048
-    MULTI_CORE_PER_LOOP = 512
-    ONE_LOOP_MAX = 256
-    MAX_MRGSORT_LIST = 4
+    num_cores = 20
+    ub_sort_capacity = 2048
+    multi_core_per_loop = 512
+    one_loop_max = 256
+    max_mrgsort_list = 4
 
     sort_num = T.ceildiv(total_length, SORT_ALIGN) * SORT_ALIGN
 
     @T.prim_func
     def fullload(
-        Keys: T.Tensor((total_length,), dtype),
-        Values: T.Tensor((total_length,), dtype),
-        SortedKeys: T.Tensor((total_length,), dtype),
-        SortedValues: T.Tensor((total_length,), dtype),
+        keys: T.Tensor((total_length,), dtype),
+        values: T.Tensor((total_length,), dtype),
+        sorted_keys: T.Tensor((total_length,), dtype),
+        sorted_values: T.Tensor((total_length,), dtype),
     ):
         with T.Kernel(1, is_npu=True) as (cid, vid):
             # UB allocations: key-value pair buffers in sort format
@@ -63,8 +63,8 @@ def kv_sort(total_length, dtype="int32"):
 
             with T.Scope("V"):
                 # Step 1: CopyIn — load keys and values from GM to UB
-                T.copy(Keys[0:total_length], keys_ub[0:total_length])
-                T.copy(Values[0:total_length], values_ub[0:total_length])
+                T.copy(keys[0:total_length], keys_ub[0:total_length])
+                T.copy(values[0:total_length], values_ub[0:total_length])
 
                 # Step 2: Cast int32 → float32 (Sort instruction requires float)
                 T.tile.cast(keys_fp32_ub, keys_ub, mode="CAST_ROUND", count=sort_num)
@@ -93,21 +93,21 @@ def kv_sort(total_length, dtype="int32"):
                 T.tile.cast(out_keys_int_ub, out_keys_ub, mode="CAST_ROUND", count=sort_num)
 
                 # Step 10: CopyOut — write sorted results to GM
-                T.copy(out_keys_int_ub[0:total_length], SortedKeys[0:total_length])
-                T.copy(out_vals_ub[0:total_length], SortedValues[0:total_length])
+                T.copy(out_keys_int_ub[0:total_length], sorted_keys[0:total_length])
+                T.copy(out_vals_ub[0:total_length], sorted_values[0:total_length])
 
                 _ = sorted_kv_ub
                 _ = out_vals_ub
                 _ = temp_ub
-                _ = SortedKeys
-                _ = SortedValues
+                _ = sorted_keys
+                _ = sorted_values
 
     @T.prim_func
     def singlecore(
-        Keys: T.Tensor((total_length,), dtype),
-        Values: T.Tensor((total_length,), dtype),
-        SortedKeys: T.Tensor((total_length,), dtype),
-        SortedValues: T.Tensor((total_length,), dtype),
+        keys: T.Tensor((total_length,), dtype),
+        values: T.Tensor((total_length,), dtype),
+        sorted_keys: T.Tensor((total_length,), dtype),
+        sorted_values: T.Tensor((total_length,), dtype),
     ):
         """Identical sort logic to fullload.
         Separated because the AscendC implementation uses different output routing
@@ -120,8 +120,8 @@ def kv_sort(total_length, dtype="int32"):
             temp_ub = T.alloc_ub((sort_num * 2,), "float32")
 
             with T.Scope("V"):
-                T.copy(Keys[0:total_length], keys_ub[0:total_length])
-                T.copy(Values[0:total_length], values_ub[0:total_length])
+                T.copy(keys[0:total_length], keys_ub[0:total_length])
+                T.copy(values[0:total_length], values_ub[0:total_length])
 
                 T.tile.cast(keys_fp32_ub, keys_ub, mode="CAST_ROUND", count=sort_num)
                 T.tile.mul(keys_fp32_ub, keys_fp32_ub, T.float32(-1.0))
@@ -129,19 +129,19 @@ def kv_sort(total_length, dtype="int32"):
                 # Pad + Concat + Sort + Extract + Negate + Cast + CopyOut
                 # (same as fullload)
                 _ = temp_ub
-                _ = SortedKeys
-                _ = SortedValues
+                _ = sorted_keys
+                _ = sorted_values
 
-    need_cores = T.min(NUM_CORES, T.ceildiv(total_length, MULTI_CORE_PER_LOOP))
+    need_cores = T.min(num_cores, T.ceildiv(total_length, multi_core_per_loop))
     per_core_elements = T.ceildiv(total_length, need_cores)
-    loop_elements = T.min(MULTI_CORE_PER_LOOP, per_core_elements)
+    loop_elements = T.min(multi_core_per_loop, per_core_elements)
 
     @T.prim_func
     def multicore(
-        Keys: T.Tensor((total_length,), dtype),
-        Values: T.Tensor((total_length,), dtype),
-        SortedKeys: T.Tensor((total_length,), dtype),
-        SortedValues: T.Tensor((total_length,), dtype),
+        keys: T.Tensor((total_length,), dtype),
+        values: T.Tensor((total_length,), dtype),
+        sorted_keys: T.Tensor((total_length,), dtype),
+        sorted_values: T.Tensor((total_length,), dtype),
     ):
         with T.Kernel(need_cores, is_npu=True) as (cid, vid):
             # Per-core UB: holds one sort block (loop_elements key-value pairs)
@@ -152,8 +152,8 @@ def kv_sort(total_length, dtype="int32"):
             sorted_block_ub = T.alloc_ub((loop_elements * 2,), "float32")  # sort format
 
             # Merge buffers for MrgSort (up to 4 input lists)
-            mrg_in_ub = T.alloc_ub((MAX_MRGSORT_LIST, ONE_LOOP_MAX * 2), "float32")
-            mrg_out_ub = T.alloc_ub((ONE_LOOP_MAX * MAX_MRGSORT_LIST * 2,), "float32")
+            mrg_in_ub = T.alloc_ub((max_mrgsort_list, one_loop_max * 2), "float32")
+            mrg_out_ub = T.alloc_ub((one_loop_max * max_mrgsort_list * 2,), "float32")
 
             with T.Scope("V"):
                 core_start = cid * per_core_elements
@@ -171,8 +171,8 @@ def kv_sort(total_length, dtype="int32"):
                     sn = T.ceildiv(block_len, SORT_ALIGN) * SORT_ALIGN
 
                     # Load one block of keys + values into UB
-                    T.copy(Keys[block_start:block_end], blk_keys_ub[0:block_len])
-                    T.copy(Values[block_start:block_end], blk_vals_ub[0:block_len])
+                    T.copy(keys[block_start:block_end], blk_keys_ub[0:block_len])
+                    T.copy(values[block_start:block_end], blk_vals_ub[0:block_len])
 
                     # int32 → float32, negate
                     T.tile.cast(blk_fp32_ub, blk_keys_ub, mode="CAST_ROUND", count=sn)
@@ -192,8 +192,8 @@ def kv_sort(total_length, dtype="int32"):
                 # segments via MrgSort, extracts keys+values, negates+casts,
                 # copies out to SortedKeys/SortedValues GM.
 
-    if total_length <= UB_SORT_CAPACITY:
+    if total_length <= ub_sort_capacity:
         return fullload
-    if total_length <= UB_SORT_CAPACITY * 2:
+    if total_length <= ub_sort_capacity * 2:
         return singlecore
     return multicore

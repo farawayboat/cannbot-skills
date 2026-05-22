@@ -27,23 +27,23 @@ pass_configs = {
 
 @tilelang.jit(out_idx=[3], workspace_idx=4, pass_configs=pass_configs)
 def int8_matmul_scale(
-    M,
-    N,
-    K,
+    m_size,
+    n_size,
+    k_size,
     dtype="int8",
     accum_dtype="int32",
 ):
-    block_M, block_N, block_K, K_L1 = 128, 256, 64, 256
-    m_num = M // block_M
-    n_num = N // block_N
+    block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
+    m_num = m_size // block_m
+    n_num = n_size // block_n
 
     @T.prim_func
     def main(
-        A: T.Tensor((M, K), dtype),
-        B: T.Tensor((K, N), dtype),
-        Scale: T.Tensor((N,), "float32"),
-        C: T.Tensor((M, N), "float16"),
-        workspace: T.Tensor((M, N), accum_dtype),
+        a_mat: T.Tensor((m_size, k_size), dtype),
+        b_mat: T.Tensor((k_size, n_size), dtype),
+        scale: T.Tensor((n_size,), "float32"),
+        c_mat: T.Tensor((m_size, n_size), "float16"),
+        workspace: T.Tensor((m_size, n_size), accum_dtype),
     ):
         with T.Kernel(m_num * n_num, is_npu=True) as (cid, vid):
             bx = cid // n_num

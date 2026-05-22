@@ -35,23 +35,23 @@ pass_configs = {
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
 def reshape_matmul_rowwise_quant_int8(
-    M,
-    N,
-    H_K,
+    m_size,
+    n_size,
+    h_k,
     dtype="bfloat16",
     accum_dtype="float",
 ):
-    block_M, block_N, block_K, K_L1 = 128, 256, 64, 256
-    m_num = M // block_M
-    n_num = N // block_N
-    n_tiles_per_h = H_K // block_N
+    block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
+    m_num = m_size // block_m
+    n_num = n_size // block_n
+    n_tiles_per_h = h_k // block_n
 
     @T.prim_func
     def main(
-        X: T.Tensor((M, N), dtype),
-        H: T.Tensor((H_K, H_K), dtype),
-        Y: T.Tensor((M, N), "int8"),
-        workspace: T.Tensor((M, N), accum_dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        h_mat: T.Tensor((h_k, h_k), dtype),
+        y_out: T.Tensor((m_size, n_size), "int8"),
+        workspace: T.Tensor((m_size, n_size), accum_dtype),
     ):
         # One kernel task handles one output row tile (block_M rows).
         # It computes all N-tiles for this row tile, then quantizes row-wise.

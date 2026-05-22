@@ -30,17 +30,17 @@ pass_configs = {
 
 @tilelang.jit(out_idx=[2, 3], pass_configs=pass_configs)
 def kv_sort(total_length, dtype="int32"):
-    NUM_CORES = 20
-    UB_SORT_CAPACITY = 2048
-    MULTI_CORE_PER_LOOP = 512
-    MAX_MRGSORT_LIST = 4
+    num_cores = 20
+    ub_sort_capacity = 2048
+    multi_core_per_loop = 512
+    max_mrgsort_list = 4
 
     @T.prim_func
     def fullload(
-        Keys: T.Tensor((total_length,), dtype),
-        Values: T.Tensor((total_length,), dtype),
-        SortedKeys: T.Tensor((total_length,), dtype),
-        SortedValues: T.Tensor((total_length,), dtype),
+        keys: T.Tensor((total_length,), dtype),
+        values: T.Tensor((total_length,), dtype),
+        sorted_keys: T.Tensor((total_length,), dtype),
+        sorted_values: T.Tensor((total_length,), dtype),
     ):
         """FullLoad mode: entire key/value arrays fit in UB.
 
@@ -58,21 +58,21 @@ def kv_sort(total_length, dtype="int32"):
                 # - Concat → Sort<float,true> → Extract
                 # - Negate + Cast back to int32
                 # - Write sorted keys and values to GM
-                _ = Keys
-                _ = Values
-                _ = SortedKeys
-                _ = SortedValues
+                _ = keys
+                _ = values
+                _ = sorted_keys
+                _ = sorted_values
 
-    need_cores = T.min(NUM_CORES, T.ceildiv(total_length, MULTI_CORE_PER_LOOP))
+    need_cores = T.min(num_cores, T.ceildiv(total_length, multi_core_per_loop))
     per_core_elements = T.ceildiv(total_length, need_cores)
     last_core_elements = total_length - per_core_elements * (need_cores - 1)
 
     @T.prim_func
     def multicore(
-        Keys: T.Tensor((total_length,), dtype),
-        Values: T.Tensor((total_length,), dtype),
-        SortedKeys: T.Tensor((total_length,), dtype),
-        SortedValues: T.Tensor((total_length,), dtype),
+        keys: T.Tensor((total_length,), dtype),
+        values: T.Tensor((total_length,), dtype),
+        sorted_keys: T.Tensor((total_length,), dtype),
+        sorted_values: T.Tensor((total_length,), dtype),
     ):
         """MultiCore mode: data partitioned across multiple cores.
 
@@ -111,16 +111,16 @@ def kv_sort(total_length, dtype="int32"):
                 # --- Phase 3: SortOut (final merge on core 0) ---
                 # ≤4 remaining segments merged, Extract + restore, write output
 
-                _ = Keys
-                _ = Values
-                _ = SortedKeys
-                _ = SortedValues
+                _ = keys
+                _ = values
+                _ = sorted_keys
+                _ = sorted_values
                 _ = per_core_elements
                 _ = last_core_elements
-                _ = MAX_MRGSORT_LIST
+                _ = max_mrgsort_list
 
-    if total_length <= UB_SORT_CAPACITY:
+    if total_length <= ub_sort_capacity:
         return fullload
-    if total_length <= UB_SORT_CAPACITY * 2:
+    if total_length <= ub_sort_capacity * 2:
         return fullload
     return multicore
