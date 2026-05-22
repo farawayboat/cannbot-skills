@@ -78,56 +78,42 @@ class GateChecker:
                 return candidate
         return None
 
-    def run_trigger_test(self, skill_name: str) -> Optional[bool]:
-        """Phase 3: skill 触发评测。
+    def identify_changed_skills(self) -> List[str]:
+        changed_skills = set()
 
-        若 cases/<skill>_triggers.json 不存在则跳过（返回 None）。
-        触发结果不阻断 CI 通过状态，仅打印并写入结果目录。
-        """
-        triggers_file = self.evals_cases_dir / f"{skill_name}_triggers.json"
-        if not triggers_file.exists():
+        for file_path in self.changed_files:
+            try:
+                abs_path = Path(file_path)
+                if not abs_path.is_absolute():
+                    abs_path = self.repo_root / file_path
+                rel_path = abs_path.relative_to(self.repo_root)
+                parts = rel_path.parts
+            except ValueError:
+                continue
+
+            self._check_evals_file_change(parts, changed_skills)
+            self._check_skill_dir_change(parts, changed_skills)
+
+        # 白名单过滤：仅在白名单中的 skill 才会触发评测
+        skill_whitelist = self.config.get("skill_whitelist", [])
+        if skill_whitelist:
+            skipped = sorted(changed_skills - set(skill_whitelist))
+            if skipped:
+                logger.info("白名单过滤 — 跳过的 skill (不在 skill_whitelist 中): %s", ', '.join(skipped))
+            changed_skills = changed_skills & set(skill_whitelist)
+
+        return sorted(list(changed_skills))
+
+    def load_evals(self, skill_name: str) -> Optional[Dict[str, Any]]:
+        evals_path = self.evals_cases_dir / f"{skill_name}_evals.json"
+        if not evals_path.exists():
             return None
-
-        skill_dir = self.get_skill_dir(skill_name)
-        if not skill_dir:
-            logger.warning("触发测试跳过：skill 目录未找到 %s", skill_name)
-            return None
-
-        trigger_script = self.test_skill_dir / "scripts" / "test_skill_trigger.py"
-        if not trigger_script.exists():
-            logger.warning("test_skill_trigger.py not found, skipping trigger test")
-            return None
-
-        logger.info("=" * 60)
-        logger.info("触发评测 — %s", skill_name)
-        logger.info("=" * 60)
-
-        cmd = [
-            sys.executable, "-m", "pytest", str(trigger_script),
-            "--skill", skill_name, "-v", "--tb=short",
-            "--html=" + str(self.results_dir / f"{skill_name}_trigger_validation.html"),
-            "--self-contained-html",
-        ]
-        if self.parallel != "1":
-            cmd.extend(["-n", self.parallel])
-
-        env = os.environ.copy()
-        env["SKILL_DIR"] = str(skill_dir)
-
         try:
-            proc = subprocess.run(
-                cmd, capture_output=True, text=True,
-                encoding="utf-8", errors="replace",
-                env=env, timeout=1200, cwd=str(skill_dir),
-            )
-            logger.info(proc.stdout)
-            return proc.returncode == 0
-        except subprocess.TimeoutExpired:
-            logger.error("Trigger test timed out for %s", skill_name)
-            return False
-        except Exception as e:
-            logger.error("Trigger test error for %s: %s", skill_name, e)
-            return False
+            with open(evals_path, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError) as e:
+            logger.error("Error loading evals for %s: %s", skill_name, e)
+            return None
 
     def run_basic_validation(self, skill_name: str) -> bool:
         """
@@ -179,6 +165,80 @@ class GateChecker:
             logger.error("Basic validation error: %s", e)
             return False
 
+    def run_checks(self) -> bool:
+        t_total = time.time()
+        logger.info("Repository root: %s", self.repo_root)
+        logger.info("Changed files: %d", len(self.changed_files))
+
+        self._cleanup_previous_run()
+        self.results_dir.mkdir(parents=True, exist_ok=True)
+
+        changed_skills = self.identify_changed_skills()
+        if not changed_skills:
+            logger.info("没有受影响的 skill，跳过测试。")
+            return True
+
+        logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
+        logger.info("=" * 60)
+        logger.info("AI 语义评测")
+        logger.info("=" * 60)
+
+        eval_passed = 0
+        eval_total = 0
+        for idx, skill_name in enumerate(changed_skills, 1):
+            outcome = self._run_one_skill(idx, len(changed_skills), skill_name, t_total)
+            if outcome == "abort":
+                return False
+            if outcome == "skip":
+                continue
+            eval_total += 1
+            if outcome == "passed":
+                eval_passed += 1
+
+        all_passed = eval_total == 0 or eval_passed == eval_total
+        self._log_final_summary(eval_total, eval_passed, all_passed,
+                                time.time() - t_total)
+        return all_passed
+
+    def run_single_eval(self, skill_name: str, eval_case: Dict[str, Any]) -> EvalResult:
+        """
+        按用例级别验证
+        """
+        eval_id = eval_case.get("id", 0)
+        prompt = eval_case.get("prompt", "")
+        expected_output = eval_case.get("expected_output", "")
+        expectations = eval_case.get("expectations", [])
+        result = EvalResult(
+            eval_id=eval_id, passed=False, prompt=prompt,
+            expected_output=expected_output, expectations=expectations,
+        )
+        skill_dir = self.get_skill_dir(skill_name)
+        if not skill_dir:
+            result.error = f"Skill directory not found: {skill_name}"
+            return result
+        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
+        if not skill_test_script.exists():
+            result.passed = True
+            result.actual_output = f"No test script found for {skill_name}, skipping evaluation"
+            return result
+        ctx = EvalContext(
+            skill_name=skill_name,
+            eval_id=eval_id,
+            prompt=prompt,
+            expected_output=expected_output,
+            expectations=expectations,
+            skill_dir=skill_dir,
+        )
+        passed, actual_output, error = self._execute_eval_cmd(ctx)
+        result.passed = passed
+        result.actual_output = actual_output
+        result.error = error
+        if passed:
+            result.expectations_met = expectations
+        else:
+            result.expectations_failed = expectations
+        return result
+
     def run_skill_eval(self, skill_name: str) -> EvalResult:
         """
         skill 级别的验证，批量验证
@@ -229,116 +289,138 @@ class GateChecker:
             result.actual_output = f"No test script found for {skill_name}, skipping evaluation"
         return result
 
-    def run_single_eval(self, skill_name: str, eval_case: Dict[str, Any]) -> EvalResult:
+    def run_trigger_test(self, skill_name: str) -> Optional[bool]:
+        """Phase 3: skill 触发评测。
+
+        若 cases/<skill>_triggers.json 不存在则跳过（返回 None）。
+        触发结果不阻断 CI 通过状态，仅打印并写入结果目录。
         """
-        按用例级别验证
-        """
-        eval_id = eval_case.get("id", 0)
-        prompt = eval_case.get("prompt", "")
-        expected_output = eval_case.get("expected_output", "")
-        expectations = eval_case.get("expectations", [])
-        result = EvalResult(
-            eval_id=eval_id, passed=False, prompt=prompt,
-            expected_output=expected_output, expectations=expectations,
-        )
+        triggers_file = self.evals_cases_dir / f"{skill_name}_triggers.json"
+        if not triggers_file.exists():
+            return None
+
         skill_dir = self.get_skill_dir(skill_name)
         if not skill_dir:
-            result.error = f"Skill directory not found: {skill_name}"
-            return result
-        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-        if not skill_test_script.exists():
-            result.passed = True
-            result.actual_output = f"No test script found for {skill_name}, skipping evaluation"
-            return result
-        ctx = EvalContext(
-            skill_name=skill_name,
-            eval_id=eval_id,
-            prompt=prompt,
-            expected_output=expected_output,
-            expectations=expectations,
-            skill_dir=skill_dir,
-        )
-        passed, actual_output, error = self._execute_eval_cmd(ctx)
-        result.passed = passed
-        result.actual_output = actual_output
-        result.error = error
-        if passed:
-            result.expectations_met = expectations
-        else:
-            result.expectations_failed = expectations
-        return result
-
-    def identify_changed_skills(self) -> List[str]:
-        changed_skills = set()
-
-        for file_path in self.changed_files:
-            try:
-                abs_path = Path(file_path)
-                if not abs_path.is_absolute():
-                    abs_path = self.repo_root / file_path
-                rel_path = abs_path.relative_to(self.repo_root)
-                parts = rel_path.parts
-            except ValueError:
-                continue
-
-            self._check_evals_file_change(parts, changed_skills)
-            self._check_skill_dir_change(parts, changed_skills)
-
-        # 白名单过滤：仅在白名单中的 skill 才会触发评测
-        skill_whitelist = self.config.get("skill_whitelist", [])
-        if skill_whitelist:
-            skipped = sorted(changed_skills - set(skill_whitelist))
-            if skipped:
-                logger.info("白名单过滤 — 跳过的 skill (不在 skill_whitelist 中): %s", ', '.join(skipped))
-            changed_skills = changed_skills & set(skill_whitelist)
-
-        return sorted(list(changed_skills))
-
-    def load_evals(self, skill_name: str) -> Optional[Dict[str, Any]]:
-        evals_path = self.evals_cases_dir / f"{skill_name}_evals.json"
-        if not evals_path.exists():
+            logger.warning("触发测试跳过：skill 目录未找到 %s", skill_name)
             return None
+
+        trigger_script = self.test_skill_dir / "scripts" / "test_skill_trigger.py"
+        if not trigger_script.exists():
+            logger.warning("test_skill_trigger.py not found, skipping trigger test")
+            return None
+
+        logger.info("=" * 60)
+        logger.info("触发评测 — %s", skill_name)
+        logger.info("=" * 60)
+
+        cmd = [
+            sys.executable, "-m", "pytest", str(trigger_script),
+            "--skill", skill_name, "-v", "--tb=short",
+            "--html=" + str(self.results_dir / f"{skill_name}_trigger_validation.html"),
+            "--self-contained-html",
+        ]
+        if self.parallel != "1":
+            cmd.extend(["-n", self.parallel])
+
+        env = os.environ.copy()
+        env["SKILL_DIR"] = str(skill_dir)
+
         try:
-            with open(evals_path, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except (json.JSONDecodeError, IOError) as e:
-            logger.error("Error loading evals for %s: %s", skill_name, e)
-            return None
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True,
+                encoding="utf-8", errors="replace",
+                env=env, timeout=1200, cwd=str(skill_dir),
+            )
+            logger.info(proc.stdout)
+            return proc.returncode == 0
+        except subprocess.TimeoutExpired:
+            logger.error("Trigger test timed out for %s", skill_name)
+            return False
+        except Exception as e:
+            logger.error("Trigger test error for %s: %s", skill_name, e)
+            return False
 
-    def run_checks(self) -> bool:
-        t_total = time.time()
-        logger.info("Repository root: %s", self.repo_root)
-        logger.info("Changed files: %d", len(self.changed_files))
+    def _check_evals_file_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测集中式 evals 文件变更"""
+        if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
+            return
+        filename = parts[-1]
+        if filename.endswith("_evals.json"):
+            skill_name = filename[:-len("_evals.json")]
+            if self.get_skill_dir(skill_name):
+                changed_skills.add(skill_name)
 
-        self._cleanup_previous_run()
-        self.results_dir.mkdir(parents=True, exist_ok=True)
-
-        changed_skills = self.identify_changed_skills()
-        if not changed_skills:
-            logger.info("没有受影响的 skill，跳过测试。")
-            return True
-
-        logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
-        logger.info("=" * 60)
-        logger.info("AI 语义评测")
-        logger.info("=" * 60)
-
-        eval_passed = 0
-        eval_total = 0
-        for idx, skill_name in enumerate(changed_skills, 1):
-            outcome = self._run_one_skill(idx, len(changed_skills), skill_name, t_total)
-            if outcome == "abort":
-                return False
-            if outcome == "skip":
+    def _check_skill_dir_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测 skill 目录下的文件变更"""
+        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
+            dir_parts = Path(skill_dir_rel).parts
+            if len(parts) <= len(dir_parts):
                 continue
-            eval_total += 1
-            if outcome == "passed":
-                eval_passed += 1
+            if parts[:len(dir_parts)] != dir_parts:
+                continue
+            skill_name = parts[len(dir_parts)]
+            skill_dir = self.repo_root / skill_dir_rel / skill_name
+            if skill_dir.exists() and skill_dir.is_dir():
+                changed_skills.add(skill_name)
 
-        all_passed = eval_total == 0 or eval_passed == eval_total
-        self._log_final_summary(eval_total, eval_passed, all_passed,
-                                time.time() - t_total)
-        return all_passed
+    def _cleanup_previous_run(self):
+        """清除上次运行的 logs 和 results 目录"""
+        import shutil
+        for dir_rel in ("logs", "results"):
+            target = self.test_skill_dir / dir_rel
+            if target.exists():
+                shutil.rmtree(target)
+                target.mkdir()
+                logger.info("[清理] %s/ (%s)", dir_rel, target)
+
+    def _execute_eval_cmd(self, ctx: EvalContext) -> tuple:
+        """Execute eval pytest command, return (passed, actual_output, error)."""
+        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
+        env = os.environ.copy()
+        env["EVAL_PROMPT"] = ctx.prompt
+        env["EVAL_EXPECTED"] = ctx.expected_output
+        env["EVAL_EXPECTATIONS"] = json.dumps(ctx.expectations)
+        env["SKILL_DIR"] = str(ctx.skill_dir)
+        cmd = [
+            sys.executable, "-m", "pytest", str(skill_test_script),
+            "--skill", ctx.skill_name, "--eval-id", str(ctx.eval_id),
+            "--html=" + str(self.results_dir / (ctx.skill_name + "_evals_validation.html")),
+            "--self-contained-html",
+        ]
+        if self.parallel != "1":
+            cmd.extend(["-n", self.parallel])
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True,
+                encoding='utf-8', errors='replace',
+                env=env, timeout=300, cwd=str(ctx.skill_dir),
+            )
+            if proc.returncode == 0:
+                return (True, proc.stdout, "")
+            return (False, proc.stdout, proc.stderr or f"Exit code: {proc.returncode}")
+        except subprocess.TimeoutExpired:
+            return (False, "", "Test execution timed out")
+        except Exception as exc:
+            return (False, "", str(exc))
+
+    def _load_config(self) -> Dict[str, Any]:
+        config_path = self.test_skill_dir / "config" / "skill-test.config"
+        if config_path.exists():
+            with open(config_path, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        return {"skill_dirs": ["skills"]}
+
+    @staticmethod
+    def _log_final_summary(eval_total: int, eval_passed: int,
+                           all_passed: bool, elapsed: float) -> None:
+        """打印最终汇总信息"""
+        logger.info("=" * 60)
+        if all_passed:
+            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, elapsed)
+        else:
+            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
+                        eval_total, eval_passed, elapsed)
+        logger.info("=" * 60)
 
     @staticmethod
     def _log_trigger_status(trigger_result: Optional[bool]) -> None:
@@ -387,88 +469,6 @@ class GateChecker:
 
         self._log_trigger_status(self.run_trigger_test(skill_name))
         return "passed" if result.passed else "failed"
-
-    @staticmethod
-    def _log_final_summary(eval_total: int, eval_passed: int,
-                           all_passed: bool, elapsed: float) -> None:
-        """打印最终汇总信息"""
-        logger.info("=" * 60)
-        if all_passed:
-            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, elapsed)
-        else:
-            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
-                        eval_total, eval_passed, elapsed)
-        logger.info("=" * 60)
-
-    def _execute_eval_cmd(self, ctx: EvalContext) -> tuple:
-        """Execute eval pytest command, return (passed, actual_output, error)."""
-        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-        env = os.environ.copy()
-        env["EVAL_PROMPT"] = ctx.prompt
-        env["EVAL_EXPECTED"] = ctx.expected_output
-        env["EVAL_EXPECTATIONS"] = json.dumps(ctx.expectations)
-        env["SKILL_DIR"] = str(ctx.skill_dir)
-        cmd = [
-            sys.executable, "-m", "pytest", str(skill_test_script),
-            "--skill", ctx.skill_name, "--eval-id", str(ctx.eval_id),
-            "--html=" + str(self.results_dir / (ctx.skill_name + "_evals_validation.html")),
-            "--self-contained-html",
-        ]
-        if self.parallel != "1":
-            cmd.extend(["-n", self.parallel])
-        try:
-            proc = subprocess.run(
-                cmd, capture_output=True, text=True,
-                encoding='utf-8', errors='replace',
-                env=env, timeout=300, cwd=str(ctx.skill_dir),
-            )
-            if proc.returncode == 0:
-                return (True, proc.stdout, "")
-            return (False, proc.stdout, proc.stderr or f"Exit code: {proc.returncode}")
-        except subprocess.TimeoutExpired:
-            return (False, "", "Test execution timed out")
-        except Exception as exc:
-            return (False, "", str(exc))
-
-    def _cleanup_previous_run(self):
-        """清除上次运行的 logs 和 results 目录"""
-        import shutil
-        for dir_rel in ("logs", "results"):
-            target = self.test_skill_dir / dir_rel
-            if target.exists():
-                shutil.rmtree(target)
-                target.mkdir()
-                logger.info("[清理] %s/ (%s)", dir_rel, target)
-
-    def _load_config(self) -> Dict[str, Any]:
-        config_path = self.test_skill_dir / "config" / "skill-test.config"
-        if config_path.exists():
-            with open(config_path, 'r', encoding='utf-8') as f:
-                return yaml.safe_load(f)
-        return {"skill_dirs": ["skills"]}
-
-    def _check_evals_file_change(self, parts: tuple, changed_skills: set) -> None:
-        """检测集中式 evals 文件变更"""
-        if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
-            return
-        filename = parts[-1]
-        if filename.endswith("_evals.json"):
-            skill_name = filename[:-len("_evals.json")]
-            if self.get_skill_dir(skill_name):
-                changed_skills.add(skill_name)
-
-    def _check_skill_dir_change(self, parts: tuple, changed_skills: set) -> None:
-        """检测 skill 目录下的文件变更"""
-        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
-            dir_parts = Path(skill_dir_rel).parts
-            if len(parts) <= len(dir_parts):
-                continue
-            if parts[:len(dir_parts)] != dir_parts:
-                continue
-            skill_name = parts[len(dir_parts)]
-            skill_dir = self.repo_root / skill_dir_rel / skill_name
-            if skill_dir.exists() and skill_dir.is_dir():
-                changed_skills.add(skill_name)
 
 
 def main():
