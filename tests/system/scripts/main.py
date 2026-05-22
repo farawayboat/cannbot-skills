@@ -71,138 +71,6 @@ class GateChecker:
         self.config = self._load_config()
         self.results: List[EvalResult] = []
 
-    def _check_evals_file_change(self, parts: tuple, changed_skills: set) -> None:
-        """检测集中式 evals 文件变更"""
-        if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
-            return
-        filename = parts[-1]
-        if filename.endswith("_evals.json"):
-            skill_name = filename[:-len("_evals.json")]
-            if self.get_skill_dir(skill_name):
-                changed_skills.add(skill_name)
-
-    def _check_skill_dir_change(self, parts: tuple, changed_skills: set) -> None:
-        """检测 skill 目录下的文件变更"""
-        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
-            dir_parts = Path(skill_dir_rel).parts
-            if len(parts) <= len(dir_parts):
-                continue
-            if parts[:len(dir_parts)] != dir_parts:
-                continue
-            skill_name = parts[len(dir_parts)]
-            skill_dir = self.repo_root / skill_dir_rel / skill_name
-            if skill_dir.exists() and skill_dir.is_dir():
-                changed_skills.add(skill_name)
-
-    def _cleanup_previous_run(self):
-        """清除上次运行的 logs 和 results 目录"""
-        import shutil
-        for dir_rel in ("logs", "results"):
-            target = self.test_skill_dir / dir_rel
-            if target.exists():
-                shutil.rmtree(target)
-                target.mkdir()
-                logger.info("[清理] %s/ (%s)", dir_rel, target)
-
-    def _execute_eval_cmd(self, ctx: EvalContext) -> tuple:
-        """Execute eval pytest command, return (passed, actual_output, error)."""
-        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-        env = os.environ.copy()
-        env["EVAL_PROMPT"] = ctx.prompt
-        env["EVAL_EXPECTED"] = ctx.expected_output
-        env["EVAL_EXPECTATIONS"] = json.dumps(ctx.expectations)
-        env["SKILL_DIR"] = str(ctx.skill_dir)
-        cmd = [
-            sys.executable, "-m", "pytest", str(skill_test_script),
-            "--skill", ctx.skill_name, "--eval-id", str(ctx.eval_id),
-            "--html=" + str(self.results_dir / (ctx.skill_name + "_evals_validation.html")),
-            "--self-contained-html",
-        ]
-        if self.parallel != "1":
-            cmd.extend(["-n", self.parallel])
-        try:
-            proc = subprocess.run(
-                cmd, capture_output=True, text=True,
-                encoding='utf-8', errors='replace',
-                env=env, timeout=300, cwd=str(ctx.skill_dir),
-            )
-            if proc.returncode == 0:
-                return (True, proc.stdout, "")
-            return (False, proc.stdout, proc.stderr or f"Exit code: {proc.returncode}")
-        except subprocess.TimeoutExpired:
-            return (False, "", "Test execution timed out")
-        except Exception as exc:
-            return (False, "", str(exc))
-
-    def _load_config(self) -> Dict[str, Any]:
-        config_path = self.test_skill_dir / "config" / "skill-test.config"
-        if config_path.exists():
-            with open(config_path, 'r', encoding='utf-8') as f:
-                return yaml.safe_load(f)
-        return {"skill_dirs": ["skills"]}
-
-    @staticmethod
-
-    def _log_final_summary(eval_total: int, eval_passed: int,
-                           all_passed: bool, elapsed: float) -> None:
-        """打印最终汇总信息"""
-        logger.info("=" * 60)
-        if all_passed:
-            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, elapsed)
-        else:
-            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
-                        eval_total, eval_passed, elapsed)
-        logger.info("=" * 60)
-
-    @staticmethod
-
-    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
-        """打印触发评测状态行"""
-        if trigger_result is True:
-            logger.info("  触发评测：✓ 通过")
-        elif trigger_result is False:
-            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
-        else:
-            logger.info("  触发评测：— 无 *_triggers.json，跳过")
-
-    def _run_one_skill(self, idx: int, total: int, skill_name: str,
-                       t_total: float) -> str:
-        """对单个 skill 跑完 Phase 1/2/3。
-
-        返回值：
-        - "abort"   Phase 1 失败，应立即终止 run_checks
-        - "skip"    无 evals 用例可跑
-        - "passed"  Phase 2 通过
-        - "failed"  Phase 2 失败
-        """
-        logger.info("[%d/%d] %s — 基础验证", idx, total, skill_name)
-        if not self.run_basic_validation(skill_name):
-            logger.info("基础验证失败，终止流程 (%.1fs)", time.time() - t_total)
-            return "abort"
-
-        evals_data = self.load_evals(skill_name)
-        eval_cases = evals_data.get("evals", []) if evals_data else []
-        if not eval_cases:
-            logger.info("[%d/%d] %s — 无评测用例，跳过", idx, total, skill_name)
-            return "skip"
-
-        logger.info("[%d/%d] %s — %d 个评测用例", idx, total, skill_name, len(eval_cases))
-        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-        if not skill_test_script.exists():
-            logger.info("  test_skill_evals.py 不存在，跳过")
-            return "skip"
-
-        self.results = []
-        t_skill = time.time()
-        result = self.run_skill_eval(skill_name)
-        self.results.append(result)
-        logger.info("  %s (%.1fs)",
-                    "✓ 通过" if result.passed else "✗ 失败",
-                    time.time() - t_skill)
-
-        self._log_trigger_status(self.run_trigger_test(skill_name))
-        return "passed" if result.passed else "failed"
-
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -471,6 +339,138 @@ class GateChecker:
         except Exception as e:
             logger.error("Trigger test error for %s: %s", skill_name, e)
             return False
+
+    def _check_evals_file_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测集中式 evals 文件变更"""
+        if len(parts) < 3 or parts[:3] != ("tests", "system", "cases"):
+            return
+        filename = parts[-1]
+        if filename.endswith("_evals.json"):
+            skill_name = filename[:-len("_evals.json")]
+            if self.get_skill_dir(skill_name):
+                changed_skills.add(skill_name)
+
+    def _check_skill_dir_change(self, parts: tuple, changed_skills: set) -> None:
+        """检测 skill 目录下的文件变更"""
+        for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
+            dir_parts = Path(skill_dir_rel).parts
+            if len(parts) <= len(dir_parts):
+                continue
+            if parts[:len(dir_parts)] != dir_parts:
+                continue
+            skill_name = parts[len(dir_parts)]
+            skill_dir = self.repo_root / skill_dir_rel / skill_name
+            if skill_dir.exists() and skill_dir.is_dir():
+                changed_skills.add(skill_name)
+
+    def _cleanup_previous_run(self):
+        """清除上次运行的 logs 和 results 目录"""
+        import shutil
+        for dir_rel in ("logs", "results"):
+            target = self.test_skill_dir / dir_rel
+            if target.exists():
+                shutil.rmtree(target)
+                target.mkdir()
+                logger.info("[清理] %s/ (%s)", dir_rel, target)
+
+    def _execute_eval_cmd(self, ctx: EvalContext) -> tuple:
+        """Execute eval pytest command, return (passed, actual_output, error)."""
+        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
+        env = os.environ.copy()
+        env["EVAL_PROMPT"] = ctx.prompt
+        env["EVAL_EXPECTED"] = ctx.expected_output
+        env["EVAL_EXPECTATIONS"] = json.dumps(ctx.expectations)
+        env["SKILL_DIR"] = str(ctx.skill_dir)
+        cmd = [
+            sys.executable, "-m", "pytest", str(skill_test_script),
+            "--skill", ctx.skill_name, "--eval-id", str(ctx.eval_id),
+            "--html=" + str(self.results_dir / (ctx.skill_name + "_evals_validation.html")),
+            "--self-contained-html",
+        ]
+        if self.parallel != "1":
+            cmd.extend(["-n", self.parallel])
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True,
+                encoding='utf-8', errors='replace',
+                env=env, timeout=300, cwd=str(ctx.skill_dir),
+            )
+            if proc.returncode == 0:
+                return (True, proc.stdout, "")
+            return (False, proc.stdout, proc.stderr or f"Exit code: {proc.returncode}")
+        except subprocess.TimeoutExpired:
+            return (False, "", "Test execution timed out")
+        except Exception as exc:
+            return (False, "", str(exc))
+
+    def _load_config(self) -> Dict[str, Any]:
+        config_path = self.test_skill_dir / "config" / "skill-test.config"
+        if config_path.exists():
+            with open(config_path, 'r', encoding='utf-8') as f:
+                return yaml.safe_load(f)
+        return {"skill_dirs": ["skills"]}
+
+    @staticmethod
+
+    def _log_final_summary(eval_total: int, eval_passed: int,
+                           all_passed: bool, elapsed: float) -> None:
+        """打印最终汇总信息"""
+        logger.info("=" * 60)
+        if all_passed:
+            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, elapsed)
+        else:
+            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
+                        eval_total, eval_passed, elapsed)
+        logger.info("=" * 60)
+
+    @staticmethod
+
+    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
+        """打印触发评测状态行"""
+        if trigger_result is True:
+            logger.info("  触发评测：✓ 通过")
+        elif trigger_result is False:
+            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
+        else:
+            logger.info("  触发评测：— 无 *_triggers.json，跳过")
+
+    def _run_one_skill(self, idx: int, total: int, skill_name: str,
+                       t_total: float) -> str:
+        """对单个 skill 跑完 Phase 1/2/3。
+
+        返回值：
+        - "abort"   Phase 1 失败，应立即终止 run_checks
+        - "skip"    无 evals 用例可跑
+        - "passed"  Phase 2 通过
+        - "failed"  Phase 2 失败
+        """
+        logger.info("[%d/%d] %s — 基础验证", idx, total, skill_name)
+        if not self.run_basic_validation(skill_name):
+            logger.info("基础验证失败，终止流程 (%.1fs)", time.time() - t_total)
+            return "abort"
+
+        evals_data = self.load_evals(skill_name)
+        eval_cases = evals_data.get("evals", []) if evals_data else []
+        if not eval_cases:
+            logger.info("[%d/%d] %s — 无评测用例，跳过", idx, total, skill_name)
+            return "skip"
+
+        logger.info("[%d/%d] %s — %d 个评测用例", idx, total, skill_name, len(eval_cases))
+        skill_test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
+        if not skill_test_script.exists():
+            logger.info("  test_skill_evals.py 不存在，跳过")
+            return "skip"
+
+        self.results = []
+        t_skill = time.time()
+        result = self.run_skill_eval(skill_name)
+        self.results.append(result)
+        logger.info("  %s (%.1fs)",
+                    "✓ 通过" if result.passed else "✗ 失败",
+                    time.time() - t_skill)
+
+        self._log_trigger_status(self.run_trigger_test(skill_name))
+        return "passed" if result.passed else "failed"
 
 
 def main():
