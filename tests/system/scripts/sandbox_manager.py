@@ -50,37 +50,6 @@ class SandboxManager:
         self.framework_dir = Path(framework_dir)
         self.sandbox_root = self.framework_dir / self.SANDBOX_DIR_NAME
 
-    def ensure_sandbox_root(self) -> None:
-        """确保沙箱根目录存在"""
-        self.sandbox_root.mkdir(parents=True, exist_ok=True)
-        logger.info("[Sandbox] 沙箱根目录: %s", self.sandbox_root)
-
-    def create_sandbox(self, skill_name: str, eval_id: int) -> Path:
-        """
-        创建用例沙箱目录
-
-        Args:
-            skill_name: skill 名称
-            eval_id: 评测用例 ID
-
-        Returns:
-            沙箱目录路径
-        """
-        sandbox_name = f"{skill_name}_eval_{eval_id}"
-        sandbox_path = self.sandbox_root / sandbox_name
-
-        # 创建沙箱目录（如果已存在则先清理）
-        if sandbox_path.exists():
-            shutil.rmtree(sandbox_path)
-        sandbox_path.mkdir(parents=True, exist_ok=True)
-
-        # 创建 logs 子目录
-        logs_dir = sandbox_path / "logs"
-        logs_dir.mkdir(exist_ok=True)
-
-        logger.debug("[Sandbox] 创建沙箱: %s", sandbox_path)
-        return sandbox_path
-
     @staticmethod
     def create_skill_link(sandbox_path: Path, skill_dir: Path) -> Path:
         """
@@ -120,6 +89,42 @@ class SandboxManager:
             shutil.rmtree(sandbox_path)
             logger.debug("[Sandbox] 清理沙箱: %s", sandbox_path)
 
+    @staticmethod
+    def get_logs_dir(sandbox_path: Path) -> Path:
+        """获取沙箱的 logs 目录路径"""
+        return sandbox_path / "logs"
+
+    def ensure_sandbox_root(self) -> None:
+        """确保沙箱根目录存在"""
+        self.sandbox_root.mkdir(parents=True, exist_ok=True)
+        logger.info("[Sandbox] 沙箱根目录: %s", self.sandbox_root)
+
+    def create_sandbox(self, skill_name: str, eval_id: int) -> Path:
+        """
+        创建用例沙箱目录
+
+        Args:
+            skill_name: skill 名称
+            eval_id: 评测用例 ID
+
+        Returns:
+            沙箱目录路径
+        """
+        sandbox_name = f"{skill_name}_eval_{eval_id}"
+        sandbox_path = self.sandbox_root / sandbox_name
+
+        # 创建沙箱目录（如果已存在则先清理）
+        if sandbox_path.exists():
+            shutil.rmtree(sandbox_path)
+        sandbox_path.mkdir(parents=True, exist_ok=True)
+
+        # 创建 logs 子目录
+        logs_dir = sandbox_path / "logs"
+        logs_dir.mkdir(exist_ok=True)
+
+        logger.debug("[Sandbox] 创建沙箱: %s", sandbox_path)
+        return sandbox_path
+
     def cleanup_all(self) -> None:
         """清理所有沙箱目录"""
         if self.sandbox_root.exists():
@@ -135,8 +140,3 @@ class SandboxManager:
     def get_sandbox_path(self, skill_name: str, eval_id: int) -> Path:
         """获取指定用例的沙箱路径（不创建）"""
         return self.sandbox_root / f"{skill_name}_eval_{eval_id}"
-
-    @staticmethod
-    def get_logs_dir(sandbox_path: Path) -> Path:
-        """获取沙箱的 logs 目录路径"""
-        return sandbox_path / "logs"
