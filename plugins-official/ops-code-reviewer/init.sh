@@ -9,7 +9,6 @@
 # ----------------------------------------------------------------------------------------------------------
 
 set -e
-shopt -s extglob
 
 # --- Color & output helpers ---
 if [ -t 1 ]; then
@@ -25,30 +24,15 @@ err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
 info() { echo -e "  ${DIM}${CYAN}→${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
 
-# Detect TRAE variant and return appropriate config root.
-# Detect TRAE variant by scanning global config directories.
-# Sets global: TRAE_VARIANT=(ide|plugin|cli|unknown)
-detect_trae_variant() {
-    if [ -d "$HOME/.trae-cn" ]; then
-        TRAE_VARIANT="ide"
-    elif [ -d "$HOME/.marscode" ]; then
-        TRAE_VARIANT="plugin"
-    elif [ -d "$HOME/.traecli" ]; then
-        TRAE_VARIANT="cli"
-    else
-        TRAE_VARIANT="unknown"
-    fi
-}
-
 BRAND="cannbot"
-VERSION="1.0.2"
+VERSION="1.0.0"
 
 # --- Plugin-specific filters ---
 EXCLUDED_SKILL=""
 # Skill whitelist (space-separated list) - references shared ops
 INCLUDED_SKILLS="ascendc-code-review ascendc-docs-search ascendc-task-focus ascendc-api-best-practices"
 # Agent whitelist (shell pattern) - uses local agents/
-INCLUDED_AGENT_PATTERN="@(ascendc-ops-reviewer|ascendc-code-summarizer)"
+INCLUDED_AGENT_PATTERN="ascendc-ops-reviewer"
 
 show_banner() {
   echo ""
@@ -69,33 +53,28 @@ show_help() {
     cat << EOF
 CANNBot - Ascend C Code Review Environment Installer
 
-Usage: init.sh [level] [tool] [install_path]
+Usage: init.sh [level] [tool]
 
 Arguments:
-  level        - Installation level: "project" (default) or "global"
-  tool         - Target tool: "opencode" (default), "claude", "trae", or "cursor"
-  install_path - Project-level installation directory (default: current working directory)
+  level   - Installation level: "project" (default) or "global"
+  tool    - Target tool: "opencode" (default), "claude", "trae", or "cursor"
 
 Options:
   --help  - Show this help message
 
 Examples:
-  init.sh                              # Project-level, OpenCode
-  init.sh project opencode             # Project-level, OpenCode
-  init.sh global claude                # Global-level, Claude Code
-  init.sh project claude               # Project-level, Claude Code
-  init.sh project trae                 # Project-level, Trae
-  init.sh project cursor               # Project-level, Cursor
-  init.sh project opencode /path/to/proj  # Project-level, OpenCode, custom path
-  init.sh project trae /path/to/proj      # Project-level, Trae, custom path
+  init.sh                      # Project-level, OpenCode
+  init.sh project opencode     # Project-level, OpenCode
+  init.sh global claude        # Global-level, Claude Code
+  init.sh project claude       # Project-level, Claude Code
+  init.sh project trae         # Project-level, Trae
+  init.sh project cursor       # Project-level, Cursor
 
 Installation paths (CANNBot brand):
-  OpenCode: .opencode/{skills,agents}/     + AGENTS.md in project root
-  Claude:   .claude/{skills,agents}/ + CLAUDE.md in project root
-  Trae IDE:     .trae/{skills,agents}/       + AGENTS.md in project root
-  Trae Plugin:  .marscode/{skills,agents}/   + AGENTS.md in project root
-  Trae CLI:     .traecli/{skills,agents}/    + AGENTS.md in project root
-  Cursor:       .cursor/{skills,agents}/     + AGENTS.md in project root
+  OpenCode: .opencode/{skills,agents}/  (auto-discovered)
+  Claude:   .claude/{skills,agents}/    (per-skill symlinks auto-created)
+  Trae:     .trae/{skills,agents}/      (per-skill symlinks, project-level only)
+  Cursor:   .cursor/{skills,agents}/    (auto-discovered)
 
 After installation, launch directly:
   OpenCode: opencode
@@ -120,57 +99,32 @@ for arg in "$@"; do
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
         opencode|claude|trae|cursor)   TOOL="$arg" ;;
+        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, cursor, --help."
+            exit 1 ;;
     esac
 done
-
-# If last argument is not a known keyword, treat it as install_path
-if [ $# -gt 0 ]; then
-    last_arg="${!#}"
-    case "$last_arg" in
-        --help|global|project|opencode|claude|trae|cursor) ;;
-        *) INSTALL_PATH="$last_arg" ;;
-    esac
-fi
 
 # Determine config root directory
 if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$HOME/.config/opencode"
     elif [ "$TOOL" = "trae" ]; then
-        detect_trae_variant
-        case "$TRAE_VARIANT" in
-            plugin) CONFIG_ROOT="$HOME/.marscode" ;;
-            cli)    CONFIG_ROOT="$HOME/.traecli" ;;
-            *)      CONFIG_ROOT="$HOME/.trae-cn" ;;
-        esac
+        echo "Error: Global installation is not supported for Trae. Use project-level instead."
+        exit 1
     elif [ "$TOOL" = "cursor" ]; then
         CONFIG_ROOT="$HOME/.cursor"
     else
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
-    # Project-level: default to current directory, allow override via install_path arg
-    if [ -n "$INSTALL_PATH" ]; then
-        INSTALL_BASE="$(cd "$INSTALL_PATH" && pwd)"
-        CONFIG_ROOT_BASE="$INSTALL_BASE"
-    else
-        INSTALL_BASE="$PWD"
-        CONFIG_ROOT_BASE="$INSTALL_BASE"
-    fi
-
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$CONFIG_ROOT_BASE/.opencode"
+        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        detect_trae_variant
-        case "$TRAE_VARIANT" in
-            plugin) CONFIG_ROOT="$CONFIG_ROOT_BASE/.marscode" ;;
-            cli)    CONFIG_ROOT="$CONFIG_ROOT_BASE/.traecli" ;;
-            *)      CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae" ;;
-        esac
+        CONFIG_ROOT="$PLUGIN_ROOT/.trae"
     elif [ "$TOOL" = "cursor" ]; then
-        CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
+        CONFIG_ROOT="$PLUGIN_ROOT/.cursor"
     else
-        CONFIG_ROOT="$CONFIG_ROOT_BASE/.claude"
+        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
     fi
 fi
 
@@ -190,26 +144,6 @@ echo "  Tool:      $TOOL"
 echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
 echo ""
-
-if [ "$TOOL" = "trae" ]; then
-    case "$TRAE_VARIANT" in
-        ide)
-            info "Detected: TRAE IDE (.trae-cn / .trae)"
-            ;;
-        plugin)
-            info "Detected: TRAE Plugin (.marscode)"
-            ;;
-        cli)
-            info "Detected: TRAE CLI (.traecli)"
-            ;;
-        unknown)
-            warn "TRAE variant not detected; defaulting to IDE path"
-            warn "If you use TRAE Plugin, ensure ~/.marscode exists before re-running"
-            warn "If you use TRAE CLI, ensure ~/.traecli exists before re-running"
-            ;;
-    esac
-    echo ""
-fi
 
 # --- Step 0: Confirmation before installation ---
 step "[0/4] Checking items to be installed..."
@@ -269,44 +203,33 @@ done
 
 echo ""
 echo -e "${CYAN}配置文件：${NC}"
-config_src="$PLUGIN_ROOT/AGENTS.md"
-if [ "$TOOL" = "opencode" ]; then
-    if [ "$LEVEL" = "project" ]; then
-        config_target="$INSTALL_BASE/AGENTS.md"
+if [ "$LEVEL" = "project" ]; then
+    # Project-level: config file should be in current directory (PWD)
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
+        config_target="$PWD/AGENTS.md"
     else
+        config_target="$PWD/CLAUDE.md"
+    fi
+else
+    # Global-level: config file in CONFIG_ROOT
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
-    fi
-    if [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
-        echo -e "  ${GREEN}AGENTS.md${NC} → 已存在于项目目录，无需创建软链接"
-    elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
-        echo -e "  ${YELLOW}AGENTS.md${NC} → 将被替换为软连接到 ${config_src}"
-    else
-        echo -e "  ${GREEN}AGENTS.md${NC} → 将创建软连接到 ${config_src}"
-    fi
-    echo -e "    ${DIM}目标路径: $config_target${NC}"
-elif [ "$TOOL" = "claude" ]; then
-    if [ "$LEVEL" = "project" ]; then
-        config_target="$INSTALL_BASE/CLAUDE.md"
     else
         config_target="$CONFIG_ROOT/CLAUDE.md"
     fi
-    if [ -e "$config_target" ] || [ -L "$config_target" ]; then
-        echo -e "  ${YELLOW}CLAUDE.md${NC} (将被替换)"
-    else
-        echo -e "  ${GREEN}CLAUDE.md${NC} (将创建)"
-    fi
-else
-    if [ "$LEVEL" = "project" ]; then
-        config_target="$INSTALL_BASE/AGENTS.md"
-    else
-        config_target="$CONFIG_ROOT/AGENTS.md"
-    fi
-    if [ -e "$config_target" ] || [ -L "$config_target" ]; then
-        echo -e "  ${YELLOW}AGENTS.md${NC} (将被替换)"
-    else
-        echo -e "  ${GREEN}AGENTS.md${NC} (将创建)"
-    fi
 fi
+config_src="$PLUGIN_ROOT/AGENTS.md"
+# Skip only when source file is already at target location (same filename and same directory)
+# This only happens for OpenCode/Trae project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
+# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
+    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 已存在于当前目录，无需创建软链接"
+elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
+    echo -e "  ${YELLOW}$(basename "$config_target")${NC} → 将被替换为软连接到 ${config_src}"
+else
+    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 将创建软连接到 ${config_src}"
+fi
+echo -e "    ${DIM}目标路径: $config_target${NC}"
 
 echo ""
 echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
@@ -380,7 +303,7 @@ if [ "$TOOL" = "opencode" ]; then
 else
     # Trae/Claude/Cursor: create directories (per-item symlinks handled in Step 3)
     mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
-    ok "Prepared: skills/, agents/, rules/"
+    ok "Prepared: skills/, agents/"
 fi
 [ -n "$step1_warns" ] && echo -e "$step1_warns"
 echo ""
@@ -388,97 +311,34 @@ echo ""
 # --- Step 2: Install config file (AGENTS.md / CLAUDE.md) ---
 step "[2/4] Installing configuration..."
 
-config_src="$PLUGIN_ROOT/AGENTS.md"
-
-if [ "$TOOL" = "opencode" ]; then
-    # OpenCode: AGENTS.md in project root (or CONFIG_ROOT for global)
-    if [ "$LEVEL" = "project" ]; then
-        config_target="$INSTALL_BASE/AGENTS.md"
+# Determine target path for config file
+if [ "$LEVEL" = "project" ]; then
+    # Project-level: config file should be in current directory (PWD)
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
+        config_target="$PWD/AGENTS.md"
     else
+        config_target="$PWD/CLAUDE.md"
+    fi
+else
+    # Global-level: config file in CONFIG_ROOT
+    mkdir -p "$CONFIG_ROOT"
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
-    fi
-    if [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
-        ok "AGENTS.md already in project directory"
-    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
-        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
-        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
-        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
-        sed \
-          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
-          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
-          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
-          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
-          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
-          "$config_src" > "$config_target"
-        if [ "$LEVEL" = "global" ]; then
-            ok "AGENTS.md (absolute paths for global mode)"
-        else
-            ok "AGENTS.md (absolute paths for project mode)"
-        fi
-    else
-        ln -sf "$config_src" "$config_target"
-        ok "AGENTS.md"
-    fi
-elif [ "$TOOL" = "claude" ]; then
-    # Claude: CLAUDE.md in project root (or CONFIG_ROOT for global)
-    if [ "$LEVEL" = "project" ]; then
-        config_target="$INSTALL_BASE/CLAUDE.md"
     else
         config_target="$CONFIG_ROOT/CLAUDE.md"
     fi
-    if [ "$config_src" = "$config_target" ]; then
-        info "$(basename "$config_target") already at target location"
-    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
-        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
-        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
-        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
-        sed \
-          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
-          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
-          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
-          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
-          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
-          "$config_src" > "$config_target"
-        if [ "$LEVEL" = "global" ]; then
-            ok "CLAUDE.md (absolute paths for global mode)"
-        else
-            ok "CLAUDE.md (absolute paths for project mode)"
-        fi
-    else
-        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
-        ln -sf "$config_src" "$config_target"
-        ok "CLAUDE.md"
-    fi
+fi
+
+config_src="$PLUGIN_ROOT/AGENTS.md"
+
+# Skip only when source file is already at target location (same filename and same directory)
+# This only happens for OpenCode/Trae/Cursor project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
+# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
+    ok "$(basename "$config_target") already in current directory"
 else
-    # Trae/Cursor: AGENTS.md in project root (same as OpenCode)
-    if [ "$LEVEL" = "project" ]; then
-        config_target="$INSTALL_BASE/AGENTS.md"
-    else
-        config_target="$CONFIG_ROOT/AGENTS.md"
-    fi
-    if [ "$config_src" = "$config_target" ]; then
-        info "$(basename "$config_target") already at target location"
-    elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
-        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
-        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
-        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
-        sed \
-          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
-          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
-          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
-          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
-          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
-          "$config_src" > "$config_target"
-        if [ "$LEVEL" = "global" ]; then
-            ok "AGENTS.md (absolute paths for global mode)"
-        else
-            ok "AGENTS.md (absolute paths for project mode)"
-        fi
-    else
-        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
-        ln -sf "$config_src" "$config_target"
-        ok "AGENTS.md"
-    fi
+    ln -sf "$config_src" "$config_target"
+    ok "$(basename "$config_target")"
 fi
 echo ""
 
@@ -574,23 +434,19 @@ for sub in skills agents; do
 done
 
 # Check config file
-if [ "$TOOL" = "opencode" ]; then
-    if [ "$LEVEL" = "project" ]; then
-        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
+if [ "$LEVEL" = "project" ]; then
+    # Project-level: config file is in current directory (PWD)
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
+        [ -f "$PWD/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in current directory"; health_ok=false; }
     else
-        [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
-    fi
-elif [ "$TOOL" = "claude" ]; then
-    if [ "$LEVEL" = "project" ]; then
-        [ -f "$INSTALL_BASE/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in project directory"; health_ok=false; }
-    else
-        [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
+        [ -f "$PWD/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in current directory"; health_ok=false; }
     fi
 else
-    if [ "$LEVEL" = "project" ]; then
-        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
-    else
+    # Global-level: config file in CONFIG_ROOT
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
+    else
+        [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
     fi
 fi
 

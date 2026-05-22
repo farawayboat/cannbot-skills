@@ -4,30 +4,31 @@
 
 ### 项目定位
 
-**CANNBot** 是面向 CANN 开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的 Skills 模块，目前已覆盖 Ascend C / PyPTO / TileLang / Triton 算子开发流程和 NPU 模型推理端到端优化。
+**CANNBot** 是面向 CANN 开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的 Skills 模块，目前已覆盖 Ascend C / PyPTO / TileLang 算子开发流程和 NPU 模型推理端到端优化。
 
 ### 目标用户
 
 - CANN 社区开发者
 - 昇腾 NPU 平台 AI 应用开发者
-- Ascend C / PyPTO / TileLang / Triton 算子开发者
+- Ascend C / PyPTO / TileLang 算子开发者
 - 使用昇腾 NPU 进行模型推理优化的开发者
 - 希望贡献 Skills / Agents 的社区贡献者
 
 ## 🔥 最新动态
-- **2026-05-19** — 新增支持 Triton 算子生成，适用于通过 Triton 开发高性能 Ascend NPU 算子。
-- **2026-05-16** — 新增支持 Trae 全局安装，所有官方插件均支持 `global` 和 `project` 两种安装级别。
-- **2026-05-16** — 【模型推理】将 `model-infer-optimize` 从 `model/teams/` 迁移到 `plugins-official/` 主线结构，新增完整 plugin 结构。
-- **2026-05-15** — 【算子直调】将 RegBase 最佳实践指导集成到 `ops-direct-invoke` 工作流。
-- **2026-05-15** — 【安装部署】init.sh 支持从任意目录执行安装，可通过 `install_path` 参数指定目标项目路径。
-- **2026-05-12** — 【图模式】torch-compile 加入 plugin-official，提供 PyTorch torch.compile 图模式编排入口。
-- **2026-05-12** — 【安装部署】将 TileLang 从 `ops-lab/tilelang` 转移至 `plugins-community/tilelang-op-orchestrator`。
-- **2026-05-11** — 新增 ascendc-crash-debug 技能，剥离 runtime-debug 中卡死/崩溃/挂起内容，与 precision-debug 形成三分类调试体系；调整技能分类。
-- **2026-05-11** — 新增支持 Cursor IDE 安装，官方插件已支持 OpenCode / Claude / Trae / Cursor。
+- **2026-05-11** — 新增支持 Cursor IDE 安装。
 - **2026-05-07** — 新增kernel直调工程接入ACLNN/GEIR接口skill（ascendc-direct-invoke-to-registry-invoke），支持kernel直调形式改造成自定义算子工程。
 - **2026-05-06** — 新增算子注册调用的开发工作流（ops-registry-invoke），支持 ACLNN 和 GEIR 两种接入方式，覆盖需求分析到代码检视全流程。
+- **2026-04-30** — 【代码仓库更名】https://gitcode.com/cann/skills 更名为 https://gitcode.com/cann/cannbot-skills ，原名称和路径可继续访问，建议使用新名称和路径。
+- **2026-04-29** — 新增自定义算子注册调用的脚手架工程（ascendc-registry-invoke-template），支持通过 ACLNN 和 GEIR 接入。
+- **2026-04-28** — 新增支持 TRAE 安装。
+- **2026-04-25** — 增强 ascendc-precision-debug 和 ascendc-runtime-debug 的调试能力。
+- **2026-04-24** — 新增 Ascend C 性能调优知识货架。
+- **2026-04-23** — 在 README.md 新增 Skills 的使用样例。
+- **2026-04-21** — 修复测试框架并解决识别到的多项校验问题。
+- **2026-04-20** — 新增 regbase 配置最佳实践，修复环境检查设备计数 bug，统一算子目录命名（ops → operators）。
+- **2026-04-18** — 修复 ops-profiling 技能名称不一致的问题。
 
-> 仅展示最近两周动态，更多历史记录详见 [CHANGELOG.md](CHANGELOG.md)。
+> 详细变更记录，详见 [CHANGELOG.md](CHANGELOG.md) 文件。
 
 ## ⚡️快速开始
 
@@ -43,8 +44,7 @@ cd cannbot-skills
 | [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
 | [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
 | [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
-| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash install.sh project <claude\|opencode\|trae>` | 更多安装方式和使用参考 [quickstart](plugins-official/triton-op-generator/quickstart.md) |
-| [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `cd plugins-official/model-infer-optimize && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
+| [**NPU 推理优化**](model/teams/infer-model-optimize-team/quickstart.md) | `cd model/teams/infer-model-optimize-team && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](model/teams/infer-model-optimize-team/quickstart.md) |
 
 ### 方式二：Plugin 安装
 
@@ -60,8 +60,7 @@ cd cannbot-skills
 | [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `/plugin install ops-direct-invoke@cannbot` |
 | [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | *暂不支持* |
 | [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `/plugin install pypto-op-orchestrator@cannbot` |
-| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `/plugin install triton-op-generator@cannbot` |
-| [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `/plugin install model-infer-optimize@cannbot` |
+| [**NPU 推理优化**](model/teams/infer-model-optimize-team/quickstart.md) | *暂不支持* |
 
 3. 激活：`/reload-plugins`，然后新开会话 或 `/clear`
 
@@ -71,8 +70,8 @@ cd cannbot-skills
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-# 示例：将 npu-arch skill 拷贝到你的 Claude Code 项目
-cp -r cannbot-skills/ops/npu-arch {your-project-path}/.claude/skills/
+# 示例：将 ascendc-npu-arch skill 拷贝到你的 Claude Code 项目
+cp -r cannbot-skills/ops/ascendc-npu-arch {your-project-path}/.claude/skills/
 ```
 
 ## 🔍 项目架构设计
@@ -83,15 +82,13 @@ cp -r cannbot-skills/ops/npu-arch {your-project-path}/.claude/skills/
 cannbot-skills/
 ├── ops/                    # 算子 Skills（正式版：Ascend C + PyPTO）
 ├── ops-lab/               # 算子 Skills（实验 / 非正式版）
-├── model/                 # 模型推理优化原子 Skills（11 个 model-infer-*）
-├── plugins-official/      # 官方应用 Plugin
-│   ├── ops-direct-invoke/
-│   ├── ops-registry-invoke/
-│   ├── pypto-op-orchestrator/
-│   ├── torch-compile/
-│   ├── model-infer-optimize/  # NPU 推理端到端优化流程
-│   └── triton-op-generator/   # Triton 算子代码生成与优化
-├── infra/                 # 基础设施维护 Skills
+├── model/                 # 模型推理优化
+│   ├── skills/            # 推理优化技能模块
+│   ├── agents/            # 子 Agent（analyzer / implementer / reviewer）
+│   └── teams/             # 多 Agent 协同
+│       └── infer-model-optimize-team/  # NPU 推理端到端优化流程
+│           ├── model-infer-optimize/   # 工作流入口 Skill
+│           └── hooks/                  # Hook 约束脚本
 └── tests/                 # 自动化测试框架
 ```
 
@@ -107,8 +104,8 @@ cannbot-skills/
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                              ║
 ║  ┌─────────────────────────────┐        ┌─────────────────────────────┐      ║
-║  │  ops-direct-invoke          │        │  ops-registry-invoke        │      ║
-║  │  Kernel 直调开发流程         │        │  算子注册调用开发流程         │      ║
+║  │  ops-direct-invoke          │        │  ops-registry-invoke       │      ║
+║  │  Kernel 直调开发流程         │        │  算子注册调用开发流程           │      ║
 ║  └──────┬──────┬──────┬────────┘        └──────┬──────┬──────┬────────┘      ║
 ║         │      │      │                        │      │      │               ║
 ╚═════════╪══════╪══════╪════════════════════════╪══════╪══════╪═══════════════╝
@@ -119,8 +116,8 @@ cannbot-skills/
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                              ║
 ║  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      ║
-║  │  architect   │  │  developer   │  │  reviewer    │  │  tester      │      ║
-║  │   方案设计    │  │   代码开发   │   │   代码检视   │  │   代码测试    │      ║
+║  │  architect   │  │  developer  │  │  reviewer    │  │  tester     │      ║
+║  │   方案设计    │  │   代码开发   │  │   代码检视    │  │   代码测试    │      ║
 ║  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘      ║
 ║                                                                              ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
@@ -129,37 +126,37 @@ cannbot-skills/
 ╔═══════════════════════════════════════════════════════════════════════════════╗
 ║                             SKILLS（知识能力层）                               ║
 ╠═══════════════════════════════════════════════════════════════════════════════╣
-║                                                                               ║
-║  ┌─ 知识库类 ──────────────────────────────────────────────────────────────┐   ║
-║  │  npu-arch             NPU 架构知识与芯片映射                             │   ║
-║  │  tiling-design        Tiling 设计方法论                                  │  ║
+║                                                                              ║
+║  ┌─ 知识库类 ──────────────────────────────────────────────────────────────┐  ║
+║  │  npu-arch             NPU 架构知识与芯片映射                             │  ║
+║  │  tiling-design        Tiling 设计方法论                                 │  ║
 ║  │  api-best-practices   API 使用最佳实践                                   │  ║
 ║  │  ops-precision-standard 算子精度标准                                     │  ║
-║  └─────────────────────────────────────────────────────────────────────────┘  ║
+║  └─────────────────────────────────────────────────────────────────────────┘ ║
 ║                                                                               ║
-║  ┌─ 工程模板类 ────────────────────────────────────────────────────────────┐   ║
-║  │  registry-invoke-to-direct-invoke  注册算子直调改造模板                  │   ║
-║  │  direct-invoke-template            Kernel直调工程模板                   │   ║
-║  └────────────────────────────────────────────────────────────────────────┘   ║
+║  ┌─ 工程模板类 ────────────────────────────────────────────────────────────┐  ║
+║  │  registry-invoke-to-direct-invoke  注册算子直调改造模板                   │   ║
+║  │  direct-invoke-template            Kernel直调工程模板                     │   ║
+║  └────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                               ║
-║  ┌─ 调试与测试类 ──────────────────────────────────────────────────────────┐   ║
-║  │  precision-debug      精度调试与症状速查                                 │  ║
+║  ┌─ 调试与测试类 ──────────────────────────────────────────────────────────┐  ║
+║  │  precision-debug      精度调试与症状速查                                 │   ║
 ║  │  runtime-debug        运行时错误码解析                                   │  ║
-║  │  crash-debug          卡死/崩溃调试、Coredump 分析                       │  ║
-║  │  env-check            NPU 设备查询与环境验证                             │  ║
-║  └────────────────────────────────────────────────────────────────────────┘   ║ 
+║  │  ops-profiling        算子性能采集分析                                   │   ║
+║  └────────────────────────────────────────────────────────────────────────┘  ║ 
 ║                                                                               ║
-║  ┌─ 测试开发类 ────────────────────────────────────────────────────────────┐   ║
+║  ┌─ 测试开发类 ────────────────────────────────────────────────────────────┐  ║
 ║  │  st-design            ST 测试用例设计                                   │   ║
 ║  │  ut-develop           UT 开发与覆盖率增强                               │   ║
-║  │  code-review          代码检视规则                                      │   ║
+║  │  code-review          代码检视规则                                      │  ║
 ║  └────────────────────────────────────────────────────────────────────────┘   ║
-║                                                                               ║
+║                                                                              ║
 ║  ┌─ 工具辅助类 ────────────────────────────────────────────────────────────┐   ║
-║  │  ops-profiling        算子性能采集分析                                   │  ║
-║  │  task-focus           长任务聚焦防迷失                                   │  ║
+║  │  env-check            NPU 设备查询与环境验证                             │  ║
+║  │  task-focus           长任务聚焦防迷失                                   │   ║
+║  │  gitcode-issue-report GitCode Issue 草稿质量清单与 API 参考               │   ║
 ║  └─────────────────────────────────────────────────────────────────────────┘  ║
-║                                                                               ║
+║                                                                              ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
 ```
 
@@ -167,48 +164,48 @@ cannbot-skills/
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════╗
-║                              TEAMS（应用编排层）                              ║
+║                              TEAMS（应用编排层）                             ║
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                              ║
 ║                    ┌─────────────────────────────────┐                       ║
 ║                    │      pypto-op-orchestrator      │                       ║
-║                    │      PyPTO 算子开发流程          │                       ║
+║                    │      PyPTO 算子开发流程         │                       ║
 ║                    └──────┬──────────┬──────────┬────┘                       ║
 ║                           │          │          │                            ║
 ╚═══════════════════════════╪══════════╪══════════╪════════════════════════════╝
                             │          │          │
                             ▼          ▼          ▼
 ╔══════════════════════════════════════════════════════════════════════════════╗
-║                             AGENTS（角色执行层）                              ║
+║                             AGENTS（角色执行层）                             ║
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                              ║
 ║             ┌──────────────┐  ┌──────────────┐  ┌──────────────┐             ║
 ║             │  analyst     │  │  developer   │  │  perf-tuner  │             ║
-║             │  需求与设计   │  │  实现与精度   │  │  性能调优     │             ║
+║             │  需求与设计  │  │  实现与精度  │  │  性能调优    │             ║
 ║             └──────────────┘  └──────────────┘  └──────────────┘             ║
 ║                                                                              ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
                      │ │ │           │ │ │           │ │ │
                      ▼ ▼ ▼           ▼ ▼ ▼           ▼ ▼ ▼
 ╔═══════════════════════════════════════════════════════════════════════════════╗
-║                             SKILLS（知识能力层）                               ║
+║                             SKILLS（知识能力层）                              ║
 ╠═══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                               ║
-║  ┌─ 需求与设计 ────────────────────────────────────────────────────────────┐   ║
-║  │  intent-understand    需求意图理解与规格生成                             │   ║
-║  │  api-explore          API 可行性探索与分析                               │   ║
-║  │  op-design            算子方案设计生成                                   │   ║
+║  ┌─ 需求与设计 ────────────────────────────────────────────────────────────┐  ║
+║  │  intent-understand    需求意图理解与规格生成                            │  ║
+║  │  api-explore          API 可行性探索与分析                              │  ║
+║  │  op-design            算子方案设计生成                                  │  ║
 ║  └─────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                               ║
-║  ┌─ 实现与验证 ────────────────────────────────────────────────────────────┐   ║
-║  │  golden-generate      Golden 参考实现生成                               │   ║
-║  │  op-develop           算子代码实现与调试                                 |   ║
-║  │  precision-debug      精度问题诊断                                      │   ║
-║  │  precision-compare    精度对比分析                                      │   ║
-║  └────────────────────────────────────────────────────────────────────────┘   ║
+║  ┌─ 实现与验证 ────────────────────────────────────────────────────────────┐  ║
+║  │  golden-generate      Golden 参考实现生成                               │  ║
+║  │  op-develop           算子代码实现与调试                                │  ║
+║  │  precision-debug      精度问题诊断                                      │  ║
+║  │  precision-compare    精度对比分析                                      │  ║
+║  └─────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                               ║
-║  ┌─ 性能调优 ──────────────────────────────────────────────────────────────┐   ║
-║  │  op-perf-tune         算子性能分析与调优                                 │   ║
+║  ┌─ 性能调优 ──────────────────────────────────────────────────────────────┐  ║
+║  │  op-perf-tune         算子性能分析与调优                                │  ║
 ║  └─────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                               ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
@@ -221,13 +218,12 @@ cannbot-skills/
 | Skill | 功能 | 使用样例 |
 |-------|------|---------|
 | **ascendc-api-best-practices** | API 使用最佳实践、参数限制 | — |
-| **npu-arch** | NPU 架构知识、芯片型号映射 | — |
+| **ascendc-npu-arch** | NPU 架构知识、芯片型号映射 | — |
 | **ascendc-docs-search** | API 文档索引 + 在线搜索 | — |
 | **ascendc-env-check** | NPU 设备查询、CANN 环境验证 | — |
 | **ascendc-tiling-design** | Tiling 和 Kernel 设计方法论，按算子类别分类 | — |
 | **ascendc-precision-debug** | 精度调试，症状-原因速查、常见陷阱 | — |
-| **ascendc-runtime-debug** | 运行时错误调试，错误码解析（161xxx/361xxx/561xxx） | — |
-| **ascendc-crash-debug** | 卡死/崩溃调试，Kernel 挂起、Coredump 分析 | — |
+| **ascendc-runtime-debug** | 运行时错误调试，错误码解析、Kernel 挂起排查 | — |
 | **ascendc-ut-develop** | UT 单元测试用例开发与覆盖率增强 | — |
 | **ascendc-st-design** | aclnn 接口测试用例设计、L0 / L1 测试用例生成 | — |
 | **ascendc-code-review** | 代码检视方法论、5 大类别规范 | — |
@@ -241,6 +237,7 @@ cannbot-skills/
 | **ops-precision-standard** | 算子精度标准，按 dtype 分类提供 atol/rtol 精度比对标准 | — |
 | **ascendc-docs-gen** | 算子文档写作参考，支持需求分析、详细设计等多个标准模版 | — |
 | **cann-simulator** | NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真、流水线分析。 | — |
+| **gitcode-issue-report** | GitCode Issue 草稿质量清单、信息收集字段、模板读取策略和 OpenAPI 参考 | — |
 
 ### PyPTO 算子开发
 
@@ -255,22 +252,11 @@ cannbot-skills/
 | **pypto-precision-compare** | 精度中间结果对比分析 |
 | **pypto-op-perf-tune** | 算子性能分析与自动调优 |
 
-### Triton 算子开发
-
-| Skill | 功能 |
-|-------|------|
-| **triton-task-extractor** | 从用户输入中提取算子，构建任务文件 |
-| **triton-op-designer** | 设计高质量算法，指导代码生成 |
-| **triton-op-coding** | 根据设计生成 Triton 内核代码 |
-| **triton-op-verifier** | 验证算子精度和性能测试 |
-| **triton-latency-optimizer** | 逐步优化 Triton 代码性能 |
-
 ### NPU 模型推理优化
 
-端到端优化流程由 `plugins-official/model-infer-optimize/workflows/optimize-workflow.md` 承载（plugin-local 普通 md 文档），由 primary agent 自动加载。下表列出 11 个可独立调用的原子 Skill：
-
 | Skill | 功能 |
 |-------|------|
+| **model-infer-optimize** | 端到端优化编排入口，阶段 0-5 全流程 |
 | **model-infer-migrator** | 框架适配与部署基线建立 |
 | **model-infer-parallel-analysis** | 并行策略分析（TP/EP/DP） |
 | **model-infer-parallel-impl** | 并行切分实施 |
@@ -282,15 +268,6 @@ cannbot-skills/
 | **model-infer-multi-stream** | 多流并行优化 |
 | **model-infer-prefetch** | 权重预取适配 |
 | **model-infer-superkernel** | SuperKernel 适配 |
-
-### GitCode 协作工具
-
-| Skill | 功能 | 使用样例 |
-|-------|------|---------|
-| **gitcode-pr-handler** | 根据 GitCode PR 代码变更重新生成标题（约定式提交）与描述（沿用仓库 PR 模板）并写回 PR | [查看](docs/skills-usage.md#gitcode-pr-handler) |
-| **gitcode-issue-gen** | 根据 GitCode PR 代码变更生成关联 Issue（按变更类型自动选用模板），完成 PR ↔ Issue 双向关联，可选自助 Assign | [查看](docs/skills-usage.md#gitcode-issue-gen) |
-| **gitcode-issue-handler** | GitCode Issue 端到端处置，按内容自动选择 PR 代码变更路径或 Comment 答复路径 | [查看](docs/skills-usage.md#gitcode-issue-handler) |
-| **gitcode-toolkit** | GitCode API/Token/URL/日志/变更展示 + Git 克隆/diff/log/remote + PR 创建工作流共享参考（内部参考，不直接触发） | — |
 
 ## 🚀 Agents 智能代理
 
@@ -305,6 +282,7 @@ cannbot-skills/
 | **ascendc-kernel-architect** | Kernel直调架构师，支持需求分析、API验证、方案设计 |
 | **ascendc-kernel-developer** | Kernel直调开发者，支持代码实现、编译测试、性能采集、文档编写 |
 | **ascendc-kernel-reviewer** | Kernel直调审查者，支持独立构建验证、7维度评分、精度验证 |
+| **gitcode-issue-assistant** | GitCode Issue 草稿与提交助手，仅在用户明确要求提单或生成草稿时触发，支持读取模板、查重、确认后提交 |
 
 ### PyPTO 算子开发
 
@@ -313,12 +291,6 @@ cannbot-skills/
 | **pypto-op-analyst** | 需求分析与方案设计 |
 | **pypto-op-developer** | 算子代码实现与精度调试 |
 | **pypto-op-perf-tuner** | 性能分析与调优 |
-
-### Triton 算子开发
-
-| Agent | 功能 |
-|-------|------|
-| **triton-op-generator** | Triton 算子端到端生成与优化 |
 
 ### NPU 模型推理优化
 
@@ -357,3 +329,4 @@ cannbot-skills/
    
 ### 联系我们
 [【微信交流群】](https://gitcode.com/cann/cannbot-skills/discussions/2)
+

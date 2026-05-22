@@ -33,7 +33,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 
 | 技能名称 | 用途 |
 |---------|------|
-| npu-arch | NPU 架构知识（芯片型号、架构特性） |
+| ascendc-npu-arch | NPU 架构知识（芯片型号、架构特性） |
 | ascendc-tiling-design | Tiling 设计指南（多核切分、Buffer规划） |
 | ascendc-api-best-practices | API 使用最佳实践、参数限制 |
 | ascendc-docs-search | 文档搜索（本地优先、在线兜底） |
@@ -68,8 +68,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 | 技能名称 | 用途 |
 |---------|------|
 | ascendc-precision-debug | 精度调试（数值异常、rtol/atol 不达标） |
-| ascendc-runtime-debug | 运行时错误调试（错误码 161xxx/361xxx/561xxx） |
-| ascendc-crash-debug | 卡死/崩溃调试（程序无法运行完、Kernel 挂起、Coredump） |
+| ascendc-runtime-debug | 运行时调试（aclnn 错误码、Kernel 卡死/挂起） |
 
 #### 测试开发类
 
@@ -104,6 +103,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 |---------|------|
 | ascendc-env-check | 环境检查（NPU 设备、CANN 配置） |
 | ascendc-task-focus | 任务聚焦，解决长任务"迷失在中间"问题 |
+| gitcode-issue-report | GitCode Issue 草稿质量清单、模板读取策略和 OpenAPI 参考 |
 
 > 查看完整技能列表: `ls ops/`
 
@@ -160,7 +160,6 @@ description: 技能描述（包含触发条件）
 
 1. **单一职责** - 每个技能专注一个明确的任务
 2. **可组合性** - 技能之间可以组合使用
-3. **知识依赖单向性** - 标识真源 skill（即某领域知识的唯一上游数据源），下游 skill 消费上游数据，**禁止反向自引用**。修改真源数据时只在真源处更新，避免下游各处漂移。
 
 > 通用原则遵循 [AGENTS.md 核心原则](../AGENTS.md#核心原则)：信息来源可信、渐进式披露、简洁精炼
 
@@ -194,6 +193,7 @@ skills:
 
 | 分类 | Agent 名称 | 核心职责 | 典型场景 |
 |------|-----------|---------|---------|
+| **基础能力类** | `gitcode-issue-assistant` | GitCode Issue 草稿生成、模板读取、查重和确认后提交 | 用户明确要求提单或生成 Issue 草稿 |
 | **架构类** | `ascendc-ops-architect` | 需求分析、方案设计、技术选型 | 新算子开发启动时 |
 | **检视类** | `ascendc-ops-reviewer` | 代码检视、规范检查 | 开发完成后、上库前 |
 
@@ -203,6 +203,7 @@ skills:
 - `ops-direct-invoke/agents/` - 直调开发子 Agent（architect / developer / reviewer）
 - `pypto-op-orchestrator/agents/` - PyPTO 开发子 Agent（analyst / developer / perf-tuner）
 - `ops-code-reviewer/agents/` - 代码检视子 Agent
+- `gitcode-issue-assistant` - GitCode Issue 草稿与提交助手
 
 ---
 

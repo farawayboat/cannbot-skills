@@ -5,14 +5,12 @@ mode: subagent
 skills:
   - ascendc-env-check
   - ascendc-api-best-practices
-  - ascendc-regbase-best-practice
   - ascendc-docs-search
   - ascendc-precision-debug
   - ops-profiling
   - ascendc-direct-invoke-template
   - torch-ascendc-op-extension
   - ascendc-runtime-debug
-  - ascendc-crash-debug
 permission:
   edit: allow
   bash: allow
