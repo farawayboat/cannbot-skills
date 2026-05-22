@@ -61,7 +61,7 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
 - **[crash_workflow.md](references/crash_workflow.md)**：完整调试流程 + 调试工具速查
 - **[parse_plog.py](scripts/parse_plog.py)**：plog 日志解析脚本（自动识别卡死/崩溃/硬件异常信号）
 - **[mssanitizer 内存检测](references/memcheck/)**：内存错误检测完整工作流
-  - [自动化工作流指南](references/memcheck/AUTOMATED_WORKFLOW.md) — 3步完成编译-安装-检测
+  - [自动化工作流指南](references/memcheck/automated_workflow.md) — 3步完成编译-安装-检测
   - [用户使用指南](references/memcheck/README.md) — 配置文件模板 + 常见问题
   - [msSanitizer 工具指南](references/memcheck/mssanitizer_guide.md) — 6类内存异常详解
 - **[自动化检测脚本](scripts/run_memcheck_pre.sh)**：一键执行内存检测

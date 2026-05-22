@@ -177,7 +177,7 @@ grep "====== WARNING:" <code_base>/memcheck_output/memcheck/ascendc_memcheck_rep
 
 - **[memcheck](memcheck/)** — 完整工作流（分析 + 报告生成）
 - **[memcheck/README.md](memcheck/README.md)** — 前置条件 + 配置字段说明 + 常见问题
-- **[memcheck/AUTOMATED_WORKFLOW.md](memcheck/AUTOMATED_WORKFLOW.md)** — 自动化脚本详细参数
+- **[memcheck/automated_workflow.md](memcheck/automated_workflow.md)** — 自动化脚本详细参数
 - **[memcheck/mssanitizer_guide.md](memcheck/mssanitizer_guide.md)** — msSanitizer 工具原始文档
 
 ## 调试工具速查

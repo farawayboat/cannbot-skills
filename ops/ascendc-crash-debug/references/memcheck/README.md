@@ -121,7 +121,7 @@ ascendc-crash-debug/
 │   └── parse_plog.py                    # plog 日志解析脚本
 └── references/
     └── memcheck/
-        ├── AUTOMATED_WORKFLOW.md        # 自动化工作流详细说明
+        ├── automated_workflow.md        # 自动化工作流详细说明
         ├── README.md                    # 本文件 - 用户使用指南
         └── mssanitizer_guide.md         # msSanitizer 工具原始文档
 ```
