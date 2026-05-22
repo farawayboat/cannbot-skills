@@ -195,7 +195,21 @@ CANNBot 通过 `.orchestrator_state.json` 维护全局状态，支持：
 | 失败后重试 | 输入"继续开发 {算子名}"，从失败阶段恢复 |
 | 查看状态 | 查看 `custom/{op}/.orchestrator_state.json` |
 
-## 五、常见问题
+> 状态文件由 `state_transition` 工具（OpenCode 运行时由 `.opencode/plugins/pypto-state-transition.ts` 提供）原子更新，禁止直接 write/edit。门禁校验、重试计数与 `BLOCKED_*` 终止态均由该工具维护。
+
+## 五、运行时支持矩阵
+
+不同 AI 工具对 PyPTO 编排能力的支持程度不同：
+
+| 运行时 | Skills / Agents | lint 看护 | `state_transition` 状态机 | 安装方式 |
+|--------|:---:|:---:|:---:|------|
+| **OpenCode** | ✅ | ✅（TS 适配层自动加载） | ✅（一等支持） | `init.sh`（默认） |
+| **Claude Code** | ✅ | ✅（`hooks.json` 钩子） | ⚠️ 降级：无 `state_transition` 工具，门禁靠工件推断，状态持久化弱化 | `/plugin install` |
+| **Trae / Cursor** | ✅ | ⚠️ 待验证（未接钩子） | ❌ | `init.sh` |
+
+> lint 规则引擎为单一 Python 实现，OpenCode（TS 适配层）与 Claude Code（hooks 钩子）共用同一引擎；OpenCode 为一等运行时，Claude Code 下编排状态机能力降级。
+
+## 六、常见问题
 
 ### Q: 如何查看帮助信息？
 
