@@ -2,21 +2,24 @@
 
 > **MC2 = Matrix Computation Communication**（矩阵计算通信融合算子框架）
 >
-> 将 HCCL 集合通信与矩阵乘法计算融合为单一算子，减少 kernel launch 开销，实现通信与计算的流水线并行。
+> 将 HCCL 集合通信与矩阵乘法计算融合为单一算子，减少 kernel launch 开销，实现通信与计算流水线并行。
 >
-> **典型算子家族**：
-> - `AlltoAllvGroupedMatMul` / `AlltoAllvQuantGroupedMatMul` — EP 专家分发 + 分组矩阵乘法
-> - `AllGatherMatmul` / `AllGatherMatmulV2` — TP 权重聚合 + 矩阵乘法
-> - `MatmulReduceScatter` / `MatmulReduceScatterV2` — 矩阵乘法 + TP 输出分发
-> - `MatmulAllReduce` — 矩阵乘法 + AllReduce 归约
-> - `MoeDistributeDispatch/Combine` 系列 — MoE 专家分发与组合
-> - `MegaMoe` — MoE 超级算子
+> **通算融合算子类别**：
+>
+> | 类别 | 通信算子 | 计算算子 | 典型举例 | 核心检视关注点 |
+> |------|---------|---------|---------|-------------|
+> | TP权重聚合 | AllGather | Matmul | AllGatherMatmul | 流同步、核间同步、全局参数一致性 |
+> | TP输出分发 | ReduceScatter | Matmul | MatmulReduceScatter | 流同步、核间同步、CCU数据量限制 |
+> | 全局归约 | AllReduce | Matmul | MatmulAllReduce | SyncAll生效、流同步、全局参数一致性 |
+> | EP专家分发 | AllToAll/AllToAllv | GroupedMatmul | AlltoAllvGroupedMatMul | 专家路由校验、CCU数据量限制、参数一致性 |
+> | 大EP分发组合 | AllToAllv + GroupedMatmul | Matmul | MoeDistributeDispatch/Combine | 专家路由校验、量化精度、参数一致性 |
+> | 超级MoE | 多种通信 | GroupedMatmul | MegaMoe | 专家路由校验、多通信域、量化精度 |
 >
 > **核心特点**：HCCL通信集成、TP/EP分布式推理支持、量化（MX/TT/pertensor/perblock）、CCU/AICPU双通信模式、多轮流水线并行
 
 ---
 
-> **适用场景**：仅适用于 ops-transformer 仓库 mc2 目录下算子的代码检视
+> **适用场景**：通信计算融合算子的代码检视
 >
 > **使用方式**：本规则作为 ascendc-code-review skill 的领域特定补充，由场景决策树决定启用时机
 >
@@ -51,22 +54,23 @@
 
 ## 场景识别
 
-> **检视 MC2 算子时，先识别通信场景，再选取规则子集。**
+> **检视 MC2 算子时，先识别通信场景类别，再选取规则子集。**
 
-| 通信模式 | 通信 API | 典型 MC2 融合算子 | 应读规则 |
-|---------|---------|-----------------|---------|
+| 类别 | 通信 API | 典型举例 | 应读规则 |
+|------|---------|---------|---------|
 | **TP 权重聚合** | `HcomAllGather` | AllGatherMatmul | MC2-01~04, MC2-13, MC2-18~19 |
 | **TP 输出分发** | `HcomReduceScatter` | MatmulReduceScatter | MC2-01~04, MC2-13, MC2-18~19 |
-| **EP 专家分发** | `HcomAllToAllv` | AlltoAllvGroupedMatMul | MC2-01~04, MC2-05~08, MC2-13, MC2-19 |
 | **全局归约** | `HcomAllReduce` | MatmulAllReduce | MC2-01~04, MC2-18~19 |
-| **MoE 分发组合** | `HcomAllToAllv` + expert | MoeDistributeDispatch/Combine | MC2-05~08, MC2-09~12, MC2-19 |
+| **EP 专家分发** | `HcomAllToAllv` | AlltoAllvGroupedMatMul | MC2-01~04, MC2-05~08, MC2-13, MC2-19 |
+| **大EP分发组合** | `HcomAllToAllv` + expert | MoeDistributeDispatch/Combine | MC2-05~08, MC2-09~12, MC2-19 |
+| **超级MoE** | 多种通信 + expert | MegaMoe | MC2-05~08, MC2-09~12, MC2-19 |
 
 **识别方法**：搜索代码中的通信 API 调用：
-- `HcomAllGather` → TP 权重聚合场景
-- `HcomReduceScatter` → TP 输出分发场景
-- `HcomAllToAllv` → EP 专家分发场景
-- `HcomAllReduce` → 全局归约场景
-- `expert`/`dispatch`/`combine` → MoE 分发组合场景
+- `HcomAllGather` → TP 权重聚合
+- `HcomReduceScatter` → TP 输出分发
+- `HcomAllReduce` → 全局归约
+- `HcomAllToAllv` → EP 专家分发或大EP分发组合（看是否有 expert 关键词）
+- `expert`/`dispatch`/`combine` → 大EP分发组合
 
 ---
 
