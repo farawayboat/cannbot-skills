@@ -350,19 +350,16 @@ def _compare_tensors(lhs, rhs, path):
     return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
 
 
-def _compare_values(lhs, rhs, path: str = "output"):
-    """递归比较两个值，对 Tensor 使用 MERE/MARE 精度标准。"""
+def _compare_structured(lhs, rhs, compare_leaf, path: str = "output"):
+    """Generic structural comparison. Delegates leaf values to `compare_leaf`."""
     if type(lhs) is not type(rhs):
         return False, f"{path}: type mismatch: ref={type(lhs).__name__}, cand={type(rhs).__name__}"
-
-    if isinstance(lhs, torch.Tensor):
-        return _compare_tensors(lhs, rhs, path)
 
     if isinstance(lhs, list):
         if len(lhs) != len(rhs):
             return False, f"{path}: list length mismatch: ref={len(lhs)}, cand={len(rhs)}"
         for index, (a, b) in enumerate(zip(lhs, rhs)):
-            ok, message = _compare_values(a, b, f"{path}[{index}]")
+            ok, message = _compare_structured(a, b, compare_leaf, f"{path}[{index}]")
             if not ok:
                 return False, message
         return True, f"{path}: matched"
@@ -370,7 +367,7 @@ def _compare_values(lhs, rhs, path: str = "output"):
         if len(lhs) != len(rhs):
             return False, f"{path}: tuple length mismatch: ref={len(lhs)}, cand={len(rhs)}"
         for index, (a, b) in enumerate(zip(lhs, rhs)):
-            ok, message = _compare_values(a, b, f"{path}[{index}]")
+            ok, message = _compare_structured(a, b, compare_leaf, f"{path}[{index}]")
             if not ok:
                 return False, message
         return True, f"{path}: matched"
@@ -378,21 +375,33 @@ def _compare_values(lhs, rhs, path: str = "output"):
         if lhs.keys() != rhs.keys():
             return False, f"{path}: dict keys mismatch: ref={sorted(lhs.keys())}, cand={sorted(rhs.keys())}"
         for key in lhs:
-            ok, message = _compare_values(lhs[key], rhs[key], f"{path}.{key}")
+            ok, message = _compare_structured(lhs[key], rhs[key], compare_leaf, f"{path}.{key}")
             if not ok:
                 return False, message
         return True, f"{path}: matched"
-    if lhs == rhs:
-        return True, f"{path}: matched"
-    return False, f"{path}: value mismatch: ref={lhs}, cand={rhs}"
+
+    return compare_leaf(lhs, rhs, path)
 
 
-def _resolve_task_dir(op: str) -> Path:
+def _compare_values(lhs, rhs, path: str = "output"):
+    """Recursively compare values using MERE/MARE precision for Tensors."""
+
+    def _compare_leaf(a, b, p):
+        if isinstance(a, torch.Tensor):
+            return _compare_tensors(a, b, p)
+        if a == b:
+            return True, f"{p}: matched"
+        return False, f"{p}: value mismatch: ref={a}, cand={b}"
+
+    return _compare_structured(lhs, rhs, _compare_leaf, path)
+
+
+def _resolve_task_dir(op: str, workdir: Path = WORKDIR) -> Path:
     op_path = Path(op)
     if op_path.is_dir():
         return op_path.resolve()
 
-    direct = WORKDIR / op
+    direct = workdir / op
     if direct.is_dir():
         return direct
 
@@ -564,11 +573,12 @@ def verify(op: str) -> bool:
     return _run_verification(op)["ok"]
 
 
-def _print_report(report):
+def _print_report(report, title="AscendC Verification Report",
+                  extra_header_lines=None, debug_env_var="VERIFICATION_ASCENDC_DEBUG"):
     status = "PASS" if report["ok"] else "FAIL"
     lines = []
     lines.append("=" * 72)
-    lines.append("AscendC Verification Report")
+    lines.append(title)
     lines.append("=" * 72)
     lines.append(f"Status    : {status}")
     lines.append(f"Operator  : {report['op']}")
@@ -576,7 +586,8 @@ def _print_report(report):
     lines.append(f"Task Dir  : {report['task_dir']}")
     lines.append(f"Reference : {report['reference']}")
     lines.append(f"Candidate : {report['candidate']}")
-    lines.append(f"Kernel    : {report['kernel_build_dir']}")
+    if extra_header_lines:
+        lines.extend(extra_header_lines)
 
     if report["inputs"]:
         lines.append("-" * 72)
@@ -595,7 +606,7 @@ def _print_report(report):
     else:
         lines.append("No comparison information available")
 
-    if report["error"] and os.environ.get("VERIFICATION_ASCENDC_DEBUG") == "1":
+    if report["error"] and os.environ.get(debug_env_var) == "1":
         lines.append("-" * 72)
         lines.append("Traceback")
         lines.append("-" * 72)
@@ -614,7 +625,8 @@ def main():
         raise SystemExit(1)
 
     report = _run_verification(sys.argv[1])
-    _print_report(report)
+    _print_report(report,
+                  extra_header_lines=[f"Kernel    : {report['kernel_build_dir']}"])
     raise SystemExit(0 if report["ok"] else 1)
 
 

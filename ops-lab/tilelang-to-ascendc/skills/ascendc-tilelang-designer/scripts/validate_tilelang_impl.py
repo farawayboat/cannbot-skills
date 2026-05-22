@@ -51,6 +51,8 @@ from validate_ascendc_impl import (  # noqa: E402
     _format_violation_details,
     _format_loop_details,
     _run_cli,
+    _make_result,
+    _print_validation_result,
 )
 
 KERNEL_TYPE = "TileLang kernel"
@@ -303,29 +305,6 @@ def check_forbidden_torch_ops(forward_node, kernel_builder_names,
 # 主验证逻辑
 # ---------------------------------------------------------------------------
 
-def _make_result(filepath):
-    return {
-        "valid": False,
-        "filepath": filepath,
-        "checks": {
-            "tilelang_kernel_imported": {
-                "passed": False, "kernels": [], "error": None,
-            },
-            "kernel_called_from_forward": {
-                "passed": False, "called": [], "error": None,
-            },
-            "no_forbidden_torch_ops": {
-                "passed": False, "violations": [], "error": None,
-            },
-            "no_scalar_for_loops": {
-                "passed": False, "violations": [], "error": None,
-            },
-        },
-        "regression_type": None,
-        "suggestion": "",
-    }
-
-
 def _check_kernel_imported(result, tree):
     """Check 1: TileLang kernel imports exist. Returns kernel_builder_names or None."""
     kernels = find_tilelang_kernel_imports(tree)
@@ -458,7 +437,8 @@ def validate(code, filepath="<unknown>"):
 
     返回结构化结果 dict。
     """
-    result = _make_result(filepath)
+    result = _make_result(filepath, first_check_name="tilelang_kernel_imported",
+                          first_check_field="kernels")
 
     try:
         tree = ast.parse(code)
@@ -487,48 +467,19 @@ def validate(code, filepath="<unknown>"):
 
 
 def _print_result(result):
-    if result["valid"]:
-        kerns = result["checks"]["tilelang_kernel_imported"]["kernels"]
-        called = result["checks"]["kernel_called_from_forward"]["called"]
-        logger.info("[PASS] TileLang 实现验证通过")
-        logger.info("  - 导入 %d 个 kernel builder: %s",
-                    len(kerns), ', '.join(k['used_name'] for k in kerns))
-        logger.info("  - forward() 调用: %s",
-                    ', '.join(c['call'] for c in called))
-        logger.info("  - forward() 中无禁止的 PyTorch 计算操作")
-        logger.info("  - forward() 中无逐元素 Python for 循环")
-        return
-
-    rtype = result["regression_type"]
-    type_desc = {
-        1: "无 TileLang kernel 导入（纯 PyTorch）",
-        2: "有 kernel 导入但 forward() 未调用",
-        3: "部分计算仍使用 PyTorch（需全部移入 TileLang kernel）",
-        4: "存在逐元素 Python for 循环（需使用向量化操作）",
-    }
-    logger.error("[FAIL] 检测到 PyTorch 退化 — Type %d: %s",
-                 rtype, type_desc.get(rtype, '未知'))
-
-    for check_name, check_result in result["checks"].items():
-        status = "PASS" if check_result["passed"] else "FAIL"
-        logger.info("  [%s] %s", status, check_name)
-        if check_result["error"]:
-            logger.info("         %s", check_result["error"])
-
-    torch_violations = result["checks"]["no_forbidden_torch_ops"]["violations"]
-    if torch_violations:
-        logger.info("  torch 操作违规详情:")
-        for v in torch_violations:
-            logger.info("    第 %d 行: %s — %s", v['line'], v['call'], v['reason'])
-
-    loop_violations = result["checks"]["no_scalar_for_loops"]["violations"]
-    if loop_violations:
-        logger.info("  for 循环违规详情:")
-        for v in loop_violations:
-            logger.info("    第 %d 行: for %s in range(...) — %s",
-                        v['line'], v['loop_var'], v['reason'])
-
-    logger.info("  修复建议: %s", result['suggestion'])
+    _print_validation_result(
+        result,
+        first_check_name="tilelang_kernel_imported",
+        first_check_field="kernels",
+        kernel_label="kernel builder",
+        pass_header="[PASS] TileLang 实现验证通过",
+        type_descs={
+            1: "无 TileLang kernel 导入（纯 PyTorch）",
+            2: "有 kernel 导入但 forward() 未调用",
+            3: "部分计算仍使用 PyTorch（需全部移入 TileLang kernel）",
+            4: "存在逐元素 Python for 循环（需使用向量化操作）",
+        },
+    )
 
 
 def main():

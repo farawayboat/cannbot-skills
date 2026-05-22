@@ -42,6 +42,9 @@ from verification_ascendc import (  # noqa: E402
     _format_tensor_summary,
     _summarize_value,
     _get_device,
+    _compare_structured,
+    _resolve_task_dir,
+    _print_report as _ascendc_print_report,
 )
 
 
@@ -58,6 +61,24 @@ def _find_first_mismatch(lhs, rhs, mismatch_mask):
         rem //= lhs.shape[d]
     first_index = tuple(first_index)
     return f", first_mismatch(index={first_index}, ref={lhs[first_index].item()}, cand={rhs[first_index].item()})"
+
+
+def _int_diff_summary(lhs, rhs, mismatch_mask, mismatch_count, mismatch_ratio, mean_abs):
+    lhs_i32 = lhs.to(torch.int32)
+    rhs_i32 = rhs.to(torch.int32)
+    delta = rhs_i32 - lhs_i32
+    abs_diff = delta.abs()
+    max_abs = abs_diff.max().item() if abs_diff.numel() else 0
+    cand_gt_ref = ((delta > 0) & mismatch_mask).sum().item() if delta.numel() else 0
+    cand_lt_ref = ((delta < 0) & mismatch_mask).sum().item() if delta.numel() else 0
+    first_mismatch = _find_first_mismatch(lhs, rhs, mismatch_mask) if mismatch_count else ""
+    return (
+        f"dtype(ref={lhs.dtype}, cand={rhs.dtype}), "
+        f"unequal_elements={mismatch_count}, mismatch_ratio={mismatch_ratio:.6%}, "
+        f"max_abs_diff={max_abs}, mean_abs_diff={mean_abs:.6g}, "
+        f"cand_gt_ref={cand_gt_ref}, cand_lt_ref={cand_lt_ref}"
+        f"{first_mismatch}"
+    )
 
 
 def _tensor_diff_summary(lhs: torch.Tensor, rhs: torch.Tensor, atol: float = 0.0, rtol: float = 0.0):
@@ -82,80 +103,24 @@ def _tensor_diff_summary(lhs: torch.Tensor, rhs: torch.Tensor, atol: float = 0.0
             f"max_abs_diff={max_abs:.6g}, mean_abs_diff={mean_abs:.6g}"
         )
 
-    lhs_i32 = lhs.to(torch.int32)
-    rhs_i32 = rhs.to(torch.int32)
-    delta = rhs_i32 - lhs_i32
-    abs_diff = delta.abs()
-    max_abs = abs_diff.max().item() if abs_diff.numel() else 0
-    cand_gt_ref = ((delta > 0) & mismatch_mask).sum().item() if delta.numel() else 0
-    cand_lt_ref = ((delta < 0) & mismatch_mask).sum().item() if delta.numel() else 0
-
-    first_mismatch = _find_first_mismatch(lhs, rhs, mismatch_mask) if mismatch_count else ""
-
-    return (
-        f"dtype(ref={lhs.dtype}, cand={rhs.dtype}), "
-        f"unequal_elements={mismatch_count}, mismatch_ratio={mismatch_ratio:.6%}, "
-        f"max_abs_diff={max_abs}, mean_abs_diff={mean_abs:.6g}, "
-        f"cand_gt_ref={cand_gt_ref}, cand_lt_ref={cand_lt_ref}"
-        f"{first_mismatch}"
-    )
+    return _int_diff_summary(lhs, rhs, mismatch_mask, mismatch_count, mismatch_ratio, mean_abs)
 
 
 def _compare_values(lhs, rhs, atol: float, rtol: float, path: str = "output"):
-    if type(lhs) is not type(rhs):
-        return False, f"{path}: type mismatch: ref={type(lhs).__name__}, cand={type(rhs).__name__}"
+    def _compare_leaf(a, b, p):
+        if isinstance(a, torch.Tensor):
+            if a.shape != b.shape:
+                return False, f"{p}: shape mismatch: ref={tuple(a.shape)}, cand={tuple(b.shape)}"
+            a_fp = torch.nan_to_num(a.to(torch.float32))
+            b_fp = torch.nan_to_num(b.to(torch.float32))
+            if torch.allclose(a_fp, b_fp, atol=atol, rtol=rtol):
+                return True, f"{p}: matched"
+            return False, f"{p}: {_tensor_diff_summary(a, b, atol=atol, rtol=rtol)}"
+        if a == b:
+            return True, f"{p}: matched"
+        return False, f"{p}: value mismatch: ref={a}, cand={b}"
 
-    if isinstance(lhs, torch.Tensor):
-        if lhs.shape != rhs.shape:
-            return False, f"{path}: shape mismatch: ref={tuple(lhs.shape)}, cand={tuple(rhs.shape)}"
-        lhs_fp = torch.nan_to_num(lhs.to(torch.float32))
-        rhs_fp = torch.nan_to_num(rhs.to(torch.float32))
-        if torch.allclose(lhs_fp, rhs_fp, atol=atol, rtol=rtol):
-            return True, f"{path}: matched"
-        return False, f"{path}: {_tensor_diff_summary(lhs, rhs, atol=atol, rtol=rtol)}"
-
-    if isinstance(lhs, list):
-        if len(lhs) != len(rhs):
-            return False, f"{path}: list length mismatch: ref={len(lhs)}, cand={len(rhs)}"
-        for index, (a, b) in enumerate(zip(lhs, rhs)):
-            ok, message = _compare_values(a, b, atol, rtol, f"{path}[{index}]")
-            if not ok:
-                return False, message
-        return True, f"{path}: matched"
-    if isinstance(lhs, tuple):
-        if len(lhs) != len(rhs):
-            return False, f"{path}: tuple length mismatch: ref={len(lhs)}, cand={len(rhs)}"
-        for index, (a, b) in enumerate(zip(lhs, rhs)):
-            ok, message = _compare_values(a, b, atol, rtol, f"{path}[{index}]")
-            if not ok:
-                return False, message
-        return True, f"{path}: matched"
-    if isinstance(lhs, dict):
-        if lhs.keys() != rhs.keys():
-            return False, f"{path}: dict keys mismatch: ref={sorted(lhs.keys())}, cand={sorted(rhs.keys())}"
-        for key in lhs:
-            ok, message = _compare_values(lhs[key], rhs[key], atol, rtol, f"{path}.{key}")
-            if not ok:
-                return False, message
-        return True, f"{path}: matched"
-    if lhs == rhs:
-        return True, f"{path}: matched"
-    return False, f"{path}: value mismatch: ref={lhs}, cand={rhs}"
-
-
-def _resolve_task_dir(op: str) -> Path:
-    # NOTE: Uses local WORKDIR (ascendc-tilelang-designer/), differs from
-    # verification_ascendc.py's version (ascendc-translator/). Cannot be shared
-    # via import because WORKDIR is module-specific.
-    op_path = Path(op)
-    if op_path.is_dir():
-        return op_path.resolve()
-
-    direct = WORKDIR / op
-    if direct.is_dir():
-        return direct
-
-    raise FileNotFoundError(f"Cannot find task directory for op '{op}'")
+    return _compare_structured(lhs, rhs, _compare_leaf, path)
 
 
 def _get_input_groups(module):
@@ -223,7 +188,7 @@ def _run_comparisons(ref_model, cand_model, input_groups, device, report):
 def _run_verification(op: str):
     report = _make_report(op)
 
-    task_dir = _resolve_task_dir(op)
+    task_dir = _resolve_task_dir(op, workdir=WORKDIR)
     ref_path = task_dir / "model.py"
     cand_path = task_dir / "model_new_tilelang.py"
     report["task_dir"] = str(task_dir)
@@ -277,49 +242,14 @@ def verify(op: str) -> bool:
 
 
 def _print_report(report):
-    status = "PASS" if report["ok"] else "FAIL"
-    lines = []
-    lines.append("=" * 72)
-    lines.append("TileLang Verification Report")
-    lines.append("=" * 72)
-    lines.append(f"Status    : {status}")
-    lines.append(f"Operator  : {report['op']}")
-    lines.append(f"Device    : {report['device']}")
-    lines.append(f"Task Dir  : {report['task_dir']}")
-    lines.append(f"Reference : {report['reference']}")
-    lines.append(f"Candidate : {report['candidate']}")
-    if report["atol"] == 1.5:
-        lines.append(f"Tolerance : atol={report['atol']}")
+    extra = []
+    if report.get("atol") == 1.5:
+        extra.append(f"Tolerance : atol={report['atol']}")
     else:
-        lines.append(f"Tolerance : atol={report['atol']}, rtol={report['rtol']}")
-
-    if report["inputs"]:
-        lines.append("-" * 72)
-        lines.append("Inputs")
-        lines.append("-" * 72)
-        for line in report["inputs"]:
-            lines.append(line)
-
-    lines.append("-" * 72)
-    lines.append("Comparison")
-    lines.append("-" * 72)
-    if report["comparison"]:
-        lines.append(report["comparison"])
-    elif report["error"]:
-        lines.append(report["error"])
-    else:
-        lines.append("No comparison information available")
-
-    if report["error"] and os.environ.get("VERIFICATION_TILELANG_DEBUG") == "1":
-        lines.append("-" * 72)
-        lines.append("Traceback")
-        lines.append("-" * 72)
-        lines.append(report.get("traceback", ""))
-
-    lines.append("-" * 72)
-    lines.append(f"Result: {'pass' if report['ok'] else 'fail'}")
-
-    logger.info("\n".join(lines))
+        extra.append(f"Tolerance : atol={report['atol']}, rtol={report['rtol']}")
+    _ascendc_print_report(report, title="TileLang Verification Report",
+                          extra_header_lines=extra,
+                          debug_env_var="VERIFICATION_TILELANG_DEBUG")
 
 
 def main():

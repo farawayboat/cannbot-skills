@@ -555,13 +555,14 @@ def _format_loop_details(loop_violations):
 # 新增的 _format_violation_details / _format_loop_details 也供其复用。
 # ---------------------------------------------------------------------------
 
-def _make_result(filepath):
+def _make_result(filepath, first_check_name="ascendc_ext_imported",
+                 first_check_field="extensions"):
     return {
         "valid": False,
         "filepath": filepath,
         "checks": {
-            "ascendc_ext_imported": {
-                "passed": False, "extensions": [], "error": None,
+            first_check_name: {
+                "passed": False, first_check_field: [], "error": None,
             },
             "kernel_called_from_forward": {
                 "passed": False, "called": [], "error": None,
@@ -734,13 +735,16 @@ def validate(code, filepath="<unknown>"):
 # CLI
 # ---------------------------------------------------------------------------
 
-def _print_result(result):
+def _print_validation_result(result, first_check_name, first_check_field,
+                             kernel_label, pass_header, type_descs):
+    """Shared logging for validation results (also used by validate_tilelang_impl.py)."""
     if result["valid"]:
-        exts = result["checks"]["ascendc_ext_imported"]["extensions"]
+        items = result["checks"][first_check_name][first_check_field]
         called = result["checks"]["kernel_called_from_forward"]["called"]
-        logger.info("[PASS] AscendC 实现验证通过")
-        logger.info("  - 导入 %d 个扩展模块: %s",
-                    len(exts), ', '.join(e['used_name'] for e in exts))
+        logger.info(pass_header)
+        logger.info("  - 导入 %d 个%s: %s",
+                    len(items), kernel_label,
+                    ', '.join(i['used_name'] for i in items))
         logger.info("  - forward() 调用: %s",
                     ', '.join(c['call'] for c in called))
         logger.info("  - forward() 中无禁止的 PyTorch 计算操作")
@@ -748,14 +752,8 @@ def _print_result(result):
         return
 
     rtype = result["regression_type"]
-    type_desc = {
-        1: "无 AscendC 扩展导入（纯 PyTorch / 占位符导入）",
-        2: "有扩展导入但 forward() 未调用 kernel",
-        3: "部分计算仍使用 PyTorch（需全部移入 AscendC kernel）",
-        4: "存在逐元素 Python for 循环（需使用向量化操作）",
-    }
     logger.error("[FAIL] 检测到 PyTorch 退化 — Type %d: %s",
-                 rtype, type_desc.get(rtype, '未知'))
+                 rtype, type_descs.get(rtype, '未知'))
 
     for check_name, check_result in result["checks"].items():
         status = "PASS" if check_result["passed"] else "FAIL"
@@ -777,6 +775,22 @@ def _print_result(result):
                         v['line'], v['loop_var'], v['reason'])
 
     logger.info("  修复建议: %s", result['suggestion'])
+
+
+def _print_result(result):
+    _print_validation_result(
+        result,
+        first_check_name="ascendc_ext_imported",
+        first_check_field="extensions",
+        kernel_label="扩展模块",
+        pass_header="[PASS] AscendC 实现验证通过",
+        type_descs={
+            1: "无 AscendC 扩展导入（纯 PyTorch / 占位符导入）",
+            2: "有扩展导入但 forward() 未调用 kernel",
+            3: "部分计算仍使用 PyTorch（需全部移入 AscendC kernel）",
+            4: "存在逐元素 Python for 循环（需使用向量化操作）",
+        },
+    )
 
 
 def _run_cli(description, validate_fn, print_result_fn):
