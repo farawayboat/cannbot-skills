@@ -30,68 +30,68 @@ pass_configs = {
 
 
 @tilelang.jit(out_idx=[2, 3], pass_configs=pass_configs)
-def rms_norm(M, N, eps=1e-5, dtype="float32"):
-    block_M = 64
-    block_N = 1024
+def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
+    block_m = 64
+    block_n = 1024
     num_physical_cores = 20
-    m_num = T.ceildiv(M, block_M)
+    m_num = T.ceildiv(m_size, block_m)
     used_core_num = min(num_physical_cores, m_num)
     tasks_per_core = T.ceildiv(m_num, used_core_num)
     vec_num = 2
-    sub_block_M = block_M // vec_num
+    sub_block_m = block_m // vec_num
 
     row_factor = 8
-    row_loops = T.ceildiv(sub_block_M, row_factor)
-    n_num = T.ceildiv(N, block_N)
+    row_loops = T.ceildiv(sub_block_m, row_factor)
+    n_num = T.ceildiv(n_size, block_n)
     need_cast = dtype != "float32"
     out_cast_mode = "CAST_ROUND" if dtype == "bfloat16" else "CAST_NONE"
 
     eps_const = T.float32(eps)
-    inv_n_const = T.float32(1.0 / N)
+    inv_n_const = T.float32(1.0 / n_size)
 
     @T.prim_func
     def merge_n(  # noqa: huawei-deep-nesting, huawei-too-large-function, huawei-too-complex
-        X: T.Tensor((M, N), dtype),
-        Gamma: T.Tensor((N,), dtype),
-        Y: T.Tensor((M, N), dtype),
-        InvRMS: T.Tensor((M,), dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        gamma: T.Tensor((n_size,), dtype),
+        y_out: T.Tensor((m_size, n_size), dtype),
+        inv_rms: T.Tensor((m_size,), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
-            gamma_in_ub = T.alloc_ub((1, N), dtype)
-            x_in_rows_ub = T.alloc_ub((row_factor, N), dtype)
-            out_cast_rows_ub = T.alloc_ub((row_factor, N), dtype)
+            gamma_in_ub = T.alloc_ub((1, n_size), dtype)
+            x_in_rows_ub = T.alloc_ub((row_factor, n_size), dtype)
+            out_cast_rows_ub = T.alloc_ub((row_factor, n_size), dtype)
             inv_rms_cast_ub = T.alloc_ub((row_factor, 1), dtype)
-            single_x_in_row_ub = T.alloc_ub((1, N), dtype)
-            single_out_cast_row_ub = T.alloc_ub((1, N), dtype)
+            single_x_in_row_ub = T.alloc_ub((1, n_size), dtype)
+            single_out_cast_row_ub = T.alloc_ub((1, n_size), dtype)
             single_inv_rms_cast_ub = T.alloc_ub((1, 1), dtype)
-            x_ub = T.alloc_ub((row_factor, N), "float32")
-            x_sq_ub = T.alloc_ub((row_factor, N), "float32")
-            gamma_ub = T.alloc_ub((1, N), "float32")
-            gamma_broad_ub = T.alloc_ub((row_factor, N), "float32")
+            x_ub = T.alloc_ub((row_factor, n_size), "float32")
+            x_sq_ub = T.alloc_ub((row_factor, n_size), "float32")
+            gamma_ub = T.alloc_ub((1, n_size), "float32")
+            gamma_broad_ub = T.alloc_ub((row_factor, n_size), "float32")
             sum_sq_ub = T.alloc_ub((row_factor, 1), "float32")
             inv_rms_ub = T.alloc_ub((row_factor, 1), "float32")
-            rstd_broad_ub = T.alloc_ub((row_factor, N), "float32")
-            out_ub = T.alloc_ub((row_factor, N), "float32")
+            rstd_broad_ub = T.alloc_ub((row_factor, n_size), "float32")
+            out_ub = T.alloc_ub((row_factor, n_size), "float32")
 
-            single_x_ub = T.alloc_ub((1, N), "float32")
-            single_x_sq_ub = T.alloc_ub((1, N), "float32")
+            single_x_ub = T.alloc_ub((1, n_size), "float32")
+            single_x_sq_ub = T.alloc_ub((1, n_size), "float32")
             single_inv_rms_ub = T.alloc_ub((1, 1), "float32")
-            single_out_ub = T.alloc_ub((1, N), "float32")
+            single_out_ub = T.alloc_ub((1, n_size), "float32")
 
             inv_n_ub = T.alloc_ub((row_factor, 1), "float32")
             eps_ub = T.alloc_ub((row_factor, 1), "float32")
 
-            reduce_tmp = T.alloc_ub((2 * row_factor * N,), "uint8")
-            gamma_bcast_tmp = T.alloc_ub((2 * row_factor, N), "uint8")
-            rstd_bcast_tmp = T.alloc_ub((2 * row_factor, N), "uint8")
-            single_reduce_tmp = T.alloc_ub((2 * N,), "uint8")
+            reduce_tmp = T.alloc_ub((2 * row_factor * n_size,), "uint8")
+            gamma_bcast_tmp = T.alloc_ub((2 * row_factor, n_size), "uint8")
+            rstd_bcast_tmp = T.alloc_ub((2 * row_factor, n_size), "uint8")
+            single_reduce_tmp = T.alloc_ub((2 * n_size,), "uint8")
 
             with T.Scope("V"):
                 if need_cast:
-                    T.copy(Gamma[0], gamma_in_ub)
-                    T.tile.cast(gamma_ub, gamma_in_ub, mode="CAST_NONE", count=N)
+                    T.copy(gamma[0], gamma_in_ub)
+                    T.tile.cast(gamma_ub, gamma_in_ub, mode="CAST_NONE", count=n_size)
                 else:
-                    T.copy(Gamma[0], gamma_ub)
+                    T.copy(gamma[0], gamma_ub)
                 T.tile.broadcast(gamma_broad_ub, gamma_ub, gamma_bcast_tmp)
                 T.tile.fill(inv_n_ub, inv_n_const)
                 T.tile.fill(eps_ub, eps_const)
@@ -100,13 +100,13 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                     bx = cid * tasks_per_core + local_idx
                     if bx < m_num:
                         for r in T.serial(row_loops):
-                            row_base = bx * block_M + vid * sub_block_M + r * row_factor
-                            if row_base + row_factor <= M:
+                            row_base = bx * block_m + vid * sub_block_m + r * row_factor
+                            if row_base + row_factor <= m_size:
                                 if need_cast:
-                                    T.copy(X[row_base:row_base + row_factor, :], x_in_rows_ub)
-                                    T.tile.cast(x_ub, x_in_rows_ub, mode="CAST_NONE", count=row_factor * N)
+                                    T.copy(x_in[row_base:row_base + row_factor, :], x_in_rows_ub)
+                                    T.tile.cast(x_ub, x_in_rows_ub, mode="CAST_NONE", count=row_factor * n_size)
                                 else:
-                                    T.copy(X[row_base:row_base + row_factor, :], x_ub)
+                                    T.copy(x_in[row_base:row_base + row_factor, :], x_ub)
                                 T.tile.mul(x_sq_ub, x_ub, x_ub)
                                 T.reduce_sum(x_sq_ub, sum_sq_ub, reduce_tmp, dim=-1)
                                 T.tile.mul(sum_sq_ub, sum_sq_ub, inv_n_ub)
@@ -114,26 +114,26 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                                 T.tile.rsqrt(inv_rms_ub, sum_sq_ub)
                                 if need_cast:
                                     T.tile.cast(inv_rms_cast_ub, inv_rms_ub, mode=out_cast_mode, count=row_factor)
-                                    T.copy(inv_rms_cast_ub[:, 0], InvRMS[row_base:row_base + row_factor])
+                                    T.copy(inv_rms_cast_ub[:, 0], inv_rms[row_base:row_base + row_factor])
                                 else:
-                                    T.copy(inv_rms_ub[:, 0], InvRMS[row_base:row_base + row_factor])
+                                    T.copy(inv_rms_ub[:, 0], inv_rms[row_base:row_base + row_factor])
                                 T.tile.broadcast(rstd_broad_ub, inv_rms_ub, rstd_bcast_tmp)
                                 T.tile.mul(out_ub, x_ub, rstd_broad_ub)
                                 T.tile.mul(out_ub, out_ub, gamma_broad_ub)
                                 if need_cast:
-                                    T.tile.cast(out_cast_rows_ub, out_ub, mode=out_cast_mode, count=row_factor * N)
-                                    T.copy(out_cast_rows_ub, Y[row_base:row_base + row_factor, :])
+                                    T.tile.cast(out_cast_rows_ub, out_ub, mode=out_cast_mode, count=row_factor * n_size)
+                                    T.copy(out_cast_rows_ub, y_out[row_base:row_base + row_factor, :])
                                 else:
-                                    T.copy(out_ub, Y[row_base:row_base + row_factor, :])
+                                    T.copy(out_ub, y_out[row_base:row_base + row_factor, :])
                             else:
                                 for rr in T.serial(row_factor):
                                     row_idx = row_base + rr
-                                    if row_idx < M:
+                                    if row_idx < m_size:
                                         if need_cast:
-                                            T.copy(X[row_idx, :], single_x_in_row_ub)
-                                            T.tile.cast(single_x_ub, single_x_in_row_ub, mode="CAST_NONE", count=N)
+                                            T.copy(x_in[row_idx, :], single_x_in_row_ub)
+                                            T.tile.cast(single_x_ub, single_x_in_row_ub, mode="CAST_NONE", count=n_size)
                                         else:
-                                            T.copy(X[row_idx, :], single_x_ub)
+                                            T.copy(x_in[row_idx, :], single_x_ub)
                                         T.tile.mul(single_x_sq_ub, single_x_ub, single_x_ub)
                                         T.reduce_sum(single_x_sq_ub, single_x_sq_ub[:, 0], single_reduce_tmp, dim=-1)
                                         single_sum_sq = single_x_sq_ub[0, 0] * inv_n_const + eps_const
@@ -147,56 +147,56 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                                                 single_inv_rms_cast_ub, single_inv_rms_ub,
                                                 mode=out_cast_mode, count=1,
                                             )
-                                            T.copy(single_inv_rms_cast_ub[:, 0], InvRMS[row_idx:row_idx + 1])
+                                            T.copy(single_inv_rms_cast_ub[:, 0], inv_rms[row_idx:row_idx + 1])
                                         else:
-                                            T.copy(single_inv_rms_ub[:, 0], InvRMS[row_idx:row_idx + 1])
+                                            T.copy(single_inv_rms_ub[:, 0], inv_rms[row_idx:row_idx + 1])
                                         if need_cast:
                                             T.tile.cast(
                                                 single_out_cast_row_ub, single_out_ub,
-                                                mode=out_cast_mode, count=N,
+                                                mode=out_cast_mode, count=n_size,
                                             )
-                                            T.copy(single_out_cast_row_ub, Y[row_idx, :])
+                                            T.copy(single_out_cast_row_ub, y_out[row_idx, :])
                                         else:
-                                            T.copy(single_out_ub, Y[row_idx, :])
+                                            T.copy(single_out_ub, y_out[row_idx, :])
 
     @T.prim_func
     def single_row(  # noqa: huawei-deep-nesting
-        X: T.Tensor((M, N), dtype),
-        Gamma: T.Tensor((N,), dtype),
-        Y: T.Tensor((M, N), dtype),
-        InvRMS: T.Tensor((M,), dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        gamma: T.Tensor((n_size,), dtype),
+        y_out: T.Tensor((m_size, n_size), dtype),
+        inv_rms: T.Tensor((m_size,), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
-            gamma_in_row_ub = T.alloc_ub((1, N), dtype)
-            x_in_row_ub = T.alloc_ub((1, N), dtype)
-            out_cast_row_ub = T.alloc_ub((1, N), dtype)
+            gamma_in_row_ub = T.alloc_ub((1, n_size), dtype)
+            x_in_row_ub = T.alloc_ub((1, n_size), dtype)
+            out_cast_row_ub = T.alloc_ub((1, n_size), dtype)
             inv_rms_cast_ub = T.alloc_ub((1, 1), dtype)
-            x_ub = T.alloc_ub((1, N), "float32")
-            x_sq_ub = T.alloc_ub((1, N), "float32")
-            gamma_ub = T.alloc_ub((1, N), "float32")
+            x_ub = T.alloc_ub((1, n_size), "float32")
+            x_sq_ub = T.alloc_ub((1, n_size), "float32")
+            gamma_ub = T.alloc_ub((1, n_size), "float32")
             inv_rms_ub = T.alloc_ub((1, 1), "float32")
-            out_ub = T.alloc_ub((1, N), "float32")
+            out_ub = T.alloc_ub((1, n_size), "float32")
 
-            reduce_tmp = T.alloc_ub((2 * N,), "uint8")
+            reduce_tmp = T.alloc_ub((2 * n_size,), "uint8")
 
             with T.Scope("V"):
                 if need_cast:
-                    T.copy(Gamma[0], gamma_in_row_ub)
-                    T.tile.cast(gamma_ub, gamma_in_row_ub, mode="CAST_NONE", count=N)
+                    T.copy(gamma[0], gamma_in_row_ub)
+                    T.tile.cast(gamma_ub, gamma_in_row_ub, mode="CAST_NONE", count=n_size)
                 else:
-                    T.copy(Gamma[0], gamma_ub)
+                    T.copy(gamma[0], gamma_ub)
 
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
                     if bx < m_num:
-                        for row in T.serial(sub_block_M):
-                            row_idx = bx * block_M + vid * sub_block_M + row
-                            if row_idx < M:
+                        for row in T.serial(sub_block_m):
+                            row_idx = bx * block_m + vid * sub_block_m + row
+                            if row_idx < m_size:
                                 if need_cast:
-                                    T.copy(X[row_idx, :], x_in_row_ub)
-                                    T.tile.cast(x_ub, x_in_row_ub, mode="CAST_NONE", count=N)
+                                    T.copy(x_in[row_idx, :], x_in_row_ub)
+                                    T.tile.cast(x_ub, x_in_row_ub, mode="CAST_NONE", count=n_size)
                                 else:
-                                    T.copy(X[row_idx, :], x_ub)
+                                    T.copy(x_in[row_idx, :], x_ub)
                                 T.tile.mul(x_sq_ub, x_ub, x_ub)
                                 T.reduce_sum(x_sq_ub, x_sq_ub[:, 0], reduce_tmp, dim=-1)
                                 sum_sq = x_sq_ub[0, 0] * inv_n_const + eps_const
@@ -207,62 +207,62 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                                 T.tile.mul(out_ub, out_ub, gamma_ub)
                                 if need_cast:
                                     T.tile.cast(inv_rms_cast_ub, inv_rms_ub, mode=out_cast_mode, count=1)
-                                    T.copy(inv_rms_cast_ub[:, 0], InvRMS[row_idx:row_idx + 1])
+                                    T.copy(inv_rms_cast_ub[:, 0], inv_rms[row_idx:row_idx + 1])
                                 else:
-                                    T.copy(inv_rms_ub[:, 0], InvRMS[row_idx:row_idx + 1])
+                                    T.copy(inv_rms_ub[:, 0], inv_rms[row_idx:row_idx + 1])
                                 if need_cast:
-                                    T.tile.cast(out_cast_row_ub, out_ub, mode=out_cast_mode, count=N)
-                                    T.copy(out_cast_row_ub, Y[row_idx, :])
+                                    T.tile.cast(out_cast_row_ub, out_ub, mode=out_cast_mode, count=n_size)
+                                    T.copy(out_cast_row_ub, y_out[row_idx, :])
                                 else:
-                                    T.copy(out_ub, Y[row_idx, :])
+                                    T.copy(out_ub, y_out[row_idx, :])
 
-    def _load_x_tile(X, row_idx, x_in_ub, x_ub, by):
+    def _load_x_tile(x_in, row_idx, x_in_ub, x_ub, by):
         """Load one tile of X from GM into UB, with optional cast to float32."""
-        col_base = by * block_N
-        valid_n = T.if_then_else(col_base + block_N <= N, block_N, N - col_base)
+        col_base = by * block_n
+        valid_n = T.if_then_else(col_base + block_n <= n_size, block_n, n_size - col_base)
         if need_cast:
             T.copy(
-                X[row_idx:row_idx + 1, col_base:col_base + valid_n],
+                x_in[row_idx:row_idx + 1, col_base:col_base + valid_n],
                 x_in_ub[:, 0:valid_n],
             )
             T.tile.cast(x_ub, x_in_ub, mode="CAST_NONE", count=valid_n)
         else:
             T.copy(
-                X[row_idx:row_idx + 1, col_base:col_base + valid_n],
+                x_in[row_idx:row_idx + 1, col_base:col_base + valid_n],
                 x_ub[:, 0:valid_n],
             )
         return col_base, valid_n
 
     @T.prim_func
     def splitd(  # noqa: huawei-deep-nesting, huawei-too-large-function
-        X: T.Tensor((M, N), dtype),
-        Gamma: T.Tensor((N,), dtype),
-        Y: T.Tensor((M, N), dtype),
-        InvRMS: T.Tensor((M,), dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        gamma: T.Tensor((n_size,), dtype),
+        y_out: T.Tensor((m_size, n_size), dtype),
+        inv_rms: T.Tensor((m_size,), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
-            x_in_ub = T.alloc_ub((1, block_N), dtype)
-            gamma_in_ub = T.alloc_ub((1, block_N), dtype)
-            x_ub = T.alloc_ub((1, block_N), "float32")
-            x_sq_ub = T.alloc_ub((1, block_N), "float32")
-            gamma_ub = T.alloc_ub((1, block_N), "float32")
+            x_in_ub = T.alloc_ub((1, block_n), dtype)
+            gamma_in_ub = T.alloc_ub((1, block_n), dtype)
+            x_ub = T.alloc_ub((1, block_n), "float32")
+            x_sq_ub = T.alloc_ub((1, block_n), "float32")
+            gamma_ub = T.alloc_ub((1, block_n), "float32")
             inv_rms_ub = T.alloc_ub((1, 1), "float32")
             inv_rms_cast_ub = T.alloc_ub((1, 1), dtype)
-            out_ub = T.alloc_ub((1, block_N), "float32")
-            out_cast_ub = T.alloc_ub((1, block_N), dtype)
+            out_ub = T.alloc_ub((1, block_n), "float32")
+            out_cast_ub = T.alloc_ub((1, block_n), dtype)
 
-            reduce_tmp = T.alloc_ub((2 * block_N,), "uint8")
+            reduce_tmp = T.alloc_ub((2 * block_n,), "uint8")
 
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
                     if bx < m_num:
-                        for row in T.serial(sub_block_M):
-                            row_idx = bx * block_M + vid * sub_block_M + row
-                            if row_idx < M:
+                        for row in T.serial(sub_block_m):
+                            row_idx = bx * block_m + vid * sub_block_m + row
+                            if row_idx < m_size:
                                 T.tile.fill(out_ub, T.float32(0))
                                 for by in T.serial(n_num):
-                                    col_base, valid_n = _load_x_tile(X, row_idx, x_in_ub, x_ub, by)
+                                    col_base, valid_n = _load_x_tile(x_in, row_idx, x_in_ub, x_ub, by)
                                     T.tile.mul(x_sq_ub[:, 0:valid_n], x_ub[:, 0:valid_n], x_ub[:, 0:valid_n])
                                     T.tile.add(out_ub[:, 0:valid_n], out_ub[:, 0:valid_n], x_sq_ub[:, 0:valid_n])
 
@@ -275,22 +275,22 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                                         inv_rms_cast_ub, inv_rms_ub,
                                         mode=out_cast_mode, count=1,
                                     )
-                                    T.copy(inv_rms_cast_ub[:, 0], InvRMS[row_idx:row_idx + 1])
+                                    T.copy(inv_rms_cast_ub[:, 0], inv_rms[row_idx:row_idx + 1])
                                 else:
-                                    T.copy(inv_rms_ub[:, 0], InvRMS[row_idx:row_idx + 1])
+                                    T.copy(inv_rms_ub[:, 0], inv_rms[row_idx:row_idx + 1])
 
                                 for by in T.serial(n_num):
-                                    col_base, valid_n = _load_x_tile(X, row_idx, x_in_ub, x_ub, by)
+                                    col_base, valid_n = _load_x_tile(x_in, row_idx, x_in_ub, x_ub, by)
 
                                     if need_cast:
                                         T.copy(
-                                            Gamma[col_base:col_base + valid_n],
+                                            gamma[col_base:col_base + valid_n],
                                             gamma_in_ub[0, 0:valid_n],
                                         )
                                         T.tile.cast(gamma_ub, gamma_in_ub, mode="CAST_NONE", count=valid_n)
                                     else:
                                         T.copy(
-                                            Gamma[col_base:col_base + valid_n],
+                                            gamma[col_base:col_base + valid_n],
                                             gamma_ub[0, 0:valid_n],
                                         )
 
@@ -304,16 +304,16 @@ def rms_norm(M, N, eps=1e-5, dtype="float32"):
                                         )
                                         T.copy(
                                             out_cast_ub[:, 0:valid_n],
-                                            Y[row_idx:row_idx + 1, col_base:col_base + valid_n],
+                                            y_out[row_idx:row_idx + 1, col_base:col_base + valid_n],
                                         )
                                     else:
                                         T.copy(
                                             out_ub[:, 0:valid_n],
-                                            Y[row_idx:row_idx + 1, col_base:col_base + valid_n],
+                                            y_out[row_idx:row_idx + 1, col_base:col_base + valid_n],
                                         )
 
-    if N <= 1024:
+    if n_size <= 1024:
         return merge_n
-    if N > 8192:
+    if n_size > 8192:
         return splitd
     return single_row

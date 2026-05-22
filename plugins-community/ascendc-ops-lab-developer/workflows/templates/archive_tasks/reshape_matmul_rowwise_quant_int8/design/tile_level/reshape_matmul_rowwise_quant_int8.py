@@ -23,81 +23,81 @@ pass_configs = {
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
 def reshape_matmul_rowwise_quant_int8(
-    M,
-    N,
-    H_K,
+    m_size,
+    n_size,
+    h_k,
     dtype="bfloat16",
     accum_dtype="float",
 ):
-    block_M, block_N, block_K, K_L1 = 128, 256, 64, 256
-    m_num = M // block_M
-    n_num = N // block_N
+    block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
+    m_num = m_size // block_m
+    n_num = n_size // block_n
     vec_num = 2
-    sub_block_M = block_M // vec_num
-    n_tiles_per_h = H_K // block_N
+    sub_block_m = block_m // vec_num
+    n_tiles_per_h = h_k // block_n
 
     inv_127 = T.float32(1.0 / 127.0)
 
     @T.prim_func
     def main(  # noqa: huawei-deep-nesting, huawei-too-large-function
-        X: T.Tensor((M, N), dtype),
-        H: T.Tensor((H_K, H_K), dtype),
-        Y: T.Tensor((M, N), "int8"),
-        workspace: T.Tensor((M, N), accum_dtype),
+        x_in: T.Tensor((m_size, n_size), dtype),
+        h_mat: T.Tensor((h_k, h_k), dtype),
+        y_out: T.Tensor((m_size, n_size), "int8"),
+        workspace: T.Tensor((m_size, n_size), accum_dtype),
     ):
         with T.Kernel(m_num, is_npu=True) as (cid, vid):
             bx = cid
 
-            A_L1 = T.alloc_L1((block_M, K_L1), dtype)
-            B_L1 = T.alloc_L1((K_L1, block_N), dtype)
+            a_l1 = T.alloc_L1((block_m, k_l1), dtype)
+            b_l1 = T.alloc_L1((k_l1, block_n), dtype)
             T.annotate_layout({
-                A_L1: make_zn_layout(A_L1),
-                B_L1: make_zn_layout(B_L1),
+                a_l1: make_zn_layout(a_l1),
+                b_l1: make_zn_layout(b_l1),
             })
-            A_L0 = T.alloc_L0A((block_M, block_K), dtype)
-            B_L0 = T.alloc_L0B((block_K, block_N), dtype)
-            C_L0 = T.alloc_L0C((block_M, block_N), accum_dtype)
+            a_l0 = T.alloc_L0A((block_m, block_k), dtype)
+            b_l0 = T.alloc_L0B((block_k, block_n), dtype)
+            c_l0 = T.alloc_L0C((block_m, block_n), accum_dtype)
 
-            out_fp32_ub = T.alloc_ub((sub_block_M, block_N), "float32")
-            out_abs_ub = T.alloc_ub((sub_block_M, block_N), "float32")
-            row_absmax_ub = T.alloc_ub((sub_block_M,), "float32")
-            row_absmax_tile_ub = T.alloc_ub((sub_block_M,), "float32")
-            row_scale_ub = T.alloc_ub((sub_block_M,), "float32")
-            out_fp16_ub = T.alloc_ub((sub_block_M, block_N), "float16")
-            out_int8_ub = T.alloc_ub((sub_block_M, block_N), "int8")
-            reduce_tmp_ub = T.alloc_ub((2 * sub_block_M * block_N,), "uint8")
+            out_fp32_ub = T.alloc_ub((sub_block_m, block_n), "float32")
+            out_abs_ub = T.alloc_ub((sub_block_m, block_n), "float32")
+            row_absmax_ub = T.alloc_ub((sub_block_m,), "float32")
+            row_absmax_tile_ub = T.alloc_ub((sub_block_m,), "float32")
+            row_scale_ub = T.alloc_ub((sub_block_m,), "float32")
+            out_fp16_ub = T.alloc_ub((sub_block_m, block_n), "float16")
+            out_int8_ub = T.alloc_ub((sub_block_m, block_n), "int8")
+            reduce_tmp_ub = T.alloc_ub((2 * sub_block_m * block_n,), "uint8")
 
             with T.Scope("C"):
-                loop_h = T.ceildiv(H_K, K_L1)
-                loop_kk = T.ceildiv(K_L1, block_K)
+                loop_h = T.ceildiv(h_k, k_l1)
+                loop_kk = T.ceildiv(k_l1, block_k)
                 for by in T.serial(n_num):
                     group_id = by // n_tiles_per_h
                     col_in_group = by % n_tiles_per_h
                     for h_block in T.serial(loop_h):
                         T.copy(
-                            X[
-                                bx * block_M,
-                                group_id * H_K + h_block * K_L1,
+                            x_in[
+                                bx * block_m,
+                                group_id * h_k + h_block * k_l1,
                             ],
-                            A_L1,
+                            a_l1,
                         )
                         T.copy(
-                            H[
-                                h_block * K_L1,
-                                col_in_group * block_N,
+                            h_mat[
+                                h_block * k_l1,
+                                col_in_group * block_n,
                             ],
-                            B_L1,
+                            b_l1,
                         )
                         for kk in T.serial(loop_kk):
-                            T.copy(A_L1[0, kk * block_K], A_L0)
-                            T.copy(B_L1[kk * block_K, 0], B_L0)
+                            T.copy(a_l1[0, kk * block_k], a_l0)
+                            T.copy(b_l1[kk * block_k, 0], b_l0)
                             T.mma(
-                                A_L0,
-                                B_L0,
-                                C_L0,
+                                a_l0,
+                                b_l0,
+                                c_l0,
                                 init=T.And(h_block == 0, kk == 0),
                             )
-                    T.copy(C_L0, workspace[bx * block_M, by * block_N])
+                    T.copy(c_l0, workspace[bx * block_m, by * block_n])
                 T.set_cross_flag("FIX", 0)
 
             with T.Scope("V"):
@@ -106,7 +106,7 @@ def reshape_matmul_rowwise_quant_int8(
                 T.tile.fill(row_absmax_ub, 0.0)
                 for by in T.serial(n_num):
                     T.copy(
-                        workspace[bx * block_M + vid * sub_block_M, by * block_N],
+                        workspace[bx * block_m + vid * sub_block_m, by * block_n],
                         out_fp32_ub,
                     )
                     T.tile.abs(out_abs_ub, out_fp32_ub)
@@ -117,26 +117,26 @@ def reshape_matmul_rowwise_quant_int8(
 
                 for by in T.serial(n_num):
                     T.copy(
-                        workspace[bx * block_M + vid * sub_block_M, by * block_N],
+                        workspace[bx * block_m + vid * sub_block_m, by * block_n],
                         out_fp32_ub,
                     )
-                    for i in T.serial(sub_block_M):
+                    for i in T.serial(sub_block_m):
                         T.tile.div(out_fp32_ub[i, :], out_fp32_ub[i, :], row_scale_ub[i])
                     T.tile.cast(
                         out_fp16_ub,
                         out_fp32_ub,
                         mode="CAST_NONE",
-                        count=sub_block_M * block_N,
+                        count=sub_block_m * block_n,
                     )
                     T.tile.cast(
                         out_int8_ub,
                         out_fp16_ub,
                         mode="CAST_NONE",
-                        count=sub_block_M * block_N,
+                        count=sub_block_m * block_n,
                     )
                     T.copy(
                         out_int8_ub,
-                        Y[bx * block_M + vid * sub_block_M, by * block_N],
+                        y_out[bx * block_m + vid * sub_block_m, by * block_n],
                     )
 
     return main

@@ -20,50 +20,50 @@ pass_configs = {
 
 
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
-def gather_elements_v2(M, XG, IG, dtype="float32"):
-    block_M = 32
-    if M < 32:
-        block_M = 16
-    if M < 16:
-        block_M = 8
-    if M < 8:
-        block_M = 4
-    if M < 4:
-        block_M = 2
-    if M < 2:
-        block_M = 1
+def gather_elements_v2(m_size, x_g, i_g, dtype="float32"):
+    block_m = 32
+    if m_size < 32:
+        block_m = 16
+    if m_size < 16:
+        block_m = 8
+    if m_size < 8:
+        block_m = 4
+    if m_size < 4:
+        block_m = 2
+    if m_size < 2:
+        block_m = 1
 
-    m_num = T.ceildiv(M, block_M)
+    m_num = T.ceildiv(m_size, block_m)
     num_physical_cores = 20
     used_core_num = min(num_physical_cores, m_num)
     tasks_per_core = T.ceildiv(m_num, used_core_num)
     vec_num = 2
-    sub_block_M = max(block_M // vec_num, 1)
+    sub_block_m = max(block_m // vec_num, 1)
 
     @T.prim_func
     def single_row(  # noqa: huawei-deep-nesting
-        X: T.Tensor((M * XG,), dtype),
-        Index: T.Tensor((M * IG,), "int32"),
-        Y: T.Tensor((M * IG,), dtype),
+        x_in: T.Tensor((m_size * x_g,), dtype),
+        index_in: T.Tensor((m_size * i_g,), "int32"),
+        y_out: T.Tensor((m_size * i_g,), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
                     if bx < m_num:
-                        row_base = bx * block_M + vid * sub_block_M
-                        for row in T.serial(sub_block_M):
+                        row_base = bx * block_m + vid * sub_block_m
+                        for row in T.serial(sub_block_m):
                             row_idx = row_base + row
-                            if row_idx < M:
-                                x_base = row_idx * XG
-                                y_base = row_idx * IG
+                            if row_idx < m_size:
+                                x_base = row_idx * x_g
+                                y_base = row_idx * i_g
                                 # TODO(tile-level):
                                 # - use linearized 1D addresses for X/Index/Y
                                 # - normalize negative indices in-kernel
                                 # - read X[x_base + gather_idx] and write Y[y_base + col]
-                                _ = X
-                                _ = Index
-                                _ = Y
+                                _ = x_in
+                                _ = index_in
+                                _ = y_out
                                 _ = x_base
                                 _ = y_base
 
