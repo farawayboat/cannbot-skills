@@ -44,7 +44,7 @@ detect_trae_variant() {
 }
 
 BRAND="cannbot"
-VERSION="1.0.1"
+VERSION="1.0.2"
 
 # --- Plugin-specific filters ---
 # Skill whitelist (space-separated list) - references shared ops + local workflow
@@ -414,9 +414,9 @@ mkdir -p "$CONFIG_ROOT"
 
 # Link team-local workflow skill
 link_workflow_skill() {
-    if [ -d "$SCRIPT_DIR/workflow" ]; then
-        ln -sfn "$(realpath "$SCRIPT_DIR/workflow")" "$CONFIG_ROOT/skills/ops-registry-invoke-workflow"
-        ok "workflow/ → skills/ops-registry-invoke-workflow"
+    if [ -d "$SCRIPT_DIR/ops-registry-invoke-workflow" ]; then
+        ln -sfn "$(realpath "$SCRIPT_DIR/ops-registry-invoke-workflow")" "$CONFIG_ROOT/skills/ops-registry-invoke-workflow"
+        ok "ops-registry-invoke-workflow/ → skills/ops-registry-invoke-workflow"
     fi
 }
 

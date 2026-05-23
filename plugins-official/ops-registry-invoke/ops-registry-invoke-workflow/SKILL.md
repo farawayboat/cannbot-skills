@@ -1,6 +1,7 @@
 ---
 name: ops-registry-invoke-workflow
-description: 此技能默认不触发。
+description: 算子注册调用工作流编排。阶段递进、测试驱动、设计锁定。
+disable-model-invocation: true
 ---
 
 ## 核心原则
