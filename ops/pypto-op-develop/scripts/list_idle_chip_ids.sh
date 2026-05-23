@@ -15,53 +15,18 @@ if ! command -v npu-smi >/dev/null 2>&1; then
     exit 1
 fi
 
-npu-smi info | awk '
-BEGIN {
-    proc = 0
-    expect_chip = 0
-    mode = 1
-}
-/^\| NPU     Chip/ {
-    proc = 1
-    next
-}
-!proc && /^\| [0-9]+/ {
-    if ($3 != "|" && $3 !~ /^[0-9]+$/) {
-        current_npu = $2 + 0
-        expect_chip = 1
-        next
-    }
-    if (expect_chip) {
-        if ($3 ~ /^[0-9]+$/) {
-            mode = 2
-            all[$3 + 0] = 1
-        } else {
-            all[current_npu] = 1
-        }
-        expect_chip = 0
-    }
-}
-proc && /^\| [0-9]+[[:space:]]+[0-9]+[[:space:]]+\|[[:space:]]+[0-9]+/ {
-    npu = $2 + 0
-    local_chip = $3 + 0
-    gid = (mode == 2 ? npu * 2 + local_chip : npu)
-    used[gid] = 1
-}
-END {
-    first = 1
-    found = 0
-    for (i = 0; i < 32; i++) {
-        if ((i in all) && !(i in used)) {
-            if (!first) {
-                printf " "
-            }
-            printf "%d", i
-            first = 0
-            found = 1
-        }
-    }
-    if (found) {
-        printf "\n"
-    }
-}
-'
+# 使用 npu-smi info -m 获取所有 chip，再逐 chip 用 -t usages 查询 Aicore Usage 判空闲。
+# -m 输出格式：NPU_ID  Chip_ID  Chip_Logic_ID  Chip_Name
+# 排除 MCU（管理芯片）和 Chip_Logic_ID 为 "-" 的行。
+result=""
+while read -r npu_id chip_id logic_id chip_name; do
+    [ "$logic_id" = "-" ] && continue
+    case "$chip_name" in Mcu|MCU|mcu) continue ;; esac
+    aicore=$(npu-smi info -t usages -i "$npu_id" -c "$chip_id" 2>/dev/null \
+        | awk -F: '/Aicore Usage Rate/ {gsub(/[ %\t]/, "", $2); print $2}')
+    if [ "${aicore:-0}" -eq 0 ]; then
+        result="${result}${result:+ }${logic_id}"
+    fi
+done < <(npu-smi info -m 2>&1 | awk 'NR>1 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ {print $1, $2, $3, $4}')
+
+[ -n "$result" ] && echo "$result"

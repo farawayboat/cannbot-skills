@@ -1,6 +1,6 @@
 #!/bin/bash
 # NPU 设备信息查询脚本
-# 用途：查询 NPU 设备列表、状态、资源使用情况
+# 用途：查询 NPU 设备型号、数量、健康状态
 # 优先使用 npu-smi，不可用时回退到 asys
 
 set -e
@@ -23,19 +23,18 @@ _find_asys() {
     fi
 }
 
+# 通过 -m 映射检查设备是否存在
 _detect_npu_via_npu_smi() {
     command -v npu-smi &> /dev/null || return 1
     local output
-    output=$(npu-smi info 2>&1) || return 1
-    echo "$output" | grep -qE '(OK|Warning|Alarm|Critical|UNKNOWN)' && echo "$output" | grep -qE '^\|\s*[0-9]+\s+'
+    output=$(npu-smi info -m 2>/dev/null) || return 1
+    echo "$output" | awk 'NR>1 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 !~ /^-$/ && $4 !~ /Mcu|MCU|mcu/' | grep -q .
 }
 
 _detect_npu_via_asys() {
     ASYS_CMD=$(_find_asys)
     [ -z "$ASYS_CMD" ] && return 1
-    local output
-    output=$("$ASYS_CMD" health 2>&1) || return 1
-    echo "$output" | grep -q "Device ID:"
+    "$ASYS_CMD" health 2>/dev/null | grep -q "Device ID:"
 }
 
 echo "================================"
@@ -63,12 +62,11 @@ fi
 
 echo ""
 
-# [2/4] 芯片型号
+# [2/4] 芯片型号（从 -m 输出提取，剔除 MCU）
 echo -e "${BLUE}[2/4] 芯片型号...${NC}"
 if [ "$USE_ASYS" = false ]; then
-    device_line=$(npu-smi info 2>/dev/null | grep -E '^\|\s*[0-9]+\s+.*\b(OK|Warning|Alarm|Critical|UNKNOWN)\b' | head -1)
-    chip_name=$(echo "$device_line" | awk -F'|' '{gsub(/^ +| +$/, "", $3); print $3}')
-    echo -e "${GREEN}✓ $chip_name${NC}"
+    chip_name=$(npu-smi info -m 2>/dev/null | awk 'NR>1 && $1 ~ /^[0-9]+$/ && $3 !~ /^-$/ && $4 !~ /Mcu|MCU|mcu/ {print $4, $5; exit}' | sed 's/ $//')
+    echo -e "${GREEN}✓ ${chip_name:-未知}${NC}"
 else
     chip_name=$("$ASYS_CMD" info -r status 2>/dev/null | grep "Chip Name" | awk -F'|' '{gsub(/^ +| +$/, "", $3); print $3}' || echo "未知")
     echo -e "${GREEN}✓ $chip_name${NC}"
@@ -76,11 +74,11 @@ fi
 
 echo ""
 
-# [3/4] 有多少个 device
+# [3/4] 设备数量（从 -m 输出统计，排除 MCU）
 echo -e "${BLUE}[3/4] 设备数量...${NC}"
 if [ "$USE_ASYS" = false ]; then
-    device_count=$(npu-smi info 2>/dev/null | grep -cE '^\|\s*[0-9]+\s+.*\b(OK|Warning|Alarm|Critical|UNKNOWN)\b' || echo "0")
-    echo -e "${GREEN}✓ 检测到 $device_count 个设备${NC}"
+    device_count=$(npu-smi info -m 2>/dev/null | awk 'NR>1 && $1 ~ /^[0-9]+$/ && $3 !~ /^-$/ && $4 !~ /Mcu|MCU|mcu/' | wc -l)
+    echo -e "${GREEN}✓ 检测到 ${device_count:-0} 个设备${NC}"
 else
     device_count=$("$ASYS_CMD" health 2>/dev/null | grep -c "Device ID:" || echo "0")
     echo -e "${GREEN}✓ 检测到 $device_count 个设备${NC}"
@@ -88,48 +86,30 @@ fi
 
 echo ""
 
-# [4/4] 可用的 device 列表
+# [4/4] 可用设备列表（用 -t health 逐设备查，输出干净可控）
 echo -e "${BLUE}[4/4] 可用设备列表...${NC}"
 if [ "$USE_ASYS" = false ]; then
-    device_lines=$(npu-smi info 2>/dev/null | grep -E '^\|\s*[0-9]+\s+.*\b(OK|Warning|Alarm|Critical|UNKNOWN)\b' || true)
-    if [ -z "$device_lines" ]; then
-        echo -e "${RED}✗ 未检测到可用设备${NC}"
-        WARNINGS=$((WARNINGS + 1))
-    else
-        echo "$device_lines" | while IFS= read -r line; do
-            devid=$(echo "$line" | awk -F'|' '{gsub(/^ +| +$/, "", $2); print $2}')
-            name=$(echo "$line" | awk -F'|' '{gsub(/^ +| +$/, "", $3); print $3}')
-            health=$(echo "$line" | awk -F'|' '{gsub(/^ +| +$/, "", $4); print $4}')
-            case "$health" in
-                OK|Warning)
-                    echo -e "${GREEN}✓ Device $devid: $health (可用)${NC}"
-                    ;;
-                *)
-                    echo -e "${RED}✗ Device $devid: $health (不可用)${NC}"
-                    ;;
-            esac
-        done
-    fi
+    found=0
+    npu-smi info -m 2>/dev/null | awk 'NR>1 && $1 ~ /^[0-9]+$/ && $3 !~ /^-$/ && $4 !~ /Mcu|MCU|mcu/ {name=$4; if($5!="") name=name" "$5; print $1, $3, name}' \
+    | while read -r npu_id logic_id chip_name; do
+        health=$(npu-smi info -t health -i "$npu_id" 2>/dev/null | awk -F: '/Health/ && !/Mcu|MCU/ {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}')
+        if [ "$health" = "OK" ] || [ "$health" = "Warning" ]; then
+            echo -e "${GREEN}✓ Device ${logic_id}: ${chip_name} (${health}, 可用)${NC}"
+        else
+            echo -e "${RED}✗ Device ${logic_id}: ${chip_name} (${health:-未知}, 不可用)${NC}"
+        fi
+    done
 else
-    health_output=$("$ASYS_CMD" health 2>&1)
-    device_lines=$(echo "$health_output" | grep "Device ID:")
-    if [ -z "$device_lines" ]; then
-        echo -e "${RED}✗ 未检测到可用设备${NC}"
-        WARNINGS=$((WARNINGS + 1))
-    else
-        echo "$device_lines" | while IFS= read -r line; do
-            devid=$(echo "$line" | awk -F'|' '{gsub(/^ +| +$/, "", $2); print $2}' | sed 's/Device ID:[[:space:]]*//')
-            status=$(echo "$line" | awk -F'|' '{gsub(/^ +| +$/, "", $3); print $3}')
-            case "$status" in
-                Healthy|Warning)
-                    echo -e "${GREEN}✓ Device $devid: $status (可用)${NC}"
-                    ;;
-                *)
-                    echo -e "${RED}✗ Device $devid: $status (不可用)${NC}"
-                    ;;
-            esac
-        done
-    fi
+    "$ASYS_CMD" health 2>/dev/null | grep "Device ID:" | while IFS= read -r line; do
+        devid=$(echo "$line" | awk -F'|' '{gsub(/^ +| +$/, "", $2); print $2}' | sed 's/Device ID:[[:space:]]*//')
+        status=$(echo "$line" | awk -F'|' '{gsub(/^ +| +$/, "", $3); print $3}')
+        case "$status" in
+            Healthy|Warning)
+                echo -e "${GREEN}✓ Device $devid: $status (可用)${NC}" ;;
+            *)
+                echo -e "${RED}✗ Device $devid: $status (不可用)${NC}" ;;
+        esac
+    done
 fi
 
 echo ""
