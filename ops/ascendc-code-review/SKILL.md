@@ -59,7 +59,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 | 文档名称 | 文档路径 | 检视范围 | 适用场景 | 条款数 |
 |---------|---------|---------|---------|-------|
-| **MC2 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束、HCCL通信API | MC2（Matrix Computation Communication）通算融合与大EP分发算子检视。检视方法见 `references/mc2-specific.md` 的「PR 差异→规则速查」表 | 19 条 |
+| **MC² 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束、HCCL通信与安全 | MC²（Matrix Computation & Communication）通算融合算子代码检视。满足核心特征（C1~C2）且不属于排除场景时启用，检视方法见 `references/mc2-specific.md` 的「PR 差异→规则速查」表 | 19 条 |
 
 ## API 文档检索
 
