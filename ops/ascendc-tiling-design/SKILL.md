@@ -18,6 +18,8 @@ description: Ascend C 算子 Tiling 设计指南。提供算子分类体系和 T
 | Convolution 卷积类 | 空间卷积，滑动窗口计算 | Conv2D, DepthwiseConv | 📋 规划中 |
 | NN 神经网络类 | 神经网络专用，多种操作组合 | FlashAttention, GroupNorm | 📋 规划中 |
 
+
+
 ## 通用设计要素（所有类别必须）
 
 以下设计要素是所有算子类别都必须考虑和完成的：
