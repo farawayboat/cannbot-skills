@@ -1,7 +1,6 @@
 ---
-name: workflow
-description: ops-registry-invoke 开发流程编排技能。当用户要求按照流程开发算子、流程编排、阶段开发时触发此技能
-disable-model-invocation: true
+name: ops-registry-invoke-workflow
+description: 此技能默认不触发。
 ---
 
 ## 核心原则
