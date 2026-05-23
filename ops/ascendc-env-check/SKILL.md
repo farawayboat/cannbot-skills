@@ -56,6 +56,7 @@ bash scripts/check_env.sh
 | ASCEND_OPP_PATH | CANN Ops 路径 | 运行时必需 |
 | 自定义算子包 | op_api 库 | 运行自定义算子必需 |
 | CANN 工具 | msprof/cannsim | 可选 |
+| CANN 类型 | server/mobile-station | 端侧 Kirin 开发必需 mobile-station |
 
 > ⚠️ **注意**：官方环境变量为 `ASCEND_HOME_PATH`，不是 `ASCEND_HOME`。部分旧文档或示例代码可能使用 `ASCEND_HOME`，这是错误用法。
 
@@ -67,6 +68,12 @@ bash scripts/check_env.sh
 |------|------|
 | `scripts/npu_info.sh` | NPU 设备信息综合查询 |
 | `scripts/check_env.sh` | CANN 环境配置检查 |
+
+## Kirin 平台开发
+
+Kirin 系列芯片（KirinX90、Kirin9030）是端侧 AI 处理器，开发环境与服务器版 CANN 有差异（使用 mobile-station 版本的 CANN、精度和性能测试依赖于 Kirin simulator 而非实际硬件）。
+
+详细内容（关键差异表、mobile-station 安装命令、系统依赖、常见问题）见 [kirin_platform_guide.md](references/kirin_platform_guide.md)
 
 ## 常见问题
 

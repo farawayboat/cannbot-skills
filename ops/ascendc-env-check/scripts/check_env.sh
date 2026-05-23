@@ -18,7 +18,7 @@ ERRORS=0
 WARNINGS=0
 
 # 1. 检查 CANN Toolkit 环境
-echo -e "${YELLOW}[1/7] 检查 CANN Toolkit 环境...${NC}"
+echo -e "${YELLOW}[1/9] 检查 CANN Toolkit 环境...${NC}"
 if [ -z "$ASCEND_HOME_PATH" ]; then
     echo -e "${RED}✗ ASCEND_HOME_PATH 未设置${NC}"
     echo "  官方配置方法："
@@ -51,8 +51,21 @@ _get_cann_version() {
             CANN_VERSION=$(grep '^Version=' "$ASCEND_HOME_PATH/compiler/version.info" | cut -d'=' -f2)
             CANN_RUNTIME_REQ=$(grep '^required_package_runtime_version=' "$ASCEND_HOME_PATH/compiler/version.info" | cut -d'=' -f2 | tr -d '"')
         fi
+        # 回退 1：从 ascend_toolkit_install.info 读取（mobile-station 没有 compiler/version.info）
         if [ -z "$CANN_VERSION" ]; then
-            CANN_VERSION=$(basename "$ASCEND_HOME_PATH" | sed 's/cann-//' | sed 's/-beta\./\./')
+            for arch_subdir in x86_64-linux aarch64-linux; do
+                _info="$ASCEND_HOME_PATH/$arch_subdir/ascend_toolkit_install.info"
+                if [ -f "$_info" ]; then
+                    CANN_VERSION=$(grep -E '^version=' "$_info" | head -1 | cut -d= -f2)
+                    [ -n "$CANN_VERSION" ] && break
+                fi
+            done
+        fi
+        # 回退 2：从真实路径（解析软链）的 basename 提取
+        # 注意：basename 在软链路径如 ~/Ascend/cann 下会退化为 "cann"，必须先 readlink -f
+        if [ -z "$CANN_VERSION" ]; then
+            _real=$(readlink -f "$ASCEND_HOME_PATH" 2>/dev/null || echo "$ASCEND_HOME_PATH")
+            CANN_VERSION=$(basename "$_real" | sed 's/^cann-mobile-/mobile-/;s/^cann-//;s/-beta\./\./')
         fi
     fi
     if [ -z "$CANN_VERSION" ] && [ -d "/usr/local/Ascend/ascend-toolkit/latest" ]; then
@@ -64,7 +77,7 @@ _get_cann_version() {
     fi
 }
 
-echo -e "${YELLOW}[2/7] 检查 CANN 版本...${NC}"
+echo -e "${YELLOW}[2/9] 检查 CANN 版本...${NC}"
 _get_cann_version
 
 if [ -z "$CANN_VERSION" ]; then
@@ -82,7 +95,7 @@ fi
 echo ""
 
 # 3. 检查 CANN Ops 环境（运行态依赖）
-echo -e "${YELLOW}[3/7] 检查 CANN Ops 环境（运行态依赖）...${NC}"
+echo -e "${YELLOW}[3/9] 检查 CANN Ops 环境（运行态依赖）...${NC}"
 if [ -z "$ASCEND_OPP_PATH" ]; then
     echo -e "${YELLOW}⚠ ASCEND_OPP_PATH 未设置${NC}"
     echo "  说明："
@@ -111,7 +124,7 @@ fi
 echo ""
 
 # 4. 检查自定义算子包（可选）
-echo -e "${YELLOW}[4/7] 检查自定义算子包...${NC}"
+echo -e "${YELLOW}[4/9] 检查自定义算子包...${NC}"
 if [ -z "$ASCEND_HOME_PATH" ]; then
     echo -e "${YELLOW}⚠ 跳过检查（ASCEND_HOME_PATH 未设置）${NC}"
 else
@@ -154,8 +167,78 @@ fi
 
 echo ""
 
-# 5. 检查 CANN 工具
-echo -e "${YELLOW}[5/7] 检查 CANN 工具...${NC}"
+# 5. 检查 CANN 类型（服务器版 vs mobile-station）
+echo -e "${YELLOW}[5/9] 检查 CANN 类型...${NC}"
+# 判定规则（强→弱）：
+#   1) ascend_toolkit_install.info 的 path 字段含 "cann-mobile-" → mobile-station
+#   2) 真实路径（readlink -f）含 "cann-mobile-" → mobile-station
+#   3) 否则 → server（新版服务器 CANN 自带空的 simulator 目录，
+#      不能用「simulator 存在」作为 mobile-station 判定信号）
+CANN_TYPE="unknown"
+if [ -n "$ASCEND_HOME_PATH" ] && [ -d "$ASCEND_HOME_PATH" ]; then
+    _install_path=""
+    for arch_subdir in x86_64-linux aarch64-linux; do
+        _info="$ASCEND_HOME_PATH/$arch_subdir/ascend_toolkit_install.info"
+        if [ -f "$_info" ]; then
+            _install_path=$(grep -E '^path=' "$_info" | head -1 | cut -d= -f2)
+            [ -n "$_install_path" ] && break
+        fi
+    done
+    _real_path=$(readlink -f "$ASCEND_HOME_PATH" 2>/dev/null || echo "$ASCEND_HOME_PATH")
+
+    if echo "$_install_path" | grep -q "cann-mobile" || echo "$_real_path" | grep -q "cann-mobile"; then
+        CANN_TYPE="mobile-station"
+        echo -e "${GREEN}✓ CANN 类型: mobile-station${NC}"
+    else
+        CANN_TYPE="server"
+        echo -e "${GREEN}✓ CANN 类型: 服务器版${NC}"
+        echo "  说明："
+        echo "    - 编译 Ascend C 算子：可正常使用"
+        echo "    - 如需 Kirin 端侧开发，请安装 mobile-station 版本"
+        echo "    - 下载地址："
+        echo "      https://kiri-obs.obs.cn-north-4.myhuaweicloud.com/Cann%20Large%20Model%20Foundation%208.5.0.alpha005/Ascend-cann-toolkit_8.5.0_linux-x86_64-mobile-station.run"
+    fi
+else
+    echo -e "${YELLOW}⚠ 跳过检查（ASCEND_HOME_PATH 未设置）${NC}"
+fi
+
+echo ""
+
+# 6. 检查端侧 Kirin simulator 平台可运行性（仅 mobile-station 需要）
+echo -e "${YELLOW}[6/9] 检查端侧 Kirin simulator 平台...${NC}"
+# 端侧平台白名单。判定「可运行」= <plat>/lib/libruntime_camodel.so 存在
+KIRIN_PLATFORMS=(Kirin9030 KirinX90)
+
+if [ "$CANN_TYPE" != "mobile-station" ]; then
+    echo "  跳过：当前为 ${CANN_TYPE} 版 CANN，无需端侧 simulator 检查"
+else
+    if [ -d "$ASCEND_HOME_PATH/x86_64-linux/simulator" ]; then
+        _sim_root="$ASCEND_HOME_PATH/x86_64-linux/simulator"
+    elif [ -d "$ASCEND_HOME_PATH/aarch64-linux/simulator" ]; then
+        _sim_root="$ASCEND_HOME_PATH/aarch64-linux/simulator"
+    else
+        _sim_root=""
+    fi
+
+    if [ -n "$_sim_root" ]; then
+        for plat in "${KIRIN_PLATFORMS[@]}"; do
+            if [ -f "$_sim_root/$plat/lib/libruntime_camodel.so" ]; then
+                echo -e "${GREEN}✓ $plat: 可运行${NC}"
+            elif [ -d "$_sim_root/$plat" ]; then
+                echo -e "${YELLOW}⚠ $plat: 不可运行（目录存在但缺 libruntime_camodel.so）${NC}"
+                WARNINGS=$((WARNINGS + 1))
+            fi
+        done
+    else
+        echo -e "${YELLOW}⚠ 未发现 simulator 目录（mobile-station 安装可能不完整）${NC}"
+        WARNINGS=$((WARNINGS + 1))
+    fi
+fi
+
+echo ""
+
+# 7. 检查 CANN 工具
+echo -e "${YELLOW}[7/9] 检查 CANN 工具...${NC}"
 if command -v msprof &> /dev/null; then
     echo -e "${GREEN}✓ msprof 可用${NC}"
 else
@@ -171,8 +254,8 @@ fi
 
 echo ""
 
-# 6. 检查日志目录
-echo -e "${YELLOW}[6/7] 检查日志目录...${NC}"
+# 8. 检查日志目录
+echo -e "${YELLOW}[8/9] 检查日志目录...${NC}"
 LOG_DIR="$HOME/ascend/log/debug/plog"
 if [ -d "$LOG_DIR" ]; then
     log_count=$(ls "$LOG_DIR"/*.log 2>/dev/null | wc -l)
@@ -184,8 +267,8 @@ fi
 
 echo ""
 
-# 7. 检查环境变量配置
-echo -e "${YELLOW}[7/7] 检查调试配置...${NC}"
+# 9. 检查环境变量配置
+echo -e "${YELLOW}[9/9] 检查调试配置...${NC}"
 if [ "$ASCEND_SLOG_PRINT_TO_STDOUT" = "1" ]; then
     echo -e "${GREEN}✓ 日志打屏已开启 (ASCEND_SLOG_PRINT_TO_STDOUT=1)${NC}"
 else
