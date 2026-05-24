@@ -71,6 +71,28 @@ class GateChecker:
         self.config = self._load_config()
         self.results: List[EvalResult] = []
 
+    @staticmethod
+    def _log_final_summary(eval_total: int, eval_passed: int,
+                           all_passed: bool, elapsed: float) -> None:
+        """打印最终汇总信息"""
+        logger.info("=" * 60)
+        if all_passed:
+            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, elapsed)
+        else:
+            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
+                        eval_total, eval_passed, elapsed)
+        logger.info("=" * 60)
+
+    @staticmethod
+    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
+        """打印触发评测状态行"""
+        if trigger_result is True:
+            logger.info("  触发评测：✓ 通过")
+        elif trigger_result is False:
+            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
+        else:
+            logger.info("  触发评测：— 无 *_triggers.json，跳过")
+
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -441,28 +463,6 @@ class GateChecker:
             with open(config_path, 'r', encoding='utf-8') as f:
                 return yaml.safe_load(f)
         return {"skill_dirs": ["skills"]}
-
-    @staticmethod
-    def _log_final_summary(eval_total: int, eval_passed: int,
-                           all_passed: bool, elapsed: float) -> None:
-        """打印最终汇总信息"""
-        logger.info("=" * 60)
-        if all_passed:
-            logger.info("全部通过 — %d 个 skill 验证完成 (%.1fs)", eval_total, elapsed)
-        else:
-            logger.info("评测存在失败 — %d 个 skill, %d 通过 (%.1fs)",
-                        eval_total, eval_passed, elapsed)
-        logger.info("=" * 60)
-
-    @staticmethod
-    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
-        """打印触发评测状态行"""
-        if trigger_result is True:
-            logger.info("  触发评测：✓ 通过")
-        elif trigger_result is False:
-            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
-        else:
-            logger.info("  触发评测：— 无 *_triggers.json，跳过")
 
     def _run_one_skill(self, idx: int, total: int, skill_name: str,
                        t_total: float) -> str:
