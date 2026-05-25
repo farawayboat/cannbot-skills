@@ -22,13 +22,13 @@ try:
 except ImportError:
     pass
 
-# Load SCENARIO_BY_SHAPE from sibling model.py
+# Load shared helpers from sibling model.py
 _model_path = Path(__file__).resolve().parent / "model.py"
 _spec = importlib.util.spec_from_file_location("_model", _model_path)
 _model_module = importlib.util.module_from_spec(_spec)
 sys.modules["_model"] = _model_module
 _spec.loader.exec_module(_model_module)
-SCENARIO_BY_SHAPE = _model_module.SCENARIO_BY_SHAPE
+resolve_scenario = _model_module.resolve_scenario
 
 
 class ModelNew(nn.Module):
@@ -49,12 +49,4 @@ class ModelNew(nn.Module):
         )
 
     def _resolve_scenario(self, x: torch.Tensor):
-        if x.ndim != 5:
-            raise ValueError(f"Expected 5D input (N, C, D, H, W), got shape={tuple(x.shape)}")
-
-        shape = tuple(int(dim) for dim in x.shape)
-        scenario = SCENARIO_BY_SHAPE.get(shape)
-        if scenario is None:
-            supported = ", ".join(str(case_shape) for case_shape in SCENARIO_BY_SHAPE.keys())
-            raise ValueError(f"Unsupported avg_pool3_d input shape {shape}. Supported shapes: {supported}")
-        return scenario
+        return resolve_scenario(x)

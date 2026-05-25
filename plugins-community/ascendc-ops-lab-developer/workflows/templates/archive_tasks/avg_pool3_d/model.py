@@ -87,12 +87,24 @@ SCENARIOS = [
 SCENARIO_BY_SHAPE = {scenario["shape"]: scenario for scenario in SCENARIOS}
 
 
+def resolve_scenario(x):
+    """Return the scenario dict matching *x*'s shape, or raise ValueError."""
+    if x.ndim != 5:
+        raise ValueError(f"Expected 5D input (N, C, D, H, W), got shape={tuple(x.shape)}")
+    shape = tuple(int(dim) for dim in x.shape)
+    scenario = SCENARIO_BY_SHAPE.get(shape)
+    if scenario is None:
+        supported = ", ".join(str(case["shape"]) for case in SCENARIOS)
+        raise ValueError(f"Unsupported avg_pool3_d input shape {shape}. Supported shapes: {supported}")
+    return scenario
+
+
 class Model(nn.Module):
     def __init__(self) -> None:
         super().__init__()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        scenario = self._resolve_scenario(x)
+        scenario = resolve_scenario(x)
         divisor_override = scenario["divisor_override"] or None
         return F.avg_pool3d(
             x,
@@ -103,17 +115,6 @@ class Model(nn.Module):
             count_include_pad=scenario["count_include_pad"],
             divisor_override=divisor_override,
         )
-
-    def _resolve_scenario(self, x: torch.Tensor):
-        if x.ndim != 5:
-            raise ValueError(f"Expected 5D input (N, C, D, H, W), got shape={tuple(x.shape)}")
-
-        shape = tuple(int(dim) for dim in x.shape)
-        scenario = SCENARIO_BY_SHAPE.get(shape)
-        if scenario is None:
-            supported = ", ".join(str(case["shape"]) for case in SCENARIOS)
-            raise ValueError(f"Unsupported avg_pool3_d input shape {shape}. Supported shapes: {supported}")
-        return scenario
 
 
 def get_input_groups():

@@ -20,6 +20,7 @@ _TASK_DIR = Path(__file__).resolve().parent
 if str(_TASK_DIR) not in sys.path:
     sys.path.insert(0, str(_TASK_DIR))
 
+from model import _validate_gqa_inputs
 from design.tile_level.flash_attention_gqa import (
     flash_attention_gqa_fwd as tl_flash_attention_gqa_fwd,
 )
@@ -30,16 +31,7 @@ class ModelNew(nn.Module):
         super().__init__()
 
     def forward(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor):
-        if q.ndim != 4 or k.ndim != 4 or v.ndim != 4:
-            raise ValueError(f"Expected 4D inputs, got q:{q.ndim}D k:{k.ndim}D v:{v.ndim}D")
-        if k.shape != v.shape:
-            raise ValueError(f"k and v shapes must match, got k{k.shape} v{v.shape}")
-        if q.shape[0] != k.shape[0]:
-            raise ValueError(f"Batch size mismatch: q{q.shape[0]} vs k{k.shape[0]}")
-        if q.shape[-1] != k.shape[-1] or k.shape[-1] != v.shape[-1]:
-            raise ValueError(f"Head dim mismatch: q{q.shape[-1]} k{k.shape[-1]} v{v.shape[-1]}")
-        if q.shape[1] % k.shape[1] != 0:
-            raise ValueError(f"q heads must be divisible by kv heads: {q.shape[1]} % {k.shape[1]} != 0")
+        _validate_gqa_inputs(q, k, v)
         if (q.shape[1] // k.shape[1]) * q.shape[2] % 64 != 0:
             result_num = (q.shape[1] // k.shape[1]) * q.shape[2]
             raise ValueError(f"group_size * q_seq_len must be divisible by 64, got {result_num}")

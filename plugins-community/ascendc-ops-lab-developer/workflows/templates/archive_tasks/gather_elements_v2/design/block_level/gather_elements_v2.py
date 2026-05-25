@@ -31,7 +31,7 @@ def gather_elements_v2(m_size, x_g, i_g, dtype="float32"):
     tasks_per_core, sub_block_m = c.tasks_per_core, c.sub_block_m
 
     @T.prim_func
-    def single_row(  # noqa: huawei-deep-nesting
+    def single_row(
         x_in: T.Tensor((m_size * x_g,), dtype),
         index_in: T.Tensor((m_size * i_g,), "int32"),
         y_out: T.Tensor((m_size * i_g,), dtype),
@@ -43,13 +43,15 @@ def gather_elements_v2(m_size, x_g, i_g, dtype="float32"):
                     if row_idx < m_size:
                         x_base = row_idx * x_g
                         y_base = row_idx * i_g
-                        # TODO(tile-level): linearized gather
                         _ = (x_in, index_in, y_out, x_base, y_base)
+
+            def _process_block(bx, vid):
+                if bx < m_num:
+                    _process_rows_for_bx(bx, vid)
 
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
-                    if bx < m_num:
-                        _process_rows_for_bx(bx, vid)
+                    _process_block(bx, vid)
 
     return single_row

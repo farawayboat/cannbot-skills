@@ -72,42 +72,38 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
             # Ring pipeline (prelaunch=2): t0: C1(0)/V1(0), t1: C1(1)/V1(1),
             # t2: C1(2)+C2(0)/V1(2)+V2(0), ... tail: C2(...)/V2(...).
 
+            def _process_kv_producer(t):
+                slot_prod = t % ring_slots
+                with T.Scope("C"):
+                    T.set_cross_flag("FIX", 0)
+                with T.Scope("V"):
+                    T.wait_cross_flag(0)
+                    T.set_cross_flag("MTE3", 1)
+
+            def _process_kv_consumer(t):
+                now_k = t - prelaunch
+                slot_cons = now_k % ring_slots
+                with T.Scope("C"):
+                    T.wait_cross_flag(1)
+                    T.set_cross_flag("FIX", 2)
+                with T.Scope("V"):
+                    T.wait_cross_flag(2)
+
             def _process_q_block(bx):
                 bkvh_i = bx // q_blocks_per_head
                 q_block_idx = bx % q_blocks_per_head
                 global_bkvh = bkvh_block_id * block_bkvh + bkvh_i
                 if global_bkvh < total_bkvh:
                     with T.Scope("C"):
-                        # TODO(tile-level, C0):
-                        # - preload the packed Q tile for (global_bkvh, q_block_idx)
-                        # - keep it resident across the whole C1/C2 pipeline
                         pass
                     with T.Scope("V"):
-                        # TODO(tile-level, V0):
-                        # - initialize the running output accumulator, running max,
-                        #   and running sumexp for this vid-owned half tile
                         pass
-                    # Vector side works on half of the q rows per `vid`.
                     for t in T.serial(kv_loops + prelaunch):
                         if t < kv_loops:
-                            slot_prod = t % ring_slots
-                            with T.Scope("C"):
-                                T.set_cross_flag("FIX", 0)
-                            with T.Scope("V"):
-                                T.wait_cross_flag(0)
-                                T.set_cross_flag("MTE3", 1)
+                            _process_kv_producer(t)
                         if t >= prelaunch:
-                            now_k = t - prelaunch
-                            slot_cons = now_k % ring_slots
-                            with T.Scope("C"):
-                                T.wait_cross_flag(1)
-                                T.set_cross_flag("FIX", 2)
-                            with T.Scope("V"):
-                                T.wait_cross_flag(2)
+                            _process_kv_consumer(t)
                     with T.Scope("V"):
-                        # TODO(tile-level, V2-epilogue):
-                        # - after the final kv tile, normalize and write Output
-                        #   at the packed-q location of (global_bkvh, q_block_idx)
                         _ = q_block_idx
 
             for bx in T.serial(q_blocks):

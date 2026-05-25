@@ -47,7 +47,7 @@ def gather_elements_v2(  # noqa: huawei-too-many-arguments
     tasks_per_core, sub_block_m = c.tasks_per_core, c.sub_block_m
 
     @T.prim_func
-    def last_dim_kernel(  # noqa: huawei-deep-nesting
+    def last_dim_kernel(
         x_in: T.Tensor((m_size, x_stride), dtype),
         index_in: T.Tensor((m_size, y_stride), "int32"),
         y_out: T.Tensor((m_size, y_stride), dtype),
@@ -71,14 +71,17 @@ def gather_elements_v2(  # noqa: huawei-too-many-arguments
                         _gather_cols()
                         T.copy(out_ub, y_out[row_idx, :])
 
+            def _process_block(bx, vid):
+                if bx < m_num:
+                    _process_rows_for_bx(bx, vid)
+
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
-                    if bx < m_num:
-                        _process_rows_for_bx(bx, vid)
+                    _process_block(bx, vid)
 
     @T.prim_func
-    def indexed_kernel(  # noqa: huawei-deep-nesting
+    def indexed_kernel(
         x_in: T.Tensor((x_rows, x_stride), dtype),
         index_in: T.Tensor((m_size, y_stride), "int32"),
         row_map: T.Tensor((m_size,), "int32"),
@@ -104,11 +107,14 @@ def gather_elements_v2(  # noqa: huawei-too-many-arguments
                         _gather_cols()
                         T.copy(out_ub, y_out[idx_row, :])
 
+            def _process_block(bx, vid):
+                if bx < m_num:
+                    _process_rows_for_bx(bx, vid)
+
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
-                    if bx < m_num:
-                        _process_rows_for_bx(bx, vid)
+                    _process_block(bx, vid)
 
     if mode == "last_dim":
         return last_dim_kernel

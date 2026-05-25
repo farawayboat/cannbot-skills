@@ -14,7 +14,13 @@ import torch
 import torch.nn as nn
 
 from gather_elements_v2.design.tile_level.gather_elements_v2 import gather_elements_v2 as tl_gather_elements_v2
-from gather_elements_v2.model import normalize_dim
+from gather_elements_v2.model import (
+    normalize_dim,
+    product_dims,
+    validate_gather_inputs,
+    compute_gather_padding,
+    compute_row_map,
+)
 
 
 TRANSPOSE_MODE_MAX_X_GATHER = 2048
@@ -26,30 +32,9 @@ class ModelNew(nn.Module):
         super().__init__()
         self._kernel_cache = {}
 
-    @staticmethod
-    def _product_dims(shape):
-        """Return the product of all dimension extents in *shape*."""
-        result = 1
-        for extent in shape:
-            result *= int(extent)
-        return result
-
-    @staticmethod
-    def _compute_strides(shape):
-        """Return prefix strides for a multi-dimensional shape.
-
-        For shape (a, b, c), returns (b*c, c, 1).
-        """
-        strides = []
-        running = 1
-        for extent in reversed(shape):
-            strides.append(running)
-            running *= int(extent)
-        return list(reversed(strides))
-
     def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int):
         normalized_dim = self._resolve_dim(x, index, dim)
-        self._validate_gather_inputs(x, index, normalized_dim)
+        validate_gather_inputs(x, index, normalized_dim)
 
         perm = [axis for axis in range(x.ndim) if axis != normalized_dim] + [normalized_dim]
         inverse_perm = [0] * x.ndim
@@ -62,28 +47,14 @@ class ModelNew(nn.Module):
 
         x_prefix_shape = tuple(int(v) for v in x_perm.shape[:-1])
         idx_prefix_shape = tuple(int(v) for v in index_perm.shape[:-1])
+        x_rows = product_dims(x_prefix_shape)
+        idx_rows = product_dims(idx_prefix_shape)
 
-        x_rows = self._product_dims(x_prefix_shape)
-        idx_rows = self._product_dims(idx_prefix_shape)
-
-        x_gather_dim = int(x_perm.shape[-1])
-        idx_gather_dim = int(index_perm.shape[-1])
-
-        if idx_rows == 0 or idx_gather_dim == 0:
+        if idx_rows == 0 or x_perm.shape[-1] == 0:
             return x.new_empty(index.shape)
 
-        element_bytes = 2 if x.dtype == torch.float16 else 4
-        x_stride = ((x_gather_dim * element_bytes + 31) // 32) * (32 // element_bytes)
-        y_stride = ((idx_gather_dim * 4 + 31) // 32) * 8
-
-        x_rows_2d = x_perm.reshape(x_rows, x_gather_dim)
-        index_rows_2d = index_perm.reshape(idx_rows, idx_gather_dim)
-
-        x_padded = x.new_zeros((x_rows, x_stride))
-        x_padded[:, :x_gather_dim] = x_rows_2d
-
-        index_padded = index_rows_2d.new_zeros((idx_rows, y_stride))
-        index_padded[:, :idx_gather_dim] = index_rows_2d
+        x_padded, index_padded, x_stride, y_stride, x_gather_dim, idx_gather_dim = \
+            compute_gather_padding(x_perm, index_perm, x_rows, idx_rows)
 
         mode = self._choose_mode(x_prefix_shape, idx_prefix_shape, x_gather_dim, idx_gather_dim)
         kernel = self._build_kernel(
@@ -100,22 +71,12 @@ class ModelNew(nn.Module):
         if mode == "last_dim":
             y_padded = kernel(x_padded, index_padded)
         else:
-            row_map = self._compute_row_map(x_prefix_shape, idx_prefix_shape, index.device)
+            row_map = compute_row_map(x_prefix_shape, idx_prefix_shape, index.device)
             y_padded = kernel(x_padded, index_padded, row_map)
 
         y_flat = y_padded[:, :idx_gather_dim]
         y_perm = y_flat.reshape(index_perm.shape)
         return y_perm.permute(inverse_perm).contiguous()
-
-    def _validate_gather_inputs(self, x: torch.Tensor, index: torch.Tensor, normalized_dim: int) -> None:
-        if x.dtype not in (torch.float16, torch.float32):
-            raise ValueError(f"Unsupported x dtype {x.dtype}, expected float16 or float32")
-        if index.dtype not in (torch.int32, torch.int64):
-            raise ValueError(f"Unsupported index dtype {index.dtype}, expected int32 or int64")
-        for axis, (x_extent, index_extent) in enumerate(zip(x.shape, index.shape)):
-            if axis != normalized_dim:
-                if index_extent > x_extent:
-                    raise ValueError(f"index extent {index_extent} exceeds x extent {x_extent} on axis {axis}")
 
     def _resolve_dim(self, x: torch.Tensor, index: torch.Tensor, dim: int) -> int:
         if x.ndim != index.ndim:
@@ -126,7 +87,7 @@ class ModelNew(nn.Module):
         if x_prefix_shape == idx_prefix_shape:
             return "last_dim"
 
-        idx_rows = self._product_dims(idx_prefix_shape)
+        idx_rows = product_dims(idx_prefix_shape)
 
         if (idx_rows >= 64
                 and x_gather_dim <= TRANSPOSE_MODE_MAX_X_GATHER
@@ -153,20 +114,3 @@ class ModelNew(nn.Module):
             self._kernel_cache[cache_key] = kernel
         return kernel
 
-    def _compute_row_map(self, x_prefix_shape, idx_prefix_shape, device):
-        if len(idx_prefix_shape) == 0:
-            return torch.zeros((1,), dtype=torch.int32, device=device)
-
-        idx_rows = self._product_dims(idx_prefix_shape)
-        x_prefix_strides = self._compute_strides(x_prefix_shape)
-        idx_prefix_strides = self._compute_strides(idx_prefix_shape)
-
-        row_ids = torch.arange(idx_rows, device=device, dtype=torch.int64)
-        row_map = torch.zeros((idx_rows,), device=device, dtype=torch.int64)
-        tmp = row_ids
-        for axis, idx_stride in enumerate(idx_prefix_strides):
-            coord = tmp // int(idx_stride)
-            tmp = tmp - coord * int(idx_stride)
-            row_map = row_map + coord * int(x_prefix_strides[axis])
-
-        return row_map.to(torch.int32)

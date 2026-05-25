@@ -80,6 +80,28 @@ class TestAvgPool3d:
     """Test cases for avg_pool3d operator."""
 
     @staticmethod
+    def _cpu_ref_avg_pool3d(x, kernel_size, stride=None, padding=0,
+                             ceil_mode=False, count_include_pad=True):
+        """Compute CPU reference result using torch.nn.functional.avg_pool3d."""
+        return torch.nn.functional.avg_pool3d(
+            x.cpu(),
+            kernel_size=kernel_size,
+            stride=stride if stride is not None else kernel_size,
+            padding=padding,
+            ceil_mode=ceil_mode,
+            count_include_pad=count_include_pad,
+        )
+
+    @staticmethod
+    def _assert_close(npu_result, cpu_result, rtol=1e-4, atol=1e-4):
+        """Compare NPU and CPU results with shape and value checks."""
+        npu_cpu = npu_result.cpu()
+        assert npu_cpu.shape == cpu_result.shape, \
+            f"Shape mismatch: NPU {npu_cpu.shape} vs CPU {cpu_result.shape}"
+        assert torch.allclose(npu_cpu, cpu_result, rtol=rtol, atol=atol), \
+            f"Results differ: max diff = {(npu_cpu - cpu_result).abs().max()}"
+
+    @staticmethod
     def test_output_shape_4d_input(device):
         """Test with 4D input (without channel dimension)."""
         # Note: avg_pool3d typically expects 5D input, but the implementation
@@ -176,28 +198,6 @@ class TestAvgPool3d:
             x, kernel_size, stride=stride, padding=padding,
             count_include_pad=count_include_pad)
         TestAvgPool3d._assert_close(npu_result, cpu_result)
-
-    @staticmethod
-    def _cpu_ref_avg_pool3d(x, kernel_size, stride=None, padding=0,
-                             ceil_mode=False, count_include_pad=True):
-        """Compute CPU reference result using torch.nn.functional.avg_pool3d."""
-        return torch.nn.functional.avg_pool3d(
-            x.cpu(),
-            kernel_size=kernel_size,
-            stride=stride if stride is not None else kernel_size,
-            padding=padding,
-            ceil_mode=ceil_mode,
-            count_include_pad=count_include_pad,
-        )
-
-    @staticmethod
-    def _assert_close(npu_result, cpu_result, rtol=1e-4, atol=1e-4):
-        """Compare NPU and CPU results with shape and value checks."""
-        npu_cpu = npu_result.cpu()
-        assert npu_cpu.shape == cpu_result.shape, \
-            f"Shape mismatch: NPU {npu_cpu.shape} vs CPU {cpu_result.shape}"
-        assert torch.allclose(npu_cpu, cpu_result, rtol=rtol, atol=atol), \
-            f"Results differ: max diff = {(npu_cpu - cpu_result).abs().max()}"
 
 
 def run_simple_test():

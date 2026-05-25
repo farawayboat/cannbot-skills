@@ -107,36 +107,44 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
             rstd_bcast_tmp = T.alloc_ub((2 * row_factor, n_size), "uint8")
             single_reduce_tmp = T.alloc_ub((2 * n_size,), "uint8")
 
+            def _process_partial_rows(row_base):
+                for rr in T.serial(row_factor):
+                    row_idx = row_base + rr
+                    if row_idx < m_size:
+                        _load_with_cast(x_in[row_idx, :], single_x_in_row_ub, single_x_ub, n_size)
+                        T.tile.mul(single_x_sq_ub, single_x_ub, single_x_ub)
+                        T.reduce_sum(single_x_sq_ub, single_x_sq_ub[:, 0], single_reduce_tmp, dim=-1)
+                        single_sum_sq = single_x_sq_ub[0, 0] * inv_n_const + eps_const
+                        single_x_sq_ub[0, 0] = single_sum_sq
+                        T.tile.rsqrt(single_inv_rms_ub[:, 0], single_x_sq_ub[:, 0])
+                        single_rstd = single_inv_rms_ub[0, 0]
+                        T.tile.mul(single_out_ub, single_x_ub, single_rstd)
+                        T.tile.mul(single_out_ub, single_out_ub, gamma_ub)
+                        _store_inv_rms_with_cast(single_inv_rms_ub, single_inv_rms_cast_ub,
+                                                inv_rms[row_idx:row_idx + 1], 1)
+                        _store_y_with_cast(single_out_ub, single_out_cast_row_ub, y_out[row_idx, :], n_size)
+
             def _process_rows_for_bx(bx, vid):
                 for r in T.serial(row_loops):
                     row_base = bx * block_m + vid * sub_block_m + r * row_factor
                     if row_base + row_factor <= m_size:
-                        _load_with_cast(x_in[row_base:row_base + row_factor, :], x_in_rows_ub, x_ub, row_factor * n_size)
+                        _load_with_cast(x_in[row_base:row_base + row_factor, :],
+                                        x_in_rows_ub, x_ub, row_factor * n_size)
                         T.tile.mul(x_sq_ub, x_ub, x_ub)
                         T.reduce_sum(x_sq_ub, sum_sq_ub, reduce_tmp, dim=-1)
                         T.tile.mul(sum_sq_ub, sum_sq_ub, inv_n_ub)
                         T.tile.add(sum_sq_ub, sum_sq_ub, eps_ub)
                         T.tile.rsqrt(inv_rms_ub, sum_sq_ub)
-                        _store_inv_rms_with_cast(inv_rms_ub, inv_rms_cast_ub, inv_rms[row_base:row_base + row_factor], row_factor)
+                        _store_inv_rms_with_cast(inv_rms_ub, inv_rms_cast_ub,
+                                                inv_rms[row_base:row_base + row_factor], row_factor)
                         T.tile.broadcast(rstd_broad_ub, inv_rms_ub, rstd_bcast_tmp)
                         T.tile.mul(out_ub, x_ub, rstd_broad_ub)
                         T.tile.mul(out_ub, out_ub, gamma_broad_ub)
-                        _store_y_with_cast(out_ub, out_cast_rows_ub, y_out[row_base:row_base + row_factor, :], row_factor * n_size)
+                        _store_y_with_cast(out_ub, out_cast_rows_ub,
+                                           y_out[row_base:row_base + row_factor, :],
+                                           row_factor * n_size)
                     else:
-                        for rr in T.serial(row_factor):
-                            row_idx = row_base + rr
-                            if row_idx < m_size:
-                                _load_with_cast(x_in[row_idx, :], single_x_in_row_ub, single_x_ub, n_size)
-                                T.tile.mul(single_x_sq_ub, single_x_ub, single_x_ub)
-                                T.reduce_sum(single_x_sq_ub, single_x_sq_ub[:, 0], single_reduce_tmp, dim=-1)
-                                single_sum_sq = single_x_sq_ub[0, 0] * inv_n_const + eps_const
-                                single_x_sq_ub[0, 0] = single_sum_sq
-                                T.tile.rsqrt(single_inv_rms_ub[:, 0], single_x_sq_ub[:, 0])
-                                single_rstd = single_inv_rms_ub[0, 0]
-                                T.tile.mul(single_out_ub, single_x_ub, single_rstd)
-                                T.tile.mul(single_out_ub, single_out_ub, gamma_ub)
-                                _store_inv_rms_with_cast(single_inv_rms_ub, single_inv_rms_cast_ub, inv_rms[row_idx:row_idx + 1], 1)
-                                _store_y_with_cast(single_out_ub, single_out_cast_row_ub, y_out[row_idx, :], n_size)
+                        _process_partial_rows(row_base)
 
             def _process_all_tasks():
                 for local_idx in T.serial(tasks_per_core):

@@ -11,9 +11,15 @@
 
 """Shared config and helpers for flash_attention block-level and tile-level designs."""
 
+from collections import namedtuple
+
 import tilelang
 import tilelang.language as T
 
+KernelConfig = namedtuple("KernelConfig", [
+    "block_m", "block_n", "prelaunch", "ring_slots",
+    "dtype", "accum_dtype", "shape", "block_num", "kv_loops",
+])
 
 pass_configs = {
     tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
@@ -31,7 +37,8 @@ def _kernel_setup(batch, seq_len, heads, dim):
     shape = [batch, heads, seq_len, dim]
     block_num = seq_len // block_m * heads * batch
     kv_loops = T.ceildiv(seq_len, block_n)
-    return block_m, block_n, prelaunch, ring_slots, dtype, accum_dtype, shape, block_num, kv_loops
+    return KernelConfig(block_m, block_n, prelaunch, ring_slots,
+                        dtype, accum_dtype, shape, block_num, kv_loops)
 
 
 def _kernel_indices(cid, seq_len, block_m, heads, batch):

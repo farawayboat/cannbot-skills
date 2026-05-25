@@ -13,18 +13,12 @@
 import torch
 import torch.nn as nn
 
+from _concat_utils import SUPPORTED_DTYPES, validate_concat_inputs
 from concat_dv2.design.tile_level.concat_dim0 import (
     concat_dim0_1 as tl_concat_dim0_1,
     concat_dim0_2 as tl_concat_dim0_2,
     concat_dim0_3 as tl_concat_dim0_3,
     concat_dim0_4 as tl_concat_dim0_4,
-)
-
-
-SUPPORTED_DTYPES = (
-    torch.float16,
-    torch.float32,
-    torch.bfloat16,
 )
 
 
@@ -48,42 +42,7 @@ class ModelNew(nn.Module):
         return y_2d.reshape(output_shape)
 
     def _normalize_inputs(self, inputs, concat_dim: int):
-        if not isinstance(inputs, (list, tuple)) or not inputs:
-            raise ValueError("inputs must be a non-empty list or tuple of tensors")
-        if concat_dim != 0:
-            raise ValueError(f"concat_dv2 TileLang implementation only supports concat_dim=0, got {concat_dim}")
-        if len(inputs) > 4:
-            raise ValueError(f"up to 4 inputs are supported, got {len(inputs)}")
-
-        reference = inputs[0]
-        if not isinstance(reference, torch.Tensor):
-            raise TypeError("all inputs must be torch.Tensor")
-        if reference.ndim < 1:
-            raise ValueError("each input tensor must have rank >= 1")
-        if reference.dtype not in SUPPORTED_DTYPES:
-            raise ValueError(f"unsupported dtype: {reference.dtype}")
-
-        tail_shape = tuple(int(dim) for dim in reference.shape[1:])
-        rank = reference.ndim
-        dtype = reference.dtype
-
-        normalized = []
-        dim0_sizes = []
-        for tensor in inputs:
-            if not isinstance(tensor, torch.Tensor):
-                raise TypeError("all inputs must be torch.Tensor")
-            if tensor.ndim != rank:
-                raise ValueError("all inputs must have the same rank")
-            if tensor.dtype != dtype:
-                raise ValueError("all inputs must have the same dtype")
-            if tuple(int(dim) for dim in tensor.shape[1:]) != tail_shape:
-                raise ValueError("all non-concat dimensions must match")
-
-            dim0 = int(tensor.shape[0])
-            normalized.append(tensor.contiguous().reshape(dim0, -1))
-            dim0_sizes.append(dim0)
-
-        return normalized, tail_shape, dim0_sizes
+        return validate_concat_inputs(inputs, concat_dim, "TileLang")
 
     def _build_kernel(self, inputs_2d):
         dim0_sizes = [int(tensor.shape[0]) for tensor in inputs_2d]

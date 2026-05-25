@@ -167,5 +167,79 @@ def get_input_groups():
     return input_groups
 
 
+def product_dims(shape):
+    """Return the product of all dimension extents in *shape*."""
+    result = 1
+    for extent in shape:
+        result *= int(extent)
+    return result
+
+
+def compute_strides(shape):
+    """Return prefix strides for a multi-dimensional shape.
+
+    For shape (a, b, c), returns (b*c, c, 1).
+    """
+    strides = []
+    running = 1
+    for extent in reversed(shape):
+        strides.append(running)
+        running *= int(extent)
+    return list(reversed(strides))
+
+
+def validate_gather_inputs(x, index, normalized_dim):
+    """Validate x dtype, index dtype, and per-axis extents."""
+    if x.dtype not in (torch.float16, torch.float32):
+        raise ValueError(f"Unsupported x dtype {x.dtype}, expected float16 or float32")
+    if index.dtype not in (torch.int32, torch.int64):
+        raise ValueError(f"Unsupported index dtype {index.dtype}, expected int32 or int64")
+    for axis, (x_extent, index_extent) in enumerate(zip(x.shape, index.shape)):
+        if axis != normalized_dim:
+            if index_extent > x_extent:
+                raise ValueError(f"index extent {index_extent} exceeds x extent {x_extent} on axis {axis}")
+
+
+def compute_gather_padding(x_perm, index_perm, x_rows, idx_rows):
+    """Pad x_perm and index_perm to aligned strides. Returns (x_padded, index_padded, x_stride, y_stride)."""
+    x_gather_dim = int(x_perm.shape[-1])
+    idx_gather_dim = int(index_perm.shape[-1])
+
+    element_bytes = 2 if x_perm.dtype == torch.float16 else 4
+    x_stride = ((x_gather_dim * element_bytes + 31) // 32) * (32 // element_bytes)
+    y_stride = ((idx_gather_dim * 4 + 31) // 32) * 8
+
+    x_rows_2d = x_perm.reshape(x_rows, x_gather_dim)
+    index_rows_2d = index_perm.reshape(idx_rows, idx_gather_dim)
+
+    x_padded = x_perm.new_zeros((x_rows, x_stride))
+    x_padded[:, :x_gather_dim] = x_rows_2d
+
+    index_padded = index_rows_2d.new_zeros((idx_rows, y_stride))
+    index_padded[:, :idx_gather_dim] = index_rows_2d
+
+    return x_padded, index_padded, x_stride, y_stride, x_gather_dim, idx_gather_dim
+
+
+def compute_row_map(x_prefix_shape, idx_prefix_shape, device):
+    """Build a row-mapping tensor from idx_prefix_shape → x_prefix_shape."""
+    if len(idx_prefix_shape) == 0:
+        return torch.zeros((1,), dtype=torch.int32, device=device)
+
+    idx_rows = product_dims(idx_prefix_shape)
+    x_prefix_strides = compute_strides(x_prefix_shape)
+    idx_prefix_strides = compute_strides(idx_prefix_shape)
+
+    row_ids = torch.arange(idx_rows, device=device, dtype=torch.int64)
+    row_map = torch.zeros((idx_rows,), device=device, dtype=torch.int64)
+    tmp = row_ids
+    for axis, idx_stride in enumerate(idx_prefix_strides):
+        coord = tmp // int(idx_stride)
+        tmp = tmp - coord * int(idx_stride)
+        row_map = row_map + coord * int(x_prefix_strides[axis])
+
+    return row_map.to(torch.int32)
+
+
 def get_init_inputs():
     return []

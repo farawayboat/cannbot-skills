@@ -102,95 +102,87 @@ def avg_pool3_d(*args):
             n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
             _ = (x_in, y_out, c_base, n_idx, od, oh, ow)
 
+    def _scope_process_rows(x_in, y_out, bx, vid):
+        with T.Scope("V"):
+            if bx < m_num:
+                _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
+
+    def _scope_process_split_c_rows(x_in, y_out, task_id, bx, bc, vid):
+        with T.Scope("V"):
+            if task_id < total_blocks_mc:
+                _process_split_c_rows(x_in, y_out, bx * block_m + vid * sub_block_m,
+                                      bc * split_block_c, sub_block_m)
+
+    def _scope_process_multi_w_rows(x_in, y_out, bx, vid):
+        with T.Scope("V"):
+            if bx < m_num:
+                _process_multi_w_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
+
+    def _process_multi_w_aligned(x_in, y_out, n_idx, od, oh, ow, m, sub_block_m):
+        for local_w in T.serial(multi_w_window):
+            if local_w < sub_block_m - m and local_w < out_w - ow:
+                _ = (x_in, y_out, n_idx, od, oh, ow + local_w)
+
+    def _process_multi_w_prefix(x_in, y_out, n_idx, od, oh, ow, m, sub_block_m, prefix_len):
+        for local_w in T.serial(multi_w_window):
+            if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
+                _ = (x_in, y_out, n_idx, od, oh, ow + local_w)
+
     def _process_multi_w_rows(x_in, y_out, row_base, sub_block_m):
         for m in T.serial(sub_block_m):
             out_row = row_base + m
             n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
             if multi_w_window > 1 and ow % multi_w_window == 0:
-                for local_w in T.serial(multi_w_window):
-                    if local_w < sub_block_m - m and local_w < out_w - ow:
-                        _ = (x_in, y_out, n_idx, od, oh, ow + local_w)
+                _process_multi_w_aligned(x_in, y_out, n_idx, od, oh, ow, m, sub_block_m)
             elif m == 0:
                 prefix_len = multi_w_window - (ow % multi_w_window)
-                for local_w in T.serial(multi_w_window):
-                    if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
-                        _ = (x_in, y_out, n_idx, od, oh, ow + local_w)
+                _process_multi_w_prefix(x_in, y_out, n_idx, od, oh, ow, m, sub_block_m, prefix_len)
 
     @T.prim_func
-    def generic_3d(  # noqa: huawei-deep-nesting
+    def generic_3d(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
-
-            # Block-level persistent-kernel pipeline:
-            #   1) Fixed physical cores iterate over contiguous output-row blocks.
-            #   2) Each AIV sub-block handles one half block_M rows.
-            #   3) generic_3d traverses full (kD, kH, kW) window per output row.
             for local_idx in T.serial(tasks_per_core_m):
                 bx = core_idx * tasks_per_core_m + local_idx
-
-                with T.Scope("V"):
-                    if bx < m_num:
-                        _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
+                _scope_process_rows(x_in, y_out, bx, vid)
 
     @T.prim_func
-    def reduce_d(  # noqa: huawei-deep-nesting
+    def reduce_d(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
-
-            # Block-level persistent-kernel pipeline:
-            #   1) Task mapping is same as generic_3d.
-            #   2) Special shape path where only depth dimension is reduced.
             for local_idx in T.serial(tasks_per_core_m):
                 bx = core_idx * tasks_per_core_m + local_idx
-
-                with T.Scope("V"):
-                    if bx < m_num:
-                        _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
+                _scope_process_rows(x_in, y_out, bx, vid)
 
     @T.prim_func
-    def split_c(  # noqa: huawei-deep-nesting
+    def split_c(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_mc, is_npu=True) as (cid, vid):
             core_idx = cid
-
-            # Block-level persistent-kernel pipeline:
-            #   1) Logical task is (output-row block, channel block).
-            #   2) Different cores process disjoint channel tiles of one output row.
             for local_idx in T.serial(tasks_per_core_mc):
                 task_id = core_idx * tasks_per_core_mc + local_idx
                 bc = task_id // m_num
                 bx = task_id % m_num
-
-                with T.Scope("V"):
-                    if task_id < total_blocks_mc:
-                        _process_split_c_rows(x_in, y_out, bx * block_m + vid * sub_block_m,
-                                              bc * split_block_c, sub_block_m)
+                _scope_process_split_c_rows(x_in, y_out, task_id, bx, bc, vid)
 
     @T.prim_func
-    def split_w(  # noqa: huawei-deep-nesting
+    def split_w(
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
         y_out: T.Tensor((m_out, c_dim), dtype),
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
-
-            # Block-level persistent-kernel pipeline:
-            #   1) Task mapping is same as generic_3d.
-            #   2) Width reduction loop is split into chunks of split_w_step.
             for local_idx in T.serial(tasks_per_core_m):
                 bx = core_idx * tasks_per_core_m + local_idx
-
-                with T.Scope("V"):
-                    if bx < m_num:
-                        _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
+                _scope_process_rows(x_in, y_out, bx, vid)
 
     @T.prim_func
     def multi_w(
@@ -199,13 +191,9 @@ def avg_pool3_d(*args):
     ):
         with T.Kernel(used_core_num_m, is_npu=True) as (cid, vid):
             core_idx = cid
-
             for local_idx in T.serial(tasks_per_core_m):
                 bx = core_idx * tasks_per_core_m + local_idx
-
-                with T.Scope("V"):
-                    if bx < m_num:
-                        _process_multi_w_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
+                _scope_process_multi_w_rows(x_in, y_out, bx, vid)
 
     split_c_ready = block_c > 0 and c_dim % block_c == 0
     window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)

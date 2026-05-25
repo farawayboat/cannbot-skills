@@ -55,7 +55,7 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
     n_num = (n_size + block_n - 1) // block_n
 
     @T.prim_func
-    def merge_n(  # noqa: huawei-deep-nesting
+    def merge_n(
         x_in: T.Tensor((m_size, n_size), dtype),
         gamma: T.Tensor((n_size,), dtype),
         y_out: T.Tensor((m_size, n_size), dtype),
@@ -66,18 +66,19 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
             def _process_rows_for_bx(bx, vid):
                 for r in T.serial(row_loops):
                     row_base = bx * block_m + vid * sub_block_m + r * row_factor
-                    # TODO(tile-level): load rows, compute RMSNorm, store
                     _ = (x_in, gamma, y_out, row_base)
 
-            # Block-level persistent-kernel pipeline:
-            for local_idx in T.serial(tasks_per_core):
-                bx = core_idx * tasks_per_core + local_idx
+            def _process_bx(bx, vid):
                 with T.Scope("V"):
                     if bx < m_num:
                         _process_rows_for_bx(bx, vid)
 
+            for local_idx in T.serial(tasks_per_core):
+                bx = core_idx * tasks_per_core + local_idx
+                _process_bx(bx, vid)
+
     @T.prim_func
-    def single_row(  # noqa: huawei-deep-nesting
+    def single_row(
         x_in: T.Tensor((m_size, n_size), dtype),
         gamma: T.Tensor((n_size,), dtype),
         y_out: T.Tensor((m_size, n_size), dtype),
@@ -88,18 +89,19 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
             def _process_rows_for_bx(bx, vid):
                 for row in T.serial(sub_block_m):
                     row_idx = bx * block_m + vid * sub_block_m + row
-                    # TODO(tile-level): load row, compute RMSNorm, store
                     _ = (x_in, gamma, y_out, row_idx)
 
-            # Block-level persistent-kernel pipeline:
-            for local_idx in T.serial(tasks_per_core):
-                bx = core_idx * tasks_per_core + local_idx
+            def _process_bx(bx, vid):
                 with T.Scope("V"):
                     if bx < m_num:
                         _process_rows_for_bx(bx, vid)
 
+            for local_idx in T.serial(tasks_per_core):
+                bx = core_idx * tasks_per_core + local_idx
+                _process_bx(bx, vid)
+
     @T.prim_func
-    def splitd(  # noqa: huawei-deep-nesting
+    def splitd(
         x_in: T.Tensor((m_size, n_size), dtype),
         gamma: T.Tensor((n_size,), dtype),
         y_out: T.Tensor((m_size, n_size), dtype),
@@ -110,14 +112,16 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
             def _process_rows_for_bx(bx, vid):
                 for row in T.serial(sub_block_m):
                     row_idx = bx * block_m + vid * sub_block_m + row
-                    # TODO(tile-level): two-pass split-D RMSNorm
                     _ = (x_in, gamma, y_out, row_idx, n_num)
 
-            for local_idx in T.serial(tasks_per_core):
-                bx = core_idx * tasks_per_core + local_idx
+            def _process_bx(bx, vid):
                 with T.Scope("V"):
                     if bx < m_num:
                         _process_rows_for_bx(bx, vid)
+
+            for local_idx in T.serial(tasks_per_core):
+                bx = core_idx * tasks_per_core + local_idx
+                _process_bx(bx, vid)
 
     _ = eps
 
