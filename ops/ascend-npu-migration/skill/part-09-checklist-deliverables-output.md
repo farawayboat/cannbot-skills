@@ -1,10 +1,10 @@
-# 分册 9：Checklist、mig_docs 交付、对话输出格式
+﻿# 分册 9：Checklist、mig_docs 交付、对话输出格式
 
 ## Checklist（可直接复制粘贴给进度）
 
 任务进度：
 
-- [ ] **门禁**：迁移开始时已确保 **`Log_docs/`**、**`mig_docs/`** 目录存在；已按 4.0.1 生成/读取 **`mig_docs/environment.md`**
+- [ ] **门禁**：迁移开始时已确保 **`log_docs/`**、**`mig_docs/`** 目录存在；已按 4.0.1 生成/读取 **`mig_docs/environment.md`**
 - [ ] **门禁**：已阅读 README/requirements 等并完成 4.0.3 适配判定（AUTO / MANUAL_STOP / UNKNOWN）
 - [ ] 若为 **MANUAL_STOP**：已输出手动需求清单并已停止自动化 CANN/编译步骤（待用户补齐后再刷新 `environment.md`）
 - [ ] 明确目标硬件与 CANN/驱动/工具链版本
@@ -18,7 +18,7 @@
 - [ ] 若处于沙箱：`npu-smi info` / `atc --version`（或 `atc` 可见性）在沙箱内**检测不到或不稳定**时，已在**沙箱外**用同一组命令复检，并记录两侧结果与最终采信结论（见 part-03 §4.0.1）
 - [ ] 环境快照：`mig_docs/environment.md`：已读 / 本次已更新或生成
 - [ ] 本轮变更是否已同步更新 `mig-report` / `mig-readme` / `compare` / `environment.md`（在 `mig_docs/` 内）
-- [ ] 若出现失败/回滚：`Log_docs/log-error.md` 是否已新增或更新（含现象、复现、根因、修复、验证）
+- [ ] 若出现失败/回滚：`log_docs/log-error.md` 是否已新增或更新（含现象、复现、根因、修复、验证）
 - [ ] 已闭环的 `log-error` 条目是否已同步 **skill 经验仓**（`skill/experience/cases/` + 索引更新，见 [part-11](part-11-experience-repository.md)）；不适用则注明原因
 - [ ] 本机环境检测结论：可直接测试 / 仅输出环境目标清单落地方案与待补齐项
 - [ ] 已按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 对齐环境准备目标，并在 `environment.md` / 对话中留下对应证据或缺口说明
@@ -45,9 +45,9 @@
 
 ## mig_docs 规范输出（交付物）
 
-- **目录**：迁移**开始**即应存在 **`mig_docs/`**（与 **`Log_docs/`**）；若为空，尽快从本 skill **复制** [../mig_docs/](../mig_docs/README.md) 中的 `mig-report.md`、`mig-readme.md`、`compare.md`、`summary.md`、`README.md`、`environment.md` 等模板并随进度填写（`environment.md` 由 agent 按 [../scripts/environment-setup-objectives.md](../scripts/environment-setup-objectives.md) 补全占位节并覆盖更新）。
+- **目录**：迁移**开始**即应存在 **`mig_docs/`**（与 **`log_docs/`**）；若为空，尽快从本 skill **复制** [../mig_docs/](../mig_docs/README.md) 中的 `mig-report.md`、`mig-readme.md`、`compare.md`、`summary.md`、`README.md`、`environment.md` 等模板并随进度填写（`environment.md` 由 agent 按 [../scripts/environment-setup-objectives.md](../scripts/environment-setup-objectives.md) 补全占位节并覆盖更新）。
 - **维护**：迁移过程中可阶段性更新；在**性能评估与精度对比完成后**，必须执行一次对已完成文档的**统一数据同步更新**（`mig-report` / `mig-readme` / `compare` / `summary` 关键数据一致）。
-- **错误记录**：若出现编译失败、加载失败、精度/性能异常，需同步维护 **`Log_docs/log-error.md`**，并与 `mig_docs/` 结论保持一致。
+- **错误记录**：若出现编译失败、加载失败、精度/性能异常，需同步维护 **`log_docs/log-error.md`**，并与 `mig_docs/` 结论保持一致。
 - **归档总结**：在训练/推理测试完成后，必须新增“归档总结”段落，覆盖：迁移操作、迁移环境、可行性测试、网络训练/推理效果、最终结论与后续建议；**须含显式「当前进程与适配状态」快照**（成功：**写明 baseline 实测为 CPU 还是 GPU**、**选用原因**为与原生一致或因机器/环境限制；测试环境；在何数据集上完成性能/精度结论；失败：算子缺失、NPU 依赖缺失等勾选与说明），与 `summary.md` / `mig-report.md` §9.0 对齐。
 - **收口清理**：任务收尾时应执行“结构清理”并记录结果：删除重复/过期文档，清理缓存与临时文件（如 `__pycache__/`、`*.pyc`、`*.tmp`、`*.log`），确认目录中仅保留有效交付物。
 
@@ -58,11 +58,11 @@
 | **`mig_docs/compare.md`** | 基线 vs 昇腾环境表、**基线选取与无 GPU 回退 CPU**（§2.1）、**数据集与测试用途**、**测量口径**、精度对比表、Golden 样本摘要、性能对比表（§4 注明实际采用 baseline）、瓶颈与原始日志路径 |
 | **归档总结（建议新增 `mig_docs/summary.md` 或并入 `mig-report.md`）** | 迁移全程摘要、**显式快照**（**CPU/GPU baseline**、**选用原因**：原生一致或环境限制）、关键决策、测试结论（训练/推理）、达标性判断、遗留问题与下一步计划 |
 
-**命名约定**：`mig_docs/` 交付物与 `Log_docs/log-error.md` 使用 **小写 kebab-case**（如 `mig-report.md`、`compare.md`）；`skill/part-*.md`、`scripts/*.md` 同风格；经验案例 `YYYYMMDD-标题-slug.md`；模板 `_template.md`；仓库入口 `SKILL.md`、各目录 `README.md` 保持大写；总览 `workflow.md`。
+**命名约定**：`mig_docs/`、`log_docs/` 交付物与 `log_docs/log-error.md` 使用 **小写 kebab-case**（如 `mig-report.md`、`compare.md`）；目录名小写 snake_case；`skill/part-*.md`、`scripts/*.md` 同风格；经验案例 `YYYYMMDD-标题-slug.md`；模板 `_template.md`；仓库入口 `SKILL.md`、各目录 `README.md` 保持大写；总览 `workflow.md`。
 
 **对话中的输出规范**（除写文件外，回复正文应包含）：
 
-1. 说明四份核心文档与 **`mig_docs/environment.md`** 是否已创建/更新及**相对仓库根路径**（例如 `mig_docs/mig-report.md`），并说明 `Log_docs/log-error.md` 本轮是否更新；若有 **log-error 闭环**，说明是否已同步 [skill 经验仓](experience/README.md)（见 [part-11](part-11-experience-repository.md)）。
+1. 说明四份核心文档与 **`mig_docs/environment.md`** 是否已创建/更新及**相对仓库根路径**（例如 `mig_docs/mig-report.md`），并说明 `log_docs/log-error.md` 本轮是否更新；若有 **log-error 闭环**，说明是否已同步 [skill 经验仓](experience/README.md)（见 [part-11](part-11-experience-repository.md)）。
 2. 用简短摘要覆盖：`mig-report` 中的主要变更行数或关键文件列表；`compare` 中的达标结论一行话。
 3. 若用户未指定路径，默认建议：项目根目录下的 `mig_docs/`。
 
@@ -75,7 +75,7 @@
 3) **4.0.3 适配判定**（AUTO / MANUAL_STOP / UNKNOWN）一行结论；若为 MANUAL_STOP，附**手动需求清单**  
 4) 环境快照路径与状态（**`mig_docs/environment.md`**：已读 / 本次已更新）与本机环境检测结果、执行策略（直接测试 / 仅输出环境目标落地方案与待补齐项）  
 5) **`mig_docs/` 交付状态**：本轮创建/更新了哪些文件；四份核心文档与 **`environment.md`** 是否已从 skill 复制/生成并按阶段填写  
-6) **`Log_docs/` 状态**：`Log_docs/log-error.md` 是否创建/更新；若未更新需说明原因（例如本轮无失败）  
+6) **`log_docs/` 状态**：`log_docs/log-error.md` 是否创建/更新；若未更新需说明原因（例如本轮无失败）  
 7) 可执行的命令（命令模板 + 已知参数填充 + 待确认参数列表；**MANUAL_STOP** 时不应包含误导性的 `atc` 完整执行链）  
 8) 环境信息快照表（[part-03-environment.md](part-03-environment.md) §4.2）与产物命名/路径说明  
 9) 精度/性能验证计划（可选执行项需标注触发条件；含 Golden 样本与全量指标；**推荐测量顺序**见 [part-06](part-06-performance-accuracy.md) §7.0 与 `compare.md` §2.0：先 **NPU** 落数，再经 `mig-readme.md` §2.6 补 **GPU/CPU** baseline；性能结论须注明 baseline：**原生首选 CPU 或 GPU**；**无 GPU 时回退 CPU** 须在 `compare.md` 写明）  

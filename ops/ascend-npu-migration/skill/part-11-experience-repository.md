@@ -1,4 +1,4 @@
-# 分册 11：经验仓（与 log-error 同步）
+﻿# 分册 11：经验仓（与 log-error 同步）
 
 > 对应资源目录：[experience/](experience/README.md)。**在 `log-error` 中单条问题已解决并验证通过后**，将可复用信息同步到经验仓。
 
@@ -6,7 +6,7 @@
 
 须同时满足：
 
-1. `Log_docs/log-error.md` 中该条已有 **§5 根因**、**§6 最终修复方案**、**§7 验证结果**（通过或已写明可接受边界）。
+1. `log_docs/log-error.md` 中该条已有 **§5 根因**、**§6 最终修复方案**、**§7 验证结果**（通过或已写明可接受边界）。
 2. 内容已做**脱敏**（无账号密码、无完整内网 URL、无客户未脱敏数据）。
 
 不满足时：只在 `log-error` 内继续迭代，**不**写入经验仓。
@@ -21,7 +21,7 @@
 
 ## 3. 与项目仓库的关系
 
-- **目标业务仓库**：`Log_docs/log-error.md` 随项目版本管理；经验仓条目在 **本 skill 仓库** 中累积，供所有使用该 skill 的迁移复用。
+- **目标业务仓库**：`log_docs/log-error.md` 随项目版本管理；经验仓条目在 **本 skill 仓库** 中累积，供所有使用该 skill 的迁移复用。
 - 若团队希望「项目私有经验库」，可在业务仓库自建 `docs/experience/`，结构可类比本目录；本 skill 经验仓仍为公共沉淀入口。
 
 ## 4. 质量要求
@@ -35,6 +35,6 @@
 - [SKILL.md](../SKILL.md)（执行约定第 4 条、技能分册表第 11 项）
 - [workflow.md](../workflow.md)（`ERR` / `ERR2` 节点与经验沉淀）
 - [experience/README.md](experience/README.md)
-- [Log_docs/README.md](../Log_docs/README.md)、[Log_docs/log-error.md](../Log_docs/log-error.md)
+- [log_docs/README.md](../log_docs/README.md)、[log_docs/log-error.md](../log_docs/log-error.md)
 - 排障分册：[part-10-examples-troubleshooting.md](part-10-examples-troubleshooting.md)
 - 交付与输出：[part-09-checklist-deliverables-output.md](part-09-checklist-deliverables-output.md)

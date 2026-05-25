@@ -1,4 +1,4 @@
-# 分册 1：总述、信息收集、快速开始、成功标准与基线
+﻿# 分册 1：总述、信息收集、快速开始、成功标准与基线
 
 > 对应主流程 §1～§2。环境门禁见 [part-03-environment.md](part-03-environment.md)。
 
@@ -6,7 +6,7 @@
 
 当用户要把“现有模型/推理链路迁移到 NPU（昇腾/Ascend）”时，agent 应输出端到端迁移方案：
 **环境与依赖门禁（先 **`mig_docs/environment.md`**，再读工程 README/requirements 做适配判定；能通过 pip/venv 解决则按目标清单落实环境，否则列手动项并停止）→ 本机可执行性判断 → 按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 更新环境快照与依赖 → 导出/编译生成 `OM` →（可选）INT8 校准与量化 →（可选）部署运行与基准评测 →（可选）精度/性能回归报告**。
-关键节点应给出命令模板（按用户环境补齐参数）；发生失败或回退时，必须同步更新 `Log_docs/log-error.md`（现象、复现、根因、修复、验证）。
+关键节点应给出命令模板（按用户环境补齐参数）；发生失败或回退时，必须同步更新 `log_docs/log-error.md`（现象、复现、根因、修复、验证）。
 
 当用户通过参数调用本 skill（例如 `/ascend-npu-migration ...`）时：
 

@@ -1,4 +1,4 @@
-# 迁移后训练与推理说明（mig-readme）
+﻿# 迁移后训练与推理说明（mig-readme）
 
 > 用途：说明**迁移完成后**如何在当前仓库/环境中做**训练（若适用）与推理**，便于他人按文档复现。  
 > 若本项目仅推理、不涉及 NPU 训练，删除或标注「不适用」对应章节即可。
@@ -47,9 +47,10 @@ npu-smi info
 
 ### 2.5 环境快照 `environment.md`（推荐）
 
-- **路径**：固定为 **`mig_docs/environment.md`**。迁移开始时应已存在 **`mig_docs/`** 与 **`Log_docs/`**（无则创建）。
+- **路径**：固定为 **`mig_docs/environment.md`**。迁移开始时应已存在 **`mig_docs/`** 与 **`log_docs/`**（无则创建）。
 - **维护**：由 agent 或维护者按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 与 [`environment.md`](environment.md)（占位骨架）维护；迁移过程中应**随环境变化持续更新**。
-- **历史快照**：若存在旧版 **`mig_docs/env.md`**、**`Log_docs/env.md`** 或误命名的 **`env.md.exe`**，将有效内容合并入 **`mig_docs/environment.md`** 后删除旧文件，避免双份并存或二进制合规问题。
+- **历史路径**：若存在旧目录 **`Log_docs/`**，将 `log-error.md` 等迁入 **`log_docs/`** 后删除旧目录。
+- **历史快照**：若存在旧版 **`mig_docs/env.md`**、**`log_docs/env.md`** 或误命名的 **`env.md.exe`**，将有效内容合并入 **`mig_docs/environment.md`** 后删除旧文件，避免双份并存或二进制合规问题。
 - **已有快照文件**：若需刷新内容，应重新执行 **part-03** 门禁与 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 所列检测目标，并**覆盖更新** `environment.md`（避免与过期事实混用）。
 
 ### 2.6 基线侧 GPU / CPU 训练与推理调用接口（在 NPU 短测与性能数据就绪后补齐）
@@ -160,7 +161,7 @@ npu-smi info
 与 skill [part-06-performance-accuracy.md](../skill/part-06-performance-accuracy.md) **§8.2** 一致，可按项目改写数值与指标名：
 
 1. **loss 或其它约定指标改善不明显时**：在资源允许下**适当增大 iteration**（或 epoch / `max_steps`），并记录每次调整与 tensorboard/日志路径。  
-2. **若累计 iteration（或等价总优化步）> 500 仍无明显效果**：按默认准则视为**高概率模型/网络或训练代码问题**，应**检查并修复代码**（数据与标签、loss、学习率、网络 head、NPU 相关替换层等），而非继续盲目加步数；结论记入 `mig-report.md` / `Log_docs/log-error.md`。
+2. **若累计 iteration（或等价总优化步）> 500 仍无明显效果**：按默认准则视为**高概率模型/网络或训练代码问题**，应**检查并修复代码**（数据与标签、loss、学习率、网络 head、NPU 相关替换层等），而非继续盲目加步数；结论记入 `mig-report.md` / `log_docs/log-error.md`。
 
 **本项目约定**（可覆盖上条默认）：
 
@@ -196,4 +197,4 @@ npu-smi info
 - 训练/推理测试完成后，将最终结论回填到 `mig-report.md` 的“归档总结”章节。
 - 若本项目仅推理，请在归档中明确“训练不适用”的原因与替代验证方式。
 - 将可直接复现的最终命令、模型版本、数据版本固定到文档，避免口头交接。
-- 若存在异常或回滚，确保 `Log_docs/log-error.md` 与归档结论一致。
+- 若存在异常或回滚，确保 `log_docs/log-error.md` 与归档结论一致。

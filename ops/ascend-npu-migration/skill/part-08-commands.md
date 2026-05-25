@@ -1,4 +1,4 @@
-# 分册 8：命令模板
+﻿# 分册 8：命令模板
 
 > agent 需要按 CANN 版本替换参数。
 
@@ -72,12 +72,12 @@ benchmark_app --model="<path/to/model.om>" --input="<path/to/input>" --batch_siz
 ## 失败日志与修复记录（推荐模板）
 
 ```text
-# 1) 保留关键错误片段到 Log_docs（Linux 示例）
-mkdir -p Log_docs
-{ your_command_here; } > Log_docs/last_run.log 2>&1
+# 1) 保留关键错误片段到 log_docs（Linux 示例）
+mkdir -p log_docs
+{ your_command_here; } > log_docs/last_run.log 2>&1
 
-# 2) 在 Log_docs/log-error.md 追加“问题标题 + 命令 + 关键报错 + 结论”
+# 2) 在 log_docs/log-error.md 追加“问题标题 + 命令 + 关键报错 + 结论”
 # （可手工编辑；也可由 agent 按模板补齐）
 ```
 
-要求：当编译失败、加载失败、精度异常、性能不达标时，最终回复中应明确指出对应的 `Log_docs/log-error.md` 是否已更新。
+要求：当编译失败、加载失败、精度异常、性能不达标时，最终回复中应明确指出对应的 `log_docs/log-error.md` 是否已更新。

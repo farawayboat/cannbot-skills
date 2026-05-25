@@ -1,4 +1,4 @@
-# 昇腾 NPU 迁移工作流（workflow）
+﻿# 昇腾 NPU 迁移工作流（workflow）
 
 本文件与 [SKILL.md](SKILL.md) 索引及 [skill/](skill/part-01-scope-and-baseline.md) 分册顺序对齐，便于单独预览或分享给团队。
 
@@ -7,7 +7,7 @@
 | 线 | 内容 | 落盘位置 |
 |----|------|----------|
 | **主线** | 信息 → 基线 → 可行性 → 门禁与环境（[`environment-setup-objectives.md`](scripts/environment-setup-objectives.md) 目标清单 + `environment.md` 落盘）→ 导出/编译 OM →（可选 INT8）→ 部署与精度/性能评测 → 通过则交付检查 | `mig_docs/` 中报告、对比、readme |
-| **文档线** | 与主线并行：**自迁移开始**维护 `mig_docs/`（含 `environment.md`）；环境准备**只约定目标**（[`scripts/environment-setup-objectives.md`](scripts/environment-setup-objectives.md)）；异常写 `Log_docs/log-error.md` | `mig_docs/`、`Log_docs/`、[`scripts/README.md`](scripts/README.md) |
+| **文档线** | 与主线并行：**自迁移开始**维护 `mig_docs/`（含 `environment.md`）；环境准备**只约定目标**（[`scripts/environment-setup-objectives.md`](scripts/environment-setup-objectives.md)）；异常写 `log_docs/log-error.md` | `mig_docs/`、`log_docs/`、[`scripts/README.md`](scripts/README.md) |
 | **经验线** | `log-error` **单条闭环并验证通过后**，脱敏同步经验仓 | [skill/experience/](skill/experience/README.md)，规范见 [part-11](skill/part-11-experience-repository.md) |
 
 - **详细步骤**：按序阅读 `skill/part-01` … `skill/part-11`；其中 **part-09 前置于 part-07/08** 用于性能/精度完成后的文档数据同步。**命令级示例**（设备/atc/编译等）见 `part-08`；**环境准备不写死命令**，见 [`scripts/environment-setup-objectives.md`](scripts/environment-setup-objectives.md)。
@@ -29,11 +29,11 @@
 |------|------|-------------------|
 | [part-01](skill/part-01-scope-and-baseline.md) | §1 信息收集；§2 成功标准与基线 | 与后续 `compare.md` §2.1 口径一致 |
 | [part-02](skill/part-02-feasibility.md) | §3 可编译性预判；**§3.4** 训练短测可行性收口 | IO/算子/动态 shape 风险与最小验证计划；训练短测 **loss 30%～50%** 达标即停、勿重复 |
-| [part-03](skill/part-03-environment.md) | §4 **4.0 门禁** → 4.1～4.2 环境 | `Log_docs/` + `mig_docs/`、[`environment-setup-objectives.md`](scripts/environment-setup-objectives.md)、`environment.md`、沙箱内/外、4.0.3 AUTO / MANUAL_STOP |
+| [part-03](skill/part-03-environment.md) | §4 **4.0 门禁** → 4.1～4.2 环境 | `log_docs/` + `mig_docs/`、[`environment-setup-objectives.md`](scripts/environment-setup-objectives.md)、`environment.md`、沙箱内/外、4.0.3 AUTO / MANUAL_STOP |
 | [part-04](skill/part-04-compile-om.md) | §5 导出 / 编译 OM | OM、完整 `atc`、编译后最小验证 |
 | [part-05](skill/part-05-int8.md) | §6 INT8（**条件**：非 INT8 可跳过） | 校准集与量化配置可复现 |
 | [part-06](skill/part-06-performance-accuracy.md) | §7.0～§7 部署与性能；§8 Golden / 全量精度 | **顺序**：先 NPU 短测/性能落数，再 `mig-readme` §2.6 提供 GPU/CPU 接口（用户自测）；**baseline** 权威仍按 `compare.md` §2.1/§4 |
-| [part-09](skill/part-09-checklist-deliverables-output.md) | Checklist、`mig_docs`/`Log_docs`、**归档与清理** | **在性能评估与精度对比完成后**先做一次已完成文档数据同步更新；随后再归档 `summary.md` + `mig-report.md` **§9.0**（**baseline CPU/GPU**、**选用原因**、环境、数据集） |
+| [part-09](skill/part-09-checklist-deliverables-output.md) | Checklist、`mig_docs`/`log_docs`、**归档与清理** | **在性能评估与精度对比完成后**先做一次已完成文档数据同步更新；随后再归档 `summary.md` + `mig-report.md` **§9.0**（**baseline CPU/GPU**、**选用原因**、环境、数据集） |
 | [part-07](skill/part-07-risk-rollback.md) | §9 风险与回滚 | 作为后置风险复核与未闭环问题处理；未通过时按图虚线回流 |
 | [part-08](skill/part-08-commands.md) | 命令模板 | 后置命令沉淀与复用模板（按需引用） |
 | [part-10](skill/part-10-examples-troubleshooting.md) | 示例与排查 | 与 part-07、回流节点配合 |
@@ -53,7 +53,7 @@ flowchart TD
   end
 
   subgraph L2["阶段 4 · part-03"]
-    C --> D0[4.0 门禁<br/>Log_docs + mig_docs + environment.md<br/>README + requirements]
+    C --> D0[4.0 门禁<br/>log_docs + mig_docs + environment.md<br/>README + requirements]
     D0 --> ADP{4.0.3 适配判定<br/>AUTO / MANUAL_STOP?}
     ADP -->|MANUAL_STOP| STOP[输出手动需求清单<br/>停止 atc/编译自动化]
     STOP --> ERR[log-error 按时间线记录]
@@ -130,7 +130,7 @@ flowchart TD
 | L5：`GD` `M` | [part-06](skill/part-06-performance-accuracy.md) §8 |
 | `P` | [part-07](skill/part-07-risk-rollback.md) §9；排查细节 [part-10](skill/part-10-examples-troubleshooting.md) |
 | `MD` `ARC` `CLN` | [part-09](skill/part-09-checklist-deliverables-output.md)（`mig_docs` 持续维护、归档 §9.0、清理收口） |
-| `ERR` `ERR2` | [Log_docs](Log_docs/README.md)（`log-error.md`）；闭环后 [part-11](skill/part-11-experience-repository.md) / [experience](skill/experience/README.md) |
+| `ERR` `ERR2` | [log_docs](log_docs/README.md)（`log-error.md`）；闭环后 [part-11](skill/part-11-experience-repository.md) / [experience](skill/experience/README.md) |
 
 ---
 

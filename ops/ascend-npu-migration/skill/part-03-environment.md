@@ -1,4 +1,4 @@
-# 分册 3：准备环境并验证（含 4.0 门禁）
+﻿# 分册 3：准备环境并验证（含 4.0 门禁）
 
 > 对应主流程 §4。**在执行任何 `atc` 或推理测试前必须先完成 §4.0。**
 
@@ -30,14 +30,15 @@
 - **结果采信原则**：`environment.md` 中需同时记录“沙箱内结果”和“沙箱外结果”；最终判定以**可直接用于目标部署环境**的一侧结果为准，并注明原因。
 - **安全边界**：沙箱外仅执行只读检测命令（版本/可见性/路径检查），不在未授权情况下执行破坏性系统变更。
 
-- **迁移适配开始时（最先执行）**：检查项目根下是否存在 **`Log_docs/`** 与 **`mig_docs/`**；若不存在则**创建空目录**（具体创建方式随宿主操作系统与团队规范而定，此处不规定命令）。**不**要求此时已放入 `mig-report.md` 等模板文件；目录可先空，仅保证路径存在。
+- **迁移适配开始时（最先执行）**：检查项目根下是否存在 **`log_docs/`** 与 **`mig_docs/`**；若不存在则**创建空目录**（具体创建方式随宿主操作系统与团队规范而定，此处不规定命令）。**不**要求此时已放入 `mig-report.md` 等模板文件；目录可先空，仅保证路径存在。
 - **路径约定**：
   - **`mig_docs/environment.md`**：环境快照**固定写入此路径**（与 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 所列目标一致）。若已存在则**先读取**作为事实来源；迁移过程中应**持续更新** `mig-report.md`、`mig-readme.md`、`compare.md` 与 `environment.md`；需刷新快照时重新检测并**覆盖更新**。
-  - **`Log_docs/`**：用于过程性记录（如 **`Log_docs/log-error.md`** 等）；与 `mig_docs/` 分工明确，避免混放。
-  - 若历史遗留 **`Log_docs/env.md`**、**`mig_docs/env.md`** 或错误命名的 **`env.md.exe`** 等：将有效内容**合并入** `mig_docs/environment.md`（去重后）并注明迁移日期，**删除**旧文件与误用扩展名；避免两套快照并存或触发二进制合规扫描。
+  - **`log_docs/`**：用于过程性记录（如 **`log_docs/log-error.md`** 等）；与 `mig_docs/` 分工明确，避免混放。
+  - 若历史遗留 **`Log_docs/`**（旧目录名）：将 `log-error.md` 等有效内容迁入 **`log_docs/`** 后删除旧目录。
+  - 若历史遗留 **`log_docs/env.md`**、**`mig_docs/env.md`** 或错误命名的 **`env.md.exe`** 等：将有效内容**合并入** `mig_docs/environment.md`（去重后）并注明迁移日期，**删除**旧文件与误用扩展名；避免两套快照并存或触发二进制合规扫描。
 - **推荐操作**：将本 skill 的 [../scripts/environment-setup-objectives.md](../scripts/environment-setup-objectives.md) **并入目标工程的迁移说明或内部 Runbook**，由 agent / 维护者按其中**操作目标**逐项落实，并把证据写入 **`mig_docs/environment.md`**（结构见 [../mig_docs/environment.md](../mig_docs/environment.md) 占位骨架）。**不**在本分册规定具体 shell / PowerShell 命令；若需命令级参考，见 [part-08-commands.md](part-08-commands.md) 与官方 CANN 文档。
 
-**落盘摘要**：环境快照**始终**使用 **`mig_docs/environment.md`**；与 **`Log_docs/`** 分工不变。
+**落盘摘要**：环境快照**始终**使用 **`mig_docs/environment.md`**；与 **`log_docs/`** 分工不变。
 
 ### 4.0.2 第二步：阅读「网络模型/工程」文档与依赖声明（适配性输入）
 
@@ -107,6 +108,6 @@
 ## 关联索引
 
 - **交付物与对话输出**：[part-09-checklist-deliverables-output.md](part-09-checklist-deliverables-output.md)
-- **错误记录**：`Log_docs/log-error.md`（见 [Log_docs/README.md](../Log_docs/README.md)）
+- **错误记录**：`log_docs/log-error.md`（见 [log_docs/README.md](../log_docs/README.md)）
 - **已闭环经验沉淀**：[part-11-experience-repository.md](part-11-experience-repository.md)、[experience/README.md](experience/README.md)
 - **命令与数据路径模板**：[part-08-commands.md](part-08-commands.md)

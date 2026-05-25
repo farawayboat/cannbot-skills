@@ -1,4 +1,4 @@
-# 迁移归档总结（summary）
+﻿# 迁移归档总结（summary）
 
 > 用途：在网络训练/推理测试完成后，对本次迁移做统一收口，便于交付、复盘与后续迭代。  
 > 适用：可单独维护本文件，或与 `mig-report.md` 的“归档总结”章节互相引用。  
@@ -12,7 +12,7 @@
 | 归档日期 | |
 | 负责人 | |
 | 关联分支 / Tag | |
-| 关联文档 | `mig-report.md` / `mig-readme.md` / `compare.md` / **`mig_docs/environment.md`** / `Log_docs/log-error.md` |
+| 关联文档 | `mig-report.md` / `mig-readme.md` / `compare.md` / **`mig_docs/environment.md`** / `log_docs/log-error.md` |
 
 ## 当前进程与适配状态（显式快照）
 
@@ -50,7 +50,7 @@
 - [ ] **MANUAL_STOP**（环境不可自动化；见 `mig-report` 手动需求清单）
 - [ ] **其他**：（自由补充）
 
-**当前阻塞与下一步**：（一句人话 + 指向 `Log_docs/log-error.md` 或 `mig-report` 章节）
+**当前阻塞与下一步**：（一句人话 + 指向 `log_docs/log-error.md` 或 `mig-report` 章节）
 
 ## 2. 迁移操作总结
 
@@ -159,7 +159,7 @@
 - 未解决问题：
 - 已知风险与适用边界：
 - 回滚点（版本/命令/路径）：
-- 对应错误记录：`Log_docs/log-error.md`（条目标题或时间戳）
+- 对应错误记录：`log_docs/log-error.md`（条目标题或时间戳）
 
 ## 7. 下一步计划
 

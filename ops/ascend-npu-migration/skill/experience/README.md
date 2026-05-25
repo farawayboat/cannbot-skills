@@ -1,6 +1,6 @@
-# 经验仓（Experience）
+﻿# 经验仓（Experience）
 
-> **用途**：存放经 `Log_docs/log-error.md` 整理并已**闭环解决**的问题的**脱敏可复用摘要**，便于后续迁移与排障快速检索。  
+> **用途**：存放经 `log_docs/log-error.md` 整理并已**闭环解决**的问题的**脱敏可复用摘要**，便于后续迁移与排障快速检索。  
 > **与 log-error 分工**：`log-error` 保留项目内**完整过程与原始日志**；经验仓存**跨项目可借鉴的结论**，不写密钥、内网地址与未脱敏数据。
 
 ## 何时写入
@@ -30,7 +30,7 @@
 
 - 技能总入口：[SKILL.md](../../SKILL.md)（分册表含本经验仓流程）
 - 工作流总览：[workflow.md](../../workflow.md)
-- 项目侧错误记录：[Log_docs/log-error.md](../../Log_docs/log-error.md)、[Log_docs/README.md](../../Log_docs/README.md)
+- 项目侧错误记录：[log_docs/log-error.md](../../log_docs/log-error.md)、[log_docs/README.md](../../log_docs/README.md)
 - 使用规范：[part-11-experience-repository.md](../part-11-experience-repository.md)
 - 交付物模板：[mig_docs/README.md](../../mig_docs/README.md)
 - 环境快照与门禁目标（`ENV` 类案例常互链）：[`mig_docs/environment.md`](../../mig_docs/environment.md)、[part-03-environment.md](../part-03-environment.md)、[`scripts/environment-setup-objectives.md`](../../scripts/environment-setup-objectives.md)

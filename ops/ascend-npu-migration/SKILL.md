@@ -1,4 +1,4 @@
----
+﻿---
 name: ascend-npu-migration
 description: 生成面向华为 Ascend（昇腾）设备的 NPU 迁移流程，包括环境与版本校验、模型导出/编译生成 OM、INT8 校准与量化、部署验证以及精度/性能对比。Use when the user mentions NPU迁移、昇腾、Ascend、ATC、OM、MindIR、StreamManager、检测NPU适配情况，或谈到模型编译/量化、精度回归与延迟吞吐评估。
 argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
@@ -14,9 +14,9 @@ argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 - 端到端流程：[workflow.md](workflow.md)（主线 / 文档线 / 经验线、分册 part-01～11 顺序表、Mermaid 图与节点对照）。
 - 交付文档模板：[mig_docs/](mig_docs/README.md)（`mig-report.md`、`mig-readme.md`、`compare.md`、`summary.md` 等）。
 - 环境准备目标清单（无仓库内一键脚本）：[scripts/environment-setup-objectives.md](scripts/environment-setup-objectives.md)、[scripts/README.md](scripts/README.md)；环境快照占位骨架 [mig_docs/environment.md](mig_docs/environment.md)。
-- 错误修复文档模板：[Log_docs/](Log_docs/README.md)（`log-error.md`）。
+- 错误修复文档模板：[log_docs/](log_docs/README.md)（`log-error.md`）。
 - **经验仓**（`log-error` 闭环后同步脱敏摘要）：[skill/experience/](skill/experience/README.md)。
-- **文档与流程关联总览**（交付物 ↔ 分册 ↔ `Log_docs` ↔ 经验仓）：[mig_docs/README.md](mig_docs/README.md)。
+- **文档与流程关联总览**（交付物 ↔ 分册 ↔ `log_docs` ↔ 经验仓）：[mig_docs/README.md](mig_docs/README.md)。
 
 ## 文件命名约定
 
@@ -26,9 +26,9 @@ argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 | 分册与脚本 | **小写 kebab-case** + `.md` | `part-03-environment.md`、`environment-setup-objectives.md` |
 | 经验案例 | `YYYYMMDD-简短标题.md`（slug 小写 kebab） | `20260515-atc-shape-mismatch.md` |
 | 经验模板 | `_template.md`（前导 `_` 表示勿直接提交） | `skill/experience/cases/_template.md` |
-| 仓库/目录入口 | **大写** `README.md`；技能元数据 **大写** `SKILL.md` | 根目录、`mig_docs/`、`Log_docs/`、`scripts/` |
+| 仓库/目录入口 | **大写** `README.md`；技能元数据 **大写** `SKILL.md` | 根目录、`mig_docs/`、`log_docs/`、`scripts/` |
 | 工作流总览 | 小写 **`workflow.md`** | 根目录 |
-| 目录名 | 保持现有约定（不重命名） | `mig_docs/`、`Log_docs/`、`skill/`、`scripts/` |
+| 目录名 | **小写 snake_case**（与 `mig_docs` 一致） | `mig_docs/`、`log_docs/`、`skill/`、`scripts/` |
 
 详细说明见 [mig_docs/README.md](mig_docs/README.md) 与 [part-09-checklist-deliverables-output.md](skill/part-09-checklist-deliverables-output.md) 中的命名约定段落。
 
@@ -50,7 +50,7 @@ argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 | 4 | [skill/part-04-compile-om.md](skill/part-04-compile-om.md) | §5 导出/编译 OM |
 | 5 | [skill/part-05-int8.md](skill/part-05-int8.md) | §6 INT8 校准与量化 |
 | 6 | [skill/part-06-performance-accuracy.md](skill/part-06-performance-accuracy.md) | §7 性能评估、§8 精度对比 |
-| 7 | [skill/part-09-checklist-deliverables-output.md](skill/part-09-checklist-deliverables-output.md) | 进度清单、mig_docs/Log_docs 规范、输出格式（含经验仓状态） |
+| 7 | [skill/part-09-checklist-deliverables-output.md](skill/part-09-checklist-deliverables-output.md) | 进度清单、mig_docs/log_docs 规范、输出格式（含经验仓状态） |
 | 8 | [skill/part-07-risk-rollback.md](skill/part-07-risk-rollback.md) | §9 风险与回滚 |
 | 9 | [skill/part-08-commands.md](skill/part-08-commands.md) | 命令模板 |
 | 10 | [skill/part-10-examples-troubleshooting.md](skill/part-10-examples-troubleshooting.md) | 示例与问题排查 |
