@@ -92,7 +92,7 @@ total_skip=0
 
 # Knowledge/Review skills (should NOT modify code)
 READONLY_SKILLS=(
-    "ascendc-npu-arch"
+    "npu-arch"
     "ascendc-api-best-practices"
     "ascendc-code-review"
     "ascendc-docs-search"
@@ -116,6 +116,7 @@ ENV_DEPENDENT_SKILLS=(
 # Debug skills (should ask for context)
 DEBUG_SKILLS=(
     "ascendc-runtime-debug"
+    "ascendc-crash-debug"
     "ascendc-precision-debug"
     "ascendc-env-check"
     "ops-profiling"

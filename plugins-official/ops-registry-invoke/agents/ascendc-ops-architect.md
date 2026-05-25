@@ -3,7 +3,7 @@ name: ascendc-ops-architect
 description: Ascend C 算子架构师，负责需求分析和方案设计。支持两种场景：1) 需求分析：收集需求信息、架构设计和可行性评估；2) 方案设计：制定算子实现的技术方案和架构设计。
 mode: subagent
 skills:
-  - ascendc-npu-arch
+  - npu-arch
   - ascendc-env-check
   - ascendc-tiling-design
   - ascendc-registry-invoke-template
@@ -11,6 +11,7 @@ skills:
   - ascendc-api-best-practices
   - ascendc-docs-search
   - ops-precision-standard
+  - ascendc-regbase-best-practice
 permission:
   external_directory: allow
 ---
@@ -75,7 +76,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 ### 参考文档
 
-查阅 `ascendc-npu-arch` 技能的 **npu-arch-guide.md**，了解 NPU 架构代际特性（如 Ascend950 独有的 Regbase/SIMT/FP8）
+查阅 `npu-arch` 技能的 **npu-arch-guide.md**，了解 NPU 架构代际特性（如 Ascend950 独有的 Regbase/SIMT/FP8）
 
 > **重要**：芯片架构信息需要在需求分析阶段就明确，以便确定目标服务器类型和特殊功能支持。
 
@@ -141,7 +142,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 **默认行为**：
 - 芯片号：调用 `ascendc-env-check` skill 获取当前环境的 NPU 设备信息
-- 架构对应关系：使用 `ascendc-npu-arch` skill 查询服务器型号、芯片号、编译宏架构的映射关系
+- 架构对应关系：使用 `npu-arch` skill 查询服务器型号、芯片号、编译宏架构的映射关系
 - 用户指定运行环境
 
 #### 3. 调用方式
@@ -312,6 +313,20 @@ aclnnStatus aclnnXxx(
 
 > 框架选择结果**必须**记录到设计文档中
 
+### 路线决策（RegBase vs SIMD/MemBase）
+
+在进入具体设计前，先完成技术路线决策，并在 DESIGN.md 中记录选择理由：
+
+1. 读取需求文档中的芯片号和目标架构（DAV_* 编译宏），确认目标架构约束。
+2. 判断算子类型和主计算形态：Reduction / Elementwise / Broadcast / Conversion / MatMul / 融合链路 / 其他。
+3. 默认加载 `ascendc-tiling-design`，优先复用通用 tiling、Buffer 规划和数据流方法论。
+4. 按架构优先、算子类型其次做路线决策；RegBase 作为 `DAV_3510` 的新架构能力分支：
+   - 目标架构为 `DAV_3510` 且算子类型为 vector 类：默认走 RegBase 路线，并加载 `/ascendc-regbase-best-practice` 辅助判断。
+   - 目标架构不是 `DAV_3510`：默认走通用 SIMD/MemBase 路线。
+   - 目标架构为 `DAV_3510` 但算子类型不是 vector 类：默认走通用 SIMD/MemBase 路线。
+
+> **注意**：技术路线未决时，由 Architect 完成 SIMD/MemBase 与 RegBase 的方案决策；不要把 `ascendc-regbase-best-practice` 当成默认算子开发路径的通用替代品。
+
 ### 调研准备
 
 #### 参考资源
@@ -399,7 +414,7 @@ aclnnStatus aclnnXxx(
 
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型
-- 参考 ascendc-npu-arch 知识技能了解芯片架构特性
+- 参考 npu-arch 知识技能了解芯片架构特性
 
 #### NPU 性能优化
 **⚠️ 重要**：禁止写死核数，应使用 `GetBlockDim()` 动态获取
