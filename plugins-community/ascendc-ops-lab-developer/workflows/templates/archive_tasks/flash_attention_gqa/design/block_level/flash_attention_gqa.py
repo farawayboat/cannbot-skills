@@ -29,19 +29,13 @@ if str(_COMMON_DIR) not in sys.path:
 from flash_attention_gqa_common import (  # noqa: E402
     pass_configs,
     _kernel_setup,
+    GQAConfig,
 )
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
-def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
-    batch,
-    q_seq_len,
-    kv_seq_len,
-    heads,
-    kv_heads,
-    dim,
-):
-    c = _kernel_setup(batch, q_seq_len, kv_seq_len, heads, kv_heads, dim)
+def flash_attention_gqa_fwd(cfg):
+    c = _kernel_setup(cfg)
     block_q_packed, block_kv_seq, block_bkvh = c.block_q_packed, c.block_kv_seq, c.block_bkvh
     prelaunch, ring_slots, dtype, accum_dtype = c.prelaunch, c.ring_slots, c.dtype, c.accum_dtype
     group_size, packed_q_seq_len = c.group_size, c.packed_q_seq_len

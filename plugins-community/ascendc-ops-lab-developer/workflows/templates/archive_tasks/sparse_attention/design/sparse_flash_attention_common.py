@@ -11,6 +11,7 @@
 
 """Shared config and helpers for sparse_flash_attention block-level and tile-level designs."""
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import tilelang
@@ -22,18 +23,32 @@ pass_configs = {
 }
 
 
-def _kernel_setup(batch, q_seq_len, kv_seq_len, heads, kv_heads, dim, sparse_size):
+@dataclass
+class SparseAttnConfig:
+    batch: int
+    q_seq_len: int
+    kv_seq_len: int
+    heads: int
+    kv_heads: int
+    dim: int
+    sparse_size: int
+
+
+def _kernel_setup(cfg):
     """Return common block/tile sizing and scheduling parameters for sparse attention."""
-    cfg = SimpleNamespace()
-    cfg.group_size = heads // kv_heads
-    cfg.block_group = max(16, ((cfg.group_size + 15) // 16) * 16)
-    cfg.block_sparse = max(16, ((sparse_size + 15) // 16) * 16)
-    cfg.dtype = "float16"
-    cfg.accum_dtype = "float"
-    cfg.total_bkvh = batch * kv_heads
-    cfg.block_num = cfg.total_bkvh * q_seq_len
-    cfg.q_shape = [cfg.total_bkvh, q_seq_len, cfg.block_group, dim]
-    cfg.kv_shape = [cfg.total_bkvh, kv_seq_len, dim]
-    cfg.sparse_index_shape = [cfg.total_bkvh, q_seq_len, sparse_size]
-    cfg.output_shape = [cfg.total_bkvh, q_seq_len, cfg.block_group, dim]
-    return cfg
+    batch, q_seq_len, kv_seq_len, heads, kv_heads, dim, sparse_size = (
+        cfg.batch, cfg.q_seq_len, cfg.kv_seq_len, cfg.heads, cfg.kv_heads, cfg.dim, cfg.sparse_size
+    )
+    result = SimpleNamespace()
+    result.group_size = heads // kv_heads
+    result.block_group = max(16, ((result.group_size + 15) // 16) * 16)
+    result.block_sparse = max(16, ((sparse_size + 15) // 16) * 16)
+    result.dtype = "float16"
+    result.accum_dtype = "float"
+    result.total_bkvh = batch * kv_heads
+    result.block_num = result.total_bkvh * q_seq_len
+    result.q_shape = [result.total_bkvh, q_seq_len, result.block_group, dim]
+    result.kv_shape = [result.total_bkvh, kv_seq_len, dim]
+    result.sparse_index_shape = [result.total_bkvh, q_seq_len, sparse_size]
+    result.output_shape = [result.total_bkvh, q_seq_len, result.block_group, dim]
+    return result

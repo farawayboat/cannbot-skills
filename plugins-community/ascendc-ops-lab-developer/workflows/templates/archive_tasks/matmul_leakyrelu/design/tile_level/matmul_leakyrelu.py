@@ -9,6 +9,8 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
+from dataclasses import dataclass
+
 import tilelang
 import tilelang.language as T
 from tilelang.intrinsics import make_zn_layout
@@ -20,15 +22,21 @@ pass_configs = {
 }
 
 
+@dataclass
+class MatmulConfig:
+    m_size: int
+    n_size: int
+    k_size: int
+    dtype: str = "float16"
+    accum_dtype: str = "float"
+    negative_slope: float = 0.01
+
+
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
-def matmul_leakyrelu(  # noqa: huawei-too-many-arguments
-    m_size,
-    n_size,
-    k_size,
-    dtype="float16",
-    accum_dtype="float",
-    negative_slope=0.01,
-):
+def matmul_leakyrelu(cfg):
+    m_size, n_size, k_size, dtype, accum_dtype, negative_slope = (
+        cfg.m_size, cfg.n_size, cfg.k_size, cfg.dtype, cfg.accum_dtype, cfg.negative_slope
+    )
     base_m, base_n, base_k, l1_prefetch = 128, 128, 128, 4
     num_physical_cores = 20
     if m_size % base_m != 0:
