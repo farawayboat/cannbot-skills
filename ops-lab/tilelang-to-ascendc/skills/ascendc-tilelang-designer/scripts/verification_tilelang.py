@@ -39,46 +39,15 @@ from verification_ascendc import (  # noqa: E402
     _move_to_device,
     _normalize_output,
     _contains_int8_tensor,
-    _format_tensor_summary,
     _summarize_value,
     _get_device,
     _compare_structured,
     _resolve_task_dir,
     _print_report as _ascendc_print_report,
+    _find_first_mismatch,
+    _int_diff_summary,
+    _execute_models,
 )
-
-
-def _find_first_mismatch(lhs, rhs, mismatch_mask):
-    """Return a string describing the first mismatched element."""
-    first_linear_idx = int(torch.nonzero(mismatch_mask.reshape(-1), as_tuple=False)[0].item())
-    if lhs.ndim == 0:
-        lhs_val, rhs_val = lhs.item(), rhs.item()
-        return f", first_mismatch(index=(), ref={lhs_val}, cand={rhs_val})"
-    rem = first_linear_idx
-    first_index = [0] * lhs.ndim
-    for d in range(lhs.ndim - 1, -1, -1):
-        first_index[d] = rem % lhs.shape[d]
-        rem //= lhs.shape[d]
-    first_index = tuple(first_index)
-    return f", first_mismatch(index={first_index}, ref={lhs[first_index].item()}, cand={rhs[first_index].item()})"
-
-
-def _int_diff_summary(lhs, rhs, mismatch_mask, mismatch_count, mismatch_ratio, mean_abs):
-    lhs_i32 = lhs.to(torch.int32)
-    rhs_i32 = rhs.to(torch.int32)
-    delta = rhs_i32 - lhs_i32
-    abs_diff = delta.abs()
-    max_abs = abs_diff.max().item() if abs_diff.numel() else 0
-    cand_gt_ref = ((delta > 0) & mismatch_mask).sum().item() if delta.numel() else 0
-    cand_lt_ref = ((delta < 0) & mismatch_mask).sum().item() if delta.numel() else 0
-    first_mismatch = _find_first_mismatch(lhs, rhs, mismatch_mask) if mismatch_count else ""
-    return (
-        f"dtype(ref={lhs.dtype}, cand={rhs.dtype}), "
-        f"unequal_elements={mismatch_count}, mismatch_ratio={mismatch_ratio:.6%}, "
-        f"max_abs_diff={max_abs}, mean_abs_diff={mean_abs:.6g}, "
-        f"cand_gt_ref={cand_gt_ref}, cand_lt_ref={cand_lt_ref}"
-        f"{first_mismatch}"
-    )
 
 
 def _tensor_diff_summary(lhs: torch.Tensor, rhs: torch.Tensor, atol: float = 0.0, rtol: float = 0.0):
@@ -103,7 +72,7 @@ def _tensor_diff_summary(lhs: torch.Tensor, rhs: torch.Tensor, atol: float = 0.0
             f"max_abs_diff={max_abs:.6g}, mean_abs_diff={mean_abs:.6g}"
         )
 
-    return _int_diff_summary(lhs, rhs, mismatch_mask, mismatch_count, mismatch_ratio, mean_abs)
+    return _int_diff_summary(lhs, rhs, lhs.numel())
 
 
 def _compare_values(lhs, rhs, atol: float, rtol: float, path: str = "output"):
@@ -156,19 +125,9 @@ def _make_report(op):
 def _run_comparisons(ref_model, cand_model, input_groups, device, report):
     all_ok = True
     comparisons = []
-    input_summaries = []
-    for index, inputs in enumerate(input_groups):
-        ref_inputs = _move_to_device(_clone_value(inputs), device)
-        cand_inputs = _move_to_device(_clone_value(inputs), device)
-        input_summaries.extend(_summarize_value(ref_inputs, f"inputs[{index}]"))
-
-        with torch.no_grad():
-            ref_out = ref_model(*ref_inputs)
-            cand_out = cand_model(*cand_inputs)
-
-        ref_out = _normalize_output(ref_out)
-        cand_out = _normalize_output(cand_out)
-
+    ref_outputs, cand_outputs, input_summaries = _execute_models(
+        ref_model, cand_model, input_groups, device)
+    for index, (ref_out, cand_out) in enumerate(zip(ref_outputs, cand_outputs)):
         atol = report["atol"]
         rtol = report["rtol"]
         if _contains_int8_tensor(ref_out) and _contains_int8_tensor(cand_out):

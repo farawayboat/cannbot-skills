@@ -1,1 +1,0 @@
-/home/y00889327/cannbot-skills/plugins-community/ascendc-ops-lab-developer/workflows/scripts/verification_ascendc.py

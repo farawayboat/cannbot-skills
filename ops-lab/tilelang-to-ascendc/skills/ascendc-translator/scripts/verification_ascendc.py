@@ -484,9 +484,10 @@ def _setup_paths(kernel_build_dir):
     return inserted_paths
 
 
-def _run_comparisons(ref_model, cand_model, input_groups, device):
-    all_ok = True
-    comparisons = []
+def _execute_models(ref_model, cand_model, input_groups, device):
+    """Run both models on all input groups, returning normalized outputs and summaries."""
+    ref_outputs = []
+    cand_outputs = []
     input_summaries = []
     for index, inputs in enumerate(input_groups):
         ref_inputs = _move_to_device(_clone_value(inputs), device)
@@ -501,13 +502,21 @@ def _run_comparisons(ref_model, cand_model, input_groups, device):
             ref_out = ref_model.postprocess_output(ref_out, inputs)
             cand_out = ref_model.postprocess_output(cand_out, inputs)
 
-        ref_out = _normalize_output(ref_out)
-        cand_out = _normalize_output(cand_out)
+        ref_outputs.append(_normalize_output(ref_out))
+        cand_outputs.append(_normalize_output(cand_out))
 
+    return ref_outputs, cand_outputs, input_summaries
+
+
+def _run_comparisons(ref_model, cand_model, input_groups, device):
+    all_ok = True
+    comparisons = []
+    ref_outputs, cand_outputs, input_summaries = _execute_models(
+        ref_model, cand_model, input_groups, device)
+    for index, (ref_out, cand_out) in enumerate(zip(ref_outputs, cand_outputs)):
         ok, comparison = _compare_values(ref_out, cand_out, path=f"output[{index}]")
         comparisons.append(f"case[{index}]: {comparison}")
         all_ok = all_ok and ok
-
     return all_ok, comparisons, input_summaries
 
 
