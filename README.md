@@ -46,8 +46,6 @@
 
 > **注意**：以上工具**任选一个**安装即可，无需全部安装。如果你还不确定选哪个，推荐从 Claude Code 或 OpenCode 开始。
 
-此外，你还需要 **Git** 用于克隆仓库。如需进行实际的 Ascend C 算子开发（编译、运行、调试），还需准备 **CANN Toolkit ≥ 9.0.0** 和 NPU 设备；如果仅使用知识检索类 Skills（如 API 查阅、架构咨询），则无需 CANN 环境。
-
 ### 步骤一：克隆仓库
 
 ```bash
@@ -57,19 +55,19 @@ cd cannbot-skills
 
 ### 步骤二：选择场景并安装
 
-下表列出了所有可用场景。**根据你的需求选择一行**，将命令中的 `<tool>` 替换为你安装的 AI 编程工具（`opencode`、`claude`、`trae` 或 `cursor`）：
+下表列出了所有可用场景。**根据你的需求选择一行**，先 `cd` 到对应插件目录，然后执行安装命令。将 `<tool>` 替换为你安装的 AI 编程工具（`opencode`、`claude`、`trae` 或 `cursor`）：
 
-| 场景 | 安装命令（在仓库根目录执行） | 详细文档 |
-|------|---------------------------|---------|
-| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `./plugins-official/ops-direct-invoke/init.sh project <tool>` | [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
-| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `./plugins-official/ops-registry-invoke/init.sh project <tool>` | [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
-| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `./plugins-official/pypto-op-orchestrator/init.sh project <tool>` | [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
-| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `./plugins-official/triton-op-generator/install.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
-| [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `./plugins-official/model-infer-optimize/init.sh project <tool>` | [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
+| 场景 | 安装命令 | 详细文档 |
+|------|---------|---------|
+| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <tool>` | [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
+| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <tool>` | [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
+| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <tool>` | [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
+| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash install.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
+| [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `cd plugins-official/model-infer-optimize && bash init.sh project <tool>` | [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
 
 **示例**：如果你使用 Claude Code，想安装 AscendC Kernel 直调场景：
 ```bash
-./plugins-official/ops-direct-invoke/init.sh project claude
+cd plugins-official/ops-direct-invoke && bash init.sh project claude
 ```
 
 安装脚本会自动完成：创建软链接 → 生成配置文件 → 克隆依赖仓库 → 健康检查。看到 `Installation complete!` 即表示安装成功。
