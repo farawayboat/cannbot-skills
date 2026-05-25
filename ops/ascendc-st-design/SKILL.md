@@ -306,7 +306,7 @@ python skills/ascendc-st-design/scripts/generate_test_cases.py \
 - **[standards.md](references/standards.md)** - 算子验收标准和用例级别规范
 - **[empty-tensor-guide.md](references/empty-tensor-guide.md)** - 空tensor用例生成指南（自动派生）
 
-### 自动化工具
+### 自动化
 
 - **[scripts/generate_test_factors.py](scripts/generate_test_factors.py)** - 测试因子提取脚本
 - **[scripts/generate_implicit_constraints.py](scripts/generate_implicit_constraints.py)** - 隐式约束生成脚本

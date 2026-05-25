@@ -65,6 +65,6 @@ description: Ascend C API 使用最佳实践。提供算术、归约、数据搬
 
 **仅允许调试时使用**：
 ```cpp
-// ✅ 调试：单点验证
+// ✅ 调试
 AscendC::printf("debug: xGm[0]=%f\n", xGm.GetValue(0));
 ```

@@ -65,7 +65,7 @@ description: PyPTO 算子精度问题调试技能。提供两种精度对比方�
 - 按计算顺序添加数字前缀（如 `1_after_matmul`, `2_after_softmax`）
 - 确保命名约定一致，便于对比工具自动匹配
 
-## 参考资料
+## 参考
 
 - PyPTO API: `docs/api/`
 - pass_verify_save API: `docs/api/others/pypto-pass_verify_save.md`

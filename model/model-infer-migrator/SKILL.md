@@ -217,7 +217,7 @@ python3 scripts/collect_baseline.py \
 
 ---
 
-## 参考文档索引
+## 参考文档
 
 | 文档 | 路径 |
 |------|------|
