@@ -85,7 +85,7 @@ __aicore__ inline void Int8MatmulScaleKernel::Init(GM_ADDR a, GM_ADDR b, GM_ADDR
 
 __aicore__ inline void Int8MatmulScaleKernel::Process()
 {
-    int mIdx, nIdx;
+    int mIdx = 0, nIdx = 0;
     while (sched_.HasNext()) {
         sched_.Next(mIdx, nIdx);
         if ASCEND_IS_AIC {
@@ -95,7 +95,7 @@ __aicore__ inline void Int8MatmulScaleKernel::Process()
             mm_.ComputeBlock(aBlock, bBlock, slot);
             wsQueue_.ProducerRelease();
         }
-        if ASCEND_IS_AIV {
+        if ASCEND_IS_AIV) {
             auto slot = wsQueue_.ConsumerAcquire();
             int rowOffset = AscendC::GetSubBlockIdx() * subTileM_;
             auto subSlot = slot[rowOffset * tiling.baseN];

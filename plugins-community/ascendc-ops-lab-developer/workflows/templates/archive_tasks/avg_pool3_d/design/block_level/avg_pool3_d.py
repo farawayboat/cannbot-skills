@@ -45,32 +45,14 @@ from avg_pool3_d_common import (  # noqa: E402
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
-def avg_pool3_d(  # noqa: huawei-too-many-arguments
-    n_batch,
-    c_dim,
-    d_dim,
-    h_dim,
-    w_dim,
-    out_d,
-    out_h,
-    out_w,
-    k_d,
-    k_h,
-    k_w,
-    s_d,
-    s_h,
-    s_w,
-    p_d,
-    p_h,
-    p_w,
-    count_include_pad,
-    divisor_override,
-    block_c=0,
-    dtype="float32",
-    split_mode=0,
-    split_w_tile_kw=0,
-    multi_w_window_w_num=1,
-):
+def avg_pool3_d(*args):
+    a = [*args, 0, "float32", 0, 0, 1]
+    (
+        n_batch, c_dim, d_dim, h_dim, w_dim, out_d, out_h, out_w,
+        k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
+        count_include_pad, divisor_override,
+        block_c, dtype, split_mode, split_w_tile_kw, multi_w_window_w_num,
+    ) = a[:24]
     in_spatial = d_dim * h_dim * w_dim
     out_spatial = out_d * out_h * out_w
     m_out = n_batch * out_spatial
@@ -229,5 +211,6 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
     window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)
     impls = KernelImpls(generic_3d=generic_3d, reduce_d=reduce_d,
                         split_c=split_c, split_w=split_w, multi_w=multi_w)
-    return _resolve_kernel_mode(split_mode, split_c_ready, multi_w_window,
-                                window, impls)
+    return _resolve_kernel_mode(window, impls,
+                                split_mode=split_mode, split_c_ready=split_c_ready,
+                                multi_w_window=multi_w_window)

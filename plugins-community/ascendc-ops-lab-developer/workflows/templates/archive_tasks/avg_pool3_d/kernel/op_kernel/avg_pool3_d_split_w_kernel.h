@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies, Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -23,25 +23,6 @@ public:
 protected:
     friend class AvgPool3DKernelBase<AvgPool3DSplitWKernel>;
 
-    __aicore__ inline void AccumulateKW(int nIdx, int od, int oh, int ow, int idVal, int ihVal,
-                                         int cBase, int cLen, int wTile, int kwGroups)
-    {
-        for (int kwBase = 0; kwBase < kwGroups; ++kwBase) {
-            for (int kwLocal = 0; kwLocal < wTile; ++kwLocal) {
-                const int kw = kwBase * wTile + kwLocal;
-                if (kw >= tiling_.kW) {
-                    continue;
-                }
-                const int iwVal = ow * tiling_.sW - tiling_.pW + kw;
-                if (iwVal < 0 || iwVal >= tiling_.W) {
-                    continue;
-                }
-                const int inRow = nIdx * tiling_.inSpatial + idVal * tiling_.hw + ihVal * tiling_.W + iwVal;
-                AccumulateOne(inRow, cBase, cLen);
-            }
-        }
-    }
-
     __aicore__ inline void ProcessOneRowChunk(int nIdx, int od, int oh, int ow, int outRow, int cBase, int cLen)
     {
         InitAccumulator(cLen);
@@ -62,7 +43,7 @@ protected:
                 if (ihVal < 0 || ihVal >= tiling_.H) {
                     continue;
                 }
-                AccumulateKW(nIdx, od, oh, ow, idVal, ihVal, cBase, cLen, wTile, kwGroups);
+                AccumulateKW(nIdx, idVal, ihVal, ow, cBase, cLen, wTile, kwGroups);
             }
         }
 

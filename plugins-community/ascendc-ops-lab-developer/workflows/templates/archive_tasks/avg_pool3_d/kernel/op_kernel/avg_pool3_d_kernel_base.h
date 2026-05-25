@@ -59,12 +59,18 @@ public:
         inQueue_.FreeTensor(inLocal_);
     }
 
-    __aicore__ inline void AccumulateKW(int nIdx, int idVal, int ihVal, int ow, int cBase, int cLen)
+    __aicore__ inline void AccumulateKW(int nIdx, int idVal, int ihVal, int ow, int cBase, int cLen,
+                                         int wTile = -1, int kwGroups = -1)
     {
-        const int kwGroups = static_cast<int>(CeilDivU32(static_cast<uint32_t>(tiling_.kW), static_cast<uint32_t>(tiling_.kW)));
+        if (wTile < 0) {
+            wTile = tiling_.kW;
+        }
+        if (kwGroups < 0) {
+            kwGroups = static_cast<int>(CeilDivU32(static_cast<uint32_t>(tiling_.kW), static_cast<uint32_t>(wTile)));
+        }
         for (int kwBase = 0; kwBase < kwGroups; ++kwBase) {
-            for (int kwLocal = 0; kwLocal < tiling_.kW; ++kwLocal) {
-                const int kw = kwBase * tiling_.kW + kwLocal;
+            for (int kwLocal = 0; kwLocal < wTile; ++kwLocal) {
+                const int kw = kwBase * wTile + kwLocal;
                 if (kw >= tiling_.kW) {
                     continue;
                 }
@@ -76,6 +82,26 @@ public:
                 AccumulateOne(inRow, cBase, cLen);
             }
         }
+    }
+
+    __aicore__ inline void ProcessOneRowChunk(int nIdx, int od, int oh, int ow, int outRow, int cBase, int cLen)
+    {
+        InitAccumulator(cLen);
+        for (int kd = 0; kd < tiling_.kD; ++kd) {
+            const int idVal = od * tiling_.sD - tiling_.pD + kd;
+            if (idVal < 0 || idVal >= tiling_.D) {
+                continue;
+            }
+            for (int kh = 0; kh < tiling_.kH; ++kh) {
+                const int ihVal = oh * tiling_.sH - tiling_.pH + kh;
+                if (ihVal < 0 || ihVal >= tiling_.H) {
+                    continue;
+                }
+                static_cast<Derived *>(this)->AccumulateKW(nIdx, idVal, ihVal, ow, cBase, cLen);
+            }
+        }
+        AvgPool3DStoreOutput(outQueue_, outLocal_, accLocal_, yGM_,
+                              outRow, cBase, cLen, od, oh, ow, tiling_);
     }
 
     __aicore__ inline void ProcessOneRow(int outRow)

@@ -8,56 +8,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef MATMUL_TILE_H
-#define MATMUL_TILE_H
+#ifndef MATMUL_TILE_RESHAPE_H
+#define MATMUL_TILE_RESHAPE_H
 
 #include "kernel_operator.h"
 
-// NOTE: These tile helpers are shared across multiple matmul template variants.
-// This variant provides LoadNzL1ToZnL0B_2B for 2-byte types (half/bfloat16).
-// The LoadNdGmToNzL1 and LoadNzL1ToZzL0A helpers are identical to those in
-// quant_matmul/kernel/matmul_tile.h and matmul_leakyrelu/kernel/matmul_tile.h
-// (duplicate code across self-contained archive_tasks — keep in sync).
-// FixpipeNzL0cToNdGm here has an extra dstStride parameter vs the others — keep in sync.
-
-// GM(ND) -> L1(Nz)
-template<typename T>
-__aicore__ inline void LoadNdGmToNzL1(const AscendC::LocalTensor<T> &dst,
-                                      const AscendC::GlobalTensor<T> &src,
-                                      uint32_t m, uint32_t n, uint32_t ld)
-{
-    AscendC::Nd2NzParams params;
-    params.ndNum = 1;
-    params.nValue = m;
-    params.dValue = n;
-    params.srcNdMatrixStride = 0;
-    params.srcDValue = ld;
-    params.dstNzC0Stride = m;
-    params.dstNzNStride = 1;
-    params.dstNzMatrixStride = 0;
-    AscendC::DataCopy(dst, src, params);
-}
-
-// L1(Nz) -> L0A(Zz)
-template<typename T>
-__aicore__ inline void LoadNzL1ToZzL0A(const AscendC::LocalTensor<T> &dst,
-                                       const AscendC::LocalTensor<T> &src,
-                                       uint32_t m, uint32_t k, uint32_t colC0Stride)
-{
-    AscendC::LoadData3DParamsV2<T> params;
-    params.l1H = 1;
-    params.l1W = colC0Stride;
-    params.channelSize = k;
-    params.kExtension = k;
-    params.mExtension = m;
-    params.strideH = 1;
-    params.strideW = 1;
-    params.filterH = 1;
-    params.filterW = 1;
-    params.dilationFilterH = 1;
-    params.dilationFilterW = 1;
-    AscendC::LoadData(dst, src, params);
-}
+// Re-export shared helpers from matmul_leakyrelu.
+#include "../../matmul_leakyrelu/kernel/matmul_tile.h"
 
 // L1(Nz) -> L0B(Zn) for 2-byte types (half, bfloat16_t)
 template<typename T>
@@ -97,4 +54,4 @@ __aicore__ inline void FixpipeNzL0cToNdGm(const AscendC::GlobalTensor<T> &dst,
     AscendC::Fixpipe(dst, src, params);
 }
 
-#endif // MATMUL_TILE_H
+#endif // MATMUL_TILE_RESHAPE_H

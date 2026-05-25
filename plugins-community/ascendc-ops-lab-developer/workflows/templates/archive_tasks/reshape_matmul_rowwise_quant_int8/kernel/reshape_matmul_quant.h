@@ -31,7 +31,7 @@
 #endif
 
 #include "kernel_operator.h"
-#include "kernel_common.h"
+#include "../../matmul_leakyrelu/kernel/kernel_common.h"
 #include "reshape_matmul_quant_tiling.h"
 #include "quant_kernel.h"
 #include "matmul.h"
