@@ -78,14 +78,11 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
                  workspace_scores, workspace_probs, workspace_out, workspace_k, workspace_v,
                  global_bkvh, q_idx, subgroup_begin)  # noqa: TileLang IR tracing
 
-            # Block owns Output[global_bkvh, q_idx, :, :]; Q=[B*N2,S1,block_group,D],
-            # K/V=[B*N2,S2,D], SparseIndex=[B*N2,S1,sparse_size] (may include zero-padding).
             with T.Scope("C"):
                 # TODO(tile-level):
                 # - load the dense padded Q tile for (global_bkvh, q_idx)
                 # - wait until workspace_k[cid, :, :] is ready from the V side
                 # - load the gathered dense K tile from workspace_k into L1
-                # - compute scores = Q @ K_selected^T
                 # - store scores into workspace_scores[cid, :, :]
                 # - signal the Vector softmax/gather-V stage
                 T.wait_cross_flag(0)

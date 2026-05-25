@@ -67,11 +67,6 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
             _ = (q, k, v, output, workspace_s, workspace_p, workspace_o,
                  workspace_meta, bkvh_block_id, vid)  # noqa: TileLang IR tracing
 
-            # Packed GQA: global_bkvh = batch_id * kv_heads + kv_head_id.
-            # Q=[B*N2, group*S_q, D], K/V=[B*N2, S_kv, D], Output=[B*N2, group*S_q, D].
-            # Ring pipeline (prelaunch=2): t0: C1(0)/V1(0), t1: C1(1)/V1(1),
-            # t2: C1(2)+C2(0)/V1(2)+V2(0), ... tail: C2(...)/V2(...).
-
             def _process_kv_producer(t):
                 slot_prod = t % ring_slots
                 with T.Scope("C"):

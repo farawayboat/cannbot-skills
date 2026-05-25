@@ -59,10 +59,6 @@ def flash_attention_fwd(
             _ = (q, k, v, output, workspace_s, workspace_p, workspace_o,
                  workspace_meta, bx, by, bz, vid)  # noqa: TileLang IR tracing
 
-            # Block-level task partition: each kernel instance handles one
-            # (batch, head, q-block) tile. Ring pipeline timeline (prelaunch=2):
-            # t=0: C1(0)/V1(0), t=1: C1(1)/V1(1), t=2: C1(2)+C2(0)/V1(2)+V2(0), ...
-
             def _prod_step(t):
                 slot_prod = t % ring_slots
                 with T.Scope("C"):

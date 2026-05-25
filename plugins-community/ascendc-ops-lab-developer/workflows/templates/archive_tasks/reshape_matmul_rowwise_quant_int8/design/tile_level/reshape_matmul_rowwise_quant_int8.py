@@ -111,9 +111,7 @@ def reshape_matmul_rowwise_quant_int8(
             with T.Scope("C"):
                 _cube_compute()
 
-            with T.Scope("V"):
-                T.wait_cross_flag(0)
-
+            def _vector_quantize_pass():
                 T.tile.fill(row_absmax_ub, 0.0)
                 for by in T.serial(n_num):
                     T.copy(
@@ -148,5 +146,9 @@ def reshape_matmul_rowwise_quant_int8(
                         out_int8_ub,
                         y_out[bx * block_m + vid * sub_block_m, by * block_n],
                     )
+
+            with T.Scope("V"):
+                T.wait_cross_flag(0)
+                _vector_quantize_pass()
 
     return main

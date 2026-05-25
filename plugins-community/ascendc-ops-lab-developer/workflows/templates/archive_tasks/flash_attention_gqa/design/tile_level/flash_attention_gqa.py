@@ -86,6 +86,32 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
             alpha_ub = T.alloc_ub([block_q_packed // 2], accum_dtype)
             sumexp_meta_ub = T.alloc_ub([block_q_packed // 2], accum_dtype)
 
+            def _store_prod_workspace(slot_prod):
+                T.copy(acc_s_ub, acc_s_half)
+                T.copy(
+                    acc_s_half,
+                    workspace_2[
+                        cid,
+                        slot_prod,
+                        vid * block_q_packed // 2:vid * block_q_packed // 2 + block_q_packed // 2,
+                        :,
+                    ],
+                )
+                for h_i in range(block_q_packed // 2):
+                    workspace_meta[
+                        cid,
+                        slot_prod,
+                        vid * block_q_packed // 2 + h_i,
+                        0,
+                    ] = m_i_prev[h_i]
+                    workspace_meta[
+                        cid,
+                        slot_prod,
+                        vid * block_q_packed // 2 + h_i,
+                        1,
+                    ] = sumexp_i_ub[h_i]
+                T.set_cross_flag("MTE3", 1)
+
             def _process_producer_timestep(t, global_bkvh, cid, vid):
                 slot_prod = t % ring_slots
                 with T.Scope("C"):
@@ -116,30 +142,7 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                         T.tile.sub(acc_s_ub[h_i, :], acc_s_ub[h_i, :], m_i[h_i])
                     T.tile.exp(acc_s_ub, acc_s_ub)
                     T.reduce_sum(acc_s_ub, sumexp_i_ub, tmp_ub, dim=-1)
-                    T.copy(acc_s_ub, acc_s_half)
-                    T.copy(
-                        acc_s_half,
-                        workspace_2[
-                            cid,
-                            slot_prod,
-                            vid * block_q_packed // 2:vid * block_q_packed // 2 + block_q_packed // 2,
-                            :,
-                        ],
-                    )
-                    for h_i in range(block_q_packed // 2):
-                        workspace_meta[
-                            cid,
-                            slot_prod,
-                            vid * block_q_packed // 2 + h_i,
-                            0,
-                        ] = m_i_prev[h_i]
-                        workspace_meta[
-                            cid,
-                            slot_prod,
-                            vid * block_q_packed // 2 + h_i,
-                            1,
-                        ] = sumexp_i_ub[h_i]
-                    T.set_cross_flag("MTE3", 1)
+                    _store_prod_workspace(slot_prod)
 
             def _process_consumer_timestep(t, global_bkvh, cid, vid):
                 now_k = t - prelaunch

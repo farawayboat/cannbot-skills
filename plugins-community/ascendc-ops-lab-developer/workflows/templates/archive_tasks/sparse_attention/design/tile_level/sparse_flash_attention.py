@@ -99,7 +99,7 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
                 T.copy(out_l0c, workspace_out[cid, :, :])
                 T.set_cross_flag("FIX", 3)
 
-            with T.Scope("V"):
+            def _gather_k_to_workspace():
                 T.tile.fill(selected_k_ub, 0.0)
                 for sparse_i in range(sparse_size):
                     token_idx = sparse_index[global_bkvh, q_idx, sparse_i]
@@ -107,6 +107,7 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
                 T.copy(selected_k_ub, workspace_k[cid, :, :])
                 T.set_cross_flag("MTE3", 0)
 
+            def _compute_softmax_and_store():
                 T.wait_cross_flag(1)
                 T.copy(
                     workspace_scores[
@@ -140,6 +141,8 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
                         :,
                     ],
                 )
+
+            def _gather_v_and_write_output():
                 T.tile.fill(selected_v_ub, 0.0)
                 for sparse_i in range(sparse_size):
                     token_idx = sparse_index[global_bkvh, q_idx, sparse_i]
@@ -166,5 +169,10 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
                         :,
                     ],
                 )
+
+            with T.Scope("V"):
+                _gather_k_to_workspace()
+                _compute_softmax_and_store()
+                _gather_v_and_write_output()
 
     return main

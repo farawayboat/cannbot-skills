@@ -86,6 +86,32 @@ def flash_attention_fwd(
                 T.tile.fill(sumexp, 0.0)
                 T.tile.fill(m_i, -2**30)
 
+            def _store_prod_workspace(slot_prod):
+                T.copy(acc_s_ub, acc_s_half)
+                T.copy(
+                    acc_s_half,
+                    workspace_2[
+                        cid,
+                        slot_prod,
+                        vid * block_m // 2:vid * block_m // 2 + block_m // 2,
+                        :,
+                    ],
+                )
+                for h_i in range(block_m // 2):
+                    workspace_meta[
+                        cid,
+                        slot_prod,
+                        vid * block_m // 2 + h_i,
+                        0,
+                    ] = m_i_prev[h_i]
+                    workspace_meta[
+                        cid,
+                        slot_prod,
+                        vid * block_m // 2 + h_i,
+                        1,
+                    ] = sumexp_i_ub[h_i]
+                T.set_cross_flag("MTE3", 1)
+
             def _prod_step(t):
                 slot_prod = t % ring_slots
                 with T.Scope("C"):
@@ -116,31 +142,7 @@ def flash_attention_fwd(
                         T.tile.sub(acc_s_ub[h_i, :], acc_s_ub[h_i, :], m_i[h_i])
                     T.tile.exp(acc_s_ub, acc_s_ub)
                     T.reduce_sum(acc_s_ub, sumexp_i_ub, tmp_ub, dim=-1)
-
-                    T.copy(acc_s_ub, acc_s_half)
-                    T.copy(
-                        acc_s_half,
-                        workspace_2[
-                            cid,
-                            slot_prod,
-                            vid * block_m // 2:vid * block_m // 2 + block_m // 2,
-                            :,
-                        ],
-                    )
-                    for h_i in range(block_m // 2):
-                        workspace_meta[
-                            cid,
-                            slot_prod,
-                            vid * block_m // 2 + h_i,
-                            0,
-                        ] = m_i_prev[h_i]
-                        workspace_meta[
-                            cid,
-                            slot_prod,
-                            vid * block_m // 2 + h_i,
-                            1,
-                        ] = sumexp_i_ub[h_i]
-                    T.set_cross_flag("MTE3", 1)
+                    _store_prod_workspace(slot_prod)
 
             def _cons_step(t):
                 now_k = t - prelaunch
