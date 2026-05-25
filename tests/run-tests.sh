@@ -74,7 +74,7 @@ Options:
   --test TEST          Run specific test file
   --category CAT       Run tests in specific category
   --output FORMAT      Output format: text, json, html (default: text)
-  --output-path PATH   Write html report to path (default: tests/test-report.html)
+  --output-path PATH   Write html report to path (default: tests/test-ut-report.html)
   --timeout SECONDS    Test timeout (default: 600)
   --verbose            Enable verbose output
   --list               List available tests
@@ -599,14 +599,10 @@ run_test_file() {
 
     print_section "Running: $test_file"
 
+    # Always capture output silently; compact summary printed after.
     local test_outfile=$(mktemp)
     local exit_code=0
-    if $VERBOSE; then
-        timeout $TIMEOUT bash "$test_path" 2>&1 | tee "$test_outfile"
-    else
-        timeout $TIMEOUT bash "$test_path" > "$test_outfile" 2>&1
-    fi
-    exit_code=$?
+    timeout $TIMEOUT bash "$test_path" > "$test_outfile" 2>&1 || exit_code=$?
     output=$(cat "$test_outfile")
     rm -f "$test_outfile"
 
@@ -620,7 +616,6 @@ run_test_file() {
     # Count warnings in output
     if [[ -n "$output" ]]; then
         warning_count=$(echo "$output" | grep -cE "\[WARN\]" 2>/dev/null || true)
-        # Ensure it's a valid number
         [[ "$warning_count" =~ ^[0-9]+$ ]] || warning_count=0
     fi
 
@@ -630,33 +625,12 @@ run_test_file() {
         output_b64=$(printf '%s' "$output" | base64 -w0)
     fi
 
-    case "$status" in
-        pass)
-            print_pass "(${duration}s)"
-            # Show warnings if present in output
-            if [[ "$warning_count" -gt 0 ]]; then
-                echo ""
-                echo "$output" | grep -E "\[WARN\]" | sed 's/^/    /'
-                echo ""
-            fi
-            TEST_RESULTS+=("pass:$test_file:$duration:$warning_count:$output_b64")
-            record_test "pass" "$test_file" "$duration"
-            ;;
-        fail)
-            print_fail "(${duration}s)"
-            if [[ -n "$output" ]]; then
-                echo ""
-                echo -e "  ${YELLOW}--- Failure Details ---${NC}"
-                echo "$output" | sed 's/^/    /'
-                echo -e "  ${YELLOW}--- End ---${NC}"
-                echo ""
-            else
-                echo "  (run with --verbose for more details)"
-            fi
-            TEST_RESULTS+=("fail:$test_file:$duration:$warning_count:$output_b64")
-            record_test "fail" "$test_file" "$duration"
-            ;;
-    esac
+    # Print compact result (verbose mode never dumps full raw output;
+    # failure details are already extracted inline by print_compact_result)
+    print_compact_result "$output" "$status" "$duration" false
+
+    TEST_RESULTS+=("$status:$test_file:$duration:$warning_count:$output_b64")
+    record_test "$status" "$test_file" "$duration"
 
     [ "$status" == "pass" ]
 }
@@ -797,13 +771,13 @@ print_summary() {
     local total_duration=0
 
     for result in "${TEST_RESULTS[@]}"; do
-        IFS=':' read -r status file duration warn_count <<< "$result"
+        IFS=':' read -r status file duration warn_count _rest <<< "$result"
         case "$status" in
             pass) ((passed++)) || true ;;
             fail) ((failed++)) || true ;;
             skip) ((skipped++)) || true ;;
         esac
-        # Add warning count (field 4)
+        # Add warning count (field 4; field 5 is base64 output)
         if [[ -n "$warn_count" ]] && [[ "$warn_count" =~ ^[0-9]+$ ]]; then
             warnings=$((warnings + warn_count))
         fi
@@ -837,11 +811,56 @@ print_summary() {
         fi
     fi
 
+    # Show failure recap when there are failures
+    if [[ $failed -gt 0 ]]; then
+        echo ""
+        echo "----------------------------------------"
+        echo -e " ${RED}${BOLD}Failed Tests Recap${NC}"
+        echo "----------------------------------------"
+        echo ""
+        local idx=0
+        for result in "${TEST_RESULTS[@]}"; do
+            IFS=':' read -r status file duration warn_count output_b64 <<< "$result"
+            if [[ "$status" != "fail" ]]; then
+                continue
+            fi
+            idx=$((idx + 1))
+            echo -e "  ${RED}${idx}.${NC} ${file} (${duration}s)"
+
+            # Decode and extract key failure info
+            if [[ -n "$output_b64" ]]; then
+                local decoded
+                decoded=$(printf '%s' "$output_b64" | base64 -d 2>/dev/null || echo "")
+                if [[ -n "$decoded" ]]; then
+                    # Show FAIL lines first
+                    local fail_lines
+                    fail_lines=$(echo "$decoded" | grep -E '\[FAIL\]' | head -10)
+                    if [[ -n "$fail_lines" ]]; then
+                        echo "$fail_lines" | sed 's/^/      /'
+                    fi
+                    # Show ERROR lines if present
+                    local err_lines
+                    err_lines=$(echo "$decoded" | grep -E '\[ERROR\]' | head -5)
+                    if [[ -n "$err_lines" ]]; then
+                        echo "$err_lines" | sed 's/^/      /'
+                    fi
+                fi
+            fi
+            echo ""
+        done
+    fi
+
+    # Always generate HTML report for local debugging (non-fatal on failure)
+    output_html "$passed" "$failed" "$skipped" "$warnings" "$total_duration" || true
+
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
         output_json "$passed" "$failed" "$skipped" "$warnings" "$total_duration"
-    elif [[ "$OUTPUT_FORMAT" == "html" ]]; then
-        output_html "$passed" "$failed" "$skipped" "$warnings" "$total_duration"
     fi
+
+    # Print HTML report path so developer can open it
+    local report_path="${HTML_OUTPUT_PATH:-$SCRIPT_DIR/test-ut-report.html}"
+    echo ""
+    echo -e "  ${BLUE}HTML Report:${NC} file://$report_path"
 
     if [[ $failed -gt 0 ]]; then
         print_status_failed
@@ -912,7 +931,7 @@ output_html() {
     local skipped="$3"
     local warnings="$4"
     local duration="$5"
-    local report_path="${HTML_OUTPUT_PATH:-$SCRIPT_DIR/test-report.html}"
+    local report_path="${HTML_OUTPUT_PATH:-$SCRIPT_DIR/test-ut-report.html}"
 
     # Serialize TEST_RESULTS to a temp file for Python to consume
     local data_file=$(mktemp)
@@ -1394,7 +1413,7 @@ master() {
 
     # Auto-open HTML report in browser when in desktop environment
     if [[ "$OUTPUT_FORMAT" == "html" ]]; then
-        local report_path="${HTML_OUTPUT_PATH:-$SCRIPT_DIR/test-report.html}"
+        local report_path="${HTML_OUTPUT_PATH:-$SCRIPT_DIR/test-ut-report.html}"
         if [[ -f "$report_path" ]]; then
             if command -v xdg-open &>/dev/null; then
                 xdg-open "$report_path" &>/dev/null &
