@@ -13,8 +13,8 @@
 
 ## 2. 同步动作（agent 执行约定）
 
-1. 在 **`skill/experience/cases/`** 下新建 `YYYYMMDD-简短标题.md`（标题与 `log-error` 条目标题对应即可）。
-2. 按 [experience/cases/_TEMPLATE.md](experience/cases/_TEMPLATE.md) 填写：**元信息、问题摘要、根因、修复与验证、关键词**；**禁止**大段粘贴原始日志。
+1. 在 **`skill/experience/cases/`** 下新建 `YYYYMMDD-简短标题.md`（slug 使用**小写 kebab-case**；标题与 `log-error` 条目标题对应即可）。
+2. 按 [experience/cases/_template.md](experience/cases/_template.md) 填写：**元信息、问题摘要、根因、修复与验证、关键词**；**禁止**大段粘贴原始日志。
 3. 在 **「溯源」** 字段写明对应 `log-error` 的**标题行日期**及**仓库/项目名**（若为多项目 skill，写项目标识即可）。
 4. 更新 [experience/README.md](experience/README.md) 底部 **索引表**，追加一行指向新文件。
 5. 回到 `log-error.md` 该条 **§8 后续行动**，勾选 **「已同步 skill 经验仓」**（见 `log-error` 模板清单）。

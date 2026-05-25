@@ -35,7 +35,7 @@
    - 删除缓存与临时文件（如 `__pycache__/`、`*.pyc`、`*.tmp`、`*.log`）
    - 确认目录入口一致（`README.md`、`mig-report.md`、`mig-readme.md`、`compare.md`、`summary.md`、`environment.md`）
 
-> **文件名约定（`mig_docs/` 交付物）**：一律 **小写 kebab-case** + `.md` — `mig-report.md`、`mig-readme.md`、`compare.md`、`summary.md`、`environment.md`；目录入口 `README.md` 保持大写。过程日志见 `Log_docs/log-error.md`；工作流总览见根目录 `workflow.md`；技能入口 `SKILL.md` 保持大写。
+> **文件名约定**：`mig_docs/` 内交付物一律 **小写 kebab-case** + `.md`（见上表）；目录入口 `README.md` 保持大写。过程日志 `Log_docs/log-error.md`；工作流 `workflow.md`；技能入口 `SKILL.md`。经验案例命名见 [part-11](../skill/part-11-experience-repository.md)。完整规则见根目录 [SKILL.md](../SKILL.md#文件命名约定)。
 
 > 文件名说明：迁移报告为 **`mig-report.md`**（report，非 reprot）。
 

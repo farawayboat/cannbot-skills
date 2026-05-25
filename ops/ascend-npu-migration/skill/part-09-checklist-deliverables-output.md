@@ -58,7 +58,7 @@
 | **`mig_docs/compare.md`** | 基线 vs 昇腾环境表、**基线选取与无 GPU 回退 CPU**（§2.1）、**数据集与测试用途**、**测量口径**、精度对比表、Golden 样本摘要、性能对比表（§4 注明实际采用 baseline）、瓶颈与原始日志路径 |
 | **归档总结（建议新增 `mig_docs/summary.md` 或并入 `mig-report.md`）** | 迁移全程摘要、**显式快照**（**CPU/GPU baseline**、**选用原因**：原生一致或环境限制）、关键决策、测试结论（训练/推理）、达标性判断、遗留问题与下一步计划 |
 
-**命名约定**：`mig_docs/` 交付物与 `Log_docs/log-error.md` 使用 **小写 kebab-case**（如 `mig-report.md`、`compare.md`）；`skill/part-*.md`、`scripts/*.md` 同风格；仓库入口 `SKILL.md`、各目录 `README.md` 保持大写。
+**命名约定**：`mig_docs/` 交付物与 `Log_docs/log-error.md` 使用 **小写 kebab-case**（如 `mig-report.md`、`compare.md`）；`skill/part-*.md`、`scripts/*.md` 同风格；经验案例 `YYYYMMDD-标题-slug.md`；模板 `_template.md`；仓库入口 `SKILL.md`、各目录 `README.md` 保持大写；总览 `workflow.md`。
 
 **对话中的输出规范**（除写文件外，回复正文应包含）：
 

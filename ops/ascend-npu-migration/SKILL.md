@@ -18,6 +18,20 @@ argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 - **经验仓**（`log-error` 闭环后同步脱敏摘要）：[skill/experience/](skill/experience/README.md)。
 - **文档与流程关联总览**（交付物 ↔ 分册 ↔ `Log_docs` ↔ 经验仓）：[mig_docs/README.md](mig_docs/README.md)。
 
+## 文件命名约定
+
+| 范围 | 规则 | 示例 |
+|------|------|------|
+| 交付与过程 Markdown | **小写 kebab-case** + `.md` | `mig-report.md`、`compare.md`、`log-error.md`、`environment.md` |
+| 分册与脚本 | **小写 kebab-case** + `.md` | `part-03-environment.md`、`environment-setup-objectives.md` |
+| 经验案例 | `YYYYMMDD-简短标题.md`（slug 小写 kebab） | `20260515-atc-shape-mismatch.md` |
+| 经验模板 | `_template.md`（前导 `_` 表示勿直接提交） | `skill/experience/cases/_template.md` |
+| 仓库/目录入口 | **大写** `README.md`；技能元数据 **大写** `SKILL.md` | 根目录、`mig_docs/`、`Log_docs/`、`scripts/` |
+| 工作流总览 | 小写 **`workflow.md`** | 根目录 |
+| 目录名 | 保持现有约定（不重命名） | `mig_docs/`、`Log_docs/`、`skill/`、`scripts/` |
+
+详细说明见 [mig_docs/README.md](mig_docs/README.md) 与 [part-09-checklist-deliverables-output.md](skill/part-09-checklist-deliverables-output.md) 中的命名约定段落。
+
 ## 执行约定
 
 1. **按序阅读** [技能分册](#技能分册) 中各 `skill/part-*.md`，不得跳过 [part-03-environment.md](skill/part-03-environment.md) 的 **§4.0 门禁** 再建议执行 `atc` 或推理测试。
