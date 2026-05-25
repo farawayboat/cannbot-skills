@@ -1,4 +1,4 @@
-﻿# 昇腾 NPU 迁移工作流（workflow）
+# 昇腾 NPU 迁移工作流（workflow）
 
 本文件与 [SKILL.md](SKILL.md) 索引及 [skill/](skill/part-01-scope-and-baseline.md) 分册顺序对齐，便于单独预览或分享给团队。
 

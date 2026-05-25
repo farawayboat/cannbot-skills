@@ -1,4 +1,4 @@
-﻿# 分册 11：经验仓（与 log-error 同步）
+# 分册 11：经验仓（与 log-error 同步）
 
 > 对应资源目录：[experience/](experience/README.md)。**在 `log-error` 中单条问题已解决并验证通过后**，将可复用信息同步到经验仓。
 

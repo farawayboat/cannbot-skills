@@ -1,4 +1,4 @@
-﻿# YYYYMMDD-简短标题
+# YYYYMMDD-简短标题
 
 > 从 `log_docs/log-error.md` 某条已闭环记录同步；**脱敏**后填写。
 

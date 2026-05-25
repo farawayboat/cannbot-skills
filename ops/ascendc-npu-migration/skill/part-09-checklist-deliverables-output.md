@@ -1,4 +1,4 @@
-﻿# 分册 9：Checklist、mig_docs 交付、对话输出格式
+# 分册 9：Checklist、mig_docs 交付、对话输出格式
 
 ## Checklist（可直接复制粘贴给进度）
 

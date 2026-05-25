@@ -1,4 +1,4 @@
-﻿---
+---
 name: ascendc-npu-migration
 description: 生成面向华为 Ascend（昇腾）设备的 NPU 迁移流程，包括环境与版本校验、模型导出/编译生成 OM、INT8 校准与量化、部署验证以及精度/性能对比。Use when the user mentions NPU迁移、昇腾、Ascend、ATC、OM、MindIR、StreamManager、检测NPU适配情况，或谈到模型编译/量化、精度回归与延迟吞吐评估。
 argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"

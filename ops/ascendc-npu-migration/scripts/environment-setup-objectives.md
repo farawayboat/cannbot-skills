@@ -1,4 +1,4 @@
-﻿# 环境准备：操作目标清单（不写具体命令）
+# 环境准备：操作目标清单（不写具体命令）
 
 本文件只约定**要达成什么**；具体 shell / PowerShell / 包管理器命令以目标工程文档、CANN 官方说明及 [../skill/part-08-commands.md](../skill/part-08-commands.md) 为准。证据与结论写入 **`mig_docs/environment.md`**（占位骨架见 [../mig_docs/environment.md](../mig_docs/environment.md)）。
 

@@ -1,4 +1,4 @@
-﻿# log_docs 说明
+# log_docs 说明
 
 本目录属于端到端工作流中的 **「文档线」**：与 **`mig_docs/`** 并行维护过程性记录；**「经验线」**在 `log-error` **单条闭环并验证通过后**启动，将脱敏摘要同步到 [skill/experience/](../skill/experience/README.md)。三条线定义与总图见根目录 [workflow.md](../workflow.md)。
 
