@@ -9,6 +9,8 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
+from dataclasses import dataclass
+
 import torch
 import torch.nn as nn
 
@@ -200,8 +202,19 @@ def validate_gather_inputs(x, index, normalized_dim):
                 raise ValueError(f"index extent {index_extent} exceeds x extent {x_extent} on axis {axis}")
 
 
+@dataclass
+class GatherPadding:
+    """Padded tensors and stride metadata for gather_elements_v2 kernel dispatch."""
+    x_padded: torch.Tensor
+    index_padded: torch.Tensor
+    x_stride: int
+    y_stride: int
+    x_gather_dim: int
+    idx_gather_dim: int
+
+
 def compute_gather_padding(x_perm, index_perm, x_rows, idx_rows):
-    """Pad x_perm and index_perm to aligned strides. Returns (x_padded, index_padded, x_stride, y_stride)."""
+    """Pad x_perm and index_perm to aligned strides."""
     x_gather_dim = int(x_perm.shape[-1])
     idx_gather_dim = int(index_perm.shape[-1])
 
@@ -218,7 +231,7 @@ def compute_gather_padding(x_perm, index_perm, x_rows, idx_rows):
     index_padded = index_rows_2d.new_zeros((idx_rows, y_stride))
     index_padded[:, :idx_gather_dim] = index_rows_2d
 
-    return x_padded, index_padded, x_stride, y_stride, x_gather_dim, idx_gather_dim
+    return GatherPadding(x_padded, index_padded, x_stride, y_stride, x_gather_dim, idx_gather_dim)
 
 
 def compute_row_map(x_prefix_shape, idx_prefix_shape, device):

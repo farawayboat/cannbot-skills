@@ -20,10 +20,10 @@ _TASK_DIR = Path(__file__).resolve().parent
 if str(_TASK_DIR) not in sys.path:
     sys.path.insert(0, str(_TASK_DIR))
 
-from model import _validate_gqa_inputs
 from design.tile_level.flash_attention_gqa import (
     flash_attention_gqa_fwd as tl_flash_attention_gqa_fwd,
 )
+from model import _validate_gqa_inputs
 
 
 class ModelNew(nn.Module):

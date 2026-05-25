@@ -19,12 +19,6 @@
 constexpr int32_t DEFAULT_NUM_PHYSICAL_CORES = 20;
 constexpr int32_t DEFAULT_VEC_NUM = 2;
 
-__aicore__ inline uint32_t CeilDivU32(uint32_t a, uint32_t b)
-{
-    if (b == 0U) { return 0U; }
-    return (a + b - 1U) / b;
-}
-
 template <typename T>
 __aicore__ inline void CopyTiling(T *tiling, GM_ADDR tilingGM)
 {

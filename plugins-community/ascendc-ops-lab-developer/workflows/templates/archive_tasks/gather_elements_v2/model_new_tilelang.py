@@ -53,28 +53,27 @@ class ModelNew(nn.Module):
         if idx_rows == 0 or x_perm.shape[-1] == 0:
             return x.new_empty(index.shape)
 
-        x_padded, index_padded, x_stride, y_stride, x_gather_dim, idx_gather_dim = \
-            compute_gather_padding(x_perm, index_perm, x_rows, idx_rows)
+        p = compute_gather_padding(x_perm, index_perm, x_rows, idx_rows)
 
-        mode = self._choose_mode(x_prefix_shape, idx_prefix_shape, x_gather_dim, idx_gather_dim)
+        mode = self._choose_mode(x_prefix_shape, idx_prefix_shape, p.x_gather_dim, p.idx_gather_dim)
         kernel = self._build_kernel(
             mode,
             idx_rows,
             x_rows,
-            x_gather_dim,
-            idx_gather_dim,
-            x_stride,
-            y_stride,
+            p.x_gather_dim,
+            p.idx_gather_dim,
+            p.x_stride,
+            p.y_stride,
             x.dtype,
         )
 
         if mode == "last_dim":
-            y_padded = kernel(x_padded, index_padded)
+            y_padded = kernel(p.x_padded, p.index_padded)
         else:
             row_map = compute_row_map(x_prefix_shape, idx_prefix_shape, index.device)
-            y_padded = kernel(x_padded, index_padded, row_map)
+            y_padded = kernel(p.x_padded, p.index_padded, row_map)
 
-        y_flat = y_padded[:, :idx_gather_dim]
+        y_flat = y_padded[:, :p.idx_gather_dim]
         y_perm = y_flat.reshape(index_perm.shape)
         return y_perm.permute(inverse_perm).contiguous()
 

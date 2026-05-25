@@ -33,19 +33,7 @@ protected:
         }
         const int kwGroups = static_cast<int>(CeilDivU32(static_cast<uint32_t>(tiling_.kW), static_cast<uint32_t>(wTile)));
 
-        for (int kd = 0; kd < tiling_.kD; ++kd) {
-            const int idVal = od * tiling_.sD - tiling_.pD + kd;
-            if (idVal < 0 || idVal >= tiling_.D) {
-                continue;
-            }
-            for (int kh = 0; kh < tiling_.kH; ++kh) {
-                const int ihVal = oh * tiling_.sH - tiling_.pH + kh;
-                if (ihVal < 0 || ihVal >= tiling_.H) {
-                    continue;
-                }
-                AccumulateKW(nIdx, idVal, ihVal, ow, cBase, cLen, wTile, kwGroups);
-            }
-        }
+        PoolKdKhLoop(nIdx, od, oh, ow, cBase, cLen, wTile, kwGroups);
 
         AvgPool3DStoreOutput(outQueue_, outLocal_, accLocal_, yGM_,
                               outRow, cBase, cLen, od, oh, ow, tiling_);

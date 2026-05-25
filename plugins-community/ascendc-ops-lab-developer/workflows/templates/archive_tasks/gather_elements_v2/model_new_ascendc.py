@@ -60,17 +60,16 @@ class ModelNew(nn.Module):
         if idx_rows == 0 or x_perm.shape[-1] == 0:
             return x.new_empty(index.shape)
 
-        x_padded, index_padded, x_stride, y_stride, x_gather_dim, idx_gather_dim = \
-            compute_gather_padding(x_perm, index_perm, x_rows, idx_rows)
+        p = compute_gather_padding(x_perm, index_perm, x_rows, idx_rows)
 
-        mode = self._choose_mode(x_prefix_shape, idx_prefix_shape, x_gather_dim, idx_gather_dim)
+        mode = self._choose_mode(x_prefix_shape, idx_prefix_shape, p.x_gather_dim, p.idx_gather_dim)
         if mode == 0:
             row_map = torch.zeros((idx_rows,), dtype=torch.int32, device=index.device)
         else:
             row_map = compute_row_map(x_prefix_shape, idx_prefix_shape, index.device)
 
-        y_padded = _ext.run_gather_elements_v2(x_padded, index_padded, row_map, idx_gather_dim, mode)
-        y_flat = y_padded[:, :idx_gather_dim]
+        y_padded = _ext.run_gather_elements_v2(p.x_padded, p.index_padded, row_map, p.idx_gather_dim, mode)
+        y_flat = y_padded[:, :p.idx_gather_dim]
         y_perm = y_flat.reshape(index_perm.shape)
         return y_perm.permute(inverse_perm).contiguous()
 
