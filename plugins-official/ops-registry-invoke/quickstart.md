@@ -18,9 +18,9 @@ CANNBot 注册调用模式适用于**生产级自定义算子开发**场景，�
 
 ### 前置条件
 
-- 已安装 Ascend Toolkit（建议 ≥ 8.0.RC3）
+- 已安装 Ascend Toolkit（建议 ≥ 9.0.0）
 - 已配置 NPU 设备（支持 910B/910_93 等 Ascend 芯片）
-- 已安装 opencode 或 claude CLI 工具
+- 已安装 opencode、Claude Code 等受支持的 AI 编码工具
 
 ### Claude Code
 
@@ -39,6 +39,17 @@ cd cannbot-skills/plugins-official/ops-registry-invoke
 bash init.sh project opencode   # 项目级（默认）
 bash init.sh global opencode    # 全局级
 ```
+
+### Trae
+
+```bash
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/ops-registry-invoke
+bash init.sh project trae       # 项目级
+bash init.sh global trae        # 全局级
+```
+
+安装后自动检测 TRAE 环境，生成 `.trae/`（TRAE IDE）、`.marscode/`（TRAE Plugin）或 `.traecli/`（TRAE CLI）目录，结构与 Claude/OpenCode 基本一致。
 
 ### Cursor
 
@@ -76,6 +87,13 @@ ls .
 opencode agent list
 # 应看到 ascendc-ops-architect / ascendc-ops-developer / ascendc-ops-reviewer / ascendc-ops-tester
 
+# Trae
+ls .trae/      # TRAE IDE
+ls .marscode/  # TRAE Plugin（init.sh 自动检测）
+ls .traecli/   # TRAE CLI（init.sh 自动检测）
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
+
 # Cursor
 ls .cursor/
 # 应看到 skills/ agents/ cannbot-manifest.json
@@ -94,6 +112,8 @@ claude
 opencode
 ```
 
+> **Trae 用户**：Trae 通过 IDE、VS Code 插件或 CLI 启动。init.sh 会自动检测 TRAE IDE（`~/.trae-cn`）、Plugin（`~/.marscode`）或 CLI（`~/.traecli`）并安装到对应目录。安装完成后在 IDE 中直接打开项目即可。
+>
 > **Cursor 用户**：Cursor 通过 IDE 启动，`.cursor/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
 
 ### 开发算子示例
