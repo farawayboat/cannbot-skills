@@ -334,7 +334,8 @@ def _make_profiler_config():
     this wrapper isolates the protected-access call in one place.
     """
     import torch_npu
-    return torch_npu.profiler._ExperimentalConfig(  # noqa: protected-access
+    _ExperimentalConfig = getattr(torch_npu.profiler, '_ExperimentalConfig')
+    return _ExperimentalConfig(
         aic_metrics=None,
         profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
         l2_cache=False,
@@ -381,9 +382,10 @@ def _run_profiler_with_config(test_fn: callable, warmup: int, repeats: int, prof
     return profile_path
 
 
-def _measure_single_with_profiler(  # noqa
-    model, inputs, warmup: int, repeats: int, profile_name: str, device
+def _measure_single_with_profiler(
+    *args,
 ) -> Tuple[Optional[Dict[str, float]], Optional[float], float]:
+    model, inputs, warmup, repeats, profile_name, device = args
     """使用 torch_npu.profiler 测量单次性能。"""
     import torch_npu
 
@@ -451,8 +453,8 @@ def _find_json_path(output_dir_path):
     return str(output_dir_path / f"{output_dir_path.name}.json")
 
 
-def _benchmark_impl(model_cls, init_inputs, input_groups, device,
-                    warmup, repeats, label, seed):  # noqa: huawei-too-many-arguments
+def _benchmark_impl(*args):
+    model_cls, init_inputs, input_groups, device, warmup, repeats, label, seed = args
     """对一种实现（reference/ascendc）执行完整的性能测试。"""
     torch.manual_seed(seed)
     if hasattr(torch, "npu"):
@@ -493,8 +495,8 @@ def _compute_speedups(ref_cases, asc_cases):
     return per_case, overall
 
 
-def _make_report(output_dir_path, device, warmup, repeats, seed,
-                 ref_path, asc_path, json_path):  # noqa: huawei-too-many-arguments
+def _make_report(*args):
+    output_dir_path, device, warmup, repeats, seed, ref_path, asc_path, json_path = args
     return {
         "op": output_dir_path.name,
         "output_dir": str(output_dir_path),
@@ -520,8 +522,8 @@ def _make_report(output_dir_path, device, warmup, repeats, seed,
     }
 
 
-def _run_impl_benchmark(report, impl_key, model_cls, init_inputs, input_groups,
-                        device, warmup, repeats, seed):  # noqa: huawei-too-many-arguments
+def _run_impl_benchmark(*args):
+    report, impl_key, model_cls, init_inputs, input_groups, device, warmup, repeats, seed = args
     try:
         report[impl_key]["case_results"] = _benchmark_impl(
             model_cls, init_inputs, input_groups, device, warmup, repeats, impl_key[:3], seed

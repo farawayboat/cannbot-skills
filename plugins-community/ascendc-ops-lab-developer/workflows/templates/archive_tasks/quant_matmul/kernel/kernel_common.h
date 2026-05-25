@@ -8,68 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef KERNEL_COMMON_H
-#define KERNEL_COMMON_H
-// Template copy for: quant_matmul
-// CeilDiv32 and CopyTiling are duplicated in reshape_matmul_rowwise_quant_int8/kernel/kernel_common.h.
-// Each is a self-contained archive_task; keep in sync if modifying.
+#pragma once
 
-__aicore__ inline uint32_t CeilDiv32(uint32_t a, uint32_t b)
-{
-    if (b == 0) { return 0; }
-    return (a + b - 1) / b;
-}
-
-template<typename T>
-__aicore__ inline void CopyTiling(T *tiling, GM_ADDR tilingGM)
-{
-    int32_t *ptr = reinterpret_cast<int32_t *>(tiling);
-    auto tiling32 = reinterpret_cast<__gm__ int32_t *>(tilingGM);
-    for (size_t i = 0; i < sizeof(T) / sizeof(int32_t); ++i, ++ptr) {
-        *ptr = *(tiling32 + i);
-    }
-}
-
-class BlockScheduler {
-public:
-    __aicore__ inline void Init(int M, int N, int baseM, int baseN, int numBlocks, int blockIdx)
-    {
-        if (baseM == 0 || baseN == 0 || numBlocks == 0) {
-            mBlocks_ = 0;
-            nBlocks_ = 0;
-            startBlock_ = 0;
-            endBlock_ = 0;
-            current_ = 0;
-            return;
-        }
-        mBlocks_ = M / baseM;
-        nBlocks_ = N / baseN;
-        int totalBlocks = mBlocks_ * nBlocks_;
-        int blocksPerCore = totalBlocks / numBlocks;
-        int remainder = totalBlocks % numBlocks;
-        startBlock_ = blockIdx * blocksPerCore + (blockIdx < remainder ? blockIdx : remainder);
-        endBlock_ = startBlock_ + blocksPerCore + (blockIdx < remainder ? 1 : 0);
-        current_ = startBlock_;
-    }
-
-    __aicore__ inline bool HasNext()
-    {
-        return current_ < endBlock_;
-    }
-
-    __aicore__ inline void Next(int &mIdx, int &nIdx)
-    {
-        mIdx = current_ / nBlocks_;
-        nIdx = current_ % nBlocks_;
-        current_++;
-    }
-
-private:
-    int mBlocks_;
-    int nBlocks_;
-    int startBlock_;
-    int endBlock_;
-    int current_;
-};
-
-#endif // KERNEL_COMMON_H
+// Re-export canonical implementation from matmul_leakyrelu.
+#include "../../matmul_leakyrelu/kernel/kernel_common.h"

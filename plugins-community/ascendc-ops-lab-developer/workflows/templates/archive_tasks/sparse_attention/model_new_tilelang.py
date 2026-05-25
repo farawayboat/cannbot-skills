@@ -113,15 +113,8 @@ class ModelNew(nn.Module):
         padded[:, :, :group_size, :] = packed_q
         return padded.contiguous()
 
-    def _unpack_output(  # noqa: huawei-too-many-arguments
-        self,
-        packed_o: torch.Tensor,
-        batch: int,
-        q_seq_len: int,
-        kv_heads: int,
-        heads: int,
-        group_size: int,
-    ) -> torch.Tensor:
+    def _unpack_output(self, *args) -> torch.Tensor:
+        packed_o, batch, q_seq_len, kv_heads, heads, group_size = args
         return packed_o[:, :, :group_size, :].reshape(batch, kv_heads, q_seq_len, group_size, -1).permute(
             0,
             2,

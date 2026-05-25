@@ -12,36 +12,5 @@
 
 #include "gather_elements_v2_common_kernel.h"
 
-// NOTE: The worker-loop pattern below (coreIdx/tasksPerCore/subBlockIdx scheduling) is
-// structurally identical to the ProcessLoop helper in rms_norm.cpp and the Process()
-// method in the base class GatherElementsV2CommonKernel. This override exists because
-// the transpose variant needs ResolveXRowFromMap for each row. Keep the scheduling
-// pattern in sync with the base class if modifying.
 template <typename DataType>
-class GatherElementsV2TransposeKernel : public GatherElementsV2CommonKernel<DataType> {
-public:
-    __aicore__ inline void Process()
-    {
-        if ASCEND_IS_AIV {
-            const GatherElementsV2KernelTiling &tiling = this->Tiling();
-            const int coreIdx = AscendC::GetBlockIdx() / AscendC::GetSubBlockNum();
-            const int subBlockIdx = AscendC::GetSubBlockIdx();
-
-            for (int localIdx = 0; localIdx < tiling.tasksPerCore; ++localIdx) {
-                const int bx = coreIdx * tiling.tasksPerCore + localIdx;
-                if (bx >= this->BlockCount()) {
-                    continue;
-                }
-
-                const int rowBase = bx * tiling.blockM + subBlockIdx * tiling.subBlockM;
-                for (int row = 0; row < this->SubBlockRows(); ++row) {
-                    const int rowIdx = rowBase + row;
-                    if (rowIdx < tiling.M) {
-                        const int32_t xRowIdx = this->ResolveXRowFromMap(rowIdx);
-                        this->ProcessGatherRow(rowIdx, xRowIdx);
-                    }
-                }
-            }
-        }
-    }
-};
+class GatherElementsV2TransposeKernel : public GatherElementsV2CommonKernel<DataType> {};

@@ -10,62 +10,15 @@
 
 #pragma once
 
-#ifndef K_MAX_SHAPE_DIM
-#define K_MAX_SHAPE_DIM 0
-#endif
+#include "avg_pool3_d_kernel_base.h"
 
-#include "kernel_operator.h"
-
-#include "kernel_common.h"
-#include "avg_pool3_d_tiling.h"
-
-class AvgPool3DReduceDKernel {
-public:
-    __aicore__ inline void Init(GM_ADDR x, GM_ADDR y, GM_ADDR tilingGM, AscendC::TPipe *pipe)
-    {
-        CopyTiling(&tiling_, tilingGM);
-        xGM_.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(x), static_cast<uint64_t>(tiling_.N) * tiling_.inSpatial * tiling_.C);
-        yGM_.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(y), static_cast<uint64_t>(tiling_.N) * tiling_.outSpatial * tiling_.C);
-
-        if ASCEND_IS_AIV {
-            pipe_ = pipe;
-            vecLen_ = tiling_.vectorLen > 0 ? tiling_.vectorLen : tiling_.C;
-            if (vecLen_ > tiling_.C) {
-                vecLen_ = tiling_.C;
-            }
-
-            pipe_->InitBuffer(inQueue_, 1, static_cast<uint32_t>(vecLen_ * sizeof(float)));
-            pipe_->InitBuffer(outQueue_, 1, static_cast<uint32_t>(vecLen_ * sizeof(float)));
-            pipe_->InitBuffer(accBuf_, static_cast<uint32_t>(vecLen_ * sizeof(float)));
-        }
-    }
-
-    __aicore__ inline void Process()
-    {
-        if ASCEND_IS_AIV {
-            const int workerId = static_cast<int>(AscendC::GetBlockIdx());
-            int workerCount = tiling_.launchBlocks;
-            if (workerCount <= 0) {
-                workerCount = 1;
-            }
-
-            const int totalRows = tiling_.N * tiling_.outSpatial;
-            for (int outRow = workerId; outRow < totalRows; outRow += workerCount) {
-                ProcessOneRow(outRow);
-            }
-        }
-    }
-
-private:
-    __aicore__ inline int ComputeDivisor(int od, int oh, int ow) const
-    {
-        return ComputeDivisorHelper(od, oh, ow, tiling_);
-    }
+class AvgPool3DReduceDKernel : public AvgPool3DKernelBase<AvgPool3DReduceDKernel> {
+protected:
+    friend class AvgPool3DKernelBase<AvgPool3DReduceDKernel>;
 
     __aicore__ inline void ProcessOneRowChunk(int nIdx, int od, int oh, int ow, int outRow, int cBase, int cLen)
     {
-        accLocal_ = accBuf_.Get<float>();
-        AscendC::Duplicate(accLocal_, 0.0f, cLen);
+        InitAccumulator(cLen);
 
         const int ihVal = oh * tiling_.sH - tiling_.pH;
         const int iwVal = ow * tiling_.sW - tiling_.pW;
@@ -76,59 +29,11 @@ private:
                     continue;
                 }
                 const int inRow = nIdx * tiling_.inSpatial + idVal * tiling_.hw + ihVal * tiling_.W + iwVal;
-                inQueue_.AllocTensor<float>(inLocal_);
-                AscendC::DataCopy(inLocal_, xGM_[static_cast<uint64_t>(inRow) * tiling_.C + cBase], cLen);
-                inQueue_.EnQue(inLocal_);
-                inQueue_.DeQue<float>(inLocal_);
-                AscendC::Add(accLocal_, accLocal_, inLocal_, cLen);
-                inQueue_.FreeTensor(inLocal_);
+                AccumulateOne(inRow, cBase, cLen);
             }
         }
 
-        outQueue_.AllocTensor<float>(outLocal_);
-        const int divisor = ComputeDivisor(od, oh, ow);
-        if (divisor <= 0) {
-            AscendC::Duplicate(outLocal_, 0.0f, cLen);
-        } else {
-            const float invDiv = 1.0f / static_cast<float>(divisor);
-            AscendC::Muls(outLocal_, accLocal_, invDiv, cLen);
-        }
-
-        outQueue_.EnQue(outLocal_);
-        outQueue_.DeQue<float>(outLocal_);
-        AscendC::DataCopy(yGM_[static_cast<uint64_t>(outRow) * tiling_.C + cBase], outLocal_, cLen);
-        outQueue_.FreeTensor(outLocal_);
+        AvgPool3DStoreOutput(outQueue_, outLocal_, accLocal_, yGM_,
+                              outRow, cBase, cLen, od, oh, ow, tiling_);
     }
-
-    __aicore__ inline void ProcessOneRow(int outRow)
-    {
-        const int nIdx = outRow / tiling_.outSpatial;
-        const int outRem = outRow - nIdx * tiling_.outSpatial;
-        const int od = outRem / (tiling_.OH * tiling_.OW);
-        const int odRem = outRem - od * (tiling_.OH * tiling_.OW);
-        const int oh = odRem / tiling_.OW;
-        const int ow = odRem - oh * tiling_.OW;
-
-        for (int cBase = 0; cBase < tiling_.C; cBase += vecLen_) {
-            const int remain = tiling_.C - cBase;
-            const int cLen = remain < vecLen_ ? remain : vecLen_;
-            ProcessOneRowChunk(nIdx, od, oh, ow, outRow, cBase, cLen);
-        }
-    }
-
-private:
-    AvgPool3DKernelTiling tiling_{};
-    AscendC::TPipe *pipe_{nullptr};
-    int vecLen_{0};
-
-    AscendC::GlobalTensor<float> xGM_;
-    AscendC::GlobalTensor<float> yGM_;
-
-    AscendC::TQue<AscendC::TPosition::VECIN, 0> inQueue_;
-    AscendC::TQue<AscendC::TPosition::VECOUT, 0> outQueue_;
-    AscendC::TBuf<AscendC::TPosition::VECCALC> accBuf_;
-
-    AscendC::LocalTensor<float> inLocal_;
-    AscendC::LocalTensor<float> outLocal_;
-    AscendC::LocalTensor<float> accLocal_;
 };
