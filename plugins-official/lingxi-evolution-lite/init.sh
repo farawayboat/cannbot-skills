@@ -10,6 +10,19 @@
 
 set -e
 
+# --- Trae variant detection ---
+detect_trae_variant() {
+    if [ -d "$HOME/.trae-cn" ]; then
+        TRAE_VARIANT="ide"
+    elif [ -d "$HOME/.marscode" ]; then
+        TRAE_VARIANT="plugin"
+    elif [ -d "$HOME/.traecli" ]; then
+        TRAE_VARIANT="cli"
+    else
+        TRAE_VARIANT="unknown"
+    fi
+}
+
 # --- Color & output helpers ---
 if [ -t 1 ]; then
   GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'
@@ -120,13 +133,18 @@ if [ "$LEVEL" = "global" ]; then
     fi
 else
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
+        CONFIG_ROOT="$PWD/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.trae"
+        detect_trae_variant
+        case "$TRAE_VARIANT" in
+            plugin) CONFIG_ROOT="$PWD/.marscode" ;;
+            cli)    CONFIG_ROOT="$PWD/.traecli" ;;
+            *)      CONFIG_ROOT="$PWD/.trae" ;;
+        esac
     elif [ "$TOOL" = "cursor" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.cursor"
+        CONFIG_ROOT="$PWD/.cursor"
     else
-        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
+        CONFIG_ROOT="$PWD/.claude"
     fi
 fi
 
