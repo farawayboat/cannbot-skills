@@ -59,11 +59,10 @@ def matmul_leakyrelu(m_size,  # noqa: huawei-too-many-arguments
             # Block-level persistent-kernel pipeline:
             #   1) Fixed physical cores iterate over a contiguous task range.
             #   2) For each task, Cube scope produces one tile and Vector scope consumes it.
-            for local_idx in T.serial(tasks_per_core):
+            def _process_tile(local_idx):
                 task_id = core_idx * tasks_per_core + local_idx
                 bx = task_id // n_num
                 by = task_id % n_num
-
                 with T.Scope("C"):
                     if task_id < total_blocks:
                         # TODO(tile-level):
@@ -71,11 +70,9 @@ def matmul_leakyrelu(m_size,  # noqa: huawei-too-many-arguments
                         # - hand off matmul tile to vector stage (via workspace/cross-scope sync)
                         # - ensure Cube-side pipeline/synchronization is correct
                         T.set_cross_flag("FIX", 0)
-
                 with T.Scope("V"):
                     if task_id < total_blocks:
                         T.wait_cross_flag(0)
-
                         # TODO(tile-level):
                         # - wait for Cube-side matmul tile readiness
                         # - implement vector epilogue: leaky_relu(A @ B, negative_slope)
@@ -89,5 +86,8 @@ def matmul_leakyrelu(m_size,  # noqa: huawei-too-many-arguments
                         _ = by
                         _ = vid
                         pass
+
+            for local_idx in T.serial(tasks_per_core):
+                _process_tile(local_idx)
 
     return main

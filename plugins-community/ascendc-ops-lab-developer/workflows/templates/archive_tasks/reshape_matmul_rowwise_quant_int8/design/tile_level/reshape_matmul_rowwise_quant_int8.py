@@ -10,15 +10,20 @@
 # ----------------------------------------------------------------------------------------------------------
 
 # Template for: reshape_matmul_rowwise_quant_int8
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 from tilelang.intrinsics import make_zn_layout
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from reshape_matmul_rowwise_quant_int8_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
@@ -29,12 +34,11 @@ def reshape_matmul_rowwise_quant_int8(
     dtype="bfloat16",
     accum_dtype="float",
 ):
-    block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
-    m_num = m_size // block_m
-    n_num = n_size // block_n
+    c = _kernel_setup(m_size, n_size, h_k)
+    block_m, block_n, block_k, k_l1 = c.block_m, c.block_n, c.block_k, c.k_l1
+    m_num, n_num, n_tiles_per_h = c.m_num, c.n_num, c.n_tiles_per_h
     vec_num = 2
     sub_block_m = block_m // vec_num
-    n_tiles_per_h = h_k // block_n
 
     inv_127 = T.float32(1.0 / 127.0)
 
@@ -67,7 +71,7 @@ def reshape_matmul_rowwise_quant_int8(
             out_int8_ub = T.alloc_ub((sub_block_m, block_n), "int8")
             reduce_tmp_ub = T.alloc_ub((2 * sub_block_m * block_n,), "uint8")
 
-            with T.Scope("C"):
+            def _cube_compute():
                 loop_h = T.ceildiv(h_k, k_l1)
                 loop_kk = T.ceildiv(k_l1, block_k)
                 for by in T.serial(n_num):
@@ -100,6 +104,13 @@ def reshape_matmul_rowwise_quant_int8(
                     T.copy(c_l0, workspace[bx * block_m, by * block_n])
                 T.set_cross_flag("FIX", 0)
 
+            def _normalize_rows():
+                for i in T.serial(sub_block_m):
+                    T.tile.div(out_fp32_ub[i, :], out_fp32_ub[i, :], row_scale_ub[i])
+
+            with T.Scope("C"):
+                _cube_compute()
+
             with T.Scope("V"):
                 T.wait_cross_flag(0)
 
@@ -120,8 +131,7 @@ def reshape_matmul_rowwise_quant_int8(
                         workspace[bx * block_m + vid * sub_block_m, by * block_n],
                         out_fp32_ub,
                     )
-                    for i in T.serial(sub_block_m):
-                        T.tile.div(out_fp32_ub[i, :], out_fp32_ub[i, :], row_scale_ub[i])
+                    _normalize_rows()
                     T.tile.cast(
                         out_fp16_ub,
                         out_fp32_ub,

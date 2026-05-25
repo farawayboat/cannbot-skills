@@ -18,30 +18,20 @@ row-tiled vector schedule: each input is reshaped to [dim0_i, sameDimSize], and
 blocks copy output rows from the matching source tensor with UB staging.
 """
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-}
-
-
-def _select_block_m(total_m: int) -> int:
-    for candidate in (64, 32, 16, 8, 4, 2):
-        if total_m >= candidate:
-            return candidate
-    return 2
-
-
-def _kernel_config(total_m):
-    """Return (block_m, sub_block_m, block_num) for a given total row count."""
-    block_m = _select_block_m(total_m)
-    vec_num = 2
-    sub_block_m = block_m // vec_num
-    block_num = (total_m + block_m - 1) // block_m
-    return block_m, sub_block_m, block_num
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from concat_dim0_common import (  # noqa: E402
+    pass_configs,
+    _select_block_m,
+    _kernel_config,
+)
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
@@ -49,8 +39,14 @@ def concat_dim0_1(m0, n_dim, dtype="float32"):
     total_m = m0
     block_m, sub_block_m, block_num = _kernel_config(total_m)
 
+    def _process_row(r, row_base, row_ub, x0, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            T.copy(x0[row_idx, :], row_ub)
+            T.copy(row_ub, y_out[row_idx, :])
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         y_out: T.Tensor((total_m, n_dim), dtype),
     ):
@@ -61,10 +57,7 @@ def concat_dim0_1(m0, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        T.copy(x0[row_idx, :], row_ub)
-                        T.copy(row_ub, y_out[row_idx, :])
+                    _process_row(r, row_base, row_ub, x0, y_out)
 
     return main
 
@@ -74,8 +67,17 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
     total_m = m0 + m1
     block_m, sub_block_m, block_num = _kernel_config(total_m)
 
+    def _process_row(r, row_base, row_ub, x0, x1, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            if row_idx < m0:
+                T.copy(x0[row_idx, :], row_ub)
+            else:
+                T.copy(x1[row_idx - m0, :], row_ub)
+            T.copy(row_ub, y_out[row_idx, :])
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         y_out: T.Tensor((total_m, n_dim), dtype),
@@ -87,13 +89,7 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        if row_idx < m0:
-                            T.copy(x0[row_idx, :], row_ub)
-                        else:
-                            T.copy(x1[row_idx - m0, :], row_ub)
-                        T.copy(row_ub, y_out[row_idx, :])
+                    _process_row(r, row_base, row_ub, x0, x1, y_out)
 
     return main
 
@@ -104,8 +100,19 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
     block_m, sub_block_m, block_num = _kernel_config(total_m)
     prefix01 = m0 + m1
 
+    def _process_row(r, row_base, row_ub, x0, x1, x2, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            if row_idx < m0:
+                T.copy(x0[row_idx, :], row_ub)
+            elif row_idx < prefix01:
+                T.copy(x1[row_idx - m0, :], row_ub)
+            else:
+                T.copy(x2[row_idx - prefix01, :], row_ub)
+            T.copy(row_ub, y_out[row_idx, :])
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         x2: T.Tensor((m2, n_dim), dtype),
@@ -118,15 +125,7 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        if row_idx < m0:
-                            T.copy(x0[row_idx, :], row_ub)
-                        elif row_idx < prefix01:
-                            T.copy(x1[row_idx - m0, :], row_ub)
-                        else:
-                            T.copy(x2[row_idx - prefix01, :], row_ub)
-                        T.copy(row_ub, y_out[row_idx, :])
+                    _process_row(r, row_base, row_ub, x0, x1, x2, y_out)
 
     return main
 
@@ -138,8 +137,21 @@ def concat_dim0_4(m0, m1, m2, m3, n_dim, dtype="float32"):  # noqa: huawei-too-m
     prefix01 = m0 + m1
     prefix012 = m0 + m1 + m2
 
+    def _process_row(r, row_base, row_ub, x0, x1, x2, x3, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            if row_idx < m0:
+                T.copy(x0[row_idx, :], row_ub)
+            elif row_idx < prefix01:
+                T.copy(x1[row_idx - m0, :], row_ub)
+            elif row_idx < prefix012:
+                T.copy(x2[row_idx - prefix01, :], row_ub)
+            else:
+                T.copy(x3[row_idx - prefix012, :], row_ub)
+            T.copy(row_ub, y_out[row_idx, :])
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         x2: T.Tensor((m2, n_dim), dtype),
@@ -153,16 +165,6 @@ def concat_dim0_4(m0, m1, m2, m3, n_dim, dtype="float32"):  # noqa: huawei-too-m
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        if row_idx < m0:
-                            T.copy(x0[row_idx, :], row_ub)
-                        elif row_idx < prefix01:
-                            T.copy(x1[row_idx - m0, :], row_ub)
-                        elif row_idx < prefix012:
-                            T.copy(x2[row_idx - prefix01, :], row_ub)
-                        else:
-                            T.copy(x3[row_idx - prefix012, :], row_ub)
-                        T.copy(row_ub, y_out[row_idx, :])
+                    _process_row(r, row_base, row_ub, x0, x1, x2, x3, y_out)
 
     return main

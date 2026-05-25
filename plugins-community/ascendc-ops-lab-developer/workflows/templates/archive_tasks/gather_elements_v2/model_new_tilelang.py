@@ -47,16 +47,6 @@ class ModelNew(nn.Module):
             running *= int(extent)
         return list(reversed(strides))
 
-    def _validate_gather_inputs(self, x: torch.Tensor, index: torch.Tensor, normalized_dim: int) -> None:
-        if x.dtype not in (torch.float16, torch.float32):
-            raise ValueError(f"Unsupported x dtype {x.dtype}, expected float16 or float32")
-        if index.dtype not in (torch.int32, torch.int64):
-            raise ValueError(f"Unsupported index dtype {index.dtype}, expected int32 or int64")
-        for axis, (x_extent, index_extent) in enumerate(zip(x.shape, index.shape)):
-            if axis != normalized_dim:
-                if index_extent > x_extent:
-                    raise ValueError(f"index extent {index_extent} exceeds x extent {x_extent} on axis {axis}")
-
     def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int):
         normalized_dim = self._resolve_dim(x, index, dim)
         self._validate_gather_inputs(x, index, normalized_dim)
@@ -116,6 +106,16 @@ class ModelNew(nn.Module):
         y_flat = y_padded[:, :idx_gather_dim]
         y_perm = y_flat.reshape(index_perm.shape)
         return y_perm.permute(inverse_perm).contiguous()
+
+    def _validate_gather_inputs(self, x: torch.Tensor, index: torch.Tensor, normalized_dim: int) -> None:
+        if x.dtype not in (torch.float16, torch.float32):
+            raise ValueError(f"Unsupported x dtype {x.dtype}, expected float16 or float32")
+        if index.dtype not in (torch.int32, torch.int64):
+            raise ValueError(f"Unsupported index dtype {index.dtype}, expected int32 or int64")
+        for axis, (x_extent, index_extent) in enumerate(zip(x.shape, index.shape)):
+            if axis != normalized_dim:
+                if index_extent > x_extent:
+                    raise ValueError(f"index extent {index_extent} exceeds x extent {x_extent} on axis {axis}")
 
     def _resolve_dim(self, x: torch.Tensor, index: torch.Tensor, dim: int) -> int:
         if x.ndim != index.ndim:

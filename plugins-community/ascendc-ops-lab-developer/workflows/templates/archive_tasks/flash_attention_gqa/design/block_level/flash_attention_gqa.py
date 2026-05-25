@@ -17,14 +17,19 @@ layout, ring-buffer protocol, and stage boundaries, while intentionally leaving
 the fine-grained math to the tile-level implementation.
 """
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from flash_attention_gqa_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
@@ -36,28 +41,14 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
     kv_heads,
     dim,
 ):
-    block_q_packed = 64
-    block_kv_seq = 64
-    block_bkvh = 2
-    prelaunch = 2
-    ring_slots = prelaunch + 1
-
-    dtype = "float16"
-    accum_dtype = "float"
-
-    group_size = heads // kv_heads
-    packed_q_seq_len = group_size * q_seq_len
-
-    q_shape = [batch * kv_heads, packed_q_seq_len, dim]
-    kv_shape = [batch * kv_heads, kv_seq_len, dim]
-    output_shape = [batch * kv_heads, packed_q_seq_len, dim]
-
-    total_bkvh = batch * kv_heads
-    q_blocks_per_head = packed_q_seq_len // block_q_packed
-    q_blocks = block_bkvh * q_blocks_per_head
-    bkvh_blocks = T.ceildiv(total_bkvh, block_bkvh)
-    block_num = bkvh_blocks
-    kv_loops = T.ceildiv(kv_seq_len, block_kv_seq)
+    c = _kernel_setup(batch, q_seq_len, kv_seq_len, heads, kv_heads, dim)
+    block_q_packed, block_kv_seq, block_bkvh = c.block_q_packed, c.block_kv_seq, c.block_bkvh
+    prelaunch, ring_slots, dtype, accum_dtype = c.prelaunch, c.ring_slots, c.dtype, c.accum_dtype
+    group_size, packed_q_seq_len = c.group_size, c.packed_q_seq_len
+    q_shape, kv_shape, output_shape = c.q_shape, c.kv_shape, c.output_shape
+    total_bkvh, q_blocks_per_head = c.total_bkvh, c.q_blocks_per_head
+    q_blocks, bkvh_blocks = c.q_blocks, c.bkvh_blocks
+    block_num, kv_loops = c.block_num, c.kv_loops
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting
@@ -73,80 +64,53 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bkvh_block_id = cid
 
-            _ = (q, k, v, output, workspace_s, workspace_p, workspace_o, workspace_meta, bkvh_block_id, vid)  # noqa: TileLang IR tracing
+            _ = (q, k, v, output, workspace_s, workspace_p, workspace_o,
+                 workspace_meta, bkvh_block_id, vid)  # noqa: TileLang IR tracing
 
             # Packed GQA: global_bkvh = batch_id * kv_heads + kv_head_id.
             # Q=[B*N2, group*S_q, D], K/V=[B*N2, S_kv, D], Output=[B*N2, group*S_q, D].
             # Ring pipeline (prelaunch=2): t0: C1(0)/V1(0), t1: C1(1)/V1(1),
             # t2: C1(2)+C2(0)/V1(2)+V2(0), ... tail: C2(...)/V2(...).
-            for bx in T.serial(q_blocks):
+
+            def _process_q_block(bx):
                 bkvh_i = bx // q_blocks_per_head
                 q_block_idx = bx % q_blocks_per_head
                 global_bkvh = bkvh_block_id * block_bkvh + bkvh_i
-
                 if global_bkvh < total_bkvh:
                     with T.Scope("C"):
                         # TODO(tile-level, C0):
                         # - preload the packed Q tile for (global_bkvh, q_block_idx)
                         # - keep it resident across the whole C1/C2 pipeline
                         pass
-
                     with T.Scope("V"):
                         # TODO(tile-level, V0):
                         # - initialize the running output accumulator, running max,
                         #   and running sumexp for this vid-owned half tile
                         pass
-
                     # Vector side works on half of the q rows per `vid`.
-                    # Half-tile row range: vid*block_q//2 : vid*block_q//2+block_q//2
                     for t in T.serial(kv_loops + prelaunch):
                         if t < kv_loops:
                             slot_prod = t % ring_slots
-
                             with T.Scope("C"):
-                                # TODO(tile-level, C1):
-                                # - load K tile for kv step t, compute S=Q@K^T
-                                # - store S into workspace_s[cid, slot_prod, ...]
-                                # - signal C1(t) ready for V1(t)
                                 T.set_cross_flag("FIX", 0)
-
                             with T.Scope("V"):
-                                # TODO(tile-level, V1):
-                                # - wait until C1(t) has produced workspace_s[cid, slot_prod, ...]
-                                # - load this vid-owned half tile
-                                # - apply scale + online softmax update
-                                # - store probabilities into workspace_p
-                                # - store alpha / local sumexp into workspace_meta
-                                # - signal V1(t) ready for C2(t)
                                 T.wait_cross_flag(0)
                                 T.set_cross_flag("MTE3", 1)
-
                         if t >= prelaunch:
                             now_k = t - prelaunch
                             slot_cons = now_k % ring_slots
-
                             with T.Scope("C"):
-                                # TODO(tile-level, C2):
-                                # - wait until V1(now_k) has produced workspace_p[cid, slot_cons, ...]
-                                # - load V tile for kv step now_k
-                                # - (计算O_tmp = P @ V)compute O_tmp = P @ V
-                                # - store O_tmp into workspace_o[cid, slot_cons, ...]
-                                # - signal C2(now_k) ready for V2(now_k)
                                 T.wait_cross_flag(1)
                                 T.set_cross_flag("FIX", 2)
-
                             with T.Scope("V"):
-                                # TODO(tile-level, V2):
-                                # - wait until C2(now_k) has produced workspace_o[cid, slot_cons, ...]
-                                # - read alpha / local sumexp from workspace_meta
-                                # - rescale running accumulator and merge O_tmp
-                                # - update running output/sumexp state for this half tile
                                 T.wait_cross_flag(2)
-
                     with T.Scope("V"):
                         # TODO(tile-level, V2-epilogue):
                         # - after the final kv tile, normalize and write Output
                         #   at the packed-q location of (global_bkvh, q_block_idx)
                         _ = q_block_idx
+
+            for bx in T.serial(q_blocks):
+                _process_q_block(bx)
 
     return main

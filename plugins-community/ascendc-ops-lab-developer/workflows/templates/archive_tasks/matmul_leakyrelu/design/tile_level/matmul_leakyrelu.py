@@ -73,11 +73,10 @@ def matmul_leakyrelu(  # noqa: huawei-too-many-arguments
             c_out_ub = T.alloc_ub((base_m // vec_num, base_n), "float32")
 
             # Fixed physical cores; each core walks a contiguous task range.
-            for local_idx in T.serial(tasks_per_core):
+            def _process_tile(local_idx):
                 task_id = core_idx * tasks_per_core + local_idx
                 m_idx = task_id // n_num
                 n_idx = task_id % n_num
-
                 with T.Scope("C"):
                     if task_id < total_blocks:
                         loop_k = k_size // (l1_prefetch * base_k)
@@ -94,10 +93,8 @@ def matmul_leakyrelu(  # noqa: huawei-too-many-arguments
                                     c_l0,
                                     init=T.And(k == 0, kk == 0),
                                 )
-
                         T.copy(c_l0, workspace[core_idx, 0, 0])
                         T.set_cross_flag("FIX", 0)
-
                 with T.Scope("V"):
                     if task_id < total_blocks:
                         T.wait_cross_flag(0)
@@ -116,5 +113,8 @@ def matmul_leakyrelu(  # noqa: huawei-too-many-arguments
                             )
                         T.tile.leaky_relu(c_out_ub, c_out_ub, negative_slope_const)
                         T.copy(c_out_ub, c_mat[m_idx * base_m + vid * base_m // vec_num, n_idx * base_n])
+
+            for local_idx in T.serial(tasks_per_core):
+                _process_tile(local_idx)
 
     return main

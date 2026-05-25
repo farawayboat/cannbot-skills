@@ -9,36 +9,26 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from gather_elements_v2_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
 def gather_elements_v2(m_size, x_g, i_g, dtype="float32"):
-    block_m = 32
-    if m_size < 32:
-        block_m = 16
-    if m_size < 16:
-        block_m = 8
-    if m_size < 8:
-        block_m = 4
-    if m_size < 4:
-        block_m = 2
-    if m_size < 2:
-        block_m = 1
-
-    m_num = T.ceildiv(m_size, block_m)
-    num_physical_cores = 20
-    used_core_num = min(num_physical_cores, m_num)
-    tasks_per_core = T.ceildiv(m_num, used_core_num)
-    vec_num = 2
-    sub_block_m = max(block_m // vec_num, 1)
+    c = _kernel_setup(m_size)
+    block_m, m_num, used_core_num = c.block_m, c.m_num, c.used_core_num
+    tasks_per_core, sub_block_m = c.tasks_per_core, c.sub_block_m
 
     @T.prim_func
     def single_row(  # noqa: huawei-deep-nesting
@@ -47,24 +37,19 @@ def gather_elements_v2(m_size, x_g, i_g, dtype="float32"):
         y_out: T.Tensor((m_size * i_g,), dtype),
     ):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
+            def _process_rows_for_bx(bx, vid):
+                for row in T.serial(sub_block_m):
+                    row_idx = bx * block_m + vid * sub_block_m + row
+                    if row_idx < m_size:
+                        x_base = row_idx * x_g
+                        y_base = row_idx * i_g
+                        # TODO(tile-level): linearized gather
+                        _ = (x_in, index_in, y_out, x_base, y_base)
+
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
                     if bx < m_num:
-                        row_base = bx * block_m + vid * sub_block_m
-                        for row in T.serial(sub_block_m):
-                            row_idx = row_base + row
-                            if row_idx < m_size:
-                                x_base = row_idx * x_g
-                                y_base = row_idx * i_g
-                                # TODO(tile-level):
-                                # - use linearized 1D addresses for X/Index/Y
-                                # - normalize negative indices in-kernel
-                                # - read X[x_base + gather_idx] and write Y[y_base + col]
-                                _ = x_in
-                                _ = index_in
-                                _ = y_out
-                                _ = x_base
-                                _ = y_base
+                        _process_rows_for_bx(bx, vid)
 
     return single_row

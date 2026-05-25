@@ -10,14 +10,19 @@
 # ----------------------------------------------------------------------------------------------------------
 
 # Template for: flash_attention_gqa
+import sys
+from pathlib import Path
+
 import tilelang
 from tilelang import DataType, language as T
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from flash_attention_gqa_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
@@ -29,30 +34,16 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
     kv_heads,
     dim,
 ):
-    block_q_packed = 64 # block_gs1
-    block_kv_seq = 64
-    block_bkvh = 2 # block_BN2
-    prelaunch = 2
-    ring_slots = prelaunch + 1
-
-    dtype = "float16"
-    accum_dtype = "float"
+    c = _kernel_setup(batch, q_seq_len, kv_seq_len, heads, kv_heads, dim)
+    block_q_packed, block_kv_seq, block_bkvh = c.block_q_packed, c.block_kv_seq, c.block_bkvh
+    prelaunch, ring_slots, dtype, accum_dtype = c.prelaunch, c.ring_slots, c.dtype, c.accum_dtype
+    group_size, packed_q_seq_len = c.group_size, c.packed_q_seq_len
+    q_shape, kv_shape, output_shape = c.q_shape, c.kv_shape, c.output_shape
+    total_bkvh, q_blocks_per_head = c.total_bkvh, c.q_blocks_per_head
+    q_blocks, bkvh_blocks = c.q_blocks, c.bkvh_blocks
+    block_num, kv_loops = c.block_num, c.kv_loops
 
     sm_scale = (1.0 / dim) ** 0.5
-
-    group_size = heads // kv_heads
-    packed_q_seq_len = group_size * q_seq_len
-
-    q_shape = [batch * kv_heads, packed_q_seq_len, dim]
-    kv_shape = [batch * kv_heads, kv_seq_len, dim]
-    output_shape = [batch * kv_heads, packed_q_seq_len, dim]
-
-    total_bkvh = batch * kv_heads
-    q_blocks_per_head = packed_q_seq_len // block_q_packed
-    q_blocks = block_bkvh * q_blocks_per_head
-    bkvh_blocks = T.ceildiv(total_bkvh, block_bkvh)
-    block_num = bkvh_blocks
-    kv_loops = T.ceildiv(kv_seq_len, block_kv_seq)
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting, huawei-too-large-function
@@ -95,7 +86,7 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
             alpha_ub = T.alloc_ub([block_q_packed // 2], accum_dtype)
             sumexp_meta_ub = T.alloc_ub([block_q_packed // 2], accum_dtype)
 
-            for bx in T.serial(q_blocks):
+            def _process_q_block(bx):
                 bkvh_i = bx // q_blocks_per_head
                 q_block_idx = bx % q_blocks_per_head
                 global_bkvh = bkvh_block_id * block_bkvh + bkvh_i
@@ -122,7 +113,6 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                                 T.gemm_v0(q_l1, k_l1, acc_s_l0c, transpose_B=True, init=True)
                                 T.copy(acc_s_l0c, workspace_1[cid, slot_prod, :, :])
                                 T.set_cross_flag("FIX", 0)
-
                             with T.Scope("V"):
                                 T.wait_cross_flag(0)
                                 T.tile.fill(acc_s_ub, 0.0)
@@ -146,7 +136,6 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                                     T.tile.sub(acc_s_ub[h_i, :], acc_s_ub[h_i, :], m_i[h_i])
                                 T.tile.exp(acc_s_ub, acc_s_ub)
                                 T.reduce_sum(acc_s_ub, sumexp_i_ub, tmp_ub, dim=-1)
-
                                 T.copy(acc_s_ub, acc_s_half)
                                 T.copy(
                                     acc_s_half,
@@ -185,7 +174,6 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                                 T.gemm_v0(acc_s_l1, v_l1, acc_o_l0c, init=True)
                                 T.copy(acc_o_l0c, workspace_3[cid, slot_cons, :, :])
                                 T.set_cross_flag("FIX", 2)
-
                             with T.Scope("V"):
                                 T.wait_cross_flag(2)
                                 for h_i in range(block_q_packed // 2):
@@ -219,7 +207,6 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                     with T.Scope("V"):
                         for h_i in range(block_q_packed // 2):
                             T.tile.div(acc_o[h_i, :], acc_o[h_i, :], sumexp[h_i])
-
                         T.copy(acc_o, acc_o_half)
                         q_col_start = q_block_idx * block_q_packed + vid * block_q_packed // 2
                         q_col_end = q_col_start + block_q_packed // 2
@@ -227,5 +214,8 @@ def flash_attention_gqa_fwd(  # noqa: huawei-too-many-arguments
                             acc_o_half,
                             output[global_bkvh, q_col_start:q_col_end, :],
                         )
+
+            for bx in T.serial(q_blocks):
+                _process_q_block(bx)
 
     return main

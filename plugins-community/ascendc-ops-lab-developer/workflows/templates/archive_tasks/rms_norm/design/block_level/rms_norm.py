@@ -63,28 +63,18 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
 
+            def _process_rows_for_bx(bx, vid):
+                for r in T.serial(row_loops):
+                    row_base = bx * block_m + vid * sub_block_m + r * row_factor
+                    # TODO(tile-level): load rows, compute RMSNorm, store
+                    _ = (x_in, gamma, y_out, row_base)
+
             # Block-level persistent-kernel pipeline:
-            #   1) Fixed physical cores iterate over a contiguous row-block range.
-            #   2) Each AIV sub-block handles one half-block of rows.
-            #   3) For small hidden sizes, UB can hold multiple full rows, so
-            #      merge_n processes `row_factor` rows together inside each
-            #      sub-block.
             for local_idx in T.serial(tasks_per_core):
                 bx = core_idx * tasks_per_core + local_idx
-
                 with T.Scope("V"):
                     if bx < m_num:
-                        for r in T.serial(row_loops):
-                            row_base = bx * block_m + vid * sub_block_m + r * row_factor
-
-                            # TODO(tile-level):
-                            # - load row_factor rows from X[row_base:row_base + row_factor, :]
-                            # - load/broadcast Gamma once per core or per task as needed
-                            # - compute row-wise sum(x^2), divide by N, add eps, and rsqrt
-                            # - broadcast rstd to width N
-                            # - apply RMSNorm: out = x * rstd * gamma
-                            # - store the normalized rows back to Y
-                            _ = (x_in, gamma, y_out, row_base)
+                        _process_rows_for_bx(bx, vid)
 
     @T.prim_func
     def single_row(  # noqa: huawei-deep-nesting
@@ -95,28 +85,18 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
 
+            def _process_rows_for_bx(bx, vid):
+                for row in T.serial(sub_block_m):
+                    row_idx = bx * block_m + vid * sub_block_m + row
+                    # TODO(tile-level): load row, compute RMSNorm, store
+                    _ = (x_in, gamma, y_out, row_idx)
+
             # Block-level persistent-kernel pipeline:
-            #   1) Fixed physical cores iterate over a contiguous row-block range.
-            #   2) Each AIV sub-block handles one half-block of rows.
-            #   3) As N grows, multiple full rows no longer fit well in UB even
-            #      though a single row still fits, so single_row processes one
-            #      row at a time inside each sub-block.
             for local_idx in T.serial(tasks_per_core):
                 bx = core_idx * tasks_per_core + local_idx
-
                 with T.Scope("V"):
                     if bx < m_num:
-                        for row in T.serial(sub_block_m):
-                            row_idx = bx * block_m + vid * sub_block_m + row
-
-                            # TODO(tile-level):
-                            # - load one row from X[row_idx, :]
-                            # - load Gamma
-                            # - compute row-wise sum(x^2), divide by N, add eps, and rsqrt
-                            # - broadcast inv_rms to width N
-                            # - apply RMSNorm: out = x * inv_rms * gamma
-                            # - store the normalized row back to Y
-                            _ = (x_in, gamma, y_out, row_idx)
+                        _process_rows_for_bx(bx, vid)
 
     @T.prim_func
     def splitd(  # noqa: huawei-deep-nesting
@@ -127,38 +107,17 @@ def rms_norm(m_size, n_size, eps=1e-5, dtype="float32"):
         with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
             core_idx = cid
 
-            # Block-level persistent-kernel pipeline for very large hidden sizes:
-            #   1) Fixed physical cores iterate over row blocks as usual.
-            #   2) Each AIV sub-block handles exactly one row at a time.
-            #   3) Here UB capacity becomes the deciding constraint: even a
-            #      single full row no longer fits in UB, so the row must be
-            #      split along D/hidden and streamed tile by tile.
-            #   4) A first pass streams that row over N tiles and accumulates
-            #      partial sum(x^2).
-            #   5) After rsqrt(mean(x^2) + eps), a second pass streams X/Gamma
-            #      again and normalizes.
+            def _process_rows_for_bx(bx, vid):
+                for row in T.serial(sub_block_m):
+                    row_idx = bx * block_m + vid * sub_block_m + row
+                    # TODO(tile-level): two-pass split-D RMSNorm
+                    _ = (x_in, gamma, y_out, row_idx, n_num)
+
             for local_idx in T.serial(tasks_per_core):
                 bx = core_idx * tasks_per_core + local_idx
-
                 with T.Scope("V"):
                     if bx < m_num:
-                        for row in T.serial(sub_block_m):
-                            row_idx = bx * block_m + vid * sub_block_m + row
-
-                            # TODO(tile-level):
-                            """
-                            # - for each N tile:
-                            #   - load X[row_idx, n_tile]
-                            #   - accumulate sum(x^2) into a scalar for this row
-                            # - divide by N, add eps, rsqrt to get inv_rms
-                            # - for each N tile again:
-                            #   - load X and Gamma tile
-                            #   - broadcast inv_rms over the tile width
-                            #   - compute y = x * inv_rms * gamma
-                            #   - store back to Y
-                            # - handle the last N tile by zero-filling / partial copy
-                            """
-                            _ = (x_in, gamma, y_out, row_idx, n_num)
+                        _process_rows_for_bx(bx, vid)
 
     _ = eps
 

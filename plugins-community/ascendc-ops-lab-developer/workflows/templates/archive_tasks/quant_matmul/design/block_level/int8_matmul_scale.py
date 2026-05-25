@@ -16,13 +16,19 @@ cross-scope handoff. Tile-level compute details are intentionally left as TODOs
 and are filled in by `design/tile_level/int8_matmul_scale.py`.
 """
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from int8_matmul_scale_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=4, pass_configs=pass_configs)
@@ -33,9 +39,9 @@ def int8_matmul_scale(
     dtype="int8",
     accum_dtype="int32",
 ):
-    block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
-    m_num = m_size // block_m
-    n_num = n_size // block_n
+    c = _kernel_setup(m_size, n_size, k_size)
+    block_m, block_n, block_k, k_l1 = c.block_m, c.block_n, c.block_k, c.k_l1
+    m_num, n_num = c.m_num, c.n_num
 
     @T.prim_func
     def main(

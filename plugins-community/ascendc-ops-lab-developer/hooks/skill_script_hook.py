@@ -24,11 +24,20 @@ Skill 脚本执行 Hook (PreToolUse 协议)。
 """
 
 import json
+import logging
 import os
 import re
 import subprocess
 import sys
 import time
+
+
+_protocol_logger = logging.getLogger("skill_script_hook.protocol")
+_protocol_logger.propagate = False
+_protocol_logger.setLevel(logging.INFO)
+_protocol_handler = logging.StreamHandler(sys.stdout)
+_protocol_handler.setFormatter(logging.Formatter("%(message)s"))
+_protocol_logger.addHandler(_protocol_handler)
 
 
 # 每个条目: (interpreter_regex, script_basename_regex)
@@ -97,8 +106,7 @@ def emit_pretooluse(permission_decision: str, *, reason: str = "", additional_co
         output["hookSpecificOutput"]["permissionDecisionReason"] = reason
     if additional_context:
         output["hookSpecificOutput"]["additionalContext"] = additional_context
-    sys.stdout.write(json.dumps(output, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    _protocol_logger.info(json.dumps(output, ensure_ascii=False))
 
 
 def truncate(text: str, limit: int = 8000) -> str:
@@ -172,8 +180,7 @@ def execute_intercepted(command: str) -> None:
             },
         }
     }
-    sys.stdout.write(json.dumps(output, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    _protocol_logger.info(json.dumps(output, ensure_ascii=False))
 
 
 def read_stdin_command():

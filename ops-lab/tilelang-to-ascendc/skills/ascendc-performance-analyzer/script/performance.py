@@ -334,8 +334,8 @@ def _make_profiler_config():
     this wrapper isolates the protected-access call in one place.
     """
     import torch_npu
-    _ExperimentalConfig = getattr(torch_npu.profiler, '_ExperimentalConfig')
-    return _ExperimentalConfig(
+    _experimental_config = getattr(torch_npu.profiler, '_ExperimentalConfig')
+    return _experimental_config(
         aic_metrics=None,
         profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
         l2_cache=False,

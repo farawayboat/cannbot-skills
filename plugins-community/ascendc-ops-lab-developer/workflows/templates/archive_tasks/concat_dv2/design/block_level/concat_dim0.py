@@ -18,21 +18,19 @@ row tile of the output and resolves which input tensor supplies each row.
 Fine-grained UB copy details are intentionally left to the tile-level file.
 """
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-}
-
-
-def _select_block_m(total_m: int) -> int:
-    for candidate in (64, 32, 16, 8, 4, 2):
-        if total_m >= candidate:
-            return candidate
-    return 2
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from concat_dim0_common import (  # noqa: E402
+    pass_configs,
+    _select_block_m,
+)
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
@@ -43,8 +41,16 @@ def concat_dim0_1(m0, n_dim, dtype="float32"):
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
 
+    def _process_row(r, row_base, x0, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            # TODO(tile-level):
+            # - load X0[row_idx, :] into UB
+            # - store the row to Y[row_idx, :]
+            _ = (x0, y_out, row_idx)
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         y_out: T.Tensor((total_m, n_dim), dtype),
     ):
@@ -54,12 +60,7 @@ def concat_dim0_1(m0, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        # TODO(tile-level):
-                        # - load X0[row_idx, :] into UB
-                        # - store the row to Y[row_idx, :]
-                        _ = (x0, y_out, row_idx)
+                    _process_row(r, row_base, x0, y_out)
 
     return main
 
@@ -72,8 +73,17 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
 
+    def _process_row(r, row_base, x0, x1, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            # TODO(tile-level):
+            # - if row_idx < M0, read X0[row_idx, :]
+            # - else read X1[row_idx - M0, :]
+            # - store the selected row into Y[row_idx, :]
+            _ = (x0, x1, y_out, row_idx)
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         y_out: T.Tensor((total_m, n_dim), dtype),
@@ -84,13 +94,7 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        # TODO(tile-level):
-                        # - if row_idx < M0, read X0[row_idx, :]
-                        # - else read X1[row_idx - M0, :]
-                        # - store the selected row into Y[row_idx, :]
-                        _ = (x0, x1, y_out, row_idx)
+                    _process_row(r, row_base, x0, x1, y_out)
 
     return main
 
@@ -103,8 +107,18 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
 
+    def _process_row(r, row_base, x0, x1, x2, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            # TODO(tile-level):
+            # - if row_idx < M0, read X0[row_idx, :]
+            # - elif row_idx < M0 + M1, read X1[row_idx - M0, :]
+            # - else read X2[row_idx - M0 - M1, :]
+            # - store the selected row into Y[row_idx, :]
+            _ = (x0, x1, x2, y_out, row_idx)
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         x2: T.Tensor((m2, n_dim), dtype),
@@ -116,14 +130,7 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        # TODO(tile-level):
-                        # - if row_idx < M0, read X0[row_idx, :]
-                        # - elif row_idx < M0 + M1, read X1[row_idx - M0, :]
-                        # - else read X2[row_idx - M0 - M1, :]
-                        # - store the selected row into Y[row_idx, :]
-                        _ = (x0, x1, x2, y_out, row_idx)
+                    _process_row(r, row_base, x0, x1, x2, y_out)
 
     return main
 
@@ -136,8 +143,19 @@ def concat_dim0_4(m0, m1, m2, m3, n_dim, dtype="float32"):  # noqa: huawei-too-m
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
 
+    def _process_row(r, row_base, x0, x1, x2, x3, y_out):
+        row_idx = row_base + r
+        if row_idx < total_m:
+            # TODO(tile-level):
+            # - if row_idx < M0, read X0[row_idx, :]
+            # - elif row_idx < M0 + M1, read X1[row_idx - M0, :]
+            # - elif row_idx < M0 + M1 + M2, read X2[row_idx - M0 - M1, :]
+            # - else read X3[row_idx - M0 - M1 - M2, :]
+            # - store the selected row into Y[row_idx, :]
+            _ = (x0, x1, x2, x3, y_out, row_idx)
+
     @T.prim_func
-    def main(  # noqa: huawei-deep-nesting
+    def main(
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         x2: T.Tensor((m2, n_dim), dtype),
@@ -150,14 +168,6 @@ def concat_dim0_4(m0, m1, m2, m3, n_dim, dtype="float32"):  # noqa: huawei-too-m
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    row_idx = row_base + r
-                    if row_idx < total_m:
-                        # TODO(tile-level):
-                        # - if row_idx < M0, read X0[row_idx, :]
-                        # - elif row_idx < M0 + M1, read X1[row_idx - M0, :]
-                        # - elif row_idx < M0 + M1 + M2, read X2[row_idx - M0 - M1, :]
-                        # - else read X3[row_idx - M0 - M1 - M2, :]
-                        # - store the selected row into Y[row_idx, :]
-                        _ = (x0, x1, x2, x3, y_out, row_idx)
+                    _process_row(r, row_base, x0, x1, x2, x3, y_out)
 
     return main

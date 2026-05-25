@@ -16,14 +16,20 @@ and cross-scope synchronization. Fine-grained math is intentionally left as
 TODOs and should be filled in by the tile-level design.
 """
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from flash_attention_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+    _kernel_indices,
+)
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
@@ -33,16 +39,8 @@ def flash_attention_fwd(
     heads,
     dim,
 ):
-    block_m, block_n = 64, 64
-    prelaunch = 2
-    ring_slots = prelaunch + 1
-
-    dtype = "float16"
-    accum_dtype = "float"
-
-    shape = [batch, heads, seq_len, dim]
-    block_num = seq_len // block_m * heads * batch
-    kv_loops = T.ceildiv(seq_len, block_n)
+    (block_m, block_n, prelaunch, ring_slots,
+     dtype, accum_dtype, shape, block_num, kv_loops) = _kernel_setup(batch, seq_len, heads, dim)
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting
@@ -56,15 +54,58 @@ def flash_attention_fwd(
         workspace_meta: T.Tensor([block_num, ring_slots, block_m, 2], accum_dtype),
     ):
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
-            bx = cid % (seq_len // block_m)
-            by = cid // (seq_len // block_m) % heads
-            bz = cid // (seq_len // block_m) // heads % batch
+            bx, by, bz = _kernel_indices(cid, seq_len, block_m, heads, batch)
 
-            _ = (q, k, v, output, workspace_s, workspace_p, workspace_o, workspace_meta, bx, by, bz, vid)  # noqa: TileLang IR tracing
+            _ = (q, k, v, output, workspace_s, workspace_p, workspace_o,
+                 workspace_meta, bx, by, bz, vid)  # noqa: TileLang IR tracing
 
             # Block-level task partition: each kernel instance handles one
             # (batch, head, q-block) tile. Ring pipeline timeline (prelaunch=2):
             # t=0: C1(0)/V1(0), t=1: C1(1)/V1(1), t=2: C1(2)+C2(0)/V1(2)+V2(0), ...
+
+            def _prod_step(t):
+                slot_prod = t % ring_slots
+                with T.Scope("C"):
+                    # TODO(tile-level, C1):
+                    # - load K tile for kv-step t
+                    # - compute S = Q @ K^T for current q-block
+                    # - store S into workspace_s[cid, slot_prod, ...]
+                    # - signal that C1(t) is ready for V1(t)
+                    _ = slot_prod
+                    T.set_cross_flag("FIX", 0)
+                with T.Scope("V"):
+                    # TODO(tile-level, V1):
+                    # - wait until C1(t) has produced workspace_s[cid, slot_prod, ...]
+                    # - apply scaling and online softmax update on current half-tile
+                    # - store P into workspace_p[cid, slot_prod, ...]
+                    # - store merge metadata into workspace_meta[cid, slot_prod, ...]
+                    # - signal that V1(t) is ready for C2(t)
+                    _ = slot_prod
+                    T.wait_cross_flag(0)
+                    T.set_cross_flag("MTE3", 1)
+
+            def _cons_step(t):
+                now_k = t - prelaunch
+                slot_cons = now_k % ring_slots
+                with T.Scope("C"):
+                    # TODO(tile-level, C2):
+                    # - wait until V1(now_k) has produced workspace_p[cid, slot_cons, ...]
+                    # - load V tile for now_k
+                    # - (计算O_tmp = P @ V)compute O_tmp = P @ V
+                    # - store O_tmp into workspace_o[cid, slot_cons, ...]
+                    # - signal that C2(now_k) is ready for V2(now_k)
+                    _ = slot_cons
+                    T.wait_cross_flag(1)
+                    T.set_cross_flag("FIX", 2)
+                with T.Scope("V"):
+                    # TODO(tile-level, V2):
+                    # - wait until C2(now_k) has produced workspace_o[cid, slot_cons, ...]
+                    # - load alpha / local sumexp produced by V1(now_k)
+                    # - rescale previous accumulator and merge O_tmp
+                    # - update the running output/sumexp state for this half tile
+                    _ = slot_cons
+                    T.wait_cross_flag(2)
+
             with T.Scope("C"):
                 # TODO(tile-level, C0):
                 # - preload the current q-block into on-chip Cube-side memory
@@ -79,51 +120,9 @@ def flash_attention_fwd(
 
             for t in T.serial(kv_loops + prelaunch):
                 if t < kv_loops:
-                    slot_prod = t % ring_slots
-
-                    with T.Scope("C"):
-                        # TODO(tile-level, C1):
-                        # - load K tile for kv-step t
-                        # - compute S = Q @ K^T for current q-block
-                        # - store S into workspace_s[cid, slot_prod, ...]
-                        # - signal that C1(t) is ready for V1(t)
-                        _ = slot_prod
-                        T.set_cross_flag("FIX", 0)
-
-                    with T.Scope("V"):
-                        # TODO(tile-level, V1):
-                        # - wait until C1(t) has produced workspace_s[cid, slot_prod, ...]
-                        # - apply scaling and online softmax update on current half-tile
-                        # - store P into workspace_p[cid, slot_prod, ...]
-                        # - store merge metadata into workspace_meta[cid, slot_prod, ...]
-                        # - signal that V1(t) is ready for C2(t)
-                        _ = slot_prod
-                        T.wait_cross_flag(0)
-                        T.set_cross_flag("MTE3", 1)
-
+                    _prod_step(t)
                 if t >= prelaunch:
-                    now_k = t - prelaunch
-                    slot_cons = now_k % ring_slots
-
-                    with T.Scope("C"):
-                        # TODO(tile-level, C2):
-                        # - wait until V1(now_k) has produced workspace_p[cid, slot_cons, ...]
-                        # - load V tile for now_k
-                        # - (计算O_tmp = P @ V)compute O_tmp = P @ V
-                        # - store O_tmp into workspace_o[cid, slot_cons, ...]
-                        # - signal that C2(now_k) is ready for V2(now_k)
-                        _ = slot_cons
-                        T.wait_cross_flag(1)
-                        T.set_cross_flag("FIX", 2)
-
-                    with T.Scope("V"):
-                        # TODO(tile-level, V2):
-                        # - wait until C2(now_k) has produced workspace_o[cid, slot_cons, ...]
-                        # - load alpha / local sumexp produced by V1(now_k)
-                        # - rescale previous accumulator and merge O_tmp
-                        # - update the running output/sumexp state for this half tile
-                        _ = slot_cons
-                        T.wait_cross_flag(2)
+                    _cons_step(t)
 
             with T.Scope("V"):
                 # TODO(tile-level, V2-epilogue):

@@ -9,8 +9,19 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
+
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from gather_elements_v2_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 # NOTE: The two @T.prim_func functions below (last_dim_kernel, indexed_kernel)
@@ -18,12 +29,6 @@ import tilelang.language as T
 # skeleton) except for the RowMap indirection in indexed_kernel.  This is
 # intentional: T.lang prim_funcs compile into separate compute graphs and
 # *cannot* share DSL code via a Python helper.
-
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-}
 
 
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
@@ -37,24 +42,9 @@ def gather_elements_v2(  # noqa: huawei-too-many-arguments
     mode="last_dim",
     dtype="float32",
 ):
-    block_m = 32
-    if m_size < 32:
-        block_m = 16
-    if m_size < 16:
-        block_m = 8
-    if m_size < 8:
-        block_m = 4
-    if m_size < 4:
-        block_m = 2
-    if m_size < 2:
-        block_m = 1
-
-    m_num = T.ceildiv(m_size, block_m)
-    num_physical_cores = 20
-    used_core_num = min(num_physical_cores, m_num)
-    tasks_per_core = T.ceildiv(m_num, used_core_num)
-    vec_num = 2
-    sub_block_m = max(block_m // vec_num, 1)
+    c = _kernel_setup(m_size)
+    block_m, m_num, used_core_num = c.block_m, c.m_num, c.used_core_num
+    tasks_per_core, sub_block_m = c.tasks_per_core, c.sub_block_m
 
     @T.prim_func
     def last_dim_kernel(  # noqa: huawei-deep-nesting
@@ -67,20 +57,25 @@ def gather_elements_v2(  # noqa: huawei-too-many-arguments
             index_ub = T.alloc_ub((1, y_stride), "int32")
             out_ub = T.alloc_ub((1, y_stride), dtype)
 
+            def _gather_cols():
+                for col in T.serial(i_g):
+                    gather_idx = T.cast(index_ub[0, col], "int32")
+                    out_ub[0, col] = x_ub[0, gather_idx]
+
+            def _process_rows_for_bx(bx, vid):
+                for row in T.serial(sub_block_m):
+                    row_idx = bx * block_m + vid * sub_block_m + row
+                    if row_idx < m_size:
+                        T.copy(x_in[row_idx, :], x_ub)
+                        T.copy(index_in[row_idx, :], index_ub)
+                        _gather_cols()
+                        T.copy(out_ub, y_out[row_idx, :])
+
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
                     if bx < m_num:
-                        row_base = bx * block_m + vid * sub_block_m
-                        for row in T.serial(sub_block_m):
-                            row_idx = row_base + row
-                            if row_idx < m_size:
-                                T.copy(x_in[row_idx, :], x_ub)
-                                T.copy(index_in[row_idx, :], index_ub)
-                                for col in T.serial(i_g):
-                                    gather_idx = T.cast(index_ub[0, col], "int32")
-                                    out_ub[0, col] = x_ub[0, gather_idx]
-                                T.copy(out_ub, y_out[row_idx, :])
+                        _process_rows_for_bx(bx, vid)
 
     @T.prim_func
     def indexed_kernel(  # noqa: huawei-deep-nesting
@@ -94,21 +89,26 @@ def gather_elements_v2(  # noqa: huawei-too-many-arguments
             index_ub = T.alloc_ub((1, y_stride), "int32")
             out_ub = T.alloc_ub((1, y_stride), dtype)
 
+            def _gather_cols():
+                for col in T.serial(i_g):
+                    gather_idx = T.cast(index_ub[0, col], "int32")
+                    out_ub[0, col] = x_ub[0, gather_idx]
+
+            def _process_rows_for_bx(bx, vid):
+                for row in T.serial(sub_block_m):
+                    idx_row = bx * block_m + vid * sub_block_m + row
+                    if idx_row < m_size:
+                        x_row = T.cast(row_map[idx_row], "int32")
+                        T.copy(x_in[x_row, :], x_ub)
+                        T.copy(index_in[idx_row, :], index_ub)
+                        _gather_cols()
+                        T.copy(out_ub, y_out[idx_row, :])
+
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
                     if bx < m_num:
-                        row_base = bx * block_m + vid * sub_block_m
-                        for row in T.serial(sub_block_m):
-                            idx_row = row_base + row
-                            if idx_row < m_size:
-                                x_row = T.cast(row_map[idx_row], "int32")
-                                T.copy(x_in[x_row, :], x_ub)
-                                T.copy(index_in[idx_row, :], index_ub)
-                                for col in T.serial(i_g):
-                                    gather_idx = T.cast(index_ub[0, col], "int32")
-                                    out_ub[0, col] = x_ub[0, gather_idx]
-                                T.copy(out_ub, y_out[idx_row, :])
+                        _process_rows_for_bx(bx, vid)
 
     if mode == "last_dim":
         return last_dim_kernel

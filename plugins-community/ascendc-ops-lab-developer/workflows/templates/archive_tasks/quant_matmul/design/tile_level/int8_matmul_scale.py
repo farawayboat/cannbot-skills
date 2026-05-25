@@ -10,14 +10,20 @@
 # ----------------------------------------------------------------------------------------------------------
 
 # Template for: quant_matmul
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 from tilelang.intrinsics import make_zn_layout
 
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from int8_matmul_scale_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=4, pass_configs=pass_configs)
@@ -28,9 +34,9 @@ def int8_matmul_scale(
     dtype="int8",
     accum_dtype="int32",
 ):
-    block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
-    m_num = m_size // block_m
-    n_num = n_size // block_n
+    c = _kernel_setup(m_size, n_size, k_size)
+    block_m, block_n, block_k, k_l1 = c.block_m, c.block_n, c.block_k, c.k_l1
+    m_num, n_num = c.m_num, c.n_num
     vec_num = 2
     sub_block_m = block_m // vec_num
 
@@ -62,7 +68,7 @@ def int8_matmul_scale(
             scale_row_ub = T.alloc_ub((1, block_n), "float32")
             row_fp32_ub = T.alloc_ub((1, block_n), "float32")
 
-            with T.Scope("C"):
+            def _cube_compute():
                 loop_k = T.ceildiv(k_size, k_l1)
                 loop_kk = T.ceildiv(k_l1, block_k)
                 for k in T.serial(loop_k):
@@ -77,9 +83,11 @@ def int8_matmul_scale(
                             c_l0,
                             init=T.And(k == 0, kk == 0),
                         )
-
                 T.copy(c_l0, workspace[bx * block_m, by * block_n])
                 T.set_cross_flag("FIX", 0)
+
+            with T.Scope("C"):
+                _cube_compute()
 
             with T.Scope("V"):
                 T.wait_cross_flag(0)

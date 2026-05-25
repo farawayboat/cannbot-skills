@@ -108,6 +108,32 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
     split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else k_w
     multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
 
+    def _process_rows(x_in, y_out, row_base, sub_block_m):
+        for m in T.serial(sub_block_m):
+            out_row = row_base + m
+            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
+            _ = (x_in, y_out, n_idx, od, oh, ow)
+
+    def _process_split_c_rows(x_in, y_out, row_base, c_base, sub_block_m):
+        for m in T.serial(sub_block_m):
+            out_row = row_base + m
+            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
+            _ = (x_in, y_out, c_base, n_idx, od, oh, ow)
+
+    def _process_multi_w_rows(x_in, y_out, row_base, sub_block_m):
+        for m in T.serial(sub_block_m):
+            out_row = row_base + m
+            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
+            if multi_w_window > 1 and ow % multi_w_window == 0:
+                for local_w in T.serial(multi_w_window):
+                    if local_w < sub_block_m - m and local_w < out_w - ow:
+                        _ = (x_in, y_out, n_idx, od, oh, ow + local_w)
+            elif m == 0:
+                prefix_len = multi_w_window - (ow % multi_w_window)
+                for local_w in T.serial(multi_w_window):
+                    if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
+                        _ = (x_in, y_out, n_idx, od, oh, ow + local_w)
+
     @T.prim_func
     def generic_3d(  # noqa: huawei-deep-nesting
         x_in: T.Tensor((n_batch * in_spatial, c_dim), dtype),
@@ -125,18 +151,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_m + vid * sub_block_m
-                        for m in T.serial(sub_block_m):
-                            out_row = row_base + m
-
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-
-                            # TODO(tile-level):
-                            # - allocate/load UB tiles for one output row on channel span C
-                            # - traverse (kd, kh, kw), check boundaries, and accumulate X
-                            # - apply avg divisor (divisor_override / pool_size / valid_pool)
-                            # - store result to Y[out_row, :]
-                            _ = (x_in, y_out, n_idx, od, oh, ow)
+                        _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
 
     @T.prim_func
     def reduce_d(  # noqa: huawei-deep-nesting
@@ -154,16 +169,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_m + vid * sub_block_m
-                        for m in T.serial(sub_block_m):
-                            out_row = row_base + m
-
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-
-                            # TODO(tile-level):
-                            # - load one (oh, ow) location and reduce only along kD
-                            # - apply avg divisor policy and store Y[out_row, :]
-                            _ = (x_in, y_out, n_idx, od, oh, ow)
+                        _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
 
     @T.prim_func
     def split_c(  # noqa: huawei-deep-nesting
@@ -183,18 +189,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if task_id < total_blocks_mc:
-                        row_base = bx * block_m + vid * sub_block_m
-                        c_base = bc * split_block_c
-
-                        for m in T.serial(sub_block_m):
-                            out_row = row_base + m
-
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-
-                            # TODO(tile-level):
-                            # - process pooling window for channel tile [c_base:c_base+split_block_C)
-                            # - apply avg divisor policy and store Y[out_row, c_base:...]
-                            _ = (x_in, y_out, c_base, n_idx, od, oh, ow)
+                        _process_split_c_rows(x_in, y_out, bx * block_m + vid * sub_block_m,
+                                              bc * split_block_c, sub_block_m)
 
     @T.prim_func
     def split_w(  # noqa: huawei-deep-nesting
@@ -212,17 +208,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_m + vid * sub_block_m
-                        for m in T.serial(sub_block_m):
-                            out_row = row_base + m
-
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-
-                            # TODO(tile-level):
-                            # - split kw traversal into kw_base/kw_local by split_w_step
-                            # - accumulate pooled value for full channel span C
-                            # - apply avg divisor policy and store Y[out_row, :]
-                            _ = (x_in, y_out, split_w_step, n_idx, od, oh, ow)
+                        _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
 
     @T.prim_func
     def multi_w(
@@ -237,22 +223,7 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
 
                 with T.Scope("V"):
                     if bx < m_num:
-                        row_base = bx * block_m + vid * sub_block_m
-                        for m in T.serial(sub_block_m):
-                            out_row = row_base + m
-                            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-
-                            if multi_w_window > 1 and ow % multi_w_window == 0:
-                                for local_w in T.serial(multi_w_window):
-                                    if local_w < sub_block_m - m and local_w < out_w - ow:
-                                        cur_ow = ow + local_w
-                                        _ = (x_in, y_out, n_idx, od, oh, cur_ow)
-                            elif m == 0:
-                                prefix_len = multi_w_window - (ow % multi_w_window)
-                                for local_w in T.serial(multi_w_window):
-                                    if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
-                                        cur_ow = ow + local_w
-                                        _ = (x_in, y_out, n_idx, od, oh, cur_ow)
+                        _process_multi_w_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
 
     split_c_ready = block_c > 0 and c_dim % block_c == 0
     window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)

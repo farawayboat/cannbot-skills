@@ -23,14 +23,19 @@ The file intentionally leaves tile math as TODO(tile-level) while fixing the
 block ownership, workspace contract, and C/V synchronization skeleton.
 """
 
+import sys
+from pathlib import Path
+
 import tilelang
 import tilelang.language as T
 
-
-pass_configs = {
-    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
-    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
-}
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+if str(_COMMON_DIR) not in sys.path:
+    sys.path.insert(0, str(_COMMON_DIR))
+from sparse_flash_attention_common import (  # noqa: E402
+    pass_configs,
+    _kernel_setup,
+)
 
 
 @tilelang.jit(out_idx=[4], workspace_idx=[5, 6, 7, 8, 9], pass_configs=pass_configs)
@@ -43,20 +48,12 @@ def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
     dim,
     sparse_size,
 ):
-    group_size = heads // kv_heads
-    block_group = max(16, ((group_size + 15) // 16) * 16)
-    block_sparse = max(16, ((sparse_size + 15) // 16) * 16)
-
-    dtype = "float16"
-    accum_dtype = "float"
-
-    total_bkvh = batch * kv_heads
-    block_num = total_bkvh * q_seq_len
-
-    q_shape = [total_bkvh, q_seq_len, block_group, dim]
-    kv_shape = [total_bkvh, kv_seq_len, dim]
-    sparse_index_shape = [total_bkvh, q_seq_len, sparse_size]
-    output_shape = [total_bkvh, q_seq_len, block_group, dim]
+    c = _kernel_setup(batch, q_seq_len, kv_seq_len, heads, kv_heads, dim, sparse_size)
+    group_size, block_group, block_sparse = c.group_size, c.block_group, c.block_sparse
+    dtype, accum_dtype = c.dtype, c.accum_dtype
+    total_bkvh, block_num = c.total_bkvh, c.block_num
+    q_shape, kv_shape = c.q_shape, c.kv_shape
+    sparse_index_shape, output_shape = c.sparse_index_shape, c.output_shape
 
     @T.prim_func
     def main(  # noqa: huawei-too-many-arguments

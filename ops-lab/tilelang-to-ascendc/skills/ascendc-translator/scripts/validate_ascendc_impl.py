@@ -31,6 +31,13 @@ import sys
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
+_stdout_logger = logging.getLogger(__name__ + "._stdout")
+_stdout_logger.propagate = False
+_stdout_logger.setLevel(logging.INFO)
+_stdout_handler = logging.StreamHandler(sys.stdout)
+_stdout_handler.setFormatter(logging.Formatter("%(message)s"))
+_stdout_logger.addHandler(_stdout_handler)
+
 
 # ---------------------------------------------------------------------------
 # 白名单：forward() 中允许的 torch 调用和 tensor 方法
@@ -804,30 +811,27 @@ def _run_cli(description, validate_fn, print_result_fn):
         with open(args.file, "r", encoding="utf-8") as f:
             code = f.read()
     except FileNotFoundError:
+        logger.error("文件不存在: %s", args.file)
         if args.json:
-            sys.stdout.write(
-                json.dumps({"valid": False, "error": f"文件不存在: {args.file}"}) + "\n"
-            )
-        else:
-            logger.error("文件不存在: %s", args.file)
-        sys.exit(1)
+            _stdout_logger.info(json.dumps({"valid": False, "error": f"文件不存在: {args.file}"}))
+        return 1
 
     result = validate_fn(code, filepath=args.file)
 
     if args.json:
-        sys.stdout.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+        _stdout_logger.info(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print_result_fn(result)
 
-    sys.exit(0 if result["valid"] else 1)
+    return 0 if result["valid"] else 1
 
 
 def main():
-    _run_cli(
+    sys.exit(_run_cli(
         description="检查 AscendC 生成代码是否退化为 PyTorch 原生实现（AST 静态分析）",
         validate_fn=validate,
         print_result_fn=_print_result,
-    )
+    ))
 
 
 if __name__ == "__main__":

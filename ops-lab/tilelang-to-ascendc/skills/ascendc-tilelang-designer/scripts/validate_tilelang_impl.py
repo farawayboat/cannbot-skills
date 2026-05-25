@@ -483,11 +483,11 @@ def _print_result(result):
 
 
 def main():
-    _run_cli(
+    sys.exit(_run_cli(
         description="检查 TileLang 生成代码是否退化为 PyTorch 原生实现（AST 静态分析）",
         validate_fn=validate,
         print_result_fn=_print_result,
-    )
+    ))
 
 
 if __name__ == "__main__":

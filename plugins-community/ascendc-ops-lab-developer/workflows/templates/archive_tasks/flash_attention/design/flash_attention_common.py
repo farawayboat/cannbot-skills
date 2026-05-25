@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
+"""Shared config and helpers for flash_attention block-level and tile-level designs."""
+
+import tilelang
+import tilelang.language as T
+
+
+pass_configs = {
+    tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
+    tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
+}
+
+
+def _kernel_setup(batch, seq_len, heads, dim):
+    """Return common block/tile sizing and scheduling parameters."""
+    block_m, block_n = 64, 64
+    prelaunch = 2
+    ring_slots = prelaunch + 1
+    dtype = "float16"
+    accum_dtype = "float"
+    shape = [batch, heads, seq_len, dim]
+    block_num = seq_len // block_m * heads * batch
+    kv_loops = T.ceildiv(seq_len, block_n)
+    return block_m, block_n, prelaunch, ring_slots, dtype, accum_dtype, shape, block_num, kv_loops
+
+
+def _kernel_indices(cid, seq_len, block_m, heads, batch):
+    """Decompose a linear kernel instance index into (bx, by, bz)."""
+    bx = cid % (seq_len // block_m)
+    by = cid // (seq_len // block_m) % heads
+    bz = cid // (seq_len // block_m) // heads % batch
+    return bx, by, bz
