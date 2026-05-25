@@ -1,5 +1,5 @@
 ﻿---
-name: ascendc-npu-ascend
+name: ascendc-npu-migration
 description: 生成面向华为 Ascend（昇腾）设备的 NPU 迁移流程，包括环境与版本校验、模型导出/编译生成 OM、INT8 校准与量化、部署验证以及精度/性能对比。Use when the user mentions NPU迁移、昇腾、Ascend、ATC、OM、MindIR、StreamManager、检测NPU适配情况，或谈到模型编译/量化、精度回归与延迟吞吐评估。
 argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 ---
@@ -35,7 +35,7 @@ argument-hint: "[model-format] [soc-or-chip] [FP16|INT8]"
 ## 执行约定
 
 1. **按序阅读** [技能分册](#技能分册) 中各 `skill/part-*.md`，不得跳过 [part-03-environment.md](skill/part-03-environment.md) 的 **§4.0 门禁** 再建议执行 `atc` 或推理测试。
-2. 参数调用（如 `/ascendc-npu-ascend ...`）时：`$ARGUMENTS[0]`=模型格式、`$ARGUMENTS[1]`=芯片/型号、`$ARGUMENTS[2]`=FP16/INT8；缺参先问，细节见 [part-01-scope-and-baseline.md](skill/part-01-scope-and-baseline.md)。
+2. 参数调用（如 `/ascendc-npu-migration ...`）时：`$ARGUMENTS[0]`=模型格式、`$ARGUMENTS[1]`=芯片/型号、`$ARGUMENTS[2]`=FP16/INT8；缺参先问，细节见 [part-01-scope-and-baseline.md](skill/part-01-scope-and-baseline.md)。
 3. **先完成性能评估与精度对比（part-06）**，再按 [part-09](skill/part-09-checklist-deliverables-output.md) 做已完成文档的数据同步更新与收口；随后再进入 [part-07](skill/part-07-risk-rollback.md)、[part-08](skill/part-08-commands.md)、[part-10](skill/part-10-examples-troubleshooting.md) 的后置内容。**经验仓**规范见 [part-11](skill/part-11-experience-repository.md)。
 4. `log-error` 中单条问题**解决并验证通过后**，按 [part-11](skill/part-11-experience-repository.md) **同步到经验仓**（`skill/experience/cases/`），并更新 [experience/README.md](skill/experience/README.md) 索引。
 5. 若用户意图是**“检查当前 NPU 适配情况”**（仅状态核查/可见性核查/门禁判定），走**快速检查路径**：**直接从 [part-03-environment.md](skill/part-03-environment.md)** 开始，输出适配结论与待补齐项；该路径下**不进入 part-07 与 part-08**。

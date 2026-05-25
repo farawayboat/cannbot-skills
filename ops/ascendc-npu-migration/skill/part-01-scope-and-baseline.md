@@ -8,7 +8,7 @@
 **环境与依赖门禁（先 **`mig_docs/environment.md`**，再读工程 README/requirements 做适配判定；能通过 pip/venv 解决则按目标清单落实环境，否则列手动项并停止）→ 本机可执行性判断 → 按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 更新环境快照与依赖 → 导出/编译生成 `OM` →（可选）INT8 校准与量化 →（可选）部署运行与基准评测 →（可选）精度/性能回归报告**。
 关键节点应给出命令模板（按用户环境补齐参数）；发生失败或回退时，必须同步更新 `log_docs/log-error.md`（现象、复现、根因、修复、验证）。
 
-当用户通过参数调用本 skill（例如 `/ascendc-npu-ascend ...`）时：
+当用户通过参数调用本 skill（例如 `/ascendc-npu-migration ...`）时：
 
 - 优先从输入中抽取：`$ARGUMENTS[0]`=模型格式（MindSpore/ONNX/其他）、`$ARGUMENTS[1]`=目标芯片/型号（如 310P/910 等）、`$ARGUMENTS[2]`=目标精度（FP16/INT8）
 - 若缺少关键参数，则像“快速开始”一样发起补充提问，避免直接编造命令。
