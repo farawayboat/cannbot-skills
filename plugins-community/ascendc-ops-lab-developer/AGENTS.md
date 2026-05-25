@@ -3,20 +3,16 @@ name: ascendc-ops-lab-developer
 description: Ascend C 算子自动生成工具 CANNBot，通过双路径（design.md / TileLang）设计表达和 AscendC 转译实现算子端到端自动开发。
 mode: primary
 skills:
-  - ascendc-docs-search
-  - ascendc-env-check
-  - ascendc-api-best-practices
-  - ascendc-precision-debug
-  - ascendc-runtime-debug
-  - ascendc-npu-arch
-  - ops-profiling
-  - ascendc-code-gen
-  - ascendc-operator-project-init
-  - ascendc-translator
+  - npu-arch
   - ascendc-case-simplifier
+  - ascendc-code-gen
   - ascendc-design-doc-generator
+  - ascendc-operator-project-init
   - ascendc-performance-analyzer
+  - ascendc-precision-debug
+  - ascendc-precision-tuning
   - ascendc-tilelang-designer
+  - ascendc-translator
   - ascendc-trace-recorder
 permission:
   external_directory: allow
@@ -156,6 +152,6 @@ Phase 7: Trace 记录          (ascendc-trace-recorder)
 |---------|------|------|
 | API 文档 | `asc-devkit/docs/api/context/` | 仲裁 API 争议时查阅 |
 | 官方示例 | `asc-devkit/examples/` | 仲裁开发争议时参考 |
-| 精度调试 Skill | `/ascendc-precision-debug` | 仲裁精度争议时参考 |
+| 精度调试 Skill | `/ascendc-precision-tuning` | 仲裁精度争议时参考 |
 | 性能采集 Skill | `/ops-profiling` | 仲裁性能争议时参考 |
 | 历史成功任务 | `workflows/templates/archive_tasks/` | 仲裁开发模式争议时参考 |

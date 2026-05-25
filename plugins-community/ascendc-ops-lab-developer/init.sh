@@ -30,8 +30,8 @@ VERSION="1.0.0"
 
 # --- Plugin-specific filters ---
 EXCLUDED_SKILL=""
-# Skill whitelist - includes both the 5 new skills and shared support skills
-INCLUDED_SKILLS="ascendc-translator ascendc-case-simplifier ascendc-performance-analyzer ascendc-tilelang-designer ascendc-trace-recorder ascendc-tiling-design ascendc-npu-arch ascendc-api-best-practices ops-precision-standard ascendc-docs-search ascendc-env-check ascendc-precision-debug ops-profiling ascendc-runtime-debug ascendc-code-review"
+# Triton plugin skills are excluded from installation
+EXCLUDED_PATTERNS="triton"
 # Agent whitelist (shell pattern) - uses local agents/
 INCLUDED_AGENT_PATTERN="ascend-kernel-developer*"
 
@@ -98,6 +98,30 @@ LOCAL_AGENT_ROOT="$PLUGIN_ROOT/agents"
 SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../ops" && pwd)"
 SHARED_SKILL_ROOT_OPS_LAB="$(cd "$PLUGIN_ROOT/../../ops-lab" && pwd)"
 
+# Parse skill dependencies from AGENTS.md frontmatter
+if [ -f "$PLUGIN_ROOT/AGENTS.md" ]; then
+  INCLUDED_SKILLS=$(python3 -c "
+import re, sys
+with open('$PLUGIN_ROOT/AGENTS.md') as f:
+    content = f.read()
+m = re.match(r'^---\n(.*?)\n---', content, re.DOTALL)
+if m:
+    fm = m.group(1)
+    sm = re.search(r'^skills:\n((?:\s+-\s+.+\n?)*)', fm, re.MULTILINE)
+    if sm:
+        skills = re.findall(r'^\s+-\s+(.+)$', sm.group(0), re.MULTILINE)
+        filtered = [s for s in skills if not re.search(r'triton', s, re.IGNORECASE)]
+        print(' '.join(filtered))
+" 2>/dev/null)
+  if [ -z "$INCLUDED_SKILLS" ]; then
+    warn "Failed to parse skill dependencies from AGENTS.md, using fallback"
+    INCLUDED_SKILLS="npu-arch ascendc-case-simplifier ascendc-code-gen ascendc-design-doc-generator ascendc-operator-project-init ascendc-performance-analyzer ascendc-precision-debug ascendc-precision-tuning ascendc-tilelang-designer ascendc-translator ascendc-trace-recorder"
+  fi
+else
+  err "AGENTS.md not found at $PLUGIN_ROOT/AGENTS.md"
+  exit 1
+fi
+
 for arg in "$@"; do
     case "$arg" in
         --help)            show_help; exit 0 ;;
@@ -154,7 +178,7 @@ SKILL_COUNT=0
 for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
     [ -d "$skill_dir" ] || continue
     name=$(basename "$skill_dir")
-    echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
+    echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
     [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
     SKILLS_TO_INSTALL="$SKILLS_TO_INSTALL $name"
     SKILL_COUNT=$((SKILL_COUNT + 1))
@@ -245,7 +269,7 @@ if [ "$TOOL" = "opencode" ]; then
     for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
+        echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
         target="$CANNBOT_DIR/skills/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
@@ -253,7 +277,7 @@ if [ "$TOOL" = "opencode" ]; then
     for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
+        echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
         [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
         ln -sfn "$(realpath "$skill_dir")" "$CANNBOT_DIR/skills/$name"
         skill_count=$((skill_count + 1))
@@ -358,7 +382,7 @@ else
     for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
+        echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
         target="$DISCOVERY/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
@@ -367,7 +391,7 @@ else
     for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
+        echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
         [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
         target="$DISCOVERY/$name"
         ln -sfn "$(realpath "$skill_dir")" "$target"

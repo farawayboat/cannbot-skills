@@ -25,7 +25,7 @@ argument-hint: >
 ## 关键限制
 - 只允许修改或新增 `{output_dir}/` 目录中的文件，不要改动其他目录中的文件。
 - 只允许读取当前工作区目录结构内的文件与子目录。
-- 禁止读取 `@references/AscendC_knowledge/` 目录；该目录仅供 AscendC 转译阶段使用。
+- 禁止读取 `asc-devkit/docs/` 目录；该目录仅供 AscendC 转译阶段使用。
 - 禁止读取 TileLang 相关参考（`TileLangAscendProgrammingGuide.md` 等）。
 
 ## Skill 参考资料

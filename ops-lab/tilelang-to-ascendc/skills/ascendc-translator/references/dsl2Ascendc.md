@@ -3,7 +3,7 @@
 本文档讨论如何将已经完成的 TileLang 设计，系统地转换为等价的 AscendC 实现。本文中的 DSL 特指 TileLang。后文中的 tiling、绑定层、主 kernel 类、子模块拆分与同步关系，都应以 TileLang 尤其是 tile-level 设计为直接来源。
 
 1. **先看 Mapping，再查 API 文档**
-   转换时，应先阅读 `@references/TileLang-AscendC-API-Mapping.md`，先确认 TileLang API 到 AscendC API 的映射关系，再去阅读 `@references/AscendC_knowledge/` 目录下对应的具体 API 文档。
+   转换时，应先阅读 `@references/TileLang-AscendC-API-Mapping.md`，先确认 TileLang API 到 AscendC API 的映射关系，再去阅读 `asc-devkit/docs/` 目录下对应的具体 API 文档。
    知识库入口：`api_reference/INDEX.md`
 
 2. **禁止在 C++ 中直接调用 torch / ATen 计算接口**

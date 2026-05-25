@@ -62,7 +62,7 @@ argument-hint: >
 本 skill 提供以下参考资料（位于 `@references/` 目录）：
 - `@references/dsl2Ascendc.md` — TileLang 转 AscendC 指南
 - `@references/TileLang-AscendC-API-Mapping.md` — TileLang 与 AscendC API 映射表
-- `@references/AscendC_knowledge/` — AscendC 知识库目录
+- `asc-devkit/docs/` — AscendC 知识库目录
 - `@references/AscendCVerification.md` — AscendC 验证指南
 - `@scripts/evaluate_ascendc.sh` — AscendC 评测脚本
 

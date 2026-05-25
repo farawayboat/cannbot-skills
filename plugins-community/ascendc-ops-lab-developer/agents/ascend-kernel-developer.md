@@ -9,6 +9,8 @@ skills:
   - ascendc-case-simplifier
   - ascendc-design-doc-generator
   - ascendc-performance-analyzer
+  - ascendc-precision-debug
+  - ascendc-precision-tuning
   - ascendc-tilelang-designer
   - ascendc-trace-recorder
 permission:
@@ -174,6 +176,8 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 - `ascendc-operator-project-init`：templates/ascend-kernel/（完整项目模板）、scripts/detect_ascend_kernel_project.sh
 - `ascendc-performance-analyzer`：performance.py
 - `ascendc-trace-recorder`：evaluate_tilelang.sh、evaluate_ascendc.sh
+- `ascendc-precision-debug`：SKILL.md（快速决策树 + 数据搬运排查 + 症状定位）、references/、scripts/
+- `ascendc-precision-tuning`：SKILL.md（构造式审计方法论 + 症状-原因速查表 + 常见陷阱速查 + 诊断模式）、references/(precision_knowledge_base.json, decomposition_examples/)、scripts/(precision_forensics.py, precision_gate.py, precision_knowledge.py)
 
 ---
 
@@ -491,7 +495,11 @@ elif op_type == "complex":
 
 ```
 ac_iteration = 0
-max_ac_iterations = 3
+max_ac_iterations = 3    # A 类 (编译/运行时错误) 最大迭代次数
+max_pd_iterations = 7    # D 类 Phase 1: ascendc-precision-debug 快速修复最大迭代次数
+max_pt_iterations = 5    # D 类 Phase 2: ascendc-precision-tuning 深度审计最大迭代次数
+pd_iteration = 0         # precision-debug 阶段计数器
+pt_iteration = 0         # ascendc-precision-tuning 阶段计数器
 ac_history_attempts = []
 ac_verifier_error = ""
 ac_conductor_suggestion = ""
@@ -555,23 +563,150 @@ while ac_iteration < max_ac_iterations:
       → 跳到 4.4 Conductor
 
     ── 4.4 Conductor 分析与决策 ──────────────────────
+
     错误分类:
-      A 类 — 代码逻辑/算法错误 (可修复)
-        含 A-AscendCFallback-Type{1-4} 子类型
+      A 类 — 编译/运行时错误 (可修复)
+        触发条件:
+        - AST 退化检测失败 (A-AscendCFallback-Type{1-4})
+        - 编译失败 (cmake/make 报错)
+        - 运行时 crash / segfault / kernel launch 失败
+        - 输出 tensor shape 与参考不一致
+        ⚠️ 注意: MERE/MARE 超标但不满足以上任一条件 → 不是 A 类，是 D 类
       B 类 — 环境/基础设施错误 (不可修复)
-      C 类 — 重复失败: 同一 A 类子类型连续 ≥ 3 次
+      C 类 — 重复失败: 同一 A 类子类型连续 ≥ 3 次，或同一 D 类根因连续修复 ≥ 3 次无效
+      D 类 — 精度不匹配: kernel 编译通过、正常执行完成、无 crash、
+        输出 tensor shape 正确，但 MERE/MARE 超标。
+        ⚠️ 即使 max_abs_diff 达到 inf、MERE 为 inf，只要 kernel 执行完成
+          且 shape 正确，仍属 D 类。inf 值本身也是精度审计的取证线索。
 
     决策:
-      B 类 → 终止，任务失败
-      C 类 → 终止，任务失败
-      A 类 且 ac_iteration < max_ac_iterations:
-        → 生成 ac_conductor_suggestion
+      A 类 且 ac_iteration < max_ac_iterations:  # A 类最多 3 次
+        → 生成 ac_conductor_suggestion (基于编译错误信息或退化检测建议)
         → ac_history_attempts.append(本轮记录)
         → ac_iteration++
         → continue
+      B 类 → 终止，任务失败
+      C 类 → 终止，任务失败
+      D 类 — 精度不匹配两阶段修复流程:
 
-达到 max_ac_iterations → Phase 4 失败，跳到 Phase 7 记录 trace
+        ═══════════════════════════════════════════════════════════════
+        Phase 4-D-1: ascendc-precision-debug 快速修复 (最多 7 次)
+        ═══════════════════════════════════════════════════════════════
+
+        触发条件: D 类错误首次出现，或 pd_iteration > 0 且上一轮 precision-debug 修复后仍为 D 类
+
+        迭代控制:
+          while pd_iteration < max_pd_iterations:  # max_pd_iterations = 7
+
+            → 🛑 必须先调用 Skill 工具 `ascendc-precision-debug`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
+            → 等待 Skill 返回诊断结论和修复建议后，将其作为本轮 ac_conductor_suggestion。
+            → 仅在 ac_conductor_suggestion 已确定后，才允许 Edit/Write 修改 kernel 代码。
+            → 修改完成后，必须重新运行 evaluate_ascendc.sh 验证：
+                bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh {output_dir}
+            → 如果验证通过 → break，Phase 4 成功，进入 Phase 5
+            → 如果验证失败且仍为 D 类 → pd_iteration++，ac_history_attempts.append(本轮记录)，continue
+            → 如果验证失败且变为 A 类 (编译/运行时错误) → 跳到 A 类决策分支
+            → 如果验证失败且变为 B/C 类 → 按对应分类处理
+
+        达到 pd_iteration = max_pd_iterations 且仍未修复:
+          → 不终止！自动进入 Phase 4-D-2 (ascendc-precision-tuning 深度审计)
+
+        ═══════════════════════════════════════════════════════════════
+        Phase 4-D-2: ascendc-precision-tuning 深度审计 (最多 5 次)
+        ═══════════════════════════════════════════════════════════════
+
+        触发条件: ascendc-precision-debug 7 次迭代均未修复 D 类精度问题
+
+        迭代控制:
+          while pt_iteration < max_pt_iterations:  # max_pt_iterations = 5
+
+            → 🛑 必须先调用 Skill 工具 `ascendc-precision-tuning`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
+            → 等待 Skill 返回诊断结论（取证→审计→修复分析）后，将其作为本轮 ac_conductor_suggestion。
+            → 仅在 ac_conductor_suggestion 已确定后，才允许 Edit/Write 修改 kernel 代码。
+            → 修改完成后，必须重新运行 evaluate_ascendc.sh 验证：
+                bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh {output_dir}
+            → 如果验证通过 → break，Phase 4 成功，进入 Phase 5
+            → 如果验证失败且仍为 D 类 → pt_iteration++，ac_history_attempts.append(本轮记录)，continue
+            → 如果验证失败且变为 A 类 (编译/运行时错误) → 跳到 A 类决策分支
+            → 如果验证失败且变为 B/C 类 → 按对应分类处理
+
+        达到 pt_iteration = max_pt_iterations 且仍未修复:
+          → Phase 4 失败，跳到 Phase 7 记录 trace
+
+        总迭代上限: pd_iteration(≤7) + pt_iteration(≤5) = 最多 12 次 D 类修复尝试
+
+达到 A 类上限 (max_ac_iterations=3) → Phase 4 失败，跳到 Phase 7 记录 trace
 ```
+
+**精度调试工具** (D 类精度不匹配时由 Conductor 强制阻断并调用，分两阶段)
+
+Phase 4-D-1 (快速修复，最多 7 次):
+- `ascendc-precision-debug`：Ascend C 算子精度调试技能，提供快速诊断和修复方法。包含快速决策树（输出全为0/随机值/FP16差于FP32/Cast后数据错误）、数据搬运排查（EnQue/DeQue同步、DataCopy 32B对齐）、症状定位。适合常见的同步/对齐/类型转换类精度问题。
+  🛑 **D 类触发时，agent 必须先调用 `Skill` 工具 `ascendc-precision-debug` 进行快速修复，最多 7 次迭代。此步骤不可跳过。**
+
+Phase 4-D-2 (深度审计，最多 5 次，仅在 Phase 4-D-1 7 次迭代均未修复时触发):
+- `ascendc-precision-tuning`：精度调优技能，提供构造式审计方法论（取证→审计→修复分析）、症状-原因速查表、常见陷阱速查、FP32/BF16/FP16 交叉诊断模式。
+  🛑 **Phase 4-D-1 耗尽 7 次迭代仍未修复时，agent 必须切换到 `Skill` 工具 `ascendc-precision-tuning` 进行深度审计，最多 5 次迭代。**
+
+### D 类两阶段精度修复流程
+
+🛑 **每次 evaluate_ascendc.sh 返回 D 类失败后，禁止盲目修改代码。必须按以下两阶段流程执行。**
+
+**Phase 4-D-1: ascendc-precision-debug 快速修复（最多 7 次）**
+
+**Step 0 — 调用 Skill**（必须）:
+   调用 Skill 工具 `ascendc-precision-debug`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
+   等待 Skill 返回诊断结论和修复建议后，再继续后续步骤。
+
+**Step 1 — 固定最小可复现用例**：
+   从精简后的 cases 中选出第一个失败的 case，固定 Shape、Dtype、数值种子
+
+**Step 2 — 检索 asc-devkit**：
+   搜索类似算子示例和 API 文档
+
+**Step 3 — 走快速决策树**（见 ascendc-precision-debug SKILL.md）：
+   - 输出全为0或随机 → 排查 EnQue/DeQue 同步、DataCopy 32B 对齐
+   - FP32通过但FP16/BF16失败 → 检查 Cast/Pipeline/Buffer
+   - BF16通过但FP16/FP32失败 → 检查 API fallback / 精度阈值
+   - NaN/inf 输出 → 排查未初始化内存、ReinterpretCast aliasing
+   - 代码修改后输出不变 → 清理 build/ 后重试
+
+**Step 4 — 生成修复方案并修改代码**：
+   将诊断结论作为本轮 ac_conductor_suggestion，修改 kernel 代码。
+   修改后必须重新运行 evaluate_ascendc.sh 验证。
+
+**Phase 4-D-2: ascendc-precision-tuning 深度审计（最多 5 次，仅在 Phase 4-D-1 耗尽后触发）**
+
+**Step 0 — 调用 Skill**（必须）:
+   调用 Skill 工具 `ascendc-precision-tuning`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
+   等待 Skill 返回诊断结论后，再继续后续步骤。
+
+**Step 1 — 固定最小可复现用例**：
+   从精简后的 cases 中选出第一个失败的 case，固定 Shape、Dtype、数值种子
+
+**Step 2 — 检索 asc-devkit**：
+   搜索类似算子示例和 API 文档
+
+**Step 3 — 走快速诊断**（见 ascendc-precision-tuning SKILL.md 症状-原因速查表）：
+   - 代码修改后输出不变 → 清理 build/ 后重试
+   - FP32通过但FP16/BF16失败 → 诊断模式 A（Cast/Pipeline/Buffer 排查）
+   - BF16通过但FP16/FP32失败 → 诊断模式 B（API fallback / 精度阈值排查）
+   - 输出全为0或随机 → 排查 EnQue/DeQue 同步、DataCopy 32B 对齐
+   - NaN/inf 输出 → 排查未初始化内存、ReinterpretCast aliasing、TBuf/LocalTensor 生命周期
+
+**Step 4 — 运行 precision_forensics.py 取证**（必须）:
+   ```bash
+   python3 .claude/skills/ascendc-precision-tuning/scripts/precision_forensics.py \
+       {op_name} --output-path "{output_dir}" --attempt {attempt}
+   ```
+
+**Step 5 — 构造式审计**（见 ascendc-precision-tuning SKILL.md Sub-step 2.1-2.4）：
+   取证解读 → 计算分解 → kernel 对照 → 根因判断
+
+**Step 6 — 生成修复方案**：
+   将诊断结论作为本轮 ac_conductor_suggestion，基于根因制定修复方案。
+   **仅在此步骤完成后，才允许使用 Edit/Write 修改 kernel 代码。**
+   修改后必须重新运行 evaluate_ascendc.sh 验证。
 
 ### AscendC 退化子类型
 
@@ -658,7 +793,8 @@ except ImportError:
 | Phase 3-C | TileLang 退化检测失败 | 标记 A-TileLangFallback-Type{N}，不执行功能验证，直接修复迭代 |
 | Phase 3-C | TileLang 验证失败 | 记录；若属 TileLang 自身问题，可跳过并继续 Phase 4 |
 | Phase 4 | AscendC 退化检测失败 | 标记 A-AscendCFallback-Type{N}，不执行功能验证，消耗迭代次数修复 |
-| Phase 4 | AscendC 编译/验证失败 | 最多 3 次迭代，失败后报告状态 |
+| Phase 4 | AscendC 编译/验证失败 (A类) | 最多 3 次迭代，失败后报告状态 |
+| Phase 4 | D 类精度不匹配 | Phase 4-D-1 (ascendc-precision-debug) 最多 7 次 → Phase 4-D-2 (ascendc-precision-tuning) 最多 5 次 |
 | Phase 4 | B 类环境错误 | 立即终止，任务失败 |
 | Phase 6 | 全量验证失败 | 记录结果，不修复，继续 Phase 7 |
 | Phase 7 | Trace 记录失败 | 不影响主流程，仅记录失败状态 |
