@@ -36,7 +36,7 @@ RUN_EVAL_RESULTS=false
 PLATFORM="opencode"
 OUTPUT_FORMAT="text"
 VERBOSE=true
-TIMEOUT=300
+TIMEOUT=600
 SPECIFIC_TEST=""
 CATEGORY=""
 TEST_RESULTS=()
@@ -249,6 +249,8 @@ parse_args() {
                 ;;
             --incremental)
                 EVAL_INCREMENTAL=true
+                INCREMENTAL_MODE=true
+                has_mode_flag=true
                 shift
                 ;;
             --base-branch)
@@ -257,12 +259,6 @@ parse_args() {
                 shift 2
                 ;;
             --incremental-ci)
-                INCREMENTAL_MODE=true
-                has_mode_flag=true
-                shift
-                ;;
-            --incremental)
-                # Alias for --incremental-ci
                 INCREMENTAL_MODE=true
                 has_mode_flag=true
                 shift

@@ -1275,7 +1275,13 @@ validate_semver() {
 compute_file_hash() {
     local file="$1"
     if [ -f "$file" ]; then
-        sha256sum "$file" 2>/dev/null | cut -c1-16 || echo "MISSING"
+        if command -v sha256sum &>/dev/null; then
+            sha256sum "$file" 2>/dev/null | cut -c1-16 || echo "MISSING"
+        elif command -v shasum &>/dev/null; then
+            shasum -a 256 "$file" 2>/dev/null | cut -c1-16 || echo "MISSING"
+        else
+            echo "MISSING"
+        fi
     else
         echo "MISSING"
     fi
