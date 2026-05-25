@@ -573,11 +573,10 @@ skill_whitelist:            # 白名单：仅这些 skill 触发评测（为空�
 | 64 | gitcode-pr-handler | 重新生成符合约定式提交规范的 PR 标题与描述 | `infra/gitcode-pr-handler` |
 | 65 | gitcode-toolkit | GitCode 协作通用基础参考（API/Token/URL/工作流等，内部使用） | `infra/gitcode-toolkit` |
 
-### 3.8 ops-lab/ — 实验性 DSL（7 个）
+### 3.8 ops-lab/ — 实验性 DSL（6 个）
 
 | 序号 | Skill 名称 | 功能描述 | 路径 |
 |------|-----------|---------|------|
-| 66 | ops-easyasc-dsl | EasyAsc DSL 到 AscendC 的工作流，编写/调试/验证 Ascend NPU kernel | `ops-lab/ops-easyasc-dsl/skill` |
 | 67 | tilelang-api-best-practices | TileLang Ascend API 使用最佳实践，内存分配、数据搬运、矩阵计算等 | `ops-lab/tilelang/skills/tilelang-api-best-practices` |
 | 68 | tilelang-op-design | TileLang-Ascend 算子设计文档生成，编程模式选型、内存层级规划 | `ops-lab/tilelang/skills/tilelang-op-design` |
 | 69 | tilelang-op-developer | 基于设计文档生成 TileLang-Ascend 算子实现代码与测试 | `ops-lab/tilelang/skills/tilelang-op-developer` |
@@ -592,9 +591,16 @@ skill_whitelist:            # 白名单：仅这些 skill 触发评测（为空�
 | 73 | asc-npu-arch | Ascend NPU 架构知识，芯片型号、NpuArch、SocVersion、条件编译 | `plugins-official/ops-registry-invoke/asc-devkit/.agent/skills/asc-npu-arch` |
 | 74 | ops-registry-invoke-workflow | Registry Invoke 工作流配置（默认不触发） | `plugins-official/ops-registry-invoke/workflow` |
 
+### 3.10 plugins-community/ — 社区贡献 Skill（2 个）
+
+| 序号 | Skill 名称 | 功能描述 | 路径 |
+|------|-----------|---------|------|
+| 75 | ops-easyasc-dsl | EasyAsc DSL 到 AscendC 的工作流，编写/调试/验证 Ascend NPU kernel | `plugins-community/ops-easyasc-dsl/skill` |
+| 76 | tilelang-op-orchestrator | TileLang-Ascend 算子开发编排器，集成设计/开发/Review 全流程 | `plugins-community/tilelang-op-orchestrator` |
+
 ---
 
-> **统计**：全仓共 **74 个 Skill**，分布在 9 个目录域中。
+> **统计**：全仓共 **75 个 Skill**，分布在 10 个目录域中。
 
 ## 参考文档
 
