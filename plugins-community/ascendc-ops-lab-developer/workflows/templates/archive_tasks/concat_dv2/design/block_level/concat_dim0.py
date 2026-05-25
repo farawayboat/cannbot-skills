@@ -107,7 +107,8 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
 
-    def _process_row(r, row_base, x0, x1, x2, y_out):
+    def _process_row(r, row_base, inputs, y_out):
+        x0, x1, x2 = inputs
         row_idx = row_base + r
         if row_idx < total_m:
             # TODO(tile-level):
@@ -130,7 +131,7 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    _process_row(r, row_base, x0, x1, x2, y_out)
+                    _process_row(r, row_base, (x0, x1, x2), y_out)
 
     return main
 
@@ -145,7 +146,8 @@ def concat_dim0_4(*args):
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
 
-    def _process_row(r, row_base, x0, x1, x2, x3, y_out):
+    def _process_row(r, row_base, inputs, y_out):
+        x0, x1, x2, x3 = inputs
         row_idx = row_base + r
         if row_idx < total_m:
             # TODO(tile-level):
@@ -170,6 +172,6 @@ def concat_dim0_4(*args):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    _process_row(r, row_base, x0, x1, x2, x3, y_out)
+                    _process_row(r, row_base, (x0, x1, x2, x3), y_out)
 
     return main

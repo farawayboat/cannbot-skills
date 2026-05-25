@@ -67,7 +67,8 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
     total_m = m0 + m1
     block_m, sub_block_m, block_num = _kernel_config(total_m)
 
-    def _process_row(r, row_base, row_ub, x0, x1, y_out):
+    def _process_row(r, row_base, row_ub, inputs, y_out):
+        x0, x1 = inputs
         row_idx = row_base + r
         if row_idx < total_m:
             if row_idx < m0:
@@ -89,7 +90,7 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    _process_row(r, row_base, row_ub, x0, x1, y_out)
+                    _process_row(r, row_base, row_ub, (x0, x1), y_out)
 
     return main
 
@@ -100,7 +101,8 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
     block_m, sub_block_m, block_num = _kernel_config(total_m)
     prefix01 = m0 + m1
 
-    def _process_row(r, row_base, row_ub, x0, x1, x2, y_out):
+    def _process_row(r, row_base, row_ub, inputs, y_out):
+        x0, x1, x2 = inputs
         row_idx = row_base + r
         if row_idx < total_m:
             if row_idx < m0:
@@ -125,7 +127,7 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    _process_row(r, row_base, row_ub, x0, x1, x2, y_out)
+                    _process_row(r, row_base, row_ub, (x0, x1, x2), y_out)
 
     return main
 
@@ -139,7 +141,8 @@ def concat_dim0_4(*args):
     prefix01 = m0 + m1
     prefix012 = m0 + m1 + m2
 
-    def _process_row(r, row_base, row_ub, x0, x1, x2, x3, y_out):
+    def _process_row(r, row_base, row_ub, inputs, y_out):
+        x0, x1, x2, x3 = inputs
         row_idx = row_base + r
         if row_idx < total_m:
             if row_idx < m0:
@@ -167,6 +170,6 @@ def concat_dim0_4(*args):
 
             with T.Scope("V"):
                 for r in T.serial(sub_block_m):
-                    _process_row(r, row_base, row_ub, x0, x1, x2, x3, y_out)
+                    _process_row(r, row_base, row_ub, (x0, x1, x2, x3), y_out)
 
     return main

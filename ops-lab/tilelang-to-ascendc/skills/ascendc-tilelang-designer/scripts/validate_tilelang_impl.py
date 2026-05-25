@@ -53,6 +53,7 @@ from validate_ascendc_impl import (  # noqa: E402
     _run_cli,
     _make_result,
     _print_validation_result,
+    PrintConfig,
 )
 
 KERNEL_TYPE = "TileLang kernel"
@@ -467,8 +468,7 @@ def validate(code, filepath="<unknown>"):
 
 
 def _print_result(result):
-    _print_validation_result(
-        result,
+    cfg = PrintConfig(
         first_check_name="tilelang_kernel_imported",
         first_check_field="kernels",
         kernel_label="kernel builder",
@@ -480,6 +480,7 @@ def _print_result(result):
             4: "存在逐元素 Python for 循环（需使用向量化操作）",
         },
     )
+    _print_validation_result(result, cfg)
 
 
 def main():

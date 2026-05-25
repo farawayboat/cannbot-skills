@@ -134,7 +134,8 @@ def avg_pool3_d(*args):
             if bx < m_num:
                 _process_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
 
-    def _scope_process_split_c_rows(x_in, y_out, task_id, bx, bc, vid):
+    def _scope_process_split_c_rows(*args):
+        x_in, y_out, task_id, bx, bc, vid = args
         with T.Scope("V"):
             if task_id < total_blocks_mc:
                 _process_split_c_rows(x_in, y_out, bx * block_m + vid * sub_block_m,
@@ -145,12 +146,14 @@ def avg_pool3_d(*args):
             if bx < m_num:
                 _process_multi_w_rows(x_in, y_out, bx * block_m + vid * sub_block_m, sub_block_m)
 
-    def _process_multi_w_aligned(x_in, y_out, n_idx, od, oh, ow, m, sub_block_m):
+    def _process_multi_w_aligned(*args):
+        x_in, y_out, n_idx, od, oh, ow, m, sub_block_m = args
         for local_w in T.serial(multi_w_window):
             if local_w < sub_block_m - m and local_w < out_w - ow:
                 _ = (x_in, y_out, n_idx, od, oh, ow + local_w)
 
-    def _process_multi_w_prefix(x_in, y_out, n_idx, od, oh, ow, m, sub_block_m, prefix_len):
+    def _process_multi_w_prefix(*args):
+        x_in, y_out, n_idx, od, oh, ow, m, sub_block_m, prefix_len = args
         for local_w in T.serial(multi_w_window):
             if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
                 _ = (x_in, y_out, n_idx, od, oh, ow + local_w)

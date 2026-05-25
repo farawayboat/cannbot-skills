@@ -11,6 +11,7 @@
 
 """Shared config and helpers for flash_attention_gqa block-level and tile-level designs."""
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import tilelang
@@ -23,25 +24,38 @@ pass_configs = {
 }
 
 
-def _kernel_setup(batch, q_seq_len, kv_seq_len, heads, kv_heads, dim):
+@dataclass
+class GQAConfig:
+    batch: int
+    q_seq_len: int
+    kv_seq_len: int
+    heads: int
+    kv_heads: int
+    dim: int
+
+
+def _kernel_setup(cfg):
     """Return common block/tile sizing and scheduling parameters for GQA."""
-    cfg = SimpleNamespace()
-    cfg.block_q_packed = 64
-    cfg.block_kv_seq = 64
-    cfg.block_bkvh = 2
-    cfg.prelaunch = 2
-    cfg.ring_slots = cfg.prelaunch + 1
-    cfg.dtype = "float16"
-    cfg.accum_dtype = "float"
-    cfg.group_size = heads // kv_heads
-    cfg.packed_q_seq_len = cfg.group_size * q_seq_len
-    cfg.q_shape = [batch * kv_heads, cfg.packed_q_seq_len, dim]
-    cfg.kv_shape = [batch * kv_heads, kv_seq_len, dim]
-    cfg.output_shape = [batch * kv_heads, cfg.packed_q_seq_len, dim]
-    cfg.total_bkvh = batch * kv_heads
-    cfg.q_blocks_per_head = cfg.packed_q_seq_len // cfg.block_q_packed
-    cfg.q_blocks = cfg.block_bkvh * cfg.q_blocks_per_head
-    cfg.bkvh_blocks = T.ceildiv(cfg.total_bkvh, cfg.block_bkvh)
-    cfg.block_num = cfg.bkvh_blocks
-    cfg.kv_loops = T.ceildiv(kv_seq_len, cfg.block_kv_seq)
-    return cfg
+    batch, q_seq_len, kv_seq_len, heads, kv_heads, dim = (
+        cfg.batch, cfg.q_seq_len, cfg.kv_seq_len, cfg.heads, cfg.kv_heads, cfg.dim
+    )
+    result = SimpleNamespace()
+    result.block_q_packed = 64
+    result.block_kv_seq = 64
+    result.block_bkvh = 2
+    result.prelaunch = 2
+    result.ring_slots = result.prelaunch + 1
+    result.dtype = "float16"
+    result.accum_dtype = "float"
+    result.group_size = heads // kv_heads
+    result.packed_q_seq_len = result.group_size * q_seq_len
+    result.q_shape = [batch * kv_heads, result.packed_q_seq_len, dim]
+    result.kv_shape = [batch * kv_heads, kv_seq_len, dim]
+    result.output_shape = [batch * kv_heads, result.packed_q_seq_len, dim]
+    result.total_bkvh = batch * kv_heads
+    result.q_blocks_per_head = result.packed_q_seq_len // result.block_q_packed
+    result.q_blocks = result.block_bkvh * result.q_blocks_per_head
+    result.bkvh_blocks = T.ceildiv(result.total_bkvh, result.block_bkvh)
+    result.block_num = result.bkvh_blocks
+    result.kv_loops = T.ceildiv(kv_seq_len, result.block_kv_seq)
+    return result

@@ -27,6 +27,7 @@ import json
 import logging
 import re
 import sys
+from dataclasses import dataclass
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -742,15 +743,23 @@ def validate(code, filepath="<unknown>"):
 # CLI
 # ---------------------------------------------------------------------------
 
-def _print_validation_result(result, first_check_name, first_check_field,
-                             kernel_label, pass_header, type_descs):
+@dataclass
+class PrintConfig:
+    first_check_name: str
+    first_check_field: str
+    kernel_label: str
+    pass_header: str
+    type_descs: dict
+
+
+def _print_validation_result(result, cfg):
     """Shared logging for validation results (also used by validate_tilelang_impl.py)."""
     if result["valid"]:
-        items = result["checks"][first_check_name][first_check_field]
+        items = result["checks"][cfg.first_check_name][cfg.first_check_field]
         called = result["checks"]["kernel_called_from_forward"]["called"]
-        logger.info(pass_header)
+        logger.info(cfg.pass_header)
         logger.info("  - 导入 %d 个%s: %s",
-                    len(items), kernel_label,
+                    len(items), cfg.kernel_label,
                     ', '.join(i['used_name'] for i in items))
         logger.info("  - forward() 调用: %s",
                     ', '.join(c['call'] for c in called))
@@ -760,7 +769,7 @@ def _print_validation_result(result, first_check_name, first_check_field,
 
     rtype = result["regression_type"]
     logger.error("[FAIL] 检测到 PyTorch 退化 — Type %d: %s",
-                 rtype, type_descs.get(rtype, '未知'))
+                 rtype, cfg.type_descs.get(rtype, '未知'))
 
     for check_name, check_result in result["checks"].items():
         status = "PASS" if check_result["passed"] else "FAIL"
@@ -785,8 +794,7 @@ def _print_validation_result(result, first_check_name, first_check_field,
 
 
 def _print_result(result):
-    _print_validation_result(
-        result,
+    cfg = PrintConfig(
         first_check_name="ascendc_ext_imported",
         first_check_field="extensions",
         kernel_label="扩展模块",
@@ -798,6 +806,7 @@ def _print_result(result):
             4: "存在逐元素 Python for 循环（需使用向量化操作）",
         },
     )
+    _print_validation_result(result, cfg)
 
 
 def _run_cli(description, validate_fn, print_result_fn):

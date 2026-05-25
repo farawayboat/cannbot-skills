@@ -35,20 +35,13 @@ if str(_COMMON_DIR) not in sys.path:
 from sparse_flash_attention_common import (  # noqa: E402
     pass_configs,
     _kernel_setup,
+    SparseAttnConfig,
 )
 
 
 @tilelang.jit(out_idx=[4], workspace_idx=[5, 6, 7, 8, 9], pass_configs=pass_configs)
-def sparse_flash_attention_fwd(  # noqa: huawei-too-many-arguments
-    batch,
-    q_seq_len,
-    kv_seq_len,
-    heads,
-    kv_heads,
-    dim,
-    sparse_size,
-):
-    c = _kernel_setup(batch, q_seq_len, kv_seq_len, heads, kv_heads, dim, sparse_size)
+def sparse_flash_attention_fwd(cfg):
+    c = _kernel_setup(cfg)
     group_size, block_group, block_sparse = c.group_size, c.block_group, c.block_sparse
     dtype, accum_dtype = c.dtype, c.accum_dtype
     total_bkvh, block_num = c.total_bkvh, c.block_num

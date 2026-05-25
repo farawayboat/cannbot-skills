@@ -77,44 +77,42 @@ def _setup_tile_tiling(n_batch, c_dim, d_dim, h_dim, w_dim,
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
-def avg_pool3_d(  # noqa: huawei-too-many-arguments
-    n_batch,
-    c_dim,
-    d_dim,
-    h_dim,
-    w_dim,
-    out_d,
-    out_h,
-    out_w,
-    k_d,
-    k_h,
-    k_w,
-    s_d,
-    s_h,
-    s_w,
-    p_d,
-    p_h,
-    p_w,
-    count_include_pad,
-    divisor_override,
-    block_c=0,
-    dtype="float32",
-    split_mode=0,
-    split_w_tile_kw=0,
-    multi_w_window_w_num=1,
-):
-    (in_spatial, out_spatial, m_out, block_m, m_num,
-     vec_num, sub_block_m, pool_size, hw,
-     split_block_c, c_num, split_w_step, multi_w_window) = _setup_tile_tiling(
-        n_batch, c_dim, d_dim, h_dim, w_dim,
-        out_d, out_h, out_w,
+def avg_pool3_d(*args):
+    a = [*args, 0, "float32", 0, 0, 1]
+    (
+        n_batch, c_dim, d_dim, h_dim, w_dim, out_d, out_h, out_w,
         k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
         count_include_pad, divisor_override,
-        block_c=block_c, dtype=dtype,
-        split_mode=split_mode, split_w_tile_kw=split_w_tile_kw,
-        multi_w_window_w_num=multi_w_window_w_num)
+        block_c, dtype, split_mode, split_w_tile_kw, multi_w_window_w_num,
+    ) = a[:24]
+    in_spatial = d_dim * h_dim * w_dim
+    out_spatial = out_d * out_h * out_w
+    m_out = n_batch * out_spatial
 
-    def _process_scope_generic(x_in, y_out, acc_ub, inp_ub, out_ub, row_base):
+    block_m = 0
+    for candidate in (64, 32, 16, 8, 4, 2):
+        if candidate <= m_out and m_out % candidate == 0:
+            block_m = candidate
+            break
+    if block_m == 0:
+        raise ValueError(
+            f"Unsupported output spatial size: M_out={m_out} is not divisible by any block_M in [2,4,8,16,32,64]"
+        )
+
+    m_num = m_out // block_m
+    vec_num = 2
+    sub_block_m = block_m // vec_num
+
+    pool_size = k_d * k_h * k_w
+    hw = h_dim * w_dim
+
+    split_block_c = block_c if block_c > 0 else 1
+    c_num = c_dim // split_block_c
+    split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else k_w
+    multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
+
+    def _process_scope_generic(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
                 out_row = row_base + m
@@ -128,7 +126,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
                 T.copy(out_ub, y_out[out_row, 0])
 
-    def _process_scope_reduce_d(x_in, y_out, acc_ub, inp_ub, out_ub, row_base):
+    def _process_scope_reduce_d(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
                 out_row = row_base + m
@@ -142,7 +141,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
                 T.copy(out_ub, y_out[out_row, 0])
 
-    def _process_scope_split_c(x_in, y_out, acc_ub, inp_ub, out_ub, row_base, c_base):
+    def _process_scope_split_c(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, row_base, c_base = args
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
                 out_row = row_base + m
@@ -156,7 +156,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
                 T.copy(out_ub, y_out[out_row, c_base])
 
-    def _process_scope_split_w(x_in, y_out, acc_ub, inp_ub, out_ub, row_base):
+    def _process_scope_split_w(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
                 out_row = row_base + m
@@ -224,14 +225,16 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             out_ub = T.alloc_ub((1, c_dim), dtype)
             _process_scope_split_w(x_in, y_out, acc_ub, inp_ub, out_ub, row_base)
 
-    def _accumulate_reduce_d_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd, col=0):
+    def _accumulate_reduce_d_slice(*args, col=0):
+        x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd = args
         id_val = od * s_d - p_d + kd
         if 0 <= id_val < d_dim:
             in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, oh, w_dim, ow)
             T.copy(x_in[in_row, col], inp_ub)
             T.tile.add(acc_ub, acc_ub, inp_ub)
 
-    def _accumulate_width_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, id_val, ih_val, cur_ow, col=0):
+    def _accumulate_width_slice(*args, col=0):
+        x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, id_val, ih_val, cur_ow = args
         for kw in T.serial(k_w):
             iw_val = cur_ow * s_w - p_w + kw
             if 0 <= iw_val < w_dim:
@@ -242,16 +245,18 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                 T.copy(x_in[in_row, col], inp_ub)
                 T.tile.add(acc_ub, acc_ub, inp_ub)
 
-    def _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, cur_ow, kd, col=0):
+    def _accumulate_depth_slice(*args, col=0):
+        x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, cur_ow, kd = args
         id_val = od * s_d - p_d + kd
         if 0 <= id_val < d_dim:
             for kh in T.serial(k_h):
                 ih_val = oh * s_h - p_h + kh
                 if 0 <= ih_val < h_dim:
                     _accumulate_width_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw,
-                                            id_val, ih_val, cur_ow, col)
+                                            id_val, ih_val, cur_ow, col=col)
 
-    def _accumulate_split_w_element(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, id_val, ih_val, iw_val):
+    def _accumulate_split_w_element(*args):
+        x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, id_val, ih_val, iw_val = args
         if 0 <= iw_val < w_dim:
             in_row = _flatten_5d(
                 n_idx, in_spatial,
@@ -260,7 +265,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             T.copy(x_in[in_row, 0], inp_ub)
             T.tile.add(acc_ub, acc_ub, inp_ub)
 
-    def _accumulate_split_w_chunk(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, id_val, ih_val, ow):
+    def _accumulate_split_w_chunk(*args):
+        x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, id_val, ih_val, ow = args
         for kw_base in T.serial((k_w + split_w_step - 1) // split_w_step):
             for kw_local in T.serial(split_w_step):
                 kw = kw_base * split_w_step + kw_local
@@ -269,7 +275,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     _accumulate_split_w_element(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw,
                                                 id_val, ih_val, iw_val)
 
-    def _accumulate_split_w_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd):
+    def _accumulate_split_w_slice(*args):
+        x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd = args
         id_val = od * s_d - p_d + kd
         if 0 <= id_val < d_dim:
             for kh in T.serial(k_h):
@@ -278,8 +285,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
                     _accumulate_split_w_chunk(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw,
                                               id_val, ih_val, ow)
 
-    def _accumulate_window(x_in, acc_ub, inp_ub, out_ub, y_out, out_row, local_w,
-                            n_idx, in_spatial, hw, od, oh, cur_ow):
+    def _accumulate_window(*args):
+        x_in, acc_ub, inp_ub, out_ub, y_out, out_row, local_w, n_idx, in_spatial, hw, od, oh, cur_ow = args
         T.tile.fill(acc_ub, T.float32(0.0))
         for kd in T.serial(k_d):
             _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, cur_ow, kd)
@@ -292,24 +299,24 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             T.tile.fill(out_ub, T.float32(0.0))
         T.copy(out_ub, y_out[out_row + local_w, 0])
 
-    def _process_multi_w_aligned(x_in, y_out, acc_ub, inp_ub, out_ub, out_row,
-                                  n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m):
+    def _process_multi_w_aligned(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, out_row, n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m = args
         for local_w in T.serial(multi_w_window):
             if local_w < sub_block_m - m and local_w < out_w - ow:
                 _accumulate_window(
                     x_in, acc_ub, inp_ub, out_ub, y_out, out_row, local_w,
                     n_idx, in_spatial, hw, od, oh, ow + local_w)
 
-    def _process_multi_w_prefix(x_in, y_out, acc_ub, inp_ub, out_ub, out_row,
-                                 n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m, prefix_len):
+    def _process_multi_w_prefix(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, out_row, n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m, prefix_len = args
         for local_w in T.serial(multi_w_window):
             if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
                 _accumulate_window(
                     x_in, acc_ub, inp_ub, out_ub, y_out, out_row, local_w,
                     n_idx, in_spatial, hw, od, oh, ow + local_w)
 
-    def _process_multi_w_branch(x_in, y_out, acc_ub, inp_ub, out_ub, out_row,
-                                 n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m):
+    def _process_multi_w_branch(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, out_row, n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m = args
         if multi_w_window > 1 and ow % multi_w_window == 0:
             _process_multi_w_aligned(x_in, y_out, acc_ub, inp_ub, out_ub, out_row,
                                      n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m)
@@ -318,7 +325,8 @@ def avg_pool3_d(  # noqa: huawei-too-many-arguments
             _process_multi_w_prefix(x_in, y_out, acc_ub, inp_ub, out_ub, out_row,
                                     n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m, prefix_len)
 
-    def _process_multi_w_row(x_in, y_out, acc_ub, inp_ub, out_ub, row_base):
+    def _process_multi_w_row(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
                 out_row = row_base + m

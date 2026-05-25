@@ -18,6 +18,8 @@ import tilelang.language as T
 _COMMON_DIR = Path(__file__).resolve().parent.parent
 if str(_COMMON_DIR) not in sys.path:
     sys.path.insert(0, str(_COMMON_DIR))
+from dataclasses import dataclass
+
 from gather_elements_v2_common import (  # noqa: E402
     pass_configs,
     _kernel_setup,
@@ -31,17 +33,23 @@ from gather_elements_v2_common import (  # noqa: E402
 # *cannot* share DSL code via a Python helper.
 
 
+@dataclass
+class GatherConfig:
+    m_size: int
+    x_rows: int
+    x_g: int
+    i_g: int
+    x_stride: int
+    y_stride: int
+    mode: str = "last_dim"
+    dtype: str = "float32"
+
+
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
-def gather_elements_v2(  # noqa: huawei-too-many-arguments
-    m_size,
-    x_rows,
-    x_g,
-    i_g,
-    x_stride,
-    y_stride,
-    mode="last_dim",
-    dtype="float32",
-):
+def gather_elements_v2(cfg):
+    m_size, x_rows, x_g, i_g, x_stride, y_stride, mode, dtype = (
+        cfg.m_size, cfg.x_rows, cfg.x_g, cfg.i_g, cfg.x_stride, cfg.y_stride, cfg.mode, cfg.dtype
+    )
     c = _kernel_setup(m_size)
     block_m, m_num, used_core_num = c.block_m, c.m_num, c.used_core_num
     tasks_per_core, sub_block_m = c.tasks_per_core, c.sub_block_m
