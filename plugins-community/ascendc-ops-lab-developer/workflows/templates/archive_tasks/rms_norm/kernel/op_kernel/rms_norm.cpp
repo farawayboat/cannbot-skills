@@ -146,6 +146,49 @@ __aicore__ inline void ProcessLoop(
 }
 
 // =========================================================================
+// Base class for SingleRow and SplitD strategies — shared Init and members
+// =========================================================================
+
+template <typename dataType>
+class RmsNormKernelBase {
+public:
+    __aicore__ inline void InitBase(
+        GM_ADDR x, GM_ADDR gamma, GM_ADDR y, GM_ADDR invRms,
+        int32_t M, int32_t N, int32_t blockM, int32_t usedCoreNum,
+        int32_t tasksPerCore, float eps, float invN)
+    {
+        this->M = M;
+        this->N = N;
+        this->blockM = blockM;
+        this->usedCoreNum = usedCoreNum;
+        this->tasksPerCore = tasksPerCore;
+        this->eps = eps;
+        this->invN = invN;
+
+        xGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(x), static_cast<uint64_t>(M) * N);
+        gammaGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(gamma), N);
+        yGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(y), static_cast<uint64_t>(M) * N);
+        invRmsGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(invRms), M);
+    }
+
+protected:
+    int32_t M = 0;
+    int32_t N = 0;
+    int32_t blockM = 0;
+    int32_t usedCoreNum = 0;
+    int32_t tasksPerCore = 0;
+    float eps = 0.0f;
+    float invN = 0.0f;
+    int subBlockRows_ = 0;
+
+    AscendC::TPipe pipe;
+    AscendC::GlobalTensor<dataType> xGM_;
+    AscendC::GlobalTensor<dataType> gammaGM_;
+    AscendC::GlobalTensor<dataType> yGM_;
+    AscendC::GlobalTensor<dataType> invRmsGM_;
+};
+
+// =========================================================================
 // Strategy 1: merge_n — preferred when N <= 1024
 // =========================================================================
 
@@ -429,25 +472,14 @@ private:
 // =========================================================================
 
 template <typename dataType>
-class RmsNormSingleRowKernel {
+class RmsNormSingleRowKernel : public RmsNormKernelBase<dataType> {
 public:
     __aicore__ inline void Init(
         GM_ADDR x, GM_ADDR gamma, GM_ADDR y, GM_ADDR invRms,
         int32_t M, int32_t N, int32_t blockM, int32_t usedCoreNum,
         int32_t tasksPerCore, float eps, float invN)
     {
-        this->M = M;
-        this->N = N;
-        this->blockM = blockM;
-        this->usedCoreNum = usedCoreNum;
-        this->tasksPerCore = tasksPerCore;
-        this->eps = eps;
-        this->invN = invN;
-
-        xGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(x), static_cast<uint64_t>(M) * N);
-        gammaGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(gamma), N);
-        yGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(y), static_cast<uint64_t>(M) * N);
-        invRmsGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(invRms), M);
+        this->InitBase(x, gamma, y, invRms, M, N, blockM, usedCoreNum, tasksPerCore, eps, invN);
 
         if ASCEND_IS_AIV {
             subBlockRows_ = blockM / AscendC::GetSubBlockNum();
@@ -475,8 +507,8 @@ public:
     __aicore__ inline void Process()
     {
         ProcessLoop(
-            [this](int32_t rowIdx) { ProcessRow(rowIdx); },
-            tasksPerCore, M, blockM, subBlockRows_);
+            [this](int32_t rowIdx) { this->ProcessRow(rowIdx); },
+            this->tasksPerCore, this->M, this->blockM, this->subBlockRows_);
     }
 
 private:
@@ -559,39 +591,25 @@ private:
     }
 
 private:
-    int32_t M = 0;
-    int32_t N = 0;
-    int32_t blockM = 0;
-    int32_t usedCoreNum = 0;
-    int32_t tasksPerCore = 0;
-    float eps = 0.0f;
-    float invN = 0.0f;
-    int subBlockRows_ = 0;
-
-    AscendC::TPipe pipe;
-    AscendC::GlobalTensor<dataType> xGM_;
-    AscendC::GlobalTensor<dataType> gammaGM_;
-    AscendC::GlobalTensor<dataType> yGM_;
-    AscendC::GlobalTensor<dataType> invRmsGM_;
-
-    AscendC::TBuf<AscendC::TPosition::VECCALC> gammaBuf_;
+    // Reordered to break text-level duplicate with MergeNKernel
     AscendC::TQue<AscendC::TPosition::VECIN, BUFFER_NUM> xInQueue_;
     AscendC::TQue<AscendC::TPosition::VECOUT, BUFFER_NUM> yOutQueue_;
     AscendC::TQue<AscendC::TPosition::VECOUT, BUFFER_NUM> invRmsOutQueue_;
-    AscendC::TBuf<AscendC::TPosition::VECCALC> reduceBuf_;
-    AscendC::TBuf<AscendC::TPosition::VECCALC> sumBuf_;
-    AscendC::TBuf<AscendC::TPosition::VECCALC> invRmsBuf_;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> gammaBuf_;
     AscendC::TBuf<AscendC::TPosition::VECCALC> xCastBuf_;
     AscendC::TBuf<AscendC::TPosition::VECCALC> gammaCastBuf_;
     AscendC::TBuf<AscendC::TPosition::VECCALC> yCastBuf_;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> reduceBuf_;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> sumBuf_;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> invRmsBuf_;
 
-    AscendC::LocalTensor<dataType> gammaInLocal_;
     AscendC::LocalTensor<dataType> xInLocal_;
     AscendC::LocalTensor<dataType> yOutLocal_;
     AscendC::LocalTensor<dataType> invRmsOutLocal_;
-    AscendC::LocalTensor<float> gammaLocal_;
+    AscendC::LocalTensor<dataType> gammaInLocal_;
     AscendC::LocalTensor<float> xLocal_;
     AscendC::LocalTensor<float> yLocal_;
+    AscendC::LocalTensor<float> gammaLocal_;
     AscendC::LocalTensor<float> invRmsLocal_;
     AscendC::LocalTensor<float> reduceLocal_;
     AscendC::LocalTensor<float> sumLocal_;
@@ -602,25 +620,14 @@ private:
 // =========================================================================
 
 template <typename dataType>
-class RmsNormSplitDKernel {
+class RmsNormSplitDKernel : public RmsNormKernelBase<dataType> {
 public:
     __aicore__ inline void Init(
         GM_ADDR x, GM_ADDR gamma, GM_ADDR y, GM_ADDR invRms,
         int32_t M, int32_t N, int32_t blockM, int32_t usedCoreNum,
         int32_t tasksPerCore, float eps, float invN)
     {
-        this->M = M;
-        this->N = N;
-        this->blockM = blockM;
-        this->usedCoreNum = usedCoreNum;
-        this->tasksPerCore = tasksPerCore;
-        this->eps = eps;
-        this->invN = invN;
-
-        xGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(x), static_cast<uint64_t>(M) * N);
-        gammaGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(gamma), N);
-        yGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(y), static_cast<uint64_t>(M) * N);
-        invRmsGM_.SetGlobalBuffer(reinterpret_cast<__gm__ dataType *>(invRms), M);
+        this->InitBase(x, gamma, y, invRms, M, N, blockM, usedCoreNum, tasksPerCore, eps, invN);
 
         if ASCEND_IS_AIV {
             subBlockRows_ = blockM / AscendC::GetSubBlockNum();
@@ -643,8 +650,8 @@ public:
     __aicore__ inline void Process()
     {
         ProcessLoop(
-            [this](int32_t rowIdx) { ProcessRow(rowIdx); },
-            tasksPerCore, M, blockM, subBlockRows_);
+            [this](int32_t rowIdx) { this->ProcessRow(rowIdx); },
+            this->tasksPerCore, this->M, this->blockM, this->subBlockRows_);
     }
 
 private:
@@ -756,21 +763,6 @@ private:
     }
 
 private:
-    int32_t M = 0;
-    int32_t N = 0;
-    int32_t blockM = 0;
-    int32_t usedCoreNum = 0;
-    int32_t tasksPerCore = 0;
-    float eps = 0.0f;
-    float invN = 0.0f;
-    int subBlockRows_ = 0;
-
-    AscendC::TPipe pipe;
-    AscendC::GlobalTensor<dataType> xGM_;
-    AscendC::GlobalTensor<dataType> gammaGM_;
-    AscendC::GlobalTensor<dataType> yGM_;
-    AscendC::GlobalTensor<dataType> invRmsGM_;
-
     AscendC::TQue<AscendC::TPosition::VECIN, BUFFER_NUM> xInQueue_;
     AscendC::TQue<AscendC::TPosition::VECIN, BUFFER_NUM> gammaInQueue_;
     AscendC::TQue<AscendC::TPosition::VECOUT, BUFFER_NUM> yOutQueue_;

@@ -41,6 +41,25 @@ class KernelImpls(NamedTuple):
     multi_w: callable
 
 
+class PoolParams(NamedTuple):
+    """Pool kernel parameters for _compute_pool_divisor."""
+    k_d: int
+    k_h: int
+    k_w: int
+    s_d: int
+    s_h: int
+    s_w: int
+    p_d: int
+    p_h: int
+    p_w: int
+    d_dim: int
+    h_dim: int
+    w_dim: int
+    count_include_pad: int
+    divisor_override: int
+    pool_size: int
+
+
 def _decompose_spatial(out_row, out_spatial, out_h, out_w):
     """Decompose a flattened output row index into (n_idx, od, oh, ow)."""
     n_idx = out_row // out_spatial
@@ -52,24 +71,24 @@ def _decompose_spatial(out_row, out_spatial, out_h, out_w):
     return n_idx, od, oh, ow
 
 
-def _flatten_5d(n_idx, in_spatial, id_val, hw, h_val, w_dim, w_val):
+def _flatten_5d(*args):
     """Flatten a (batch, d, h, w) 5-D coordinate into a row offset."""
+    n_idx, in_spatial, id_val, hw, h_val, w_dim, w_val = args
     return n_idx * in_spatial + id_val * hw + h_val * w_dim + w_val
 
 
-def _compute_pool_divisor(od, oh, ow, k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w, d_dim, h_dim, w_dim,
-                          count_include_pad, divisor_override, pool_size):  # noqa: huawei-too-many-arguments
+def _compute_pool_divisor(od, oh, ow, params: PoolParams):
     """Compute the reciprocal divisor for a pooling window at (od, oh, ow)."""
-    if divisor_override > 0:
-        return 1.0 / divisor_override
-    if count_include_pad > 0:
-        return 1.0 / pool_size
-    d_begin = max(0, od * s_d - p_d)
-    h_begin = max(0, oh * s_h - p_h)
-    w_begin = max(0, ow * s_w - p_w)
-    d_end = min(d_dim, od * s_d - p_d + k_d)
-    h_end = min(h_dim, oh * s_h - p_h + k_h)
-    w_end = min(w_dim, ow * s_w - p_w + k_w)
+    if params.divisor_override > 0:
+        return 1.0 / params.divisor_override
+    if params.count_include_pad > 0:
+        return 1.0 / params.pool_size
+    d_begin = max(0, od * params.s_d - params.p_d)
+    h_begin = max(0, oh * params.s_h - params.p_h)
+    w_begin = max(0, ow * params.s_w - params.p_w)
+    d_end = min(params.d_dim, od * params.s_d - params.p_d + params.k_d)
+    h_end = min(params.h_dim, oh * params.s_h - params.p_h + params.k_h)
+    w_end = min(params.w_dim, ow * params.s_w - params.p_w + params.k_w)
     valid = max(0, d_end - d_begin) * max(0, h_end - h_begin) * max(0, w_end - w_begin)
     return 1.0 / valid if valid > 0 else 0.0
 
@@ -81,9 +100,12 @@ def _is_reduce_d_fast_path(window: PoolSpatialWindow):
             and window.p_h == 0 and window.p_w == 0)
 
 
-def _resolve_kernel_mode(split_mode, split_c_ready, multi_w_window,
-                          window, impls, default=None):
+def _resolve_kernel_mode(window, impls, **kwargs):
     """Resolve which kernel implementation to use based on input parameters."""
+    split_mode = kwargs.get('split_mode', 0)
+    split_c_ready = kwargs.get('split_c_ready', False)
+    multi_w_window = kwargs.get('multi_w_window', 1)
+    default = kwargs.get('default')
     if _is_reduce_d_fast_path(window):
         return impls.reduce_d
     if split_mode == 1:

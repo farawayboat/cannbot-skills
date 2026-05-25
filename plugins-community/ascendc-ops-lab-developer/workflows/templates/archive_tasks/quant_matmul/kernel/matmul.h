@@ -64,7 +64,8 @@ private:
 };
 
 template <typename aType, typename bType, typename cType>
-__aicore__ inline void MatmulKernel<aType, bType, cType>::Init(uint32_t k, uint32_t lda, uint32_t ldb, AscendC::TPipe &pipe)
+__aicore__ inline void MatmulKernel<aType, bType, cType>::Init(
+    uint32_t k, uint32_t lda, uint32_t ldb, AscendC::TPipe &pipe)
 {
     ASSERT(k % baseK == 0);
     this->k = k;
@@ -114,7 +115,7 @@ template <typename aType, typename bType, typename cType>
 __aicore__ inline void MatmulKernel<aType, bType, cType>::CopyA(
     const AscendC::GlobalTensor<aType> &A, uint32_t kLen)
 {
-    AscendC::LocalTensor<aType> a1Local = inQueueA1.AllocTensor<aType>();
+    auto a1Local = inQueueA1.AllocTensor<aType>();
     LoadNdGmToNzL1(a1Local, A, baseM, kLen, aDValue);
     inQueueA1.EnQue(a1Local);
 }
@@ -123,7 +124,7 @@ template <typename aType, typename bType, typename cType>
 __aicore__ inline void MatmulKernel<aType, bType, cType>::CopyB(
     const AscendC::GlobalTensor<bType> &B, uint32_t kLen)
 {
-    AscendC::LocalTensor<bType> b1Local = inQueueB1.AllocTensor<bType>();
+    auto b1Local = inQueueB1.AllocTensor<bType>();
     LoadNdGmToNzL1(b1Local, B, kLen, baseN, bDValue);
     inQueueB1.EnQue(b1Local);
 }

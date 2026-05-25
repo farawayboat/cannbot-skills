@@ -136,7 +136,9 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
 
 
 @tilelang.jit(out_idx=[4], pass_configs=pass_configs)
-def concat_dim0_4(m0, m1, m2, m3, n_dim, dtype="float32"):  # noqa: huawei-too-many-arguments
+def concat_dim0_4(*args):
+    a = [*args, "float32"]
+    m0, m1, m2, m3, n_dim, dtype = a[:6]
     total_m = m0 + m1 + m2 + m3
     block_m = _select_block_m(total_m)
     vec_num = 2

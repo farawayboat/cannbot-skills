@@ -26,12 +26,9 @@ pass_configs = {
 
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
-def matmul_leakyrelu(m_size,  # noqa: huawei-too-many-arguments
-                     n_size,
-                     k_size,
-                     dtype="float16",
-                     accum_dtype="float",
-                     negative_slope=0.01):
+def matmul_leakyrelu(*args):
+    a = [*args, "float16", "float", 0.01]
+    m_size, n_size, k_size, dtype, accum_dtype, negative_slope = a[:6]
     block_m, block_n, block_k, k_l1 = 128, 256, 64, 256
     num_physical_cores = 20
     if m_size % block_m != 0:

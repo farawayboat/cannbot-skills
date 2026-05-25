@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies, Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -15,27 +15,5 @@
 template <typename DataType>
 class GatherElementsV2LastDimKernel : public GatherElementsV2CommonKernel<DataType> {
 public:
-    __aicore__ inline void Process()
-    {
-        if ASCEND_IS_AIV {
-            const GatherElementsV2KernelTiling &tiling = this->Tiling();
-            const int coreIdx = AscendC::GetBlockIdx() / AscendC::GetSubBlockNum();
-            const int subBlockIdx = AscendC::GetSubBlockIdx();
-
-            for (int localIdx = 0; localIdx < tiling.tasksPerCore; ++localIdx) {
-                const int bx = coreIdx * tiling.tasksPerCore + localIdx;
-                if (bx >= this->BlockCount()) {
-                    continue;
-                }
-
-                const int rowBase = bx * tiling.blockM + subBlockIdx * tiling.subBlockM;
-                for (int row = 0; row < this->SubBlockRows(); ++row) {
-                    const int rowIdx = rowBase + row;
-                    if (rowIdx < tiling.M) {
-                        this->ProcessGatherRow(rowIdx, rowIdx);
-                    }
-                }
-            }
-        }
-    }
+    using GatherElementsV2CommonKernel<DataType>::Process;
 };
