@@ -169,7 +169,7 @@ CHANGED_FILES="ops/cann-env-setup/SKILL.md" ./tests/gate_check.sh
 
 ### 方式四：触发评测（Phase 3）
 
-当 `cases/<skill>_triggers.json` 存在时，`main.py` 会自动在 Phase 2 之后执行触发评测。
+当 `cases/<skill>_triggers.md` 存在时，`main.py` 会自动在 Phase 2 之后执行触发评测。
 也可以单独运行：
 
 ```bash

@@ -16,20 +16,11 @@
 为反映真实使用场景，每次 query 在独立沙箱中运行，沙箱内显式注入目标 skill +
 若干干扰 skill；除验证目标命中率外，还检测是否误触发其他干扰 skill。
 
-输入：tests/system/cases/<skill_name>_triggers.json
-格式：
-{
-  "skill_name": "...",
-  "trigger_threshold": 0.5,
-  "runs_per_query": 3,
-  "distractor_count": 5,           # 可选，默认 5
-  "distractor_skills": [...],      # 可选，显式指定干扰 skill 名（覆盖默认策略）
-  "leak_tolerance": 0.0,           # 可选，允许的干扰 skill 误触发率
-  "queries": [
-    {"query": "...", "should_trigger": true},
-    {"query": "...", "should_trigger": false}
-  ]
-}
+输入：tests/system/cases/<skill_name>_triggers.md
+格式：YAML frontmatter 定义 trigger_threshold / runs_per_query /
+distractor_count / distractor_skills / leak_tolerance；每条 query 以
+`# Query <id>: <name>` 标题开头，含 `## Query` 与 `## Should Trigger` 两段。
+解析逻辑见 triggers_parser.parse_triggers_md。
 """
 
 import json
@@ -50,6 +41,7 @@ from conftest import (
 )
 from opencode_runner import OpencodeRunner
 from sandbox_manager import SandboxManager
+from triggers_parser import parse_triggers_md
 
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr)
@@ -60,28 +52,21 @@ DEFAULT_LEAK_TOLERANCE = 0.0
 
 
 def get_skills_with_triggers() -> List[str]:
-    """扫描 cases/ 目录，返回拥有 *_triggers.json 的 skill 列表"""
+    """扫描 cases/ 目录，返回拥有 *_triggers.md 的 skill 列表"""
     if not EVALS_CASES_DIR.exists():
         return []
     skills = []
     for f in EVALS_CASES_DIR.iterdir():
-        if f.is_file() and f.name.endswith("_triggers.json"):
-            skill_name = f.name[: -len("_triggers.json")]
+        if f.is_file() and f.name.endswith("_triggers.md"):
+            skill_name = f.name[: -len("_triggers.md")]
             skills.append(skill_name)
     return sorted(skills)
 
 
-def load_triggers_json(skill_name: str) -> Optional[Dict[str, Any]]:
-    """从 cases/<skill_name>_triggers.json 加载触发用例"""
-    path = EVALS_CASES_DIR / f"{skill_name}_triggers.json"
-    if not path.exists():
-        return None
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (json.JSONDecodeError, IOError) as e:
-        logger.error("Failed to load %s: %s", path, e)
-        return None
+def load_triggers_md(skill_name: str) -> Optional[Dict[str, Any]]:
+    """从 cases/<skill_name>_triggers.md 加载触发用例"""
+    path = EVALS_CASES_DIR / f"{skill_name}_triggers.md"
+    return parse_triggers_md(path)
 
 
 @dataclass
@@ -252,7 +237,7 @@ def pytest_generate_tests(metafunc):
     for skill in skills:
         if skill_name and skill != skill_name:
             continue
-        data = load_triggers_json(skill)
+        data = load_triggers_md(skill)
         if not data:
             continue
         skill_dir = get_skill_path(skill)

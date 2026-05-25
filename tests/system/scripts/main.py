@@ -91,7 +91,7 @@ class GateChecker:
         elif trigger_result is False:
             logger.warning("  触发评测：✗ 失败（不阻断 CI）")
         else:
-            logger.info("  触发评测：— 无 *_triggers.json，跳过")
+            logger.info("  触发评测：— 无 *_triggers.md，跳过")
 
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
@@ -314,10 +314,10 @@ class GateChecker:
     def run_trigger_test(self, skill_name: str) -> Optional[bool]:
         """Phase 3: skill 触发评测。
 
-        若 cases/<skill>_triggers.json 不存在则跳过（返回 None）。
+        若 cases/<skill>_triggers.md 不存在则跳过（返回 None）。
         触发结果不阻断 CI 通过状态，仅打印并写入结果目录。
         """
-        triggers_file = self.evals_cases_dir / f"{skill_name}_triggers.json"
+        triggers_file = self.evals_cases_dir / f"{skill_name}_triggers.md"
         if not triggers_file.exists():
             return None
 

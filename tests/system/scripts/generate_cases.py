@@ -12,7 +12,7 @@
 
 Reads SKILL.md and uses OpenCode CLI to produce both:
 - <skill>_evals.json  (functional eval cases conforming to tests/system schema)
-- <skill>_triggers.json (trigger detection cases)
+- <skill>_triggers.md (trigger detection cases in MD format)
 
 Files are written to tests/system/cases/ relative to repo root.
 """
@@ -42,21 +42,30 @@ TRIGGER_PROMPT_TEMPLATE = (
     "Skill 名称：{name}\n"
     "Skill 描述：\n{description}\n\n"
     "## 编写要求\n\n"
-    "### 正向用例（should_trigger=true，写 4 条）\n"
-    "1. 必须直接覆盖 skill 描述中提到的所有典型触发场景；\n"
-    "2. 每条 query 要使用真实开发者的口吻：含具体算子名（如 Add/Softmax/LayerNorm）、\n"
-    "   具体硬件平台（如昇腾 NPU/910B/310P）、具体版本号或文件路径等；\n"
-    "3. 覆盖不同表述形式：直接命令（\"请帮我创建\"）、问题（\"怎么做\"）、问题描述\n"
-    "   （\"我遇到了 xxx 错误\"），避免句式雷同；\n"
-    "4. 包含至少 1 条边界场景（与 skill 描述有部分语义重叠但仍应触发）。\n\n"
-    "### 负向用例（should_trigger=false，写 2 条）\n"
-    "1. 第 1 条：完全无关的领域（如\"帮我写一个 Python 排序算法\"）；\n"
-    "2. 第 2 条：表面有关键词重合但实际不属于该 skill 范围的混淆用例\n"
-    "   （例如该 skill 是\"算子开发\"则负向写\"算子调用接口文档查询\"）。\n\n"
+    "### 总量要求\n"
+    "- 共 20 条用例：正向 14 条（should_trigger=true）+ 负向 6 条（should_trigger=false）；\n"
+    "- 严禁少于 20 条，也不要超过 20 条。\n\n"
+    "### 正向用例（should_trigger=true，写 14 条）\n"
+    "1. 必须**逐条覆盖**skill 描述中提到的所有典型触发场景、关键命令、关键环境变量、\n"
+    "   关键文件路径或脚本——同一场景不要写超过 2 条；\n"
+    "2. 每条 query 要使用真实开发者的口吻：含具体算子名（如 Add/Softmax/LayerNorm/MatMul）、\n"
+    "   具体硬件平台（如昇腾 NPU/910B/310P/910Pro）、具体版本号（如 CANN 8.0.RC1/RC2）、\n"
+    "   具体文件路径或环境变量符号；\n"
+    "3. 覆盖不同表述形式：直接命令（\"请帮我创建\"）、提问（\"怎么做\"）、问题描述\n"
+    "   （\"我遇到了 xxx 错误\"）、状态汇报（\"我刚装好 xxx\"），同一表述形式不要超过 5 条；\n"
+    "4. 包含至少 3 条边界场景（与 skill 描述有部分语义重叠、表述间接但仍应触发）；\n"
+    "5. 覆盖以下子类别（每类至少 2 条）：典型新建/检查、状态复查/重做、多设备或多模块、\n"
+    "   错误驱动的排查、综合复合场景。\n\n"
+    "### 负向用例（should_trigger=false，写 6 条）\n"
+    "1. 2 条完全无关领域（如 Python 排序算法、前端 React 组件、数据库 SQL 查询）；\n"
+    "2. 4 条关键词重合但不属于该 skill 范围的混淆用例——必须分别对应不同的邻近 skill\n"
+    "   领域，例如该 skill 是\"环境检查\"则负向覆盖：算子接口文档查询、Tiling 设计、\n"
+    "   精度调试、Runtime 崩溃调试等不同方向，避免负向之间内容重复。\n\n"
     "### 质量门槛\n"
     "- query 不少于 12 个中文字，不超过 60 个字；\n"
     "- 描述具体场景，禁止空泛短语（如\"帮我做点事\"）；\n"
-    "- 不重复，不可只改 1-2 个字得到\"伪不同\"的用例。\n\n"
+    "- 不重复，不可只改 1-2 个字得到\"伪不同\"的用例；任意两条 query 的字面相似度\n"
+    "  必须低于 70%。\n\n"
     "## 输出格式（严格遵守，不要 markdown 围栏，不要解释文字）\n"
     "{{\n"
     "  \"queries\": [\n"
@@ -218,6 +227,54 @@ def _write_json(path: Path, data: Dict[str, Any]) -> None:
     logger.info("Wrote %s", path)
 
 
+def _derive_query_name(query: str, max_len: int = 24) -> str:
+    """从 query 文本生成简短的 case 标题"""
+    cleaned = re.sub(r'\s+', ' ', query.strip())
+    if len(cleaned) <= max_len:
+        return cleaned
+    return cleaned[:max_len].rstrip() + "…"
+
+
+def _write_triggers_md(path: Path, data: Dict[str, Any]) -> None:
+    """将 trigger 用例写入 MD 文件（YAML frontmatter + # Query N: name 段落）"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines: List[str] = ["---", f"skill_name: {data['skill_name']}"]
+    for key in ("trigger_threshold", "runs_per_query", "distractor_count", "leak_tolerance"):
+        if key in data:
+            lines.append(f"{key}: {data[key]}")
+    if data.get("distractor_skills"):
+        lines.append("distractor_skills:")
+        for s in data["distractor_skills"]:
+            lines.append(f"  - {s}")
+    lines.append("---")
+    lines.append("")
+
+    for idx, q in enumerate(data.get("queries", []), start=1):
+        query_text = q.get("query", "").strip()
+        should = "true" if q.get("should_trigger") else "false"
+        name = q.get("name") or _derive_query_name(query_text)
+        lines.append(f"# Query {idx}: {name}")
+        lines.append("")
+        lines.append("## Query")
+        lines.append("")
+        lines.append(query_text)
+        lines.append("")
+        lines.append("## Should Trigger")
+        lines.append("")
+        lines.append(should)
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+
+    # 去掉末尾多余的分隔线
+    while lines and lines[-1] in ("", "---"):
+        lines.pop()
+    lines.append("")
+
+    path.write_text("\n".join(lines), encoding="utf-8")
+    logger.info("Wrote %s", path)
+
+
 def generate_for_skill(skill_name: str, *, do_trigger: bool, do_eval: bool,
                        overwrite: bool) -> int:
     """Generate cases for one skill. Returns 0 on success, non-zero on failure."""
@@ -242,14 +299,14 @@ def generate_for_skill(skill_name: str, *, do_trigger: bool, do_eval: bool,
             _write_json(eval_path, evals)
 
     if do_trigger:
-        trig_path = EVALS_CASES_DIR / f"{skill_name}_triggers.json"
+        trig_path = EVALS_CASES_DIR / f"{skill_name}_triggers.md"
         if trig_path.exists() and not overwrite:
             logger.info("Skip existing %s (use --overwrite to regenerate)", trig_path)
         else:
             triggers = _build_trigger_cases(name, description, REPO_ROOT)
             if not triggers:
                 return 1
-            _write_json(trig_path, triggers)
+            _write_triggers_md(trig_path, triggers)
 
     return 0
 
@@ -258,7 +315,7 @@ def main():
     parser = argparse.ArgumentParser(description="Generate skill test cases via LLM")
     parser.add_argument("--skill", required=True, help="Target skill name")
     parser.add_argument("--trigger-only", action="store_true",
-                        help="Only generate triggers JSON")
+                        help="Only generate triggers MD")
     parser.add_argument("--evals-only", action="store_true",
                         help="Only generate evals JSON")
     parser.add_argument("--overwrite", action="store_true",

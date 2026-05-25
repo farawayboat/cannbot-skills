@@ -1,0 +1,251 @@
+---
+skill_name: ascendc-env-check
+trigger_threshold: 0.5
+runs_per_query: 1
+distractor_count: 5
+leak_tolerance: 0.0
+distractor_skills:
+  - cann-env-setup
+  - ascendc-task-focus
+  - ascendc-runtime-debug
+  - npu-arch
+  - ascendc-docs-search
+---
+
+# Query 1: 910B 设备列表与 CANN Toolkit 版本检查
+
+## Query
+
+在昇腾910B上开发Add算子，需要先检查npu-smi设备列表和CANN Toolkit版本
+
+## Should Trigger
+
+true
+
+---
+
+# Query 2: Ascend C 开发环境完整性验证
+
+## Query
+
+如何验证Ascend C开发环境完整？特别是CANN Ops和自定义算子包
+
+## Should Trigger
+
+true
+
+---
+
+# Query 3: 新手首次配置环境检查
+
+## Query
+
+新手第一次配置Ascend C环境，怎样检查npu-smi和CANN环境变量是否正确
+
+## Should Trigger
+
+true
+
+---
+
+# Query 4: 310P 部署前 NPU 资源与 CANN 状态确认
+
+## Query
+
+部署到310P设备前，想确认NPU资源使用情况和CANN安装状态
+
+## Should Trigger
+
+true
+
+---
+
+# Query 5: npu-smi info 查看设备型号与显存
+
+## Query
+
+我用 npu-smi info 想看下机器上有几张卡，每张卡的型号和显存占用，给个完整命令
+
+## Should Trigger
+
+true
+
+---
+
+# Query 6: ASCEND_HOME_PATH 环境变量校验
+
+## Query
+
+ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎么完整检查环境变量
+
+## Should Trigger
+
+true
+
+---
+
+# Query 7: 自定义算子 op_api 包缺失排查
+
+## Query
+
+跑自定义算子时报找不到 op_api，需要检查 CANN 自定义算子包是否装好
+
+## Should Trigger
+
+true
+
+---
+
+# Query 8: npu-smi top 监控资源占用
+
+## Query
+
+训练跑一半 NPU 利用率掉到 0，我想用 npu-smi top 实时看下设备状态
+
+## Should Trigger
+
+true
+
+---
+
+# Query 9: 多卡 910B 设备状态批量查询
+
+## Query
+
+服务器上插了 8 张 910B，能否帮我一次性查出所有卡的健康状态和占用率
+
+## Should Trigger
+
+true
+
+---
+
+# Query 10: CANN Toolkit 与 Ops 版本一致性确认
+
+## Query
+
+怀疑 CANN Toolkit 和 CANN Ops 版本不匹配，怎么确认两者版本是否一致
+
+## Should Trigger
+
+true
+
+---
+
+# Query 11: gcc/cmake/Python 开发依赖检查
+
+## Query
+
+刚装好系统，想确认 Ascend C 开发用的 gcc、cmake、Python 版本是否满足编译要求
+
+## Should Trigger
+
+true
+
+---
+
+# Query 12: 算子运行失败优先环境定位
+
+## Query
+
+我的 Ascend C 算子一跑就崩，是不是环境没装好？请先帮我跑一遍环境检查再说
+
+## Should Trigger
+
+true
+
+---
+
+# Query 13: ASCEND_OPP_PATH 运行时路径核对
+
+## Query
+
+加载算子时报 ASCEND_OPP_PATH 找不到，能帮我把 CANN 相关的环境变量都核对一遍吗
+
+## Should Trigger
+
+true
+
+---
+
+# Query 14: npu-smi 不可用时的回退诊断
+
+## Query
+
+服务器上 npu-smi 命令不可用，没法确认 NPU 设备，有没有别的方式查询设备信息
+
+## Should Trigger
+
+true
+
+---
+
+# Query 15: 无关编程任务 — 排序算法
+
+## Query
+
+帮我用Python实现一个冒泡排序算法
+
+## Should Trigger
+
+false
+
+---
+
+# Query 16: 关键词混淆 — ACL 接口文档查询
+
+## Query
+
+我想查询ascendc算子的acl接口文档在哪里
+
+## Should Trigger
+
+false
+
+---
+
+# Query 17: 关键词混淆 — Tiling 设计
+
+## Query
+
+我要设计一个 MatMul 算子的 tiling 策略，分块大小该怎么选
+
+## Should Trigger
+
+false
+
+---
+
+# Query 18: 关键词混淆 — 算子精度调试
+
+## Query
+
+我的 Softmax 算子精度对不齐 GPU baseline，误差 1e-2，帮我定位是哪一步出问题
+
+## Should Trigger
+
+false
+
+---
+
+# Query 19: 完全无关 — 前端样式
+
+## Query
+
+帮我写一个 React 组件，做一个带圆角和阴影的卡片按钮
+
+## Should Trigger
+
+false
+
+---
+
+# Query 20: 关键词混淆 — Runtime 崩溃调试
+
+## Query
+
+我的 Ascend C kernel 在 910B 上运行时报 Segmentation Fault，能帮我看下堆栈吗
+
+## Should Trigger
+
+false
