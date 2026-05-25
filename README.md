@@ -16,17 +16,18 @@
 
 ## 🔥 最新动态
 - **2026-05-25** — 新增 `cuda2ascend-simt` 技能（实验版），支持将 CUDA 算子迁移到 Ascend C SIMT，仅支持 Ascend 950 PR。
+- **2026-05-25** — 【性能调试】新增 Scalar 编码与诊断类目；【代码检视】新增 MC² 领域规则增强通信/计算重叠场景检视；【PyPTO】优化意图解析与规格生成。
+- **2026-05-25** — 【测试框架】修复跨平台稳定性，新增自包含 HTML 报告，统一 License 为 CANN-2.0；【环境检查】修复 npu-smi 表解析误判问题。
+- **2026-05-22** — 【Tiling】新增 tiling-solver Skill，提供自动化 Tiling 方案求解；【UT】新增 def dtype 二进制匹配。
+- **2026-05-22** — 【治理模型】新增社区治理模型（GOVERNANCE.md），定义贡献者/Committer/SIG 角色与协作规则。
+- **2026-05-22** — 【测试框架】优化 CI 门禁看护能力及系统测试（ST）框架，增强增量检测与变更驱动评测。
+- **2026-05-20** — 【GitCode 协作】新增 infra/ 域 4 个协作 Skills（gitcode-pr-handler / gitcode-issue-gen / gitcode-issue-handler / gitcode-toolkit）。
+- **2026-05-20** — 【CI 入口】新增 skill 能力看护 CI 入口及脚本（gate_check.sh），支持变更驱动 ST 评测。
 - **2026-05-19** — 新增支持 Triton 算子生成，适用于通过 Triton 开发高性能 Ascend NPU 算子。
-- **2026-05-16** — 新增支持 Trae 全局安装，所有官方插件均支持 `global` 和 `project` 两种安装级别。
 - **2026-05-16** — 【模型推理】将 `model-infer-optimize` 从 `model/teams/` 迁移到 `plugins-official/` 主线结构，新增完整 plugin 结构。
-- **2026-05-15** — 【算子直调】将 RegBase 最佳实践指导集成到 `ops-direct-invoke` 工作流。
-- **2026-05-15** — 【安装部署】init.sh 支持从任意目录执行安装，可通过 `install_path` 参数指定目标项目路径。
-- **2026-05-12** — 【图模式】torch-compile 加入 plugin-official，提供 PyTorch torch.compile 图模式编排入口。
-- **2026-05-12** — 【安装部署】将 TileLang 从 `ops-lab/tilelang` 转移至 `plugins-community/tilelang-op-orchestrator`。
-- **2026-05-11** — 新增 ascendc-crash-debug 技能，剥离 runtime-debug 中卡死/崩溃/挂起内容，与 precision-debug 形成三分类调试体系；调整技能分类。
-- **2026-05-11** — 新增支持 Cursor IDE 安装，官方插件已支持 OpenCode / Claude / Trae / Cursor。
-- **2026-05-07** — 新增kernel直调工程接入ACLNN/GEIR接口skill（ascendc-direct-invoke-to-registry-invoke），支持kernel直调形式改造成自定义算子工程。
-- **2026-05-06** — 新增算子注册调用的开发工作流（ops-registry-invoke），支持 ACLNN 和 GEIR 两种接入方式，覆盖需求分析到代码检视全流程。
+- **2026-05-16** — 新增支持 Trae 全局安装，所有官方插件均支持 `global` 和 `project` 两种安装级别。
+- **2026-05-15** — 【算子直调】将 RegBase 最佳实践指导集成到 `ops-direct-invoke` 工作流；init.sh 支持从任意目录执行安装。
+- **2026-05-12** — 【图模式】torch-compile 加入 plugin-official；【TileLang】从 `ops-lab` 迁移至 `plugins-community`。
 
 > 仅展示最近两周动态，更多历史记录详见 [CHANGELOG.md](CHANGELOG.md)。
 
