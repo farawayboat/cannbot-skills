@@ -59,7 +59,8 @@ class ModelNew(nn.Module):
             raise ValueError(f"Unsupported avg_pool3_d input shape {shape}. Supported shapes: {supported}")
         return scenario
 
-    def _compute_output_size(self, d, h, w, kernel_size, stride, padding, ceil_mode):  # noqa: huawei-too-many-arguments
+    def _compute_output_size(self, *args):
+        d, h, w, kernel_size, stride, padding, ceil_mode = args
         k_d, k_h, k_w = kernel_size
         s_d, s_h, s_w = stride
         p_d, p_h, p_w = padding

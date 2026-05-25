@@ -79,6 +79,7 @@ at::Tensor <op_name>(const at::Tensor &self /* , 其他输入参数 */)
 
     // ---- Block 级 tiling (按行分配) ----
     int64_t usedCoreNum = std::max(int64_t(1), std::min(totalRows, coreNum));
+    TORCH_CHECK(usedCoreNum != 0, "usedCoreNum should not be 0");
     int64_t formerLength = (totalRows + usedCoreNum - 1) / usedCoreNum;
     int64_t tailLength = formerLength - 1;
     int64_t formerNum = totalRows - tailLength * usedCoreNum;

@@ -805,7 +805,9 @@ def _run_cli(description, validate_fn, print_result_fn):
             code = f.read()
     except FileNotFoundError:
         if args.json:
-            print(json.dumps({"valid": False, "error": f"文件不存在: {args.file}"}))  # noqa: G.LOG.02 -- JSON protocol output to stdout
+            sys.stdout.write(
+                json.dumps({"valid": False, "error": f"文件不存在: {args.file}"}) + "\n"
+            )
         else:
             logger.error("文件不存在: %s", args.file)
         sys.exit(1)
@@ -813,7 +815,7 @@ def _run_cli(description, validate_fn, print_result_fn):
     result = validate_fn(code, filepath=args.file)
 
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))  # noqa: G.LOG.02 -- JSON protocol output to stdout
+        sys.stdout.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     else:
         print_result_fn(result)
 

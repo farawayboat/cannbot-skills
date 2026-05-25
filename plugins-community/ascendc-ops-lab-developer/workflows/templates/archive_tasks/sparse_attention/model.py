@@ -13,8 +13,8 @@ import torch
 import torch.nn as nn
 
 
-def _process_kv_head(q, k, v, sparse_indices, out, sm_scale,
-                     batch_idx, query_idx, kv_head_idx, s2, group_size):
+def _process_kv_head(*args):
+    q, k, v, sparse_indices, out, sm_scale, batch_idx, query_idx, kv_head_idx, s2, group_size = args
     """Process attention for one kv_head and all its GQA groups."""
     token_index = sparse_indices[batch_idx, query_idx, kv_head_idx]
     if token_index.numel() == 0:

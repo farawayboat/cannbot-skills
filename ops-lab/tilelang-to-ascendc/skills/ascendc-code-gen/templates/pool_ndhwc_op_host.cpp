@@ -66,14 +66,7 @@ struct TilingSplitParams {
 
 static inline TilingSplitParams ComputeTilingSplit(int64_t outputNum, int64_t coreNum) {
     TilingSplitParams p;
-    if (coreNum <= 0) {
-        p.formerNum = outputNum;
-        p.tailNum = 0UL;
-        p.formerLength = 1UL;
-        p.tailLength = 0UL;
-        p.usedCoreNum = static_cast<uint64_t>(std::max(int64_t(1), outputNum));
-        return p;
-    }
+    TORCH_CHECK(coreNum != 0, "ComputeTilingSplit: coreNum should not be 0");
     if (outputNum < coreNum) {
         p.formerNum = outputNum;
         p.tailNum = 0UL;

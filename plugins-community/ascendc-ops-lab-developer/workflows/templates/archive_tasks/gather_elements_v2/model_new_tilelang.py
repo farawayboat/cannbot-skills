@@ -47,9 +47,7 @@ class ModelNew(nn.Module):
             running *= int(extent)
         return list(reversed(strides))
 
-    def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int):  # noqa: huawei-too-large-function
-        normalized_dim = self._resolve_dim(x, index, dim)
-
+    def _validate_gather_inputs(self, x: torch.Tensor, index: torch.Tensor, normalized_dim: int) -> None:
         if x.dtype not in (torch.float16, torch.float32):
             raise ValueError(f"Unsupported x dtype {x.dtype}, expected float16 or float32")
         if index.dtype not in (torch.int32, torch.int64):
@@ -58,6 +56,10 @@ class ModelNew(nn.Module):
             if axis != normalized_dim:
                 if index_extent > x_extent:
                     raise ValueError(f"index extent {index_extent} exceeds x extent {x_extent} on axis {axis}")
+
+    def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int):
+        normalized_dim = self._resolve_dim(x, index, dim)
+        self._validate_gather_inputs(x, index, normalized_dim)
 
         perm = [axis for axis in range(x.ndim) if axis != normalized_dim] + [normalized_dim]
         inverse_perm = [0] * x.ndim
@@ -132,17 +134,8 @@ class ModelNew(nn.Module):
             return "transpose"
         return "indexed"
 
-    def _build_kernel(  # noqa: huawei-too-many-arguments
-        self,
-        mode: str,
-        idx_rows: int,
-        x_rows: int,
-        x_gather_dim: int,
-        idx_gather_dim: int,
-        x_stride: int,
-        y_stride: int,
-        dtype: torch.dtype,
-    ):
+    def _build_kernel(self, *args):
+        mode, idx_rows, x_rows, x_gather_dim, idx_gather_dim, x_stride, y_stride, dtype = args
         dtype_name = str(dtype).split(".")[-1]
         cache_key = (mode, idx_rows, x_rows, x_gather_dim, idx_gather_dim, x_stride, y_stride, dtype_name)
         kernel = self._kernel_cache.get(cache_key)

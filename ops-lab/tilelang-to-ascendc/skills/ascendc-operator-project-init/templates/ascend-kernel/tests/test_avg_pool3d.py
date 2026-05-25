@@ -118,6 +118,15 @@ class TestAvgPool3d:
         assert npu_result.shape == expected_shape, \
             f"Expected shape {expected_shape}, got {npu_result.shape}"
 
+    @staticmethod
+    def _assert_close(npu_result, cpu_result, rtol=1e-4, atol=1e-4):
+        """Compare NPU and CPU results with shape and value checks."""
+        npu_cpu = npu_result.cpu()
+        assert npu_cpu.shape == cpu_result.shape, \
+            f"Shape mismatch: NPU {npu_cpu.shape} vs CPU {cpu_result.shape}"
+        assert torch.allclose(npu_cpu, cpu_result, rtol=rtol, atol=atol), \
+            f"Results differ: max diff = {(npu_cpu - cpu_result).abs().max()}"
+
     @pytest.mark.parametrize("batch_size", [1, 2])
     @pytest.mark.parametrize("channels", [1, 3])
     @pytest.mark.parametrize("dtype", [torch.float32, torch.float16])
@@ -189,15 +198,6 @@ class TestAvgPool3d:
             x, kernel_size, stride=stride, padding=padding,
             count_include_pad=count_include_pad)
         TestAvgPool3d._assert_close(npu_result, cpu_result)
-
-    @staticmethod
-    def _assert_close(npu_result, cpu_result, rtol=1e-4, atol=1e-4):
-        """Compare NPU and CPU results with shape and value checks."""
-        npu_cpu = npu_result.cpu()
-        assert npu_cpu.shape == cpu_result.shape, \
-            f"Shape mismatch: NPU {npu_cpu.shape} vs CPU {cpu_result.shape}"
-        assert torch.allclose(npu_cpu, cpu_result, rtol=rtol, atol=atol), \
-            f"Results differ: max diff = {(npu_cpu - cpu_result).abs().max()}"
 
 
 def run_simple_test():

@@ -53,7 +53,7 @@ __aicore__ inline void StoreUbToGm(
 
 __aicore__ inline int32_t BlockCountHelper(int32_t M, int32_t blockM)
 {
-    if (blockM <= 0) { return 0; }
+    if (blockM == 0) { return 0; }
     return (M + blockM - 1) / blockM;
 }
 

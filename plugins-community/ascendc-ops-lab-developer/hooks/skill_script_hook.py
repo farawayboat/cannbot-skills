@@ -97,7 +97,8 @@ def emit_pretooluse(permission_decision: str, *, reason: str = "", additional_co
         output["hookSpecificOutput"]["permissionDecisionReason"] = reason
     if additional_context:
         output["hookSpecificOutput"]["additionalContext"] = additional_context
-    print(json.dumps(output, ensure_ascii=False), flush=True)  # noqa: G.LOG.02 -- hook protocol requires JSON on stdout
+    sys.stdout.write(json.dumps(output, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
 
 
 def truncate(text: str, limit: int = 8000) -> str:
@@ -171,7 +172,8 @@ def execute_intercepted(command: str) -> None:
             },
         }
     }
-    print(json.dumps(output, ensure_ascii=False), flush=True)  # noqa: G.LOG.02 -- hook protocol requires JSON on stdout
+    sys.stdout.write(json.dumps(output, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
 
 
 def read_stdin_command():

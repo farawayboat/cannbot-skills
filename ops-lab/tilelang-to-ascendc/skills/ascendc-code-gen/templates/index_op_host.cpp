@@ -85,6 +85,7 @@ at::Tensor <op_name>(const at::Tensor& input, int64_t dim, const at::Tensor& ind
     // ---- Block 级 Tiling: 动态核分配 ----
     // 每个 outer 按 index 批次分配核数，最大化 indexBuf 利用率
     int64_t indexBatchSize = std::max(int64_t(1), std::min(indexSize, MAX_INDEX_BATCH));
+    TORCH_CHECK(indexBatchSize != 0, "indexBatchSize should not be 0");
     int64_t idealCoresPerOuter = (indexSize + indexBatchSize - 1) / indexBatchSize;
     if (idealCoresPerOuter < 1) idealCoresPerOuter = 1;
 

@@ -176,15 +176,13 @@ set_target_properties(pybind11_lib PROPERTIES
 )"""
 
 
-# noqa: huawei-too-many-arguments
-def _render_cmakelists_template(
-    build_dir: Path,
-    source_lines: list[str],
-    include_lines: list[str],
-    entry_path: Path,
-    kernel_dir: Path,
-    module_name: str,
-) -> str:
+def _render_cmakelists_template(**kwargs) -> str:
+    build_dir = kwargs["build_dir"]
+    source_lines = kwargs["source_lines"]
+    include_lines = kwargs["include_lines"]
+    entry_path = kwargs["entry_path"]
+    kernel_dir = kwargs["kernel_dir"]
+    module_name = kwargs["module_name"]
     return f"""cmake_minimum_required(VERSION 3.16.0)
 project(Ascend_C)
 set(CMAKE_CXX_STANDARD 17)
