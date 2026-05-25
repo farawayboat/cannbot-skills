@@ -27,11 +27,11 @@
 
 ### 2. 重构流程
 
-参考 [references/ops-transformer/csv-refactor-workflow.md](../../../references/ops-transformer/csv-refactor-workflow.md)
+参考 [references/ops-transformer/csv-refactor-workflow.md](../../references/ops-transformer/csv-refactor-workflow.md)
 
 ### 3. CSV 格式规范
 
-参考 [references/ops-transformer/csv-format-spec.md](../../../references/ops-transformer/csv-format-spec.md)
+参考 [references/ops-transformer/csv-format-spec.md](../../references/ops-transformer/csv-format-spec.md)
 
 ## 模板使用说明
 
@@ -78,6 +78,6 @@ python scripts/generate_csv_template.py {op_name}_def.cpp
 
 ## 详细文档
 
-- [CSV 重构工作流程](../../../references/ops-transformer/csv-refactor-workflow.md)
-- [CSV 格式规范](../../../references/ops-transformer/csv-format-spec.md)
-- [从旧代码提取参数](../../../references/ops-transformer/legacy-code-extraction.md)
+- [CSV 重构工作流程](../../references/ops-transformer/csv-refactor-workflow.md)
+- [CSV 格式规范](../../references/ops-transformer/csv-format-spec.md)
+- [从旧代码提取参数](../../references/ops-transformer/legacy-code-extraction.md)
