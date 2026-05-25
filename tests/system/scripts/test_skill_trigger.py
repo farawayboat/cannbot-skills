@@ -126,6 +126,24 @@ def _select_distractors(target_skill: str, count: int,
     return result
 
 
+def _match_skill_in_skill_tool(tool_input: Any, known_skills: Set[str]) -> Optional[str]:
+    """从 skill 工具的 input 中识别命中的 skill 名"""
+    tool_input_str = str(tool_input)
+    return next((s for s in known_skills if s in tool_input_str), None)
+
+
+def _match_skill_in_read_tool(tool_input: Dict[str, Any], known_skills: Set[str]) -> Optional[str]:
+    """从 read 工具的 input（filePath/file_path）中识别命中的 skill 名"""
+    file_path = tool_input.get("filePath", "") or tool_input.get("file_path", "")
+    if "SKILL.md" not in file_path:
+        return None
+    parts = Path(file_path).parts
+    if len(parts) < 2 or parts[-1] != "SKILL.md":
+        return None
+    candidate = parts[-2]
+    return candidate if candidate in known_skills else None
+
+
 def _extract_skill_from_event(event: Dict[str, Any],
                               known_skills: Set[str]) -> Optional[str]:
     """从单个 OpenCode 事件中识别被触发的 skill 名。无触发返回 None。"""
@@ -133,23 +151,12 @@ def _extract_skill_from_event(event: Dict[str, Any],
         return None
     part = event.get("part", {})
     raw_tool = part.get("tool", "")
-    state = part.get("state", {})
-    tool_input = state.get("input", {})
+    tool_input = part.get("state", {}).get("input", {})
 
     if raw_tool == "skill":
-        tool_input_str = str(tool_input)
-        for skill in known_skills:
-            if skill in tool_input_str:
-                return skill
-
+        return _match_skill_in_skill_tool(tool_input, known_skills)
     if raw_tool == "read":
-        file_path = tool_input.get("filePath", "") or tool_input.get("file_path", "")
-        if "SKILL.md" in file_path:
-            parts = Path(file_path).parts
-            if len(parts) >= 2 and parts[-1] == "SKILL.md":
-                candidate = parts[-2]
-                if candidate in known_skills:
-                    return candidate
+        return _match_skill_in_read_tool(tool_input, known_skills)
     return None
 
 
