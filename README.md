@@ -32,49 +32,96 @@
 
 ## ⚡️快速开始
 
-### 方式一：脚本安装
+### 前置条件
+
+在开始之前，请确认你已经安装了 **任意一个** AI 编程工具（任选其一即可，无需全部安装）：
+
+| 工具 | 安装命令 | 适用安装方式 |
+|------|---------|-------------|
+| **Claude Code** | `npm install -g @anthropic/claude-code` | 脚本安装 / Plugin 安装 |
+| **OpenCode** | 参考 [OpenCode 官方文档](https://opencode.ai) | 脚本安装 |
+| **Trae** | 参考 [Trae 官方文档](https://www.trae.ai) | 脚本安装 |
+| **Cursor** | 参考 [Cursor 官方文档](https://cursor.com) | 脚本安装 |
+
+> **注意**：以上工具**任选一个**安装即可，无需全部安装。如果你还不确定选哪个，推荐从 Claude Code 或 OpenCode 开始。
+
+此外，你还需要 **Git** 用于克隆仓库。如需进行实际的 Ascend C 算子开发（编译、运行、调试），还需准备 **CANN Toolkit ≥ 9.0.0** 和 NPU 设备；如果仅使用知识检索类 Skills（如 API 查阅、架构咨询），则无需 CANN 环境。
+
+### 步骤一：克隆仓库
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
 cd cannbot-skills
 ```
 
-| 场景 | 命令 | 文档 |
-|------|------|------|
-| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
-| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
-| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
-| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash install.sh project <claude\|opencode\|trae>` | 更多安装方式和使用参考 [quickstart](plugins-official/triton-op-generator/quickstart.md) |
-| [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `cd plugins-official/model-infer-optimize && bash init.sh project <opencode\|claude\|trae\|cursor>` | 更多安装方式和使用参考 [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
+### 步骤二：选择场景并安装
 
-### 方式二：Plugin 安装
+下表列出了所有可用场景。**根据你的需求选择一行**，将命令中的 `<tool>` 替换为你安装的 AI 编程工具（`opencode`、`claude`、`trae` 或 `cursor`）：
 
-仅支持 Claude Code，且仅部分场景提供 Plugin。
+| 场景 | 安装命令（在仓库根目录执行） | 详细文档 |
+|------|---------------------------|---------|
+| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `./plugins-official/ops-direct-invoke/init.sh project <tool>` | [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
+| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `./plugins-official/ops-registry-invoke/init.sh project <tool>` | [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
+| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `./plugins-official/pypto-op-orchestrator/init.sh project <tool>` | [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
+| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `./plugins-official/triton-op-generator/install.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
+| [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `./plugins-official/model-infer-optimize/init.sh project <tool>` | [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
 
-#### Claude Code
+**示例**：如果你使用 Claude Code，想安装 AscendC Kernel 直调场景：
+```bash
+./plugins-official/ops-direct-invoke/init.sh project claude
+```
 
-1. 注册 marketplace（首次）：`/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git`
-2. 按场景安装对应插件：
+安装脚本会自动完成：创建软链接 → 生成配置文件 → 克隆依赖仓库 → 健康检查。看到 `Installation complete!` 即表示安装成功。
 
-| 场景 | 命令 |
-|------|------|
-| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `/plugin install ops-direct-invoke@cannbot` |
-| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | *暂不支持* |
-| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `/plugin install pypto-op-orchestrator@cannbot` |
-| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `/plugin install triton-op-generator@cannbot` |
-| [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `/plugin install model-infer-optimize@cannbot` |
+> **Claude Code 用户的备选方案**：如果你使用 Claude Code，也可以用 Plugin 方式安装（`/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git`，然后 `/plugin install <插件名>@cannbot`）。但推荐先用脚本安装，流程更统一。
 
-3. 激活：`/reload-plugins`，然后新开会话 或 `/clear`
+### 步骤三：验证安装
 
-### 方式三：手动安装
-
-克隆仓库后，按需将 skills/ 或 agents/ 目录下所需的模块软链接或复制到对应工具的配置路径下。目录结构需参考各 Agent 框架的约定，例如 Claude Code 的项目级结构为 `{your-project-path}/.claude/skills/` 和 `{your-project-path}/.claude/agents/`。
+安装完成后，检查以下内容确认安装成功：
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
-# 示例：将 npu-arch skill 拷贝到你的 Claude Code 项目
-cp -r cannbot-skills/ops/npu-arch {your-project-path}/.claude/skills/
+# 检查 skills 和 agents 目录是否正确链接
+ls .claude/skills/        # Claude Code 用户
+ls .opencode/skills/      # OpenCode 用户
+ls .trae/skills/          # Trae 用户
+ls .cursor/skills/        # Cursor 用户
+
+# 如果上述目录存在且包含多个子目录（如 npu-arch、ascendc-env-check 等），说明安装成功。
 ```
+
+你也可以启动 AI 编程工具后输入以下内容来快速验证 Skills 是否被正确加载：
+
+> "请列出当前可用的 CANNBot Skills"
+
+如果 AI 能列出 `npu-arch`、`ascendc-env-check` 等技能名称，说明安装完全成功。
+
+### 步骤四：开始使用
+
+安装成功后，启动你的 AI 编程工具，在对话中直接描述你的开发需求即可。CANNBot 的 Agent 编排会自动调度对应的 Skills 和 Agents 参与协作。
+
+以下是一些入门提示词示例：
+
+| 你想做什么 | 可以这样说 |
+|-----------|-----------|
+| 开发一个算子 | "帮我开发一个 Abs 算子，输入 float16，输出 float16" |
+| 调试精度问题 | "我的 Add 算子精度不达标，帮我排查一下" |
+| 查阅 API 文档 | "aclnnAdd 接口的参数和返回值是什么" |
+| 检查开发环境 | "帮我检查一下当前的 CANN 开发环境" |
+| 代码检视 | "帮我检视这段 Kernel 代码是否符合规范" |
+
+更多示例详见 [Skills 使用样例](docs/skills-usage.md)。各场景的完整 walkthrough 参见对应 quickstart 文档。
+
+### 安装遇到问题？
+
+| 常见问题 | 解决方法 |
+|---------|---------|
+| `git clone` 失败（网络问题） | 尝试配置 GitCode SSH Key，或使用镜像地址 |
+| `init.sh` 提示权限不足 | 执行 `chmod +x plugins-official/*/init.sh` |
+| skills 目录为空 | 确认安装脚本输出中无报错，重新执行安装命令 |
+| AI 工具无法识别 Skills | 重启工具或新开会话（某些工具需重新加载配置） |
+| CANN 环境未配置 | 仅影响代码编译/运行类 Skills，知识检索类不受影响 |
+
+更多安装选项（全局安装、Plugin 市场安装、手动安装）和故障排查详见各场景的 [quickstart](plugins-official/ops-direct-invoke/quickstart.md) 文档。
 
 ## 🔍 项目架构设计
 
