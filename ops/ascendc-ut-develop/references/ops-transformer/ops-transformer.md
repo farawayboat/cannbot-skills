@@ -10,7 +10,7 @@ transformer 仓在现有 UT 框架的基础上，封装了一层 CSV 导入工�
 
 **对于 transformer 仓的算子，优先使用 CSV 格式创建用例。**
 
-详细指南：[CSV 重构流程详解](./csv-refactor-workflow.md)、[CSV 格式规范](./csv-format-spec.md)
+详细指南：[CSV 重构入门](./csv-refactor-guide.md)、[CSV 重构流程详解](./csv-refactor-workflow.md)、[CSV 格式规范](./csv-format-spec.md)
 
 ## 多架构支持
 
