@@ -2,6 +2,8 @@
   "skill_name": "ascendc-env-check",
   "trigger_threshold": 0.5,
   "runs_per_query": 1,
+  "distractor_count": 5,
+  "leak_tolerance": 0.0,
   "queries": [
     {
       "query": "在昇腾910B上开发Add算子，需要先检查npu-smi设备列表和CANN Toolkit版本",

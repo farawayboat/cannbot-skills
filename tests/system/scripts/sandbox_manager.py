@@ -18,7 +18,7 @@ import logging
 import shutil
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional, Tuple
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr)
 logger = logging.getLogger(__name__)
@@ -88,6 +88,34 @@ class SandboxManager:
         if sandbox_path.exists():
             shutil.rmtree(sandbox_path)
             logger.debug("[Sandbox] 清理沙箱: %s", sandbox_path)
+
+    @staticmethod
+    def create_skills_tree(sandbox_path: Path,
+                           skills: List[Tuple[str, str, Path]]) -> List[Path]:
+        """在沙箱中按真实仓库目录结构批量复制多个 skill。
+
+        与 create_skill_link 不同（后者将单个 skill 平铺为 sandbox/skill/），
+        本方法保留 <skill_dir_rel>/<skill_name>/ 路径，便于 opencode 在沙箱中
+        发现一组干扰 skill。
+
+        Args:
+            sandbox_path: 沙箱根路径
+            skills: [(skill_name, skill_dir_rel, src_path), ...]
+                例 ("ascendc-env-check", "ops", Path("/repo/ops/ascendc-env-check"))
+
+        Returns:
+            实际复制后的目标路径列表
+        """
+        dest_paths: List[Path] = []
+        for skill_name, skill_dir_rel, src_path in skills:
+            dest = sandbox_path / skill_dir_rel / skill_name
+            if dest.exists():
+                shutil.rmtree(dest)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(Path(src_path).resolve(), dest)
+            dest_paths.append(dest)
+            logger.debug("[Sandbox] 复制干扰 skill: %s -> %s", src_path, dest)
+        return dest_paths
 
     @staticmethod
     def get_logs_dir(sandbox_path: Path) -> Path:
