@@ -10,25 +10,51 @@
       "description": "Ascend C Kernel 直调算子开发 Skills（40+ 个）。API 检索、Tiling 设计、精度调试、性能采集、环境检查、代码模板等。",
       "source": "./ops",
       "strict": false,
-      "version": "1.0.0",
+      "version": "1.0.2",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": ["ascendc", "skills", "direct-invoke"],
+      "keywords": [
+        "ascendc",
+        "skills",
+        "direct-invoke"
+      ],
       "category": "skills",
       "skills": [
         "./ascendc-api-best-practices",
+        "./ascendc-regbase-best-practice",
+        "./ascendc-blaze-best-practice",
         "./ascendc-code-review",
         "./ascendc-direct-invoke-template",
         "./ascendc-docs-search",
         "./ascendc-env-check",
-        "./ascendc-npu-arch",
+        "./npu-arch",
         "./ascendc-precision-debug",
         "./ascendc-runtime-debug",
+        "./ascendc-crash-debug",
         "./ascendc-tiling-design",
         "./ops-precision-standard",
         "./ops-profiling",
         "./torch-ascendc-op-extension"
+      ]
+    },
+    {
+      "name": "aiss-tiling-solver",
+      "description": "AISS-TilingSolver：Ascend C 算子 Tiling 参数自动求解工具（MatMul / Vector）。下载安装、构造 JSON 输入、运行求解、结果解读与故障排查。",
+      "source": "./ops",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "AISS Group at HIT"
+      },
+      "keywords": [
+        "tiling_solver",
+        "MatMul",
+        "Vector"
+      ],
+      "category": "skills",
+      "skills": [
+        "./aiss-tiling-solver"
       ]
     },
     {
@@ -40,7 +66,10 @@
       "author": {
         "name": "CANNBot"
       },
-      "keywords": ["pypto", "skills"],
+      "keywords": [
+        "pypto",
+        "skills"
+      ],
       "category": "skills",
       "skills": [
         "./pypto-api-explore",
@@ -58,11 +87,15 @@
       "description": "Ascend C 代码审查 Skills（2 个）。代码审查规范和 API 文档检索。",
       "source": "./ops",
       "strict": false,
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": ["ascendc", "skills", "code-review"],
+      "keywords": [
+        "ascendc",
+        "skills",
+        "code-review"
+      ],
       "category": "skills",
       "skills": [
         "./ascendc-code-review",
@@ -70,14 +103,98 @@
       ]
     },
     {
-      "name": "ops-direct-invoke",
-      "source": "./plugins-official/ops-direct-invoke",
-      "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
-      "version": "1.1.2",
+      "name": "torch-npugraph-ex-skills",
+      "description": "PyTorch 昇腾 NPU npugraph_ex Skills（6 个）。覆盖图模式知识、代码模板、问题分诊、编译错误、运行时错误和自定义算子入图。",
+      "source": "./graph",
+      "strict": false,
+      "version": "1.0.0",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": ["ascendc", "kernel", "direct-invoke", "operator"],
+      "keywords": [
+        "torch",
+        "torchair",
+        "npugraph_ex",
+        "npu",
+        "skills"
+      ],
+      "category": "skills",
+      "skills": [
+        "./torch-custom-ops-guide",
+        "./torch-npugraph-ex-compile-error-diagnosis",
+        "./torch-npugraph-ex-dfx-triage",
+        "./torch-npugraph-ex-knowledge",
+        "./torch-npugraph-ex-runtime-error-diagnosis",
+        "./torch-npugraph-ex-template"
+      ]
+    },
+    {
+      "name": "model-infer-skills",
+      "description": "NPU 模型推理优化原子 Skills（11 个）。覆盖框架适配、并行策略、KVCache/FA、融合算子、图模式、精度/运行时调试、多流、预取和 SuperKernel。",
+      "source": "./model",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "model-infer",
+        "npu",
+        "pytorch",
+        "inference",
+        "skills"
+      ],
+      "category": "skills",
+      "skills": [
+        "./model-infer-migrator",
+        "./model-infer-parallel-analysis",
+        "./model-infer-parallel-impl",
+        "./model-infer-kvcache",
+        "./model-infer-fusion",
+        "./model-infer-graph-mode",
+        "./model-infer-precision-debug",
+        "./model-infer-runtime-debug",
+        "./model-infer-multi-stream",
+        "./model-infer-prefetch",
+        "./model-infer-superkernel"
+      ]
+    },
+    {
+      "name": "tilelang-op-orchestrator-skills",
+      "description": "TileLang 算子开发 Skills（5 个）。API 最佳实践、编程模式指南、算子设计、算子开发、代码审查。",
+      "source": "./ops-lab/tilelang/skills",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "tilelang",
+        "skills"
+      ],
+      "category": "skills",
+      "skills": [
+        "./tilelang-api-best-practices",
+        "./tilelang-op-design",
+        "./tilelang-op-developer",
+        "./tilelang-programming-model-guide",
+        "./tilelang-review"
+      ]
+    },
+    {
+      "name": "ops-direct-invoke",
+      "source": "./plugins-official/ops-direct-invoke",
+      "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
+      "version": "1.1.7",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "ascendc",
+        "kernel",
+        "direct-invoke",
+        "operator"
+      ],
       "category": "development",
       "dependencies": [
         "ops-direct-invoke-skills"
@@ -87,11 +204,16 @@
       "name": "pypto-op-orchestrator",
       "source": "./plugins-official/pypto-op-orchestrator",
       "description": "PyPTO 算子端到端开发 Team。含 3 个 Subagent（analyst/developer/perf-tuner），7 阶段状态机编排，支持断点续跑和失败恢复。",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": ["pypto", "operator", "orchestrator", "state-machine"],
+      "keywords": [
+        "pypto",
+        "operator",
+        "orchestrator",
+        "state-machine"
+      ],
       "category": "development",
       "dependencies": [
         "pypto-op-orchestrator-skills"
@@ -101,14 +223,124 @@
       "name": "ops-code-reviewer",
       "source": "./plugins-official/ops-code-reviewer",
       "description": "Ascend C 算子代码审查 Team。含独立审查 Agent，支持 PR diff 审查和代码质量评估。",
+      "version": "1.0.2",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "ascendc",
+        "code-review"
+      ],
+      "category": "development",
+      "dependencies": [
+        "ops-code-reviewer-skills"
+      ]
+    },
+    {
+      "name": "torch-compile",
+      "source": "./plugins-official/torch-compile",
+      "description": "PyTorch torch.compile 图模式编排入口。通过 Subagent 组织不同图模式，当前提供 npugraph_ex 配置、迁移、自定义算子入图和问题诊断。",
+      "version": "1.0.2",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "torch",
+        "torch.compile",
+        "torchair",
+        "npugraph_ex",
+        "npu",
+        "graph-mode",
+        "subagent"
+      ],
+      "category": "development",
+      "dependencies": [
+        "torch-npugraph-ex-skills"
+      ]
+    },
+    {
+      "name": "model-infer-optimize",
+      "source": "./plugins-official/model-infer-optimize",
+      "description": "NPU 模型推理端到端优化 Team。含 workflow、分析/实施/验证 Subagent，覆盖并行、KVCache/FA、融合算子、图模式、多流、预取和 SuperKernel。",
       "version": "1.0.1",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": ["ascendc", "code-review"],
+      "keywords": [
+        "model-infer",
+        "npu",
+        "pytorch",
+        "inference",
+        "orchestrator"
+      ],
       "category": "development",
       "dependencies": [
-        "ops-code-reviewer-skills"
+        "model-infer-skills"
+      ]
+    },
+    {
+      "name": "tilelang-op-orchestrator",
+      "source": "./plugins-community/tilelang-op-orchestrator",
+      "description": "TileLang-Ascend 算子开发 Team。含 5 个专业 Skill，实现算子方案设计、算子代码开发、精度调试和代码检视完整开发流程。",
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "tilelang",
+        "operator",
+        "ascend",
+        "npu"
+      ],
+      "category": "development",
+      "dependencies": [
+        "tilelang-op-orchestrator-skills"
+      ]
+    },
+    {
+      "name": "triton-op-generator-skills",
+      "description": "Triton-Ascend 算子代码生成与优化 Skills（6 个）。任务提取、算法设计、代码生成、功能验证、性能优化，以及 NPU 架构参考。",
+      "source": "./ops",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "triton",
+        "ascend",
+        "skills",
+        "operator",
+        "generator"
+      ],
+      "category": "skills",
+      "skills": [
+        "./triton-task-extractor",
+        "./triton-op-designer",
+        "./triton-op-coding",
+        "./triton-op-verifier",
+        "./triton-latency-optimizer",
+        "./npu-arch"
+      ]
+    },
+    {
+      "name": "triton-op-generator",
+      "source": "./plugins-official/triton-op-generator",
+      "description": "Triton-Ascend 算子代码生成与优化 Team。采用直接执行模式（CLAUDE.md/AGENTS.md），含 6 个专业 Skill（含 NPU 架构参考 npu-arch），支持在当前会话实时显示所有执行阶段。",
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "triton",
+        "ascend",
+        "operator",
+        "generator",
+        "npu"
+      ],
+      "category": "development",
+      "dependencies": [
+        "triton-op-generator-skills"
       ]
     }
   ]
