@@ -354,6 +354,16 @@ else
 fi
 echo ""
 
+# Link workflows directory
+if [ -d "$PLUGIN_ROOT/workflows" ]; then
+    mkdir -p "$CONFIG_ROOT"
+    ln -sfn "$(realpath "$PLUGIN_ROOT/workflows")" "$CONFIG_ROOT/workflows"
+    ok "workflows"
+else
+    warn "workflows/ not found, skipping"
+fi
+echo ""
+
 # --- Step 3: Configure tool discovery ---
 step "[3/4] Configuring tool discovery..."
 
