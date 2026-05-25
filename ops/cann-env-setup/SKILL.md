@@ -171,7 +171,7 @@ pip3 install protobuf==3.20.0
 - 查看安装日志获取详细错误信息
 - 参考昇腾社区文档或寻求技术支持
 
-## 参考资料
+## 参考资料集
 
 详细参考资料请查看 [reference](./reference/) 目录，包含：
 - [环境依赖安装指南](./reference/env_dependence.md)：必需软件安装命令和验证方法
