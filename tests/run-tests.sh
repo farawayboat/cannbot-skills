@@ -35,6 +35,7 @@ RUN_ALL=false
 RUN_EVAL_RESULTS=false
 PLATFORM="opencode"
 OUTPUT_FORMAT="text"
+HTML_OUTPUT_PATH=""
 VERBOSE=true
 TIMEOUT=600
 SPECIFIC_TEST=""
@@ -72,8 +73,9 @@ Options:
   --platform PLATFORM  Specify platform: claude, opencode (default: opencode)
   --test TEST          Run specific test file
   --category CAT       Run tests in specific category
-  --output FORMAT      Output format: text, json (default: text)
-  --timeout SECONDS    Test timeout (default: 300)
+  --output FORMAT      Output format: text, json, html (default: text)
+  --output-path PATH   Write html report to path (default: tests/test-report.html)
+  --timeout SECONDS    Test timeout (default: 600)
   --verbose            Enable verbose output
   --list               List available tests
 
@@ -102,6 +104,8 @@ Examples:
   $0 --category behavior          # Run behavior tests
   $0 --test unit/skills/test-structure.sh
   $0 --output json                # JSON output
+  $0 --output html                # HTML report for local debugging
+  $0 --output html --output-path report.html
   $0 --incremental                # Only test changed components (CI/CD)
   $0 --incremental --base-branch develop
   $0 --eval-results               # Check skill evaluation results
@@ -217,6 +221,10 @@ parse_args() {
                 ;;
             --output)
                 OUTPUT_FORMAT="$2"
+                shift 2
+                ;;
+            --output-path)
+                HTML_OUTPUT_PATH="$2"
                 shift 2
                 ;;
             --timeout)
@@ -585,24 +593,25 @@ run_test_file() {
 
     if [[ ! -f "$test_path" ]]; then
         echo "  [SKIP] Test file not found: $test_file"
-        TEST_RESULTS+=("skip:$test_file:0:0")
+        TEST_RESULTS+=("skip:$test_file:0:0:")
         return 0
     fi
 
     print_section "Running: $test_file"
 
+    local test_outfile=$(mktemp)
+    local exit_code=0
     if $VERBOSE; then
-        if timeout $TIMEOUT bash "$test_path"; then
-            status="pass"
-        else
-            status="fail"
-        fi
+        timeout $TIMEOUT bash "$test_path" 2>&1 | tee "$test_outfile"
     else
-        if output=$(timeout $TIMEOUT bash "$test_path" 2>&1); then
-            status="pass"
-        else
-            status="fail"
-        fi
+        timeout $TIMEOUT bash "$test_path" > "$test_outfile" 2>&1
+    fi
+    exit_code=$?
+    output=$(cat "$test_outfile")
+    rm -f "$test_outfile"
+
+    if [[ $exit_code -ne 0 ]]; then
+        status="fail"
     fi
 
     local end_time=$(date +%s)
@@ -615,6 +624,12 @@ run_test_file() {
         [[ "$warning_count" =~ ^[0-9]+$ ]] || warning_count=0
     fi
 
+    # Base64-encode output for HTML report
+    local output_b64=""
+    if [[ -n "$output" ]]; then
+        output_b64=$(printf '%s' "$output" | base64 -w0)
+    fi
+
     case "$status" in
         pass)
             print_pass "(${duration}s)"
@@ -624,7 +639,7 @@ run_test_file() {
                 echo "$output" | grep -E "\[WARN\]" | sed 's/^/    /'
                 echo ""
             fi
-            TEST_RESULTS+=("pass:$test_file:$duration:$warning_count")
+            TEST_RESULTS+=("pass:$test_file:$duration:$warning_count:$output_b64")
             record_test "pass" "$test_file" "$duration"
             ;;
         fail)
@@ -638,7 +653,7 @@ run_test_file() {
             else
                 echo "  (run with --verbose for more details)"
             fi
-            TEST_RESULTS+=("fail:$test_file:$duration:$warning_count")
+            TEST_RESULTS+=("fail:$test_file:$duration:$warning_count:$output_b64")
             record_test "fail" "$test_file" "$duration"
             ;;
     esac
@@ -770,6 +785,7 @@ Repository: $SKILLS_DIR
 "
 
     run_test_file "$test_path" "medium"
+    print_summary 1
 }
 
 print_summary() {
@@ -823,6 +839,8 @@ print_summary() {
 
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
         output_json "$passed" "$failed" "$skipped" "$warnings" "$total_duration"
+    elif [[ "$OUTPUT_FORMAT" == "html" ]]; then
+        output_html "$passed" "$failed" "$skipped" "$warnings" "$total_duration"
     fi
 
     if [[ $failed -gt 0 ]]; then
@@ -867,6 +885,391 @@ output_json() {
   "tests": $test_json
 }
 EOF
+}
+
+# =============================================================================
+# ANSI to HTML conversion (lightweight)
+# =============================================================================
+
+ansi_to_html() {
+    sed \
+        -e 's/\x1b\[0;31m/<span class="a-r">/g' \
+        -e 's/\x1b\[0;32m/<span class="a-g">/g' \
+        -e 's/\x1b\[0;33m/<span class="a-y">/g' \
+        -e 's/\x1b\[0;34m/<span class="a-b">/g' \
+        -e 's/\x1b\[0;36m/<span class="a-c">/g' \
+        -e 's/\x1b\[1m/<span class="a-B">/g' \
+        -e 's/\x1b\[0m/<\/span>/g'
+}
+
+# =============================================================================
+# HTML Report Generator
+# =============================================================================
+
+output_html() {
+    local passed="$1"
+    local failed="$2"
+    local skipped="$3"
+    local warnings="$4"
+    local duration="$5"
+    local report_path="${HTML_OUTPUT_PATH:-$SCRIPT_DIR/test-report.html}"
+
+    # Serialize TEST_RESULTS to a temp file for Python to consume
+    local data_file=$(mktemp)
+    for result in "${TEST_RESULTS[@]}"; do
+        printf '%s\n' "$result" >> "$data_file"
+    done
+
+    python3 - "$passed" "$failed" "$skipped" "$warnings" "$duration" "$report_path" "$PLATFORM" "$data_file" <<'PYEOF'
+import sys, base64, html as html_module, datetime
+
+passed, failed, skipped, warnings, duration, report_path, platform, data_file = sys.argv[1:9]
+
+# ---------------------------------------------------------------------------
+# Parse serialized test results
+# ---------------------------------------------------------------------------
+tests = []
+with open(data_file, "r", encoding="utf-8", errors="replace") as f:
+    for line in f:
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split(":", 4)
+        status = parts[0]
+        name = parts[1]
+        dur = parts[2]
+        warn_cnt = parts[3] if len(parts) > 3 else "0"
+        output_b64 = parts[4] if len(parts) > 4 else ""
+        output_text = ""
+        if output_b64:
+            try:
+                output_text = base64.b64decode(output_b64).decode("utf-8", errors="replace")
+            except Exception:
+                pass
+        tests.append({
+            "status": status,
+            "name": name,
+            "duration": dur,
+            "warnings": warn_cnt,
+            "output": output_text,
+        })
+
+# Sort: fail first, then skip, then pass
+order = {"fail": 0, "skip": 1, "pass": 2}
+tests.sort(key=lambda t: (order.get(t["status"], 3), t["name"]))
+
+status_meta = {
+    "pass": ("通过", "pass"),
+    "fail": ("失败", "fail"),
+    "skip": ("跳过", "skip"),
+}
+
+timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+# ---------------------------------------------------------------------------
+# ANSI to HTML helper
+# ---------------------------------------------------------------------------
+def ansi_to_html(text):
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    repl = [
+        ("\x1b[0;31m", '<span class="a-r">'),
+        ("\x1b[0;32m", '<span class="a-g">'),
+        ("\x1b[0;33m", '<span class="a-y">'),
+        ("\x1b[0;34m", '<span class="a-b">'),
+        ("\x1b[0;36m", '<span class="a-c">'),
+        ("\x1b[1m", '<span class="a-B">'),
+        ("\x1b[0m", '</span>'),
+    ]
+    for old, new in repl:
+        text = text.replace(old, new)
+    return text
+
+# ---------------------------------------------------------------------------
+# Build HTML
+# ---------------------------------------------------------------------------
+html_body = []
+html_body.append(f'''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CANN Skills 测试报告</title>
+<style>
+:root {{
+  --bg: #0d1117;
+  --surface: #161b22;
+  --border: #30363d;
+  --text: #c9d1d9;
+  --muted: #8b949e;
+  --pass: #3fb950;
+  --fail: #f85149;
+  --skip: #d29922;
+  --warn: #d29922;
+  --info: #58a6ff;
+}}
+* {{ box-sizing: border-box; }}
+body {{
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}}
+.dashboard {{
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.5rem;
+}}
+.dashboard h1 {{
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}}
+.stats {{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}}
+.stat {{
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  min-width: 90px;
+  text-align: center;
+}}
+.stat .count {{
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 700;
+}}
+.stat.pass {{ border-color: var(--pass); }}
+.stat.pass .count {{ color: var(--pass); }}
+.stat.fail {{ border-color: var(--fail); }}
+.stat.fail .count {{ color: var(--fail); }}
+.stat.skip {{ border-color: var(--skip); }}
+.stat.skip .count {{ color: var(--skip); }}
+.stat.warn {{ border-color: var(--warn); }}
+.stat.warn .count {{ color: var(--warn); }}
+.meta {{
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}}
+.toolbar {{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  position: sticky;
+  top: 140px;
+  z-index: 9;
+}}
+.toolbar input {{
+  flex: 1;
+  min-width: 200px;
+  padding: 0.4rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+}}
+.toolbar button {{
+  padding: 0.4rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}}
+.toolbar button:hover {{
+  border-color: var(--info);
+}}
+#test-list {{
+  padding: 1rem 1.5rem 3rem;
+  max-width: 1200px;
+}}
+.test-card {{
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+}}
+.test-card summary {{
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}}
+.test-card summary::-webkit-details-marker {{ display: none; }}
+.badge {{
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  min-width: 48px;
+  text-align: center;
+}}
+.badge.pass {{ background: rgba(63,185,80,0.15); color: var(--pass); }}
+.badge.fail {{ background: rgba(248,81,73,0.15); color: var(--fail); }}
+.badge.skip {{ background: rgba(210,153,34,0.15); color: var(--skip); }}
+.test-card .name {{
+  flex: 1;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.9rem;
+}}
+.test-card .duration {{
+  color: var(--muted);
+  font-size: 0.85rem;
+}}
+.test-card .warn-count {{
+  color: var(--warn);
+  font-size: 0.8rem;
+}}
+.log {{
+  margin: 0;
+  padding: 1rem;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 600px;
+  overflow: auto;
+}}
+.a-r {{ color: #f85149; }}
+.a-g {{ color: #3fb950; }}
+.a-y {{ color: #d29922; }}
+.a-b {{ color: #58a6ff; }}
+.a-c {{ color: #39c5cf; }}
+.a-B {{ font-weight: 700; }}
+.empty-tip {{
+  text-align: center;
+  color: var(--muted);
+  padding: 3rem;
+}}
+@media (max-width: 640px) {{
+  .stats {{ justify-content: center; }}
+  .toolbar {{ top: 180px; }}
+}}
+</style>
+</head>
+<body>
+<header class="dashboard">
+  <h1>CANN Skills 测试报告</h1>
+  <div class="stats">
+    <div class="stat pass"><span class="count">{passed}</span>通过</div>
+    <div class="stat fail"><span class="count">{failed}</span>失败</div>
+    <div class="stat skip"><span class="count">{skipped}</span>跳过</div>
+    <div class="stat warn"><span class="count">{warnings}</span>警告</div>
+    <div class="stat time"><span class="count">{duration}s</span>耗时</div>
+  </div>
+  <div class="meta">Platform: {platform} | {timestamp}</div>
+</header>
+<div class="toolbar">
+  <input type="text" id="search" placeholder="搜索测试名称..." oninput="doSearch()">
+  <button onclick="filter('all')">全部</button>
+  <button onclick="filter('fail')">仅失败</button>
+  <button onclick="filter('pass')">仅通过</button>
+  <button onclick="filter('skip')">仅跳过</button>
+  <button onclick="expandAll()">展开全部</button>
+  <button onclick="collapseAll()">收起全部</button>
+</div>
+<main id="test-list">
+''')
+
+for t in tests:
+    st_label, st_cls = status_meta.get(t["status"], (t["status"], t["status"]))
+    warn_badge = f'<span class="warn-count">⚠ {t["warnings"]} 警告</span>' if t["warnings"] and int(t["warnings"]) > 0 else ''
+    output_html_text = ansi_to_html(t["output"])
+    html_body.append(f'''  <details class="test-card {st_cls}" data-name="{html_module.escape(t["name"])}" data-status="{st_cls}">
+    <summary>
+      <span class="badge {st_cls}">{st_label}</span>
+      <span class="name">{html_module.escape(t["name"])}</span>
+      {warn_badge}
+      <span class="duration">{t["duration"]}s</span>
+    </summary>
+    <pre class="log">{output_html_text}</pre>
+  </details>
+''')
+
+html_body.append(f'''</main>
+<script>
+function filter(status) {{
+  const cards = document.querySelectorAll('.test-card');
+  let visible = 0;
+  cards.forEach(c => {{
+    const show = status === 'all' || c.dataset.status === status;
+    c.style.display = show ? '' : 'none';
+    if (show) visible++;
+  }});
+  const list = document.getElementById('test-list');
+  let tip = list.querySelector('.empty-tip');
+  if (visible === 0) {{
+    if (!tip) {{
+      tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = '没有匹配的测试';
+      list.appendChild(tip);
+    }}
+    tip.style.display = '';
+  }} else if (tip) {{
+    tip.style.display = 'none';
+  }}
+}}
+function doSearch() {{
+  const q = document.getElementById('search').value.toLowerCase();
+  const cards = document.querySelectorAll('.test-card');
+  let visible = 0;
+  cards.forEach(c => {{
+    const show = !q || c.dataset.name.toLowerCase().includes(q);
+    c.style.display = show ? '' : 'none';
+    if (show) visible++;
+  }});
+  const list = document.getElementById('test-list');
+  let tip = list.querySelector('.empty-tip');
+  if (visible === 0) {{
+    if (!tip) {{
+      tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = '没有匹配的测试';
+      list.appendChild(tip);
+    }}
+    tip.style.display = '';
+  }} else if (tip) {{
+    tip.style.display = 'none';
+  }}
+}}
+function expandAll() {{
+  document.querySelectorAll('.test-card').forEach(c => c.open = true);
+}}
+function collapseAll() {{
+  document.querySelectorAll('.test-card').forEach(c => c.open = false);
+}}
+// Auto-expand failed tests on load
+document.querySelectorAll('.test-card.fail').forEach(c => c.open = true);
+</script>
+</body>
+</html>''')
+
+with open(report_path, "w", encoding="utf-8") as f:
+    f.write("\n".join(html_body))
+
+print(f"HTML report written to: {report_path}")
+PYEOF
+
+    rm -f "$data_file"
 }
 
 # =============================================================================
@@ -987,6 +1390,18 @@ master() {
         run_specific_test || exit_code=$?
     else
         run_all_tests || exit_code=$?
+    fi
+
+    # Auto-open HTML report in browser when in desktop environment
+    if [[ "$OUTPUT_FORMAT" == "html" ]]; then
+        local report_path="${HTML_OUTPUT_PATH:-$SCRIPT_DIR/test-report.html}"
+        if [[ -f "$report_path" ]]; then
+            if command -v xdg-open &>/dev/null; then
+                xdg-open "$report_path" &>/dev/null &
+            elif command -v open &>/dev/null; then
+                open "$report_path" &>/dev/null &
+            fi
+        fi
     fi
 
     exit $exit_code
