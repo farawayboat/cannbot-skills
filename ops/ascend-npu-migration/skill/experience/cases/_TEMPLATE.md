@@ -1,13 +1,13 @@
 # YYYYMMDD-简短标题
 
-> 从 `Log_docs/Log_error.md` 某条已闭环记录同步；**脱敏**后填写。
+> 从 `Log_docs/log-error.md` 某条已闭环记录同步；**脱敏**后填写。
 
 ## 元信息
 
 | 字段 | 内容 |
 |------|------|
 | 同步日期 | |
-| 溯源 | `Log_docs/Log_error.md` 小节标题与日期（项目路径） |
+| 溯源 | `Log_docs/log-error.md` 小节标题与日期（项目路径） |
 | 标签 | `ENV` / `ATC` / `INT8` / `RUNTIME` / `PERF` / `ACCURACY` 等 |
 | 适用 | 芯片/CANN 粗粒度范围（如「310P + CANN 8.x」或「通用」） |
 

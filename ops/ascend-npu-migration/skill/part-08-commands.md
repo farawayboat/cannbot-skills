@@ -31,8 +31,8 @@ python -c "import numpy; print('numpy ok')"
 
 ### 与交付文档的交叉引用
 
-- **数据根目录 / 短测冒烟路径**：与目标仓库 [`mig_docs/Mig_Readme.md`](../mig_docs/Mig_Readme.md) **§3.1**「本地路径」对齐；下载与解压过程写在同文件 **§3.2**。
-- **环境快照 `environment.md`**：与 **§2.5** 及 [`mig_docs/Mig_report.md`](../mig_docs/Mig_report.md) §2.1（数据集摘要）一致。
+- **数据根目录 / 短测冒烟路径**：与目标仓库 [`mig_docs/mig-readme.md`](../mig_docs/mig-readme.md) **§3.1**「本地路径」对齐；下载与解压过程写在同文件 **§3.2**。
+- **环境快照 `environment.md`**：与 **§2.5** 及 [`mig_docs/mig-report.md`](../mig_docs/mig-report.md) §2.1（数据集摘要）一致。
 - **操作目标清单（无命令）**：[`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)。
 
 ## 编译：ONNX -> OM（示例模板）
@@ -67,7 +67,7 @@ atc --model="<path/to/model.mindir>" \
 benchmark_app --model="<path/to/model.om>" --input="<path/to/input>" --batch_size=<N>
 ```
 
-**交叉引用**：`--input` 或数据根路径须与 [`mig_docs/Mig_Readme.md`](../mig_docs/Mig_Readme.md) **§3.1**（推理/全量评测所用数据集）一致；精度与性能对比表填写 [`Compare.md`](../mig_docs/Compare.md) **§2.4**。
+**交叉引用**：`--input` 或数据根路径须与 [`mig_docs/mig-readme.md`](../mig_docs/mig-readme.md) **§3.1**（推理/全量评测所用数据集）一致；精度与性能对比表填写 [`compare.md`](../mig_docs/compare.md) **§2.4**。
 
 ## 失败日志与修复记录（推荐模板）
 
@@ -76,8 +76,8 @@ benchmark_app --model="<path/to/model.om>" --input="<path/to/input>" --batch_siz
 mkdir -p Log_docs
 { your_command_here; } > Log_docs/last_run.log 2>&1
 
-# 2) 在 Log_docs/Log_error.md 追加“问题标题 + 命令 + 关键报错 + 结论”
+# 2) 在 Log_docs/log-error.md 追加“问题标题 + 命令 + 关键报错 + 结论”
 # （可手工编辑；也可由 agent 按模板补齐）
 ```
 
-要求：当编译失败、加载失败、精度异常、性能不达标时，最终回复中应明确指出对应的 `Log_docs/Log_error.md` 是否已更新。
+要求：当编译失败、加载失败、精度异常、性能不达标时，最终回复中应明确指出对应的 `Log_docs/log-error.md` 是否已更新。

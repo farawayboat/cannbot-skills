@@ -1,4 +1,4 @@
-# 迁移后训练与推理说明（Mig_Readme）
+# 迁移后训练与推理说明（mig-readme）
 
 > 用途：说明**迁移完成后**如何在当前仓库/环境中做**训练（若适用）与推理**，便于他人按文档复现。  
 > 若本项目仅推理、不涉及 NPU 训练，删除或标注「不适用」对应章节即可。
@@ -54,7 +54,7 @@ npu-smi info
 
 ### 2.6 基线侧 GPU / CPU 训练与推理调用接口（在 NPU 短测与性能数据就绪后补齐）
 
-> **填写时机（推荐）**：**短测、冒烟、约定性能路径**已在**昇腾 NPU** 跑通并写入 [`Compare.md`](Compare.md)（至少 NPU 列或等价日志）之后，在本节给出原生栈上的**可复现入口**，供用户在他机或另一虚拟环境自行执行 CPU/GPU baseline，再回填 `Compare.md` 基线列。  
+> **填写时机（推荐）**：**短测、冒烟、约定性能路径**已在**昇腾 NPU** 跑通并写入 [`compare.md`](compare.md)（至少 NPU 列或等价日志）之后，在本节给出原生栈上的**可复现入口**，供用户在他机或另一虚拟环境自行执行 CPU/GPU baseline，再回填 `compare.md` 基线列。  
 > **目的**：与 **§4～§5** 的 NPU 推理/训练说明对称，专门承载「非昇腾」基线命令，避免与 OM 推理混在同一小节难以检索。
 
 | 场景 | 设备 | 入口（脚本或命令） | 关键参数（如 `--device`、`CUDA_VISIBLE_DEVICES`、batch、权重路径） | 与 §3.1 哪一行数据集对齐 | 备注 |
@@ -64,8 +64,8 @@ npu-smi info
 | 训练 baseline（若适用） | GPU | | | | |
 | 训练 baseline（若适用） | CPU | | | | |
 
-- **环境**：GPU/CPU 栈的 conda/venv、框架版本（与 `Compare.md` §2.1 一致处请互链）。  
-- **与 Golden**：同一固定输入时，建议先落 NPU 输出，再由用户按上表在 GPU/CPU 补跑基线，误差阈值见 `Compare.md` §3.1。
+- **环境**：GPU/CPU 栈的 conda/venv、框架版本（与 `compare.md` §2.1 一致处请互链）。  
+- **与 Golden**：同一固定输入时，建议先落 NPU 输出，再由用户按上表在 GPU/CPU 补跑基线，误差阈值见 `compare.md` §3.1。
 
 ## 3. 数据与预处理
 
@@ -73,8 +73,8 @@ npu-smi info
 
 - **数据根目录自检**（见 **§2.4**）：须与本章 **§3.1** 表中「本地路径」对齐（或写明相对关系）。  
 - **基线 GPU/CPU 调用**：见 **§2.6**（在 NPU 短测/性能数据就绪后补齐；由用户自行执行）。
-- 迁移报告中的数据集摘要：见 [`Mig_report.md`](Mig_report.md) §2.1。
-- 精度/性能表中的数据集列：见 [`Compare.md`](Compare.md) §2.4。
+- 迁移报告中的数据集摘要：见 [`mig-report.md`](mig-report.md) §2.1。
+- 精度/性能表中的数据集列：见 [`compare.md`](compare.md) §2.4。
 - 命令与自检模板：见 skill [part-08-commands.md](../skill/part-08-commands.md)。
 
 ### 3.1 数据集与测试用途对照（必填）
@@ -92,7 +92,7 @@ npu-smi info
 | **推理（线上/验收口径）** | | | | |
 
 - **训练数据**：（路径、格式、划分；与上表「训练」行一致）
-- **推理输入**：（尺寸、NCHW/NHWC、归一化参数；须与 `Mig_report.md` 中 IO 契约一致；与上表「推理」行一致）
+- **推理输入**：（尺寸、NCHW/NHWC、归一化参数；须与 `mig-report.md` 中 IO 契约一致；与上表「推理」行一致）
 - **INT8 校准集**：（若适用；与上表「INT8 校准」行一致）
 
 ### 3.2 数据集获取方式与下载过程（必填）
@@ -114,7 +114,7 @@ npu-smi info
 - **校验**：（可选但强烈建议）`sha256sum` / `certutil -hashfile` 等与官方公布校验值比对
 - **解压与目录结构**：（解压命令、期望得到的顶层目录名）
 - **与代码/脚本的对接**：环境变量名或配置文件键（如 `DATA_ROOT=`）；若推理/训练命令使用 `--input` 或数据根目录，须与 **§3.1** 一致。
-- **与数据路径自检**：环境准备目标清单中的「数据路径核对」仅做**存在性/可读性**类结论；取值须与 **§3.1** 中用于环境自检或冒烟的数据路径一致，并在 `environment.md` 或 `Mig_report` 中互链。
+- **与数据路径自检**：环境准备目标清单中的「数据路径核对」仅做**存在性/可读性**类结论；取值须与 **§3.1** 中用于环境自检或冒烟的数据路径一致，并在 `environment.md` 或 `mig-report` 中互链。
 - **脱敏说明**：若不能提交真实路径，写占位规则与团队内约定路径
 
 ## 4. 推理（部署后）
@@ -135,7 +135,7 @@ npu-smi info
 ### 4.3 OM / 模型路径
 
 - 生产/测试使用的 OM 路径：
-- 与 `Mig_report.md` 中产物版本对应关系：
+- 与 `mig-report.md` 中产物版本对应关系：
 
 ## 5. 训练（若在昇腾或混合环境训练）
 
@@ -160,7 +160,7 @@ npu-smi info
 与 skill [part-06-performance-accuracy.md](../skill/part-06-performance-accuracy.md) **§8.2** 一致，可按项目改写数值与指标名：
 
 1. **loss 或其它约定指标改善不明显时**：在资源允许下**适当增大 iteration**（或 epoch / `max_steps`），并记录每次调整与 tensorboard/日志路径。  
-2. **若累计 iteration（或等价总优化步）> 500 仍无明显效果**：按默认准则视为**高概率模型/网络或训练代码问题**，应**检查并修复代码**（数据与标签、loss、学习率、网络 head、NPU 相关替换层等），而非继续盲目加步数；结论记入 `Mig_report.md` / `Log_docs/Log_error.md`。
+2. **若累计 iteration（或等价总优化步）> 500 仍无明显效果**：按默认准则视为**高概率模型/网络或训练代码问题**，应**检查并修复代码**（数据与标签、loss、学习率、网络 head、NPU 相关替换层等），而非继续盲目加步数；结论记入 `mig-report.md` / `Log_docs/log-error.md`。
 
 **本项目约定**（可覆盖上条默认）：
 
@@ -173,27 +173,27 @@ npu-smi info
 | 现象 | 可能原因 | 处理 |
 |------|----------|------|
 | 加载 OM 失败 | 运行时与编译 CANN 版本不一致 | 对齐版本或重编 OM |
-| 输出与基线不一致 | 预处理或输出头接错 | 对照 Mig_report IO 与 Golden 样本 |
+| 输出与基线不一致 | 预处理或输出头接错 | 对照 mig-report IO 与 Golden 样本 |
 | INT8 精度差 | 校准集或预处理不一致 | 重校或改量化配置 |
-| 训练已加大 iteration 仍 loss/指标不动 | 步数已 >500（或本项目 §5.3 约定阈值）仍无改善 | 按 §5.3 转查模型与代码；见 `Log_error` |
+| 训练已加大 iteration 仍 loss/指标不动 | 步数已 >500（或本项目 §5.3 约定阈值）仍无改善 | 按 §5.3 转查模型与代码；见 `log-error` |
 
 ## 7. 可选测试策略（由本机检测结果决定）
 
 - **可直接执行**：NPU/ATC/依赖/数据均已就绪，按第 4～5 节直接跑推理或训练 smoke。
 - **暂不执行**：任一前置条件缺失，先按 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 与 **part-03** 补齐环境并更新 `environment.md`，再执行测试。
-- **建议记录**：在 `Mig_report.md` 中附上检测结果表（检测项、通过/失败、补齐动作）。
+- **建议记录**：在 `mig-report.md` 中附上检测结果表（检测项、通过/失败、补齐动作）。
 
 ## 8. 相关文档
 
-- [Mig_report.md](Mig_report.md) — 迁移变更与产物
-- [Compare.md](Compare.md) — 精度与性能对比
-- [Summary.md](Summary.md) — 测试完成后归档总结
+- [mig-report.md](mig-report.md) — 迁移变更与产物
+- [compare.md](compare.md) — 精度与性能对比
+- [summary.md](summary.md) — 测试完成后归档总结
 - [`environment.md`](environment.md) — 环境快照（本 skill 内为占位骨架，复制到目标工程后覆盖填写）
 - [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)、[`scripts/README.md`](../scripts/README.md) — 环境准备操作目标（无仓库内一键脚本）
 
 ## 9. 测试后归档指引（交接必读）
 
-- 训练/推理测试完成后，将最终结论回填到 `Mig_report.md` 的“归档总结”章节。
+- 训练/推理测试完成后，将最终结论回填到 `mig-report.md` 的“归档总结”章节。
 - 若本项目仅推理，请在归档中明确“训练不适用”的原因与替代验证方式。
 - 将可直接复现的最终命令、模型版本、数据版本固定到文档，避免口头交接。
-- 若存在异常或回滚，确保 `Log_docs/Log_error.md` 与归档结论一致。
+- 若存在异常或回滚，确保 `Log_docs/log-error.md` 与归档结论一致。

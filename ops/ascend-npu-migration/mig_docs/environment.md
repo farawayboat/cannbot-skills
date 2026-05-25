@@ -9,7 +9,7 @@
 - **set_env**: `（set_env.sh / set_env.ps1 路径，未加载写「未加载」）`
 - **requirements**: `（实际使用的 requirements 路径）`
 - **venv_dir**: `（如 .venv）`
-- **data_dir**: `（可选，与 Mig_Readme §3.1/§3.2 对齐时填写）`
+- **data_dir**: `（可选，与 mig-readme §3.1/§3.2 对齐时填写）`
 
 ## Ascend / CANN（set_env 后）
 

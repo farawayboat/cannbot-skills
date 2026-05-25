@@ -1,4 +1,4 @@
-# Log_error（错误修复记录）
+# log-error（错误修复记录）
 
 > 使用方式：每个问题保留一个独立小节，按时间顺序追加。  
 > 记录原则：先事实、后分析、再结论；所有命令与路径尽量可复现。
@@ -12,7 +12,7 @@
 - 任务阶段：环境准备 / OM 编译 / INT8 校准 / 推理验证 / 性能评测
 - 相关模型与版本：
 - 运行环境：OS / Python / CANN / 驱动 / 设备型号
-- 关联文档：`mig_docs/Mig_report.md` / `mig_docs/environment.md`
+- 关联文档：`mig_docs/mig-report.md` / `mig_docs/environment.md`
 
 ### 2. 现象与报错
 
@@ -62,8 +62,8 @@
 
 ### 8. 后续行动
 
-- [ ] 同步更新 `mig_docs/Mig_report.md`
-- [ ] 同步更新 `mig_docs/Compare.md`（若涉及精度/性能）
+- [ ] 同步更新 `mig_docs/mig-report.md`
+- [ ] 同步更新 `mig_docs/compare.md`（若涉及精度/性能）
 - [ ] 更新相关文档或 Runbook（含 `mig_docs/environment.md` 与 `scripts/environment-setup-objectives.md` 约定），避免重复问题
 - [ ] **已同步 skill 经验仓**：在 `skill/experience/cases/` 新增脱敏摘要条目，并更新 `skill/experience/README.md` 索引（见 [part-11-experience-repository.md](../skill/part-11-experience-repository.md)）
 - [ ] 其他：

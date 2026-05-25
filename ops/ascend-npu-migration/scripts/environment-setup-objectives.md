@@ -21,7 +21,7 @@
 
 ## 4. 适配判定（4.0.3）
 
-- 将机器事实与文档声明对照，在 `environment.md`（及必要时 `Mig_report` 环境段）写明 **AUTO / MANUAL_STOP / UNKNOWN**。
+- 将机器事实与文档声明对照，在 `environment.md`（及必要时 `mig-report` 环境段）写明 **AUTO / MANUAL_STOP / UNKNOWN**。
 - **MANUAL_STOP**：输出完整「手动需求清单」，**暂停**自动化编译与大规模系统栈覆盖；待用户完成后再从 4.0.1 刷新快照。
 - **UNKNOWN**：先澄清或标注假设；在关键假设未确认前，对 CANN/驱动级危险操作按 **MANUAL_STOP** 保守处理。
 
@@ -29,9 +29,9 @@
 
 - 建立或确认**隔离 Python 环境**（venv 或项目文档允许的等价方式）。
 - 按 README/requirements 安装依赖；加载 CANN **set_env**（或文档要求等价步骤）。
-- 再次确认 **`npu-smi`（或等价）与 `atc --version`**、关键依赖可导入；与 `Mig_Readme` §3.1/§3.2 对齐时核对**数据路径**。
+- 再次确认 **`npu-smi`（或等价）与 `atc --version`**、关键依赖可导入；与 `mig-readme` §3.1/§3.2 对齐时核对**数据路径**。
 - 若本机仍无法直接跑通测试：输出**落地方案**与待补齐项（**不**依赖本仓库内一键脚本）。
 
 ## 6. 与交付物对齐
 
-- 快照中的 **`soc_version` 依据**、CANN/`atc` 版本、设备信息应与后续 `atc` 与 `Mig_Readme` / `Compare` 中引用一致；迁移过程中随环境变化**持续更新** `environment.md`。
+- 快照中的 **`soc_version` 依据**、CANN/`atc` 版本、设备信息应与后续 `atc` 与 `mig-readme` / `compare` 中引用一致；迁移过程中随环境变化**持续更新** `environment.md`。

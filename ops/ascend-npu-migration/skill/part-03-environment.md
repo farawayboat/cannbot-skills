@@ -30,10 +30,10 @@
 - **结果采信原则**：`environment.md` 中需同时记录“沙箱内结果”和“沙箱外结果”；最终判定以**可直接用于目标部署环境**的一侧结果为准，并注明原因。
 - **安全边界**：沙箱外仅执行只读检测命令（版本/可见性/路径检查），不在未授权情况下执行破坏性系统变更。
 
-- **迁移适配开始时（最先执行）**：检查项目根下是否存在 **`Log_docs/`** 与 **`mig_docs/`**；若不存在则**创建空目录**（具体创建方式随宿主操作系统与团队规范而定，此处不规定命令）。**不**要求此时已放入 `Mig_report.md` 等模板文件；目录可先空，仅保证路径存在。
+- **迁移适配开始时（最先执行）**：检查项目根下是否存在 **`Log_docs/`** 与 **`mig_docs/`**；若不存在则**创建空目录**（具体创建方式随宿主操作系统与团队规范而定，此处不规定命令）。**不**要求此时已放入 `mig-report.md` 等模板文件；目录可先空，仅保证路径存在。
 - **路径约定**：
-  - **`mig_docs/environment.md`**：环境快照**固定写入此路径**（与 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 所列目标一致）。若已存在则**先读取**作为事实来源；迁移过程中应**持续更新** `Mig_report.md`、`Mig_Readme.md`、`Compare.md` 与 `environment.md`；需刷新快照时重新检测并**覆盖更新**。
-  - **`Log_docs/`**：用于过程性记录（如 **`Log_docs/Log_error.md`** 等）；与 `mig_docs/` 分工明确，避免混放。
+  - **`mig_docs/environment.md`**：环境快照**固定写入此路径**（与 [`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md) 所列目标一致）。若已存在则**先读取**作为事实来源；迁移过程中应**持续更新** `mig-report.md`、`mig-readme.md`、`compare.md` 与 `environment.md`；需刷新快照时重新检测并**覆盖更新**。
+  - **`Log_docs/`**：用于过程性记录（如 **`Log_docs/log-error.md`** 等）；与 `mig_docs/` 分工明确，避免混放。
   - 若历史遗留 **`Log_docs/env.md`**、**`mig_docs/env.md`** 或错误命名的 **`env.md.exe`** 等：将有效内容**合并入** `mig_docs/environment.md`（去重后）并注明迁移日期，**删除**旧文件与误用扩展名；避免两套快照并存或触发二进制合规扫描。
 - **推荐操作**：将本 skill 的 [../scripts/environment-setup-objectives.md](../scripts/environment-setup-objectives.md) **并入目标工程的迁移说明或内部 Runbook**，由 agent / 维护者按其中**操作目标**逐项落实，并把证据写入 **`mig_docs/environment.md`**（结构见 [../mig_docs/environment.md](../mig_docs/environment.md) 占位骨架）。**不**在本分册规定具体 shell / PowerShell 命令；若需命令级参考，见 [part-08-commands.md](part-08-commands.md) 与官方 CANN 文档。
 
@@ -51,7 +51,7 @@
 
 ### 4.0.3 第三步：适配性判定与「停止线」（在配置环境前分支）
 
-将 **4.0.1 的 `environment.md` 事实**与 **4.0.2 的文档/依赖声明**对照，按下表判定（须在对话与 `environment.md` 的「依赖与文档适配」节或 `Mig_report.md` 环境部分中**写清结论**）：
+将 **4.0.1 的 `environment.md` 事实**与 **4.0.2 的文档/依赖声明**对照，按下表判定（须在对话与 `environment.md` 的「依赖与文档适配」节或 `mig-report.md` 环境部分中**写清结论**）：
 
 | 判定结果 | 含义 | agent 动作 |
 |----------|------|------------|
@@ -90,8 +90,8 @@
 
 让 agent 在迁移方案中**对齐**本 skill 的 [../scripts/environment-setup-objectives.md](../scripts/environment-setup-objectives.md)，写明如何逐项达成目标（已完成 / 待用户 / 阻塞原因），并把可观测结果写入 **`mig_docs/environment.md`**。
 
-- **与 4.0.3 的衔接**：判定为 **AUTO** 时，应覆盖目标清单中的：venv 或等价隔离环境、按 README/requirements 的依赖安装、CANN 环境加载、**`npu-smi`/`atc --version`** 与关键依赖自检、（若适用）与 `Mig_Readme` §3.1 对齐的数据路径核对。判定为 **MANUAL_STOP** 时：**不宣称环境已可编译**；仍可按目标清单做**只读检测**并刷新 `environment.md`，在文档中指向「手动需求清单」。
-- **输出要求**：在对话或 `Mig_report` 环境章节中给出**自检结论表**（项 → 沙箱内/外 → 采信结论 → 下一步类别）；**不**在本节粘贴冗长可执行命令块。
+- **与 4.0.3 的衔接**：判定为 **AUTO** 时，应覆盖目标清单中的：venv 或等价隔离环境、按 README/requirements 的依赖安装、CANN 环境加载、**`npu-smi`/`atc --version`** 与关键依赖自检、（若适用）与 `mig-readme` §3.1 对齐的数据路径核对。判定为 **MANUAL_STOP** 时：**不宣称环境已可编译**；仍可按目标清单做**只读检测**并刷新 `environment.md`，在文档中指向「手动需求清单」。
+- **输出要求**：在对话或 `mig-report` 环境章节中给出**自检结论表**（项 → 沙箱内/外 → 采信结论 → 下一步类别）；**不**在本节粘贴冗长可执行命令块。
 - 若用户未授权在本机执行任何操作，agent 仅输出目标清单落实计划与待用户动作，不擅自代跑。
 
 环境信息快照（建议写入迁移报告，便于复现与排障）：
@@ -107,6 +107,6 @@
 ## 关联索引
 
 - **交付物与对话输出**：[part-09-checklist-deliverables-output.md](part-09-checklist-deliverables-output.md)
-- **错误记录**：`Log_docs/Log_error.md`（见 [Log_docs/README.md](../Log_docs/README.md)）
+- **错误记录**：`Log_docs/log-error.md`（见 [Log_docs/README.md](../Log_docs/README.md)）
 - **已闭环经验沉淀**：[part-11-experience-repository.md](part-11-experience-repository.md)、[experience/README.md](experience/README.md)
 - **命令与数据路径模板**：[part-08-commands.md](part-08-commands.md)

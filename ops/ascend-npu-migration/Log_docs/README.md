@@ -1,6 +1,6 @@
 # Log_docs 说明
 
-本目录属于端到端工作流中的 **「文档线」**：与 **`mig_docs/`** 并行维护过程性记录；**「经验线」**在 `Log_error` **单条闭环并验证通过后**启动，将脱敏摘要同步到 [skill/experience/](../skill/experience/README.md)。三条线定义与总图见根目录 [WorkFlow.md](../WorkFlow.md)。
+本目录属于端到端工作流中的 **「文档线」**：与 **`mig_docs/`** 并行维护过程性记录；**「经验线」**在 `log-error` **单条闭环并验证通过后**启动，将脱敏摘要同步到 [skill/experience/](../skill/experience/README.md)。三条线定义与总图见根目录 [workflow.md](../workflow.md)。
 
 | 线 | 含义 | 与本目录 |
 |----|------|----------|
@@ -17,11 +17,11 @@
 
 | 文件 | 用途 |
 |------|------|
-| `Log_error.md` | 错误记录主文档（时间线、复现、根因、修复、验证） |
+| `log-error.md` | 错误记录主文档（时间线、复现、根因、修复、验证） |
 
 ## 使用建议
 
-1. **文档线**：每次关键失败（如 `atc` 编译失败、模型加载失败、精度异常）都在 `Log_error.md` 新增或追加一条记录。
+1. **文档线**：每次关键失败（如 `atc` 编译失败、模型加载失败、精度异常）都在 `log-error.md` 新增或追加一条记录。
 2. 先写“可复现的原始现象”，再写“已尝试操作”，避免只写结论。
 3. 修复后补充“最终有效方案”与“验证结果”，便于后续复用。
 4. 涉及内网地址、密钥、客户数据时必须脱敏。
@@ -31,12 +31,12 @@
 
 | 主题 | 位置 |
 |------|------|
-| 端到端工作流（**主线 / 文档线 / 经验线**） | [WorkFlow.md](../WorkFlow.md) |
+| 端到端工作流（**主线 / 文档线 / 经验线**） | [workflow.md](../workflow.md) |
 | 交付文档模板（文档线） | [mig_docs/README.md](../mig_docs/README.md) |
-| 环境快照与门禁目标（与 `Log_error` 中环境类条目互链） | [part-03-environment.md](../skill/part-03-environment.md)、[`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)、[`mig_docs/environment.md`](../mig_docs/environment.md) |
+| 环境快照与门禁目标（与 `log-error` 中环境类条目互链） | [part-03-environment.md](../skill/part-03-environment.md)、[`scripts/environment-setup-objectives.md`](../scripts/environment-setup-objectives.md)、[`mig_docs/environment.md`](../mig_docs/environment.md) |
 | 技能总入口 | [SKILL.md](../SKILL.md) |
 | 经验仓与同步规范 | [experience/README.md](../skill/experience/README.md)、[part-11](../skill/part-11-experience-repository.md) |
 
 ## 快速入口
 
-- 错误修复模板：[`Log_error.md`](Log_error.md)
+- 错误修复模板：[`log-error.md`](log-error.md)
