@@ -1178,9 +1178,92 @@ body {{
   color: var(--muted);
   padding: 3rem;
 }}
+.fix-guide {{
+  max-width: 1200px;
+  margin: 0 1.5rem 2rem;
+  background: var(--surface);
+  border: 1px solid var(--fail);
+  border-radius: 8px;
+  overflow: hidden;
+}}
+.fix-guide summary {{
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: rgba(248,81,73,0.08);
+}}
+.fix-guide summary::-webkit-details-marker {{ display: none; }}
+.fix-guide .guide-title {{
+  flex: 1;
+  font-weight: 700;
+  color: var(--fail);
+}}
+.fix-guide .guide-body {{
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.88rem;
+  line-height: 1.7;
+}}
+.fix-guide .guide-body h3 {{
+  font-size: 0.95rem;
+  color: var(--info);
+  margin: 1rem 0 0.5rem;
+}}
+.fix-guide .guide-body h3:first-child {{ margin-top: 0; }}
+.fix-guide .guide-body code {{
+  background: var(--bg);
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.82rem;
+}}
+.fix-guide .guide-body pre {{
+  background: var(--bg);
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.8rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}}
+.fix-guide .do-dont {{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}}
+.fix-guide .do, .fix-guide .dont {{
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+}}
+.fix-guide .do  {{ background: rgba(63,185,80,0.1); border-left: 3px solid var(--pass); }}
+.fix-guide .dont {{ background: rgba(248,81,73,0.1); border-left: 3px solid var(--fail); }}
+.fix-guide .do ul, .fix-guide .dont ul {{
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}}
+.fix-guide .copy-btn {{
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  background: var(--info);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+}}
+.fix-guide .copy-btn:hover {{ opacity: 0.85; }}
+.fix-guide .copy-btn.copied {{ background: var(--pass); }}
 @media (max-width: 640px) {{
   .stats {{ justify-content: center; }}
   .toolbar {{ top: 180px; }}
+  .fix-guide .do-dont {{ grid-template-columns: 1fr; }}
 }}
 </style>
 </head>
@@ -1224,7 +1307,89 @@ for t in tests:
 ''')
 
 html_body.append(f'''</main>
-<script>
+''')
+
+# Show fix guide only when there are failures
+if int(failed) > 0:
+    fix_prompt = """\
+# PR 提交前 UT Test 自检修复
+
+你的 PR 需要确保 `./tests/run-tests.sh --fast` 全部通过。
+根据下方失败报告定位根因，修改源文件来消除失败项。
+
+## 执行步骤
+
+### 1. 收集失败项
+```bash
+cd <项目根目录>
+./tests/run-tests.sh --fast
+```
+记录 [FAIL] 项及其错误信息；超时时可单独运行失败的子脚本。
+
+### 2. 定位源文件
+根据组件名找到源文件路径，结合错误描述判断修改内容。
+
+### 3. 修改源文件（最小化修复）
+只改项目业务文件，不做无关重构。
+
+### 4. 验证
+```bash
+./tests/run-tests.sh --fast
+```
+确认 `Failed: 0` 且 `STATUS: PASSED`。
+
+## 约束
+- 允许: 修改 SKILL.md / AGENT.md / AGENTS.md / plugin.json / init.sh / 目录结构 / marketplace.json
+- 禁止: 修改 tests/ 目录下任何文件（测试脚本、lib 库、配置）
+- 禁止: 跳过/绕过/禁用任何测试规则
+
+## 分析框架
+1. 测试要求什么？→ 2. 哪个文件没满足？→ 3. 为什么没满足？→ 4. 怎么最小修复？→ 5. 全量重跑验证\
+"""
+    html_body.append(f'''<details class="fix-guide" open>
+    <summary>
+      <span>&#128736;</span>
+      <span class="guide-title">UT Test 失败修复指南 — 将此提示词粘贴给 AI 自动修复</span>
+      <button class="copy-btn" onclick="copyFixPrompt()" id="copy-btn">复制提示词</button>
+    </summary>
+    <div class="guide-body">
+      <h3>执行流程</h3>
+      <p><strong>Step 1:</strong> 运行 <code>./tests/run-tests.sh --fast</code> 收集所有 <code>[FAIL]</code> 项。</p>
+      <p><strong>Step 2:</strong> 按失败信息反向定位源文件 — 组件名 → 源文件路径 → 判断修改内容。</p>
+      <p><strong>Step 3:</strong> 只修改项目源文件（SKILL.md、AGENT.md、plugin.json、init.sh 等），最小化修复。</p>
+      <p><strong>Step 4:</strong> 重新运行 <code>./tests/run-tests.sh --fast</code>，确认 <code>Failed: 0</code>。</p>
+
+      <div class="do-dont">
+        <div class="do">
+          <strong>&#10004; 允许</strong>
+          <ul>
+            <li>修改 SKILL.md / AGENT.md / AGENTS.md</li>
+            <li>修改 plugin.json / 目录结构</li>
+            <li>修改 init.sh / marketplace.json</li>
+            <li>修复失效链接、补充缺失字段</li>
+          </ul>
+        </div>
+        <div class="dont">
+          <strong>&#10008; 禁止</strong>
+          <ul>
+            <li>修改 tests/ 目录下任何文件</li>
+            <li>修改测试脚本逻辑或阈值</li>
+            <li>修改测试 lib 库或 helper</li>
+            <li>跳过/绕过/禁用测试规则</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>分析框架</h3>
+      <p>测试要求什么 → 哪个文件没满足 → 为什么没满足 → 怎么最小修复 → 全量重跑验证</p>
+
+      <h3>&#128203; 可复制提示词（粘贴给 AI 助手）</h3>
+      <pre id="fix-prompt-text">{html_module.escape(fix_prompt)}</pre>
+    </div>
+  </details>
+''')
+
+html_body.append(f'''<script>
 function filter(status) {{
   const cards = document.querySelectorAll('.test-card');
   let visible = 0;
@@ -1278,6 +1443,28 @@ function collapseAll() {{
 }}
 // Auto-expand failed tests on load
 document.querySelectorAll('.test-card.fail').forEach(c => c.open = true);
+function copyFixPrompt() {{
+  const el = document.getElementById('fix-prompt-text');
+  const btn = document.getElementById('copy-btn');
+  if (!el || !btn) return;
+  // The pre text is HTML-escaped; decode it before copying
+  const txt = document.createElement('textarea');
+  txt.innerHTML = el.innerHTML;
+  navigator.clipboard.writeText(txt.value).then(() => {{
+    btn.textContent = '已复制!';
+    btn.classList.add('copied');
+    setTimeout(() => {{ btn.textContent = '复制提示词'; btn.classList.remove('copied'); }}, 2000);
+  }}).catch(() => {{
+    // Fallback for non-HTTPS contexts
+    txt.style.position = 'fixed'; txt.style.left = '-9999px';
+    document.body.appendChild(txt);
+    txt.select(); document.execCommand('copy');
+    document.body.removeChild(txt);
+    btn.textContent = '已复制!';
+    btn.classList.add('copied');
+    setTimeout(() => {{ btn.textContent = '复制提示词'; btn.classList.remove('copied'); }}, 2000);
+  }});
+}}
 </script>
 </body>
 </html>''')
