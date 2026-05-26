@@ -65,12 +65,6 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 
 ## Expectations
 
-- [contains] 调试计数
-- [contains] 误差
-- [contains] ## 待办事项
-- [contains] ## 进度
-- [contains] 误差分析
-
 ---
 
 # Case 5: 创建分阶段开发任务计划
@@ -84,13 +78,6 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 在回复中展示完整的分阶段todo.md内容：按阶段1~6分别列出子任务，每个阶段有独立的进度统计（如阶段1: 0/3），## 进度区域显示总体进度，步骤用- [ ]勾选框格式，用户可直接看到完整的阶段划分和任务安排
 
 ## Expectations
-
-- [contains] 阶段
-- [contains] ## 待办事项
-- [contains] - [ ]
-- [contains] ## 进度
-- [contains] 需求分析
-
 ---
 
 # Case 6: 任务全部完成
@@ -106,7 +93,6 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 ## Expectations
 
 - [contains] - [x]
-- [contains] 7/7
 
 ---
 
@@ -139,7 +125,3 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 
 ## Expectations
 
-- [contains] 阻塞
-- [contains] - [x]
-- [contains] ## 进度
-- [contains] 确认

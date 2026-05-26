@@ -38,6 +38,34 @@ FILE_BASED_HINT = """
 3. 不要输出完整的文件内容——评测系统会直接读取生成的文件
 """
 
+MAX_PROMPT_LENGTH = 10000
+
+
+def _validate_prompt(prompt: str, eval_id: str) -> None:
+    """校验 prompt 安全性，拒绝可疑输入。
+
+    针对不可信来源的 eval prompt 执行基本安全检查。
+    """
+    if len(prompt) > MAX_PROMPT_LENGTH:
+        raise ValueError(
+            f"Eval {eval_id}: prompt too long ({len(prompt)} chars, max {MAX_PROMPT_LENGTH})"
+        )
+    if prompt.lstrip() != prompt:
+        raise ValueError(
+            f"Eval {eval_id}: prompt has leading whitespace"
+        )
+    # 拒绝包含不可打印控制字符的 prompt（允许换行、制表符）
+    for i, ch in enumerate(prompt):
+        if ord(ch) < 0x20 and ch not in ("\n", "\r", "\t"):
+            raise ValueError(
+                f"Eval {eval_id}: prompt contains control char U+{ord(ch):04X} at position {i}"
+            )
+    # 拒绝以 - 开头的 prompt，防止被解析为 opencode CLI 参数
+    stripped = prompt.lstrip()
+    if stripped.startswith("-"):
+        raise ValueError(
+            f"Eval {eval_id}: prompt starts with '-', potential CLI injection"
+        )
 
 
 def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Path] = None) -> List[str]:
@@ -598,6 +626,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         return
 
     assert prompt, f"Eval {eval_id}: prompt is required"
+    _validate_prompt(prompt, str(eval_id))
 
     # file_based 模式：注入提示，要求输出文件清单而非文件内容
     if eval_mode == "file_based":

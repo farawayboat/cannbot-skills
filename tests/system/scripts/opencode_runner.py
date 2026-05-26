@@ -488,6 +488,22 @@ class OpencodeRunner:
 
     # ---- Private instance helpers ----
 
+    @staticmethod
+    def _safe_env() -> dict:
+        """Build a minimal environment for opencode subprocess execution.
+
+        Strips sensitive variables (API keys, tokens) inherited from the parent process
+        to prevent exposure to untrusted prompts that may execute arbitrary tools.
+        """
+        safe = {}
+        for key in ("PATH", "HOME", "USER", "LANG", "LC_ALL", "SHELL",
+                     "TERM", "DISPLAY", "LOGNAME", "PWD"):
+            val = os.environ.get(key)
+            if val is not None:
+                safe[key] = val
+        safe["PYTHONUNBUFFERED"] = "1"
+        return safe
+
     def _save_session_info(self, session_id: str):
         if not self.keep_session:
             return
@@ -550,7 +566,7 @@ class OpencodeRunner:
         if additional_args:
             cmd.extend(additional_args)
 
-        cmd.append(prompt)
+        cmd.extend(["--", prompt])
 
         return cmd
 
@@ -587,6 +603,7 @@ class OpencodeRunner:
                 text=True,
                 timeout=self.timeout,
                 cwd=str(self.workdir),
+                env=self._safe_env(),
                 encoding='utf-8',
                 errors='replace'
             )
@@ -647,8 +664,7 @@ class OpencodeRunner:
 
     def _setup_streaming_process(self, cmd):
         """Set up a streaming subprocess with timeout and stderr monitoring."""
-        env = os.environ.copy()
-        env["PYTHONUNBUFFERED"] = "1"
+        env = self._safe_env()
 
         process = subprocess.Popen(
             cmd,
@@ -847,6 +863,7 @@ class OpencodeRunner:
                 text=True,
                 timeout=300,
                 cwd=str(self.workdir),
+                env=self._safe_env(),
                 encoding='utf-8',
                 errors='replace'
             )
