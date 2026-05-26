@@ -36,7 +36,6 @@ from conftest import (
     EVALS_CASES_DIR,
     FRAMEWORK_DIR,
     REPO_ROOT,
-    get_all_skills,
     get_skill_path,
 )
 from opencode_runner import OpencodeRunner
@@ -96,30 +95,21 @@ def _resolve_skill_dir_rel(skill_path: Path) -> str:
     return str(skill_path.resolve().relative_to(REPO_ROOT).parent)
 
 
-def _select_distractors(target_skill: str, count: int,
+def _select_distractors(target_skill: str, _count: int,
                         explicit: Optional[List[str]]) -> List[Tuple[str, str, Path]]:
     """选择干扰 skill，返回 [(name, skill_dir_rel, src_path), ...]。
 
-    优先选取与目标 skill 同 skill_dir_rel 目录下的（区分难度更高、更贴近真实场景）；
-    若显式指定 distractor_skills 列表，则按其顺序解析、忽略 count。
+    干扰 skill 只来自 frontmatter 显式配置的 distractor_skills 列表；
+    未配置或为空时返回空列表，沙箱中只注入目标 skill（无干扰运行）。
+    _count 参数保留以兼容旧调用签名，不再消费。
     """
-    if explicit:
-        candidates = [s for s in explicit if s != target_skill]
-    else:
-        all_skills = [s for s in get_all_skills() if s != target_skill]
-        target_path = get_skill_path(target_skill)
-        if target_path:
-            target_dir_rel = _resolve_skill_dir_rel(target_path)
-            same_dir = [s for s in all_skills
-                        if get_skill_path(s) and _resolve_skill_dir_rel(get_skill_path(s)) == target_dir_rel]
-            others = [s for s in all_skills if s not in same_dir]
-            candidates = same_dir + others
-        else:
-            candidates = all_skills
-        candidates = candidates[:count]
+    if not explicit:
+        return []
 
     result: List[Tuple[str, str, Path]] = []
-    for s in candidates:
+    for s in explicit:
+        if s == target_skill:
+            continue
         p = get_skill_path(s)
         if p:
             result.append((s, _resolve_skill_dir_rel(p), p))

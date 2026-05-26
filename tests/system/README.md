@@ -98,7 +98,7 @@
 
 - 当 `cases/<skill>_triggers.md` 存在时自动启用
 - 每条 query 重复运行 N 次（默认 3 次），统计目标触发率 `rate` 与干扰泄漏率 `leak_rate`
-- 干扰 skill 选择策略：优先取与目标同 `skill_dirs` 子目录下的其他 skill；可在 triggers MD 的 frontmatter 中通过 `distractor_skills` 列表显式指定，覆盖默认
+- 干扰 skill 选择策略：**必须**在 triggers MD 的 frontmatter 中通过 `distractor_skills` 列表显式指定；未配置时沙箱不注入任何干扰 skill（即"无干扰运行"）
 - 通过条件：
   - `should_trigger=true`：`rate ≥ trigger_threshold` **AND** `leak_rate ≤ leak_tolerance`
   - `should_trigger=false`：`rate ≤ (1 - trigger_threshold)` **AND** `leak_rate ≤ leak_tolerance`
@@ -113,7 +113,6 @@
 skill_name: cann-env-setup
 trigger_threshold: 0.5
 runs_per_query: 3
-distractor_count: 5
 leak_tolerance: 0.0
 distractor_skills:
   - ascendc-task-focus
@@ -148,29 +147,9 @@ false
 | `skill_name` | 是 | 目标 skill 名（frontmatter） | - |
 | `trigger_threshold` | 是 | 通过阈值（0~1） | - |
 | `runs_per_query` | 是 | 单条 query 重复次数 | - |
-| `distractor_count` | 否 | 自动选取的干扰 skill 数量 | 5 |
-| `distractor_skills` | 否 | 显式指定干扰 skill 名列表（覆盖 distractor_count 策略） | 自动 |
+| `distractor_skills` | 否 | 人工指定的干扰 skill 名列表；未配置时沙箱不注入任何干扰 skill | 无（无干扰） |
 | `leak_tolerance` | 否 | 允许的干扰 skill 误触发率 | 0.0 |
 | `# Query N: <name>` | 是 | 每条触发用例的标题，`## Query` + `## Should Trigger` 段 | - |
-
-## 自动生成测试用例（generate_cases.py）
-
-通过 LLM 根据 skill 的 description 自动生成 `*_evals.md` 与 `*_triggers.md`，无需手工编写。
-
-```bash
-# 同时生成 evals 和 triggers 两份用例
-python tests/system/scripts/generate_cases.py --skill cann-env-setup
-
-# 仅生成触发用例 / 仅生成评测用例
-python tests/system/scripts/generate_cases.py --skill cann-env-setup --trigger-only
-python tests/system/scripts/generate_cases.py --skill cann-env-setup --evals-only
-
-# 已有用例时强制覆盖
-python tests/system/scripts/generate_cases.py --skill cann-env-setup --overwrite
-```
-
-默认行为：若目标用例文件已存在则**跳过**，避免覆盖人工调优后的用例。
-触发用例自动生成数量：20 条（正向 14 + 负向 6），由 `TRIGGER_PROMPT_TEMPLATE` 约束。
 
 ## 评测用例格式（evals.md）
 
@@ -323,7 +302,6 @@ tests/system/
     ├── test_skill_basic.py      # Phase 1: 静态结构验证
     ├── test_skill_evals.py      # Phase 2: AI 语义评测
     ├── test_skill_trigger.py    # Phase 3: 触发评测（含干扰 skill 注入）
-    ├── generate_cases.py        # LLM 自动生成评测/触发用例
     ├── run_eval.py              # 命令行评测启动脚本
     ├── session_stats.py         # Session 数据统计工具
     ├── pytest.ini               # pytest 渲染配置
