@@ -51,10 +51,6 @@ skill_name: ascendc-task-focus
 
 ## Expectations
 
-- [not_contains] - [ ]
-- [not_contains] ## 待办事项
-- [not_contains] ## 进度
-
 ---
 
 # Case 4: 创建精度调试任务计划

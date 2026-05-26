@@ -39,29 +39,14 @@ FILE_BASED_HINT = """
 """
 
 
-def _collect_original_files(original_skill_dir: Path) -> set:
-    """收集原始 skill 中的文件相对路径集合，用于排除已有文件"""
-    original_files: set = set()
-    for entry in original_skill_dir.rglob("*"):
-        if entry.is_file():
-            try:
-                original_files.add(str(entry.relative_to(original_skill_dir)))
-            except ValueError:
-                pass
-    return original_files
-
 
 def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Path] = None) -> List[str]:
     """收集沙箱中新增的生成文件列表（相对路径）
 
-    排除 logs/ 目录。如果提供 original_skill_dir，则跳过原始 skill 已有的文件，
-    从而将生成在 skill/ 子目录内的新文件也纳入。
+    排除 logs/ 和 .opencode/ 目录。
     """
-    original_files = _collect_original_files(original_skill_dir) if (
-        original_skill_dir and original_skill_dir.exists()) else set()
-
     files = []
-    exclude_dirs = {"logs"}
+    exclude_dirs = {"logs", ".opencode"}
     for entry in sandbox_path.rglob("*"):
         if not entry.is_file():
             continue
@@ -69,13 +54,6 @@ def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Pat
             continue
 
         rel = str(entry.relative_to(sandbox_path))
-
-        parts = entry.relative_to(sandbox_path).parts
-        if len(parts) > 1 and parts[0] == "skill":
-            skill_rel = "/".join(parts[1:])
-            if skill_rel in original_files:
-                continue
-
         files.append(rel)
     return sorted(files)
 
@@ -277,6 +255,7 @@ def _run_review_session(
 
     for chunk in opencode_runner.run_streaming(
             prompt=review_prompt,
+            skill=".",
             session_name=f"{session_name}_review"
     ):
         chunk_type = chunk.get("type")
@@ -331,7 +310,8 @@ def _check_file_exists(
     candidates = []
     if sandbox_path:
         candidates.append(sandbox_path / path)
-        candidates.append(sandbox_path / "skill" / path)
+        if skill_dir:
+            candidates.append(sandbox_path / ".opencode" / "skills" / skill_dir.name / path)
     if skill_dir:
         candidates.append(skill_dir / path)
     for fp in candidates:
@@ -350,7 +330,13 @@ def _check_file_list(
     """
     if not sandbox_path:
         raise ValueError("sandbox_path is required for file_list expectation")
-    candidates = [sandbox_path, sandbox_path / "skill"]
+    candidates = [sandbox_path]
+    # 同时搜索 .opencode/skills/ 下的各 skill 子目录
+    skills_dir = sandbox_path / ".opencode" / "skills"
+    if skills_dir.exists():
+        for skill_subdir in skills_dir.iterdir():
+            if skill_subdir.is_dir():
+                candidates.append(skill_subdir)
     for base in candidates:
         if base.exists():
             matches = list(base.glob(pattern))
@@ -559,7 +545,7 @@ def _log_eval_case_header(skill_name: str, eval_id: Any, prompt: str,
 
 def _collect_exec_output(
         opencode_runner: OpencodeRunner,
-        prompt: str, skill_ref: str, session_name: str
+        prompt: str, skill_ref: Optional[str], session_name: str
 ) -> tuple:
     """运行 exec session 并收集输出，返回 (full_output, error_output, session_file, success)"""
     output_lines = []
@@ -635,7 +621,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     session_name = f"{skill_name}_case_{eval_id}"
 
     full_output, error_output, session_file, success = _collect_exec_output(
-        opencode_runner, prompt, "skill", session_name
+        opencode_runner, prompt, ".", session_name
     )
 
     assert success, f"Eval {eval_id}: opencode run failed - {error_output}"

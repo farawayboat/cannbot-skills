@@ -34,8 +34,8 @@ class SandboxManager:
     沙箱目录结构：
     tests/system/sandboxes/
     ├── <skill_name>_eval_<id>/
-    │   ├── skill/          # skill 目录独立副本（文件隔离，不污染源码目录）
-    │   └── logs/           # 该用例的 session 日志
+    │   ├── .opencode/skills/<skill_name>/  # skill 独立副本（opencode 自动加载）
+    │   └── logs/                           # 该用例的 session 日志
     """
 
     SANDBOX_DIR_NAME = "sandboxes"
@@ -53,7 +53,7 @@ class SandboxManager:
     @staticmethod
     def create_skill_link(sandbox_path: Path, skill_dir: Path) -> Path:
         """
-        在沙箱中复制 skill 目录（独立副本，确保文件隔离）
+        在沙箱的 .opencode/skills/ 下复制 skill 目录（独立副本，确保文件隔离）
 
         Args:
             sandbox_path: 沙箱目录路径
@@ -62,7 +62,8 @@ class SandboxManager:
         Returns:
             复制后的 skill 目录路径
         """
-        link_path = sandbox_path / "skill"
+        skill_name = skill_dir.name
+        link_path = sandbox_path / ".opencode" / "skills" / skill_name
 
         # 如果已存在则删除
         if link_path.exists() or link_path.is_symlink():
@@ -72,6 +73,7 @@ class SandboxManager:
                 link_path.unlink()
 
         abs_skill_dir = Path(skill_dir).resolve()
+        link_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(abs_skill_dir, link_path)
         logger.debug("[Sandbox] 复制 skill 目录: %s -> %s", abs_skill_dir, link_path)
 

@@ -535,7 +535,7 @@ class OpencodeRunner:
                 "Windows 用户可能需要使用完整路径，如: "
                 "OpencodeRunner(opencode_path='D:/path/to/opencode.exe')"
             )
-        cmd = [opencode_cmd, "run", "--format", "json"]
+        cmd = [opencode_cmd, "run", "--format", "json", "--dangerously-skip-permissions"]
 
         if self.model:
             cmd.extend(["--model", self.model])

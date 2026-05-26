@@ -704,19 +704,22 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
 def _repair_json(text: str) -> str:
     """Try to repair AI-generated JSON with unescaped quotes inside string values.
 
-    Two common patterns from AI output:
+    Three common patterns from AI output:
     1. Unicode Chinese double quotes (U+201C/U+201D) used for emphasis
     2. ASCII double quotes (U+0022) placed between CJK characters
+    3. ASCII double quotes at CJK/Latin boundaries (e.g. "先安装Toolkit再安装Ops")
 
-    Both break JSON parsing. Fix: replace with guillemets 《》.
+    All break JSON parsing. Fix: replace with guillemets 《》.
     """
     text = text.replace('\u201c', '\u300a')
     text = text.replace('\u201d', '\u300b')
-    text = re.sub(
-        r'(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])"'
-        r'(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])',
-        '\u300b', text
-    )
+    cjk = r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]'
+    # ASCII " between two CJK chars
+    text = re.sub(rf'(?<={cjk})"(?={cjk})', '\u300b', text)
+    # ASCII " at ASCII->CJK boundary (closing quote: Ops"\u52a0\u7c97)
+    text = re.sub(rf'(?<=[a-zA-Z0-9])"(?={cjk})', '\u300b', text)
+    # ASCII " at CJK->ASCII boundary (opening quote)
+    text = re.sub(rf'(?<={cjk})"(?=[a-zA-Z0-9])', '\u300a', text)
     return text
 
 
@@ -1049,7 +1052,6 @@ def pytest_runtest_logreport(report):
             for item in extra_items
         )
         phase2_html, score = _build_phase2_html_from_json(skill_name, eval_id)
-
         if phase2_html and not has_phase2:
             extra_items.append(extras.html(phase2_html))
 
