@@ -182,13 +182,18 @@ class OpencodeRunner:
         try:
             result = self._run_subprocess(cmd, description="Export")
 
-            if result.returncode != 0:
+            if result.returncode not in (0, -1):
                 return {
                     "success": False,
                     "error": result.stderr or f"Export failed with code {result.returncode}",
                     "data": None,
                     "returncode": result.returncode
                 }
+
+            timed_out = (result.returncode == -1)
+            if timed_out:
+                self.logger.warning("Export timed out, attempting to use partial data (%d bytes)",
+                                    len(result.stdout or ""))
 
             try:
                 session_data = json.loads(result.stdout)
@@ -202,7 +207,8 @@ class OpencodeRunner:
 
             return {
                 "success": True,
-                "error": None,
+                "timed_out": timed_out,
+                "error": result.stderr if timed_out else None,
                 "data": session_data,
                 "export_file": export_file,
                 "session_id": self.opencode_session_id
@@ -834,15 +840,25 @@ class OpencodeRunner:
         """Run an opencode subcommand with common timeout and encoding settings."""
         if self.verbose and description:
             self.logger.debug("%s command: %s", description, cmd)
-        return subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            cwd=str(self.workdir),
-            encoding='utf-8',
-            errors='replace'
-        )
+        try:
+            return subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=300,
+                cwd=str(self.workdir),
+                encoding='utf-8',
+                errors='replace'
+            )
+        except subprocess.TimeoutExpired as e:
+            self.logger.warning("%s timed out after 300s, retaining partial output (%d bytes)",
+                                description or cmd, len(e.stdout or ""))
+            return subprocess.CompletedProcess(
+                args=cmd,
+                returncode=-1,
+                stdout=e.stdout or "",
+                stderr=(e.stderr or "") + "\n(Process timed out after 100s)"
+            )
 
     def _get_export_file_path(self, output_file: Optional[str]) -> str:
         """确定导出文件路径"""

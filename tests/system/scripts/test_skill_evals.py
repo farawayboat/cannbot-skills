@@ -10,6 +10,7 @@
 
 import json
 import logging
+import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -604,6 +605,11 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     prompt = eval_data.get("prompt", "")
     expected_output = eval_data.get("expected_output", "")
     expectations = eval_data.get("expectations", [])
+
+    # report_only 模式：跳过测试执行，仅用于触发生成 HTML 报告（读取已有沙箱数据）
+    if os.environ.get("REPORT_ONLY") == "1":
+        logger.info("[%s] REPORT_ONLY 模式，跳过测试执行 (eval %s)", skill_name, eval_id)
+        return
 
     assert prompt, f"Eval {eval_id}: prompt is required"
 
