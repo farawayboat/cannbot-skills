@@ -136,7 +136,7 @@ Step 7: 完成汇报
    ```bash
    bash workflows/scripts/init_operator_project.sh {operator_name}
    ```
-2. 加载 `/ascendc-env-check` skill，按 skill 指引完成 CANN 环境检查与 NPU 设备检查（脚本与节标号由 skill 自身决定，不在本文档固定）。
+2. 加载 `/ascendc-env-check` skill，按 skill 指引完成 CANN 环境检查与 NPU 设备检查。
 3. 读取模板 `workflows/templates/environment-template.md`，按其中的「字段语义」表把上一步采集到的信息填入 `operators/{operator_name}/docs/environment.md`。任一 ❌ 错误项（不含 ⚠ 警告） → 状态行写 `❌ 失败`；否则写 `✅ 通过`。
 
 **失败处理**：
