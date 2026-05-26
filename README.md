@@ -36,10 +36,10 @@
 
 | 工具 | 安装命令 | 适用安装方式 |
 |------|---------|-------------|
-| **Claude Code** | `npm install -g @anthropic/claude-code` | 脚本安装 / Plugin 安装 |
-| **OpenCode** | 参考 [OpenCode 官方文档](https://opencode.ai) | 脚本安装 |
-| **Trae** | 参考 [Trae 官方文档](https://www.trae.ai) | 脚本安装 |
-| **Cursor** | 参考 [Cursor 官方文档](https://cursor.com) | 脚本安装 |
+| **Claude Code** | `npm install -g @anthropic-ai/claude-code` → [官方文档](https://code.claude.com/docs/zh-CN/overview) | 脚本安装 / Plugin 安装 |
+| **OpenCode** | `npm install -g opencode-ai` → [官方文档](https://opencode.ai/docs/zh-cn) | 脚本安装 |
+| **Trae** | 下载安装：https://www.trae.cn → [官方文档](https://www.trae.cn) | 脚本安装 |
+| **Cursor** | 下载安装：https://cursor.com → [官方文档](https://cursor.com/cn/docs/get-started/quickstart) | 脚本安装 |
 
 > **注意**：以上工具**任选一个**安装即可，无需全部安装。如果你还不确定选哪个，推荐从 Claude Code 或 OpenCode 开始。
 
@@ -105,7 +105,7 @@ ls .cursor/skills/        # Cursor 用户
 | 检查开发环境 | "帮我检查一下当前的 CANN 开发环境" |
 | 代码检视 | "帮我检视这段 Kernel 代码是否符合规范" |
 
-更多示例详见 [Skills 使用样例](docs/skills-usage.md)。各场景的完整 walkthrough 参见对应 quickstart 文档。
+更多示例详见 [Skills 使用样例](docs/skills-usage.md)。各场景的完整使用步骤参见对应 quickstart 文档。
 
 ### 安装遇到问题？
 
