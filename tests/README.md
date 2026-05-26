@@ -97,6 +97,7 @@ tests/
 │       ├── session_stats.py     # Session 数据统计
 │       ├── run_eval.py          # pytest 评测命令行启动脚本
 │       ├── test_opencode_runner.py  # opencode_runner 单元测试
+│       ├── opencode_runner_examples.py  # opencode_runner 使用示例
 │       ├── pytest.ini           # pytest 渲染配置
 │       └── requirements.txt     # Python 依赖
 │
@@ -550,7 +551,7 @@ ST 框架的配置（`skill-test.config`）、沙箱隔离机制、以及评测�
 | `--category`, `-c CAT` | 运行指定类别（unit/behavior/integration/all） |
 | `--platform PLATFORM` | 指定平台（claude/opencode/auto，默认: opencode） |
 | `--test`, `-t NAME` | 运行指定测试 |
-| `--timeout SECONDS` | 设置超时时间（默认: 300） |
+| `--timeout SECONDS` | 设置超时时间（默认: 600） |
 | `--verbose`, `-v` | 显示详细输出 |
 | `--output FORMAT` | 输出格式（text/json） |
 | `--list`, `-l` | 列出所有可用测试 |
@@ -616,35 +617,6 @@ CHANGED_FILES="ops/my-skill/SKILL.md" ./tests/gate_check.sh
 
 # 指定目标分支
 CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main ./tests/gate_check.sh
-```
-
-### GitHub Actions 示例
-
-```yaml
-name: Test Skills
-
-on:
-  pull_request:
-    branches: [master]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # 需要完整历史用于增量检测
-
-      - name: Run Incremental Tests
-        run: |
-          cd cannbot-skills/tests
-          ./run-tests.sh --incremental-ci --platform none --output json > results.json
-
-      - name: Upload Results
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: skills/tests/results.json
 ```
 
 ### 变更检测示例
@@ -868,7 +840,7 @@ eval_mode: text
 ### CLI 未找到
 
 ```bash
-npm install -g @anthropic/claude-code
+npm install -g @anthropic-ai/claude-code
 ```
 
 ### 测试超时

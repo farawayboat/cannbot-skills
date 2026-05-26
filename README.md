@@ -61,6 +61,9 @@ cd cannbot-skills
 | [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <tool>` | [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
 | [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash install.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
 | [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `cd plugins-official/model-infer-optimize && bash init.sh project <tool>` | [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
+| [**Catlass 算子直调开发**](plugins-official/catlass-op-generator/quickstart.md) | `cd plugins-official/catlass-op-generator && bash init.sh project <tool>` | [quickstart](plugins-official/catlass-op-generator/quickstart.md) |
+| [**代码检视**](plugins-official/ops-code-reviewer/quickstart.md) | `cd plugins-official/ops-code-reviewer && bash init.sh project <tool>` | [quickstart](plugins-official/ops-code-reviewer/quickstart.md) |
+| [**torch.compile 图模式**](plugins-official/torch-compile/quickstart.md) | Plugin 市场安装：`/plugin install torch-compile@cannbot` | [quickstart](plugins-official/torch-compile/quickstart.md) |
 
 **示例**：如果你使用 Claude Code，想安装 AscendC Kernel 直调场景：
 ```bash
@@ -117,7 +120,7 @@ ls .cursor/skills/        # Cursor 用户
 | AI 工具无法识别 Skills | 重启工具或新开会话（某些工具需重新加载配置） |
 | CANN 环境未配置 | 仅影响代码编译/运行类 Skills，知识检索类不受影响 |
 
-更多安装选项（全局安装、Plugin 市场安装、手动安装）和故障排查详见各场景的 [quickstart](plugins-official/ops-direct-invoke/quickstart.md) 文档。
+更多安装选项（全局安装、Plugin 市场安装、手动安装）和故障排查详见各场景对应的 quickstart 文档。
 
 ## 🔍 项目架构设计
 
@@ -125,18 +128,22 @@ ls .cursor/skills/        # Cursor 用户
 
 ```
 cannbot-skills/
-├── ops/                    # 算子 Skills（正式版：Ascend C + PyPTO）
-├── ops-lab/               # 算子 Skills（实验 / 非正式版）
-├── model/                 # 模型推理优化原子 Skills（11 个 model-infer-*）
-├── plugins-official/      # 官方应用 Plugin
-│   ├── ops-direct-invoke/
-│   ├── ops-registry-invoke/
-│   ├── pypto-op-orchestrator/
-│   ├── torch-compile/
-│   ├── model-infer-optimize/  # NPU 推理端到端优化流程
-│   └── triton-op-generator/   # Triton 算子代码生成与优化
-├── infra/                 # 基础设施维护 Skills
-└── tests/                 # 自动化测试框架
+├── ops/                             # 算子 Skills（正式版：Ascend C + PyPTO）
+├── ops-lab/                         # 算子 Skills（实验 / 非正式版）
+├── model/                           # 模型推理优化原子 Skills（11 个 model-infer-*）
+├── plugins-official/                # 官方应用 Plugin
+│   ├── ops-direct-invoke/           # AscendC Kernel 直调开发
+│   ├── ops-registry-invoke/         # AscendC 算子注册调用开发
+│   ├── pypto-op-orchestrator/       # PyPTO 算子开发
+│   ├── catlass-op-generator/        # Catlass 算子直调开发
+│   ├── ops-code-reviewer/           # 代码检视
+│   ├── torch-compile/               # torch.compile 图模式
+│   ├── model-infer-optimize/        # NPU 推理端到端优化流程
+│   └── triton-op-generator/         # Triton 算子代码生成与优化
+├── plugins-community/               # 社区 Plugin
+│   └── tilelang-op-orchestrator/    # TileLang 算子开发
+├── infra/                           # 基础设施维护 Skills
+└── tests/                           # 自动化测试框架
 ```
 
 ### 逻辑架构视图
@@ -284,8 +291,13 @@ cannbot-skills/
 | **ops-profiling** | NPU 性能采集与分析，CSV 指标解读、瓶颈定位、优化建议 | — |
 | **ops-precision-standard** | 算子精度标准，按 dtype 分类提供 atol/rtol 精度比对标准 | — |
 | **ascendc-docs-gen** | 算子文档写作参考，支持需求分析、详细设计等多个标准模版 | — |
-| **cann-simulator** | NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真、流水线分析。 | — |
+| **ops-simulator** | NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真、流水线分析。 | — |
 | **cuda2ascend-simt** | CUDA 算子迁移到 Ascend C SIMT，支持 `standalone sample` / `torch_npu` / `pybind` 三类交付形态，根据原始工程形态自动选择。**仅支持 Ascend 950 PR平台**。当前不支持：native JIT（`nvrtc`、运行时编译、扩展 JIT 加载）、torch 复数 dtype、device 侧 `double`（FP64）、CUDA 生态库（cuBLAS / cuDNN / cuFFT / cuSPARSE / Thrust / CUB / NCCL 等）、协作组、Ascend C SIMD API、矢量编程 API | [查看](docs/skills-usage.md#cuda2ascend-simt) |
+| **ascendc-blaze-best-practice** | Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路径），覆盖模板选型、改造、Tiling 及排错 | — |
+| **ascendc-performance-best-practices** | 按算子族组织的性能优化经验与参考代码总结 | — |
+| **ascendc-regbase-best-practice** | DAV_3510 RegBase 算子 API 约束、实现结构、常见陷阱及真实参考算子 | — |
+| **cann-env-setup** | 昇腾 NPU CANN 安装与环境配置指导 | — |
+| **aiss-tiling-solver** | AISS-TilingSolver 工具自动求解最优 Tiling 参数，覆盖安装、输入构造、运行求解、结果解读 | — |
 
 ### PyPTO 算子开发
 
