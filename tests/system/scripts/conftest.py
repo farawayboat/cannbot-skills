@@ -11,6 +11,7 @@
 import html as html_mod
 import json
 import logging
+import os
 import re
 import sys
 from pathlib import Path
@@ -1073,9 +1074,13 @@ def pytest_runtest_logreport(report):
 
 @pytest.fixture(scope="function")
 def sandbox_manager() -> 'SandboxManager':
-    """提供沙箱管理器（function 级别，支持并行执行）"""
+    """提供沙箱管理器（function 级别，支持并行执行）
+
+    默认使用软链接模式；设置 SKILL_SANDBOX_COPY=1 可切回复制模式。
+    """
     from sandbox_manager import SandboxManager
-    manager = SandboxManager(FRAMEWORK_DIR)
+    use_symlink = os.environ.get("SKILL_SANDBOX_COPY", "0") != "1"
+    manager = SandboxManager(FRAMEWORK_DIR, use_symlink=use_symlink)
     manager.ensure_sandbox_root()
     yield manager
     # 不在这里清理，由 main.py 统一清理

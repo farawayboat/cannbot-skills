@@ -71,7 +71,7 @@ def _validate_prompt(prompt: str, eval_id: str) -> None:
 def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Path] = None) -> List[str]:
     """收集沙箱中新增的生成文件列表（相对路径）
 
-    排除 logs/ 和 .opencode/ 目录。
+    排除 logs/ 和 .opencode/ 目录。软链接模式下自动排除源 skill 目录中已存在的文件。
     """
     files = []
     exclude_dirs = {"logs", ".opencode"}
@@ -80,6 +80,14 @@ def collect_generated_files(sandbox_path: Path, original_skill_dir: Optional[Pat
             continue
         if any(d in entry.parts for d in exclude_dirs):
             continue
+
+        # 软链接模式：排除源 skill 目录中已存在的文件（被 rglob 通过软链接追踪到）
+        if original_skill_dir is not None:
+            try:
+                entry.resolve().relative_to(original_skill_dir.resolve())
+                continue
+            except ValueError:
+                pass
 
         rel = str(entry.relative_to(sandbox_path))
         files.append(rel)
