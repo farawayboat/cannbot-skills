@@ -481,7 +481,7 @@ graph TB
 
 ## 3.1 最终精度验收
 
-**进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过）
+**进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过），且 C 任务（PyTorch ST 测试开发）已完成
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](resources/task-prompts.md#31-最终精度验收)
 
@@ -495,11 +495,11 @@ graph TB
 
 ## 3.2 性能达标验收（可选）
 
-**进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过），且需求文档包含性能指标
+**进入条件**：3.1 精度验收通过（`precision-report.md` 状态 = ✅通过），且需求文档包含性能指标
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](resources/task-prompts.md#31-性能达标验收)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](resources/task-prompts.md#32-性能达标验收)
 
-**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`（报告格式详见 task-prompts.md#31-性能达标验收）。**失败处理**：如状态 = `❌失败`，**禁止进入上库阶段**，汇报用户决策
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`（报告格式详见 task-prompts.md#32-性能达标验收）。**失败处理**：如状态 = `❌失败`，**禁止进入上库阶段**，汇报用户决策
 
 **说明**：性能验收是阶段三的可选验收，报告放 `docs/`（最终交付物）
 
