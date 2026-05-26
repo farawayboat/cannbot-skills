@@ -92,8 +92,6 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 
 ## Expectations
 
-- [contains] - [x]
-
 ---
 
 # Case 7: 部分阶段完成更新
