@@ -80,16 +80,6 @@ class GateChecker:
                 return candidate
         return None
 
-    @staticmethod
-    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
-        """打印触发评测状态行"""
-        if trigger_result is True:
-            logger.info("  触发评测：✓ 通过")
-        elif trigger_result is False:
-            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
-        else:
-            logger.info("  触发评测：— 无 *_triggers.md，跳过")
-
     def run_trigger_test(self, skill_name: str) -> Optional[bool]:
         """Phase 3: skill 触发评测。
 
@@ -498,6 +488,16 @@ class GateChecker:
             workers = max(1, cpu_count - 1)
             return str(workers)
         return self.parallel
+
+    @staticmethod
+    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
+        """打印触发评测状态行"""
+        if trigger_result is True:
+            logger.info("  触发评测：✓ 通过")
+        elif trigger_result is False:
+            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
+        else:
+            logger.info("  触发评测：— 无 *_triggers.md，跳过")
 
 
 def main():
