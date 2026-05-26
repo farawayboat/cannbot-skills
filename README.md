@@ -32,7 +32,7 @@
 
 ### 前置条件
 
-在开始之前，请确认你已经安装了 **任意一个** AI 编程工具（任选其一即可，无需全部安装）：
+安装以下任意一个 AI 编程工具：
 
 | 工具 | 安装命令 | 适用安装方式 |
 |------|---------|-------------|
@@ -40,8 +40,6 @@
 | **OpenCode** | `npm install -g opencode-ai` → [官方文档](https://opencode.ai/docs/zh-cn) | 脚本安装 |
 | **Trae** | 下载安装：https://www.trae.cn → [官方文档](https://www.trae.cn) | 脚本安装 |
 | **Cursor** | 下载安装：https://cursor.com → [官方文档](https://cursor.com/cn/docs/get-started/quickstart) | 脚本安装 |
-
-> **注意**：以上工具**任选一个**安装即可，无需全部安装。如果你还不确定选哪个，推荐从 Claude Code 或 OpenCode 开始。
 
 ### 步骤一：克隆仓库
 
@@ -52,7 +50,7 @@ cd cannbot-skills
 
 ### 步骤二：选择场景并安装
 
-下表列出了所有可用场景。**根据你的需求选择一行**，先 `cd` 到对应插件目录，然后执行安装命令。将 `<tool>` 替换为你安装的 AI 编程工具（`opencode`、`claude`、`trae` 或 `cursor`）：
+选择对应场景，将 `<tool>` 替换为你的 AI 工具后执行：
 
 | 场景 | 安装命令 | 详细文档 |
 |------|---------|---------|
@@ -72,7 +70,7 @@ cd plugins-official/ops-direct-invoke && bash init.sh project claude
 
 安装脚本会自动完成：创建软链接 → 生成配置文件 → 克隆依赖仓库 → 健康检查。看到 `Installation complete!` 即表示安装成功。
 
-> **Claude Code 用户的备选方案**：如果你使用 Claude Code，也可以用 Plugin 方式安装（`/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git`，然后 `/plugin install <插件名>@cannbot`）。但推荐先用脚本安装，流程更统一。
+> **Claude Code 用户的备选方案**：如果你使用 Claude Code，也可以用 Plugin 方式安装（`/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git`，然后 `/plugin install <插件名>@cannbot`）。
 
 ### 步骤三：验证安装
 
@@ -96,7 +94,7 @@ ls .cursor/skills/        # Cursor 用户
 
 ### 步骤四：开始使用
 
-安装成功后，启动你的 AI 编程工具，在对话中直接描述你的开发需求即可。CANNBot 的 Agent 编排会自动调度对应的 Skills 和 Agents 参与协作。
+启动 AI 工具，直接描述开发需求即可。
 
 以下是一些入门提示词示例：
 
@@ -128,22 +126,22 @@ ls .cursor/skills/        # Cursor 用户
 
 ```
 cannbot-skills/
-├── ops/                    # 算子 Skills（正式版：Ascend C + PyPTO）
-├── ops-lab/               # 算子 Skills（实验 / 非正式版）
-├── model/                 # 模型推理优化原子 Skills（11 个 model-infer-*）
-├── plugins-official/      # 官方应用 Plugin
-│   ├── ops-direct-invoke/
-│   ├── ops-registry-invoke/
-│   ├── pypto-op-orchestrator/
-│   ├── catlass-op-generator/  # Catlass 算子直调开发
-│   ├── ops-code-reviewer/     # 代码检视
-│   ├── torch-compile/
-│   ├── model-infer-optimize/  # NPU 推理端到端优化流程
-│   └── triton-op-generator/   # Triton 算子代码生成与优化
-├── plugins-community/     # 社区 Plugin
-│   └── tilelang-op-orchestrator/
-├── infra/                 # 基础设施维护 Skills
-└── tests/                 # 自动化测试框架
+├── ops/                             # 算子 Skills（正式版）
+├── ops-lab/                         # 算子 Skills（实验 / 非正式版）
+├── model/                           # 模型推理优化 Skills
+├── plugins-official/                # 官方应用 Plugin
+│   ├── ops-direct-invoke/           # AscendC Kernel 直调开发
+│   ├── ops-registry-invoke/         # AscendC 算子注册调用开发
+│   ├── pypto-op-orchestrator/       # PyPTO 算子开发
+│   ├── catlass-op-generator/        # Catlass 算子直调开发
+│   ├── ops-code-reviewer/           # 代码检视
+│   ├── torch-compile/               # torch.compile 图模式
+│   ├── model-infer-optimize/        # NPU 推理端到端优化流程
+│   └── triton-op-generator/         # Triton 算子代码生成与优化
+├── plugins-community/               # 社区 Plugin
+│   └── tilelang-op-orchestrator/    # TileLang 算子开发
+├── infra/                           # 基础设施维护 Skills
+└── tests/                           # 自动化测试框架
 ```
 
 ### 逻辑架构视图
@@ -390,27 +388,23 @@ cannbot-skills/
 自动化测试验证 Skills 和 Agents 的正确性，确保技能模块和智能代理的行为符合预期。
 详见 [tests/README.md](tests/README.md)。
 
-## 💬相关信息
+## 💬 相关信息
 - [贡献指南、开发规范](docs/STANDARDS.md)
 - [许可证](LICENSE)
-- [所属SIG](https://gitcode.com/cann/community/tree/master/CANN/sigs/cannbot)
+- [所属 SIG](https://gitcode.com/cann/community/tree/master/CANN/sigs/cannbot)
 
 ## 💖 免责声明
 
-感谢您关注 CANNBot Skills 项目，我们希望这些技能和知识能帮助您更好地进行 CANN 开发^_^
+感谢您关注 CANNBot Skills 项目，我们希望这些技能和知识能帮助您更好地进行 CANN 开发 ^_^
 
 在使用之前，请您了解：
 
-1. **关于功能满足度**：由于技术快速更新迭代，部分内容可能无法完全适用于所有场景。 本开源社区的功能和文档正在持续更新和完善、丰富场景中，如果想提出需求、发现问题、贡献想法，非常欢迎提 Issue、讨论来告诉我们，共创共建。
+1. **关于功能满足度**：由于技术快速更新迭代，部分内容可能无法完全适用于所有场景。本开源社区的功能和文档正在持续更新和完善中，如果想提出需求、发现问题、贡献想法，欢迎提 Issue 或参与讨论，共创共建。
 
-2. **关于自动生成**：自动代码生成工具所产出的内容，其完整性、准确性、合规性，受模型类型、模型版本、Skills 能力、语料质量、输入指令、运行环境等多种因素影响，无法保证完全精准、尽善尽美。所有生成代码作为辅助研发使用，请开发者务必进行测试验证、安全审查后再投入使用。
+2. **关于自动生成**：自动代码生成工具所产出的内容，其完整性、准确性、合规性受模型、Skills 能力、语料质量、输入指令等多种因素影响，无法保证完全精准。所有生成代码作为辅助研发使用，请开发者务必进行测试验证、安全审查后再投入使用。
 
-## 🤝 联系我们
-### 需求、问题、咨询、任务、文档
-通过GitCode[【Issues】](https://gitcode.com/cann/cannbot-skills/issues)提交。
-   
-### 社区互动
-通过GitCode[【讨论】](https://gitcode.com/cann/cannbot-skills/discussions)参与交流。
-   
-### 联系我们
-[【微信交流群】](https://gitcode.com/cann/cannbot-skills/discussions/2)
+## 🤝 社区交流
+
+- **Issue 反馈**：[提交 Issue](https://gitcode.com/cann/cannbot-skills/issues)
+- **社区讨论**：[参与讨论](https://gitcode.com/cann/cannbot-skills/discussions)
+- **微信交流**：[加入群聊](https://gitcode.com/cann/cannbot-skills/discussions/2)
