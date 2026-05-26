@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 """
 precision_forensics.py — 精度取证数值分析
 
@@ -26,8 +36,7 @@ precision_forensics.py — 精度取证数值分析
 
 依赖: torch, torch_npu, numpy
 """
-#
-# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+
 
 import argparse
 import json
@@ -43,6 +52,59 @@ import torch_npu  # noqa: F401
 
 
 logger = logging.getLogger(__name__)
+
+
+def _find_custom_opp_path(base: Path) -> tuple[Path | None, str | None]:
+    """查找 AscendC 自定义算子路径，按优先级: installed → build → cpack."""
+    candidate = base / "vendors" / "customize"
+    if candidate.exists():
+        return candidate, "installed_vendors"
+
+    for item in base.iterdir():
+        if item.is_dir() and item.name.lower().endswith('custom'):
+            cand = item / "vendors" / "customize"
+            if cand.exists():
+                return cand, "build_custom_vendors"
+
+    for item in base.iterdir():
+        if item.is_dir() and item.name.lower().endswith('custom'):
+            run_pkg = (
+                item / "build_out" / "_CPack_Packages" / "Linux" /
+                "External" / "custom_opp_ubuntu_aarch64.run" /
+                "packages" / "vendors" / "customize"
+            )
+            if run_pkg.exists():
+                return run_pkg, "cpack_run_package"
+
+    return None, None
+
+
+def _setup_library_path(custom_opp: Path, existing_ld: str) -> str:
+    """构建 LD_LIBRARY_PATH，追加 torch、torch_npu、op_api 库路径."""
+    paths_to_add = []
+
+    try:
+        torch_lib = Path(torch.__file__).parent / "lib"
+        if torch_lib.exists():
+            paths_to_add.append(str(torch_lib))
+    except Exception:
+        logger.debug("torch lib not found for LD_LIBRARY_PATH")
+
+    try:
+        torch_npu_lib = Path(torch_npu.__file__).parent / "lib"
+        if torch_npu_lib.exists():
+            paths_to_add.append(str(torch_npu_lib))
+    except Exception:
+        logger.debug("torch_npu lib not found for LD_LIBRARY_PATH")
+
+    op_api_lib = custom_opp / "op_api" / "lib"
+    if op_api_lib.exists():
+        paths_to_add.append(str(op_api_lib))
+
+    new_ld = ":".join(paths_to_add)
+    if existing_ld:
+        new_ld = f"{new_ld}:{existing_ld}"
+    return new_ld
 
 
 def setup_ascend_environment(op_name: str, output_path: str) -> str | None:
@@ -64,92 +126,14 @@ def setup_ascend_environment(op_name: str, output_path: str) -> str | None:
     - op_api_lib: AscendC OP API库目录, 包含libcust_opapi.so
     """
     base = Path(output_path).resolve()
-    op_name_lower = op_name.lower()
+    custom_opp, found_in = _find_custom_opp_path(base)
 
-    # 查找顺序：优先短路径 (output_path/vendors/customize)
-    # 再试 *Custom/vendors/customize
-    # 最后试 build_out 中的 run 包
-    search_patterns = [
-        # 1. output_path/vendors/customize (最优先，路径最短)
-        (base / "vendors" / "customize", "installed_vendors"),
-        # 2. *Custom/vendors/customize (编译输出目录)
-        None,  # 动态查找，见下
-        # 3. *Custom/build_out/.../customize.run/packages/vendors/customize
-        None,  # 动态查找，见下
-    ]
-
-    custom_opp = None
-    found_in = None
-
-    # 查找模式1: output_path/vendors/customize
-    if (search_patterns[0][0]).exists():
-        custom_opp = search_patterns[0][0]
-        found_in = search_patterns[0][1]
-
-    # 查找模式2: *Custom/vendors/customize
-    if not custom_opp:
-        for item in base.iterdir():
-            if item.is_dir() and item.name.lower().endswith('custom'):
-                candidate = item / "vendors" / "customize"
-                if candidate.exists():
-                    custom_opp = candidate
-                    found_in = "build_custom_vendors"
-                    break
-
-    # 查找模式3: build_out 中的 run 包
-    if not custom_opp:
-        for item in base.iterdir():
-            if item.is_dir() and item.name.lower().endswith('custom'):
-                run_pkg = (
-                    item / "build_out" / "_CPack_Packages" / "Linux" /
-                    "External" / "custom_opp_ubuntu_aarch64.run" /
-                    "packages" / "vendors" / "customize"
-                )
-                if run_pkg.exists():
-                    custom_opp = run_pkg
-                    found_in = "cpack_run_package"
-                    break
-
-    # 设置 ASCEND_CUSTOM_OPP_PATH
     if custom_opp and custom_opp.exists():
         os.environ["ASCEND_CUSTOM_OPP_PATH"] = str(custom_opp)
-
-        # 设置 LD_LIBRARY_PATH - 按优先级追加路径
         existing_ld = os.environ.get("LD_LIBRARY_PATH", "")
-        paths_to_add = []
-
-        # 1. torch/lib (必须, 否则 ImportError: libc10.so)
-        try:
-            import torch
-            torch_lib = Path(torch.__file__).parent / "lib"
-            if torch_lib.exists():
-                paths_to_add.append(str(torch_lib))
-        except Exception:
-            logger.debug("torch lib not found for LD_LIBRARY_PATH")
-
-        # 2. torch_npu/lib (必须, 否则 ImportError: libtorch_npu.so)
-        try:
-            import torch_npu
-            torch_npu_lib = Path(torch_npu.__file__).parent / "lib"
-            if torch_npu_lib.exists():
-                paths_to_add.append(str(torch_npu_lib))
-        except Exception:
-            logger.debug("torch_npu lib not found for LD_LIBRARY_PATH")
-
-        # 3. op_api/lib (AscendC算子API库)
-        op_api_lib = custom_opp / "op_api" / "lib"
-        if op_api_lib.exists():
-            paths_to_add.append(str(op_api_lib))
-
-        # 合并到 LD_LIBRARY_PATH (避免重复)
-        new_ld = ":".join(paths_to_add)
-        if existing_ld:
-            new_ld = f"{new_ld}:{existing_ld}"
-        os.environ["LD_LIBRARY_PATH"] = new_ld
-
+        os.environ["LD_LIBRARY_PATH"] = _setup_library_path(custom_opp, existing_ld)
         return found_in
     return None
-
 
 
 # ============================================================
@@ -168,62 +152,6 @@ class OperatorTypeDetector:
         "normalization": ["nan_inf_contamination", "magnitude_correlated", "tail_spike"],
         "convolution": ["dimension_concentration", "boundary_concentration", "tail_spike"],
     }
-
-    def detect(self, op_name: str, output_path: str) -> dict:
-        op_type, source = "unknown", "none"
-        attributes = {}
-        shape_info = {}
-
-        # 1. 尝试从 op_desc.json 读取 (优先级最高)
-        desc_path = os.path.join(output_path, f"{op_name}_op_desc.json")
-        if os.path.exists(desc_path):
-            try:
-                with open(desc_path) as f:
-                    desc = json.load(f)
-                # 兼容多种字段名: op_type / type / category
-                op_type = desc.get("op_type", desc.get("type", desc.get("category", "unknown"))).lower()
-                source = "op_desc.json"
-                attributes = desc.get("attributes", {})
-                shape_info = desc.get("shape_info", {})
-            except (json.JSONDecodeError, KeyError):
-                pass
-
-        # 2. fallback: 从 project.json 读取
-        if op_type == "unknown":
-            proj_path = os.path.join(output_path, f"{op_name}_project.json")
-            if os.path.exists(proj_path):
-                try:
-                    with open(proj_path) as f:
-                        proj = json.load(f)
-                    if isinstance(proj, list) and len(proj) > 0:
-                        op_type = proj[0].get("op", "unknown").lower()
-                    elif isinstance(proj, dict):
-                        op_type = proj.get("op_type", "unknown").lower()
-                    else:
-                        op_type = "unknown"
-                    source = "project.json"
-                except (json.JSONDecodeError, KeyError):
-                    pass
-
-        # 3. fallback: 从算子名推断
-        if op_type == "unknown":
-            op_type = self._infer_from_name(op_name)
-            if op_type != "unknown":
-                source = "name_inference"
-
-        result = {
-            "op_type": op_type,
-            "source": source,
-            "pattern_priority": self.OP_TYPE_PATTERN_PRIORITY.get(op_type, []),
-            "attributes": attributes,
-        }
-
-        # 推断归约轴信息 (对有 dim 属性的算子)
-        reduction_info = self._infer_reduction_axis(attributes, shape_info)
-        if reduction_info:
-            result["reduction_axis"] = reduction_info
-
-        return result
 
     @staticmethod
     def _infer_reduction_axis(attributes: dict, shape_info: dict) -> dict | None:
@@ -274,6 +202,68 @@ class OperatorTypeDetector:
             if any(kw in name for kw in keywords):
                 return t
         return "unknown"
+
+    @staticmethod
+    def _try_read_op_desc(output_path: str, op_name: str) -> tuple:
+        """从 op_desc.json 读取算子类型信息，返回 (op_type, source, attributes, shape_info)。"""
+        desc_path = os.path.join(output_path, f"{op_name}_op_desc.json")
+        if not os.path.exists(desc_path):
+            return "unknown", "none", {}, {}
+        try:
+            with open(desc_path) as f:
+                desc = json.load(f)
+            op_type = desc.get("op_type", desc.get("type", desc.get("category", "unknown"))).lower()
+            return op_type, "op_desc.json", desc.get("attributes", {}), desc.get("shape_info", {})
+        except (json.JSONDecodeError, KeyError):
+            return "unknown", "none", {}, {}
+
+    @staticmethod
+    def _try_read_project_json(output_path: str, op_name: str) -> tuple:
+        """从 project.json 读取算子类型，返回 (op_type, source)。"""
+        proj_path = os.path.join(output_path, f"{op_name}_project.json")
+        if not os.path.exists(proj_path):
+            return "unknown", "none"
+        try:
+            with open(proj_path) as f:
+                proj = json.load(f)
+            if isinstance(proj, list) and len(proj) > 0:
+                return proj[0].get("op", "unknown").lower(), "project.json"
+            if isinstance(proj, dict):
+                return proj.get("op_type", "unknown").lower(), "project.json"
+            return "unknown", "none"
+        except (json.JSONDecodeError, KeyError):
+            return "unknown", "none"
+
+    def detect(self, op_name: str, output_path: str) -> dict:
+        op_type, source = "unknown", "none"
+        attributes = {}
+        shape_info = {}
+
+        # 1. 从 op_desc.json 读取 (优先级最高)
+        op_type, source, attributes, shape_info = self._try_read_op_desc(output_path, op_name)
+
+        # 2. fallback: 从 project.json 读取
+        if op_type == "unknown":
+            op_type, source = self._try_read_project_json(output_path, op_name)
+
+        # 3. fallback: 从算子名推断
+        if op_type == "unknown":
+            op_type = self._infer_from_name(op_name)
+            if op_type != "unknown":
+                source = "name_inference"
+
+        result = {
+            "op_type": op_type,
+            "source": source,
+            "pattern_priority": self.OP_TYPE_PATTERN_PRIORITY.get(op_type, []),
+            "attributes": attributes,
+        }
+
+        reduction_info = self._infer_reduction_axis(attributes, shape_info)
+        if reduction_info:
+            result["reduction_axis"] = reduction_info
+
+        return result
 
 
 # ============================================================
@@ -380,30 +370,6 @@ class DiffAnalyzer:
         except Exception:
             self._dtype_thresholds = {}
 
-    def _threshold_for(self, dtype) -> float:
-        # 用 OpGen MERE 阈值表;未命中时回退到 1e-2(仅用于内部排序,不影响最终判定)
-        return float(self._dtype_thresholds.get(str(dtype), 1e-2))
-
-    def analyze(self, golden: np.ndarray, actual: np.ndarray) -> dict:
-        thr = self._threshold_for(golden.dtype)
-        abs_diff = np.abs(golden - actual)
-        threshold = thr + thr * np.abs(golden)
-        mismatch_mask = abs_diff > threshold
-
-        return {
-            "pass_fail": bool(np.sum(mismatch_mask) == 0),
-            "basic_stats": self._basic_stats(golden, actual, abs_diff, mismatch_mask),
-            "error_distribution": self._error_distribution(golden, actual, abs_diff),
-            "value_range": self._value_range(golden, actual),
-            "pattern_hint": self._classify_pattern(golden, actual, abs_diff, mismatch_mask),
-            "worst_elements": self._worst_elements(abs_diff, golden, actual, top_k=10),
-            "tail_analysis": self._tail_analysis(abs_diff, mismatch_mask, golden.shape),
-            "dimension_analysis": self._dimension_analysis(abs_diff, mismatch_mask, golden.shape),
-            "L5_intermediate": None,
-            "L7_code_mapping": None,
-            "L8_op_type": self.op_type_info.get("op_type", "unknown"),
-        }
-
     # ---- L1 ----
 
     @staticmethod
@@ -467,7 +433,170 @@ class DiffAnalyzer:
         r.update(_s(actual, "actual"))
         return r
 
-    # ---- L2/L3: Pattern Hint (含语义加权) ----
+    @staticmethod
+    def _check_tail_spike(mm, shape):
+        ld = shape[-1]
+        for ts in [8, 16, 32, 64, 128, 256]:
+            if ld <= ts:
+                continue
+            tl = ld % ts
+            if tl == 0:
+                continue
+            t_s = tuple([slice(None)] * (len(shape) - 1) + [slice(-tl, None)])
+            b_s = tuple([slice(None)] * (len(shape) - 1) + [slice(0, -tl)])
+            tr = float(np.mean(mm[t_s]))
+            br = float(np.mean(mm[b_s]))
+            if tr > 0.3 and (br < 0.01 or tr > br * 5):
+                return {"pattern": "tail_spike",
+                        "confidence": min(0.9, 0.6 + (tr - br)),
+                        "evidence": f"last_dim={ld}, tile={ts}, 尾块({tl})={tr:.1%}, 主体={br:.1%}",
+                        "detail": {"tile_size": ts, "tail_len": tl, "tail_rate": tr, "body_rate": br}}
+        return None
+
+    @staticmethod
+    def _check_dim_concentration(mm, shape):
+        for dim, dim_size in enumerate(shape):
+            if dim_size <= 1:
+                continue
+            rates = [float(np.mean(mm[tuple([slice(None)] * dim + [i] + [slice(None)] * (len(shape) - dim - 1))]))
+                     for i in range(dim_size)]
+            ra = np.array(rates)
+            if np.max(ra) > 0.5 and np.min(ra) < 0.1:
+                bad = [int(i) for i in np.where(ra > 0.3)[0]]
+                return {"pattern": "dimension_concentration", "confidence": 0.8,
+                        "evidence": f"dim={dim}(size={dim_size}), 索引 {bad} mismatch 偏高",
+                        "detail": {"dim": dim, "bad_indices": bad,
+                                   "rates": [round(r, 4) for r in rates]}}
+        return None
+
+    @staticmethod
+    def _check_magnitude_correlation(golden, mm):
+        gf, mf = np.abs(golden.flatten()), mm.flatten()
+        if np.sum(mf) < 10 or np.sum(~mf) < 10:
+            return None
+        mmv, nmv = float(np.mean(gf[mf])), float(np.mean(gf[~mf]))
+        if nmv < 1e-10:
+            return None
+        ratio = mmv / nmv
+        if ratio > 3.0:
+            return {"pattern": "magnitude_correlated",
+                    "confidence": min(0.85, 0.5 + (ratio - 3) * 0.05),
+                    "evidence": f"mismatch 位置 |golden| 均值({mmv:.4f}) 是匹配位置({nmv:.4f})的 {ratio:.1f} 倍（量级相关性，非误差大小）"}
+        if ratio < 0.3:
+            return {"pattern": "magnitude_correlated",
+                    "confidence": min(0.85, 0.5 + (1 / ratio - 3) * 0.05),
+                    "evidence": f"mismatch 集中在小值区域"}
+        return None
+
+    @staticmethod
+    def _check_boundary_concentration(mm, shape):
+        if len(shape) < 2:
+            return None
+        tm = int(np.sum(mm))
+        if tm == 0:
+            return None
+        bm, bt = 0, 0
+        for dim, dim_size in enumerate(shape):
+            if dim_size <= 2:
+                continue
+            for edge in [0, dim_size - 1]:
+                s = tuple([slice(None)] * dim + [edge] + [slice(None)] * (len(shape) - dim - 1))
+                bm += int(np.sum(mm[s]))
+                bt += mm[s].size
+        boundary_majority = bm / tm > 0.6
+        boundary_concentration = bm / bt > 0.2
+        if bt > 0 and boundary_majority and boundary_concentration:
+            return {"pattern": "boundary_concentration", "confidence": 0.75,
+                    "evidence": f"边界含 {bm/tm:.0%} 的 mismatch"}
+        return None
+
+    # ---- L4 ----
+
+    @staticmethod
+    def _worst_elements(abs_diff, golden, actual, top_k=10):
+        flat = abs_diff.flatten()
+        k = min(top_k, len(flat))
+        idx = np.argpartition(flat, -k)[-k:]
+        idx = idx[np.argsort(flat[idx])[::-1]]
+        return [{"index": list(map(int, np.unravel_index(i, abs_diff.shape))),
+                 "abs_diff": float(flat[i]),
+                 "golden_value": float(golden.flat[i]),
+                 "actual_value": float(actual.flat[i]),
+                 "L7_gm_offset": None, "L7_source_line": None} for i in idx]
+
+    @staticmethod
+    def _tail_analysis(abs_diff, mm, shape):
+        ld = shape[-1]
+        results = {}
+        for ts in [8, 16, 32, 64, 128, 256]:
+            tl = ld % ts
+            if tl == 0 or ld <= ts:
+                continue
+            t_s = tuple([slice(None)] * (len(shape) - 1) + [slice(-tl, None)])
+            b_s = tuple([slice(None)] * (len(shape) - 1) + [slice(0, -tl)])
+            results[f"tile_{ts}"] = {
+                "tail_len": tl,
+                "tail_mean_diff": float(np.mean(abs_diff[t_s])),
+                "body_mean_diff": float(np.mean(abs_diff[b_s])),
+                "tail_max_diff": float(np.max(abs_diff[t_s])),
+                "body_max_diff": float(np.max(abs_diff[b_s])),
+                "tail_mismatch_rate": float(np.mean(mm[t_s])),
+                "body_mismatch_rate": float(np.mean(mm[b_s])),
+            }
+        if not results:
+            return {"last_dim": ld, "note": "last_dim 是常见 tile 的整数倍"}
+        results["last_dim"] = ld
+        return results
+
+    @staticmethod
+    def _dimension_analysis(abs_diff, mm, shape):
+        analysis = []
+        for dim, dim_size in enumerate(shape):
+            if dim_size <= 1:
+                continue
+            rates, diffs = [], []
+            for i in range(dim_size):
+                s = tuple([slice(None)]*dim + [i] + [slice(None)]*(len(shape)-dim-1))
+                rates.append(float(np.mean(mm[s])))
+                diffs.append(float(np.mean(abs_diff[s])))
+            analysis.append({
+                "dim": dim, "size": dim_size,
+                "mismatch_rate_min": float(np.min(rates)),
+                "mismatch_rate_max": float(np.max(rates)),
+                "mismatch_rate_std": float(np.std(rates)),
+                "mean_diff_min": float(np.min(diffs)),
+                "mean_diff_max": float(np.max(diffs)),
+                "per_index_rates": [round(r, 4) for r in rates] if dim_size <= 64 else None,
+            })
+        return analysis
+
+    # ---- public methods ----
+
+    def analyze(self, golden: np.ndarray, actual: np.ndarray) -> dict:
+        thr = self._threshold_for(golden.dtype)
+        abs_diff = np.abs(golden - actual)
+        threshold = thr + thr * np.abs(golden)
+        mismatch_mask = abs_diff > threshold
+
+        return {
+            "pass_fail": bool(np.sum(mismatch_mask) == 0),
+            "basic_stats": self._basic_stats(golden, actual, abs_diff, mismatch_mask),
+            "error_distribution": self._error_distribution(golden, actual, abs_diff),
+            "value_range": self._value_range(golden, actual),
+            "pattern_hint": self._classify_pattern(golden, actual, abs_diff, mismatch_mask),
+            "worst_elements": self._worst_elements(abs_diff, golden, actual, top_k=10),
+            "tail_analysis": self._tail_analysis(abs_diff, mismatch_mask, golden.shape),
+            "dimension_analysis": self._dimension_analysis(abs_diff, mismatch_mask, golden.shape),
+            "L5_intermediate": None,
+            "L7_code_mapping": None,
+            "L8_op_type": self.op_type_info.get("op_type", "unknown"),
+        }
+
+    # ---- protected methods ----
+
+    def _threshold_for(self, dtype) -> float:
+        # 用 OpGen MERE 阈值表;未命中时回退到 1e-2(仅用于内部排序,不影响最终判定)
+        return float(self._dtype_thresholds.get(str(dtype), 1e-2))
 
     def _classify_pattern(self, golden, actual, abs_diff, mismatch_mask) -> dict:
         shape = golden.shape
@@ -526,141 +655,6 @@ class DiffAnalyzer:
             "primary_evidence": hints[0]["evidence"],
             "all_hints": hints,
         }
-
-    @staticmethod
-    def _check_tail_spike(mm, shape):
-        ld = shape[-1]
-        for ts in [8, 16, 32, 64, 128, 256]:
-            if ld <= ts:
-                continue
-            tl = ld % ts
-            if tl == 0:
-                continue
-            t_s = tuple([slice(None)] * (len(shape) - 1) + [slice(-tl, None)])
-            b_s = tuple([slice(None)] * (len(shape) - 1) + [slice(0, -tl)])
-            tr = float(np.mean(mm[t_s]))
-            br = float(np.mean(mm[b_s]))
-            if tr > 0.3 and (br < 0.01 or tr > br * 5):
-                return {"pattern": "tail_spike",
-                        "confidence": min(0.9, 0.6 + (tr - br)),
-                        "evidence": f"last_dim={ld}, tile={ts}, 尾块({tl})={tr:.1%}, 主体={br:.1%}",
-                        "detail": {"tile_size": ts, "tail_len": tl, "tail_rate": tr, "body_rate": br}}
-        return None
-
-    @staticmethod
-    def _check_dim_concentration(mm, shape):
-        for dim in range(len(shape)):
-            if shape[dim] <= 1:
-                continue
-            rates = [float(np.mean(mm[tuple([slice(None)]*dim + [i] + [slice(None)]*(len(shape)-dim-1))]))
-                     for i in range(shape[dim])]
-            ra = np.array(rates)
-            if np.max(ra) > 0.5 and np.min(ra) < 0.1:
-                bad = [int(i) for i in np.where(ra > 0.3)[0]]
-                return {"pattern": "dimension_concentration", "confidence": 0.8,
-                        "evidence": f"dim={dim}(size={shape[dim]}), 索引 {bad} mismatch 偏高",
-                        "detail": {"dim": dim, "bad_indices": bad,
-                                   "rates": [round(r, 4) for r in rates]}}
-        return None
-
-    @staticmethod
-    def _check_magnitude_correlation(golden, mm):
-        gf, mf = np.abs(golden.flatten()), mm.flatten()
-        if np.sum(mf) < 10 or np.sum(~mf) < 10:
-            return None
-        mmv, nmv = float(np.mean(gf[mf])), float(np.mean(gf[~mf]))
-        if nmv < 1e-10:
-            return None
-        ratio = mmv / nmv
-        if ratio > 3.0:
-            return {"pattern": "magnitude_correlated",
-                    "confidence": min(0.85, 0.5 + (ratio - 3) * 0.05),
-                    "evidence": f"mismatch 位置 |golden| 均值({mmv:.4f}) 是匹配位置({nmv:.4f})的 {ratio:.1f} 倍（量级相关性，非误差大小）"}
-        if ratio < 0.3:
-            return {"pattern": "magnitude_correlated",
-                    "confidence": min(0.85, 0.5 + (1/ratio - 3) * 0.05),
-                    "evidence": f"mismatch 集中在小值区域"}
-        return None
-
-    @staticmethod
-    def _check_boundary_concentration(mm, shape):
-        if len(shape) < 2:
-            return None
-        tm = int(np.sum(mm))
-        if tm == 0:
-            return None
-        bm, bt = 0, 0
-        for dim in range(len(shape)):
-            if shape[dim] <= 2:
-                continue
-            for edge in [0, shape[dim] - 1]:
-                s = tuple([slice(None)]*dim + [edge] + [slice(None)]*(len(shape)-dim-1))
-                bm += int(np.sum(mm[s]))
-                bt += mm[s].size
-        if bt > 0 and tm > 0 and bm / tm > 0.6 and bm / bt > 0.2:
-            return {"pattern": "boundary_concentration", "confidence": 0.75,
-                    "evidence": f"边界含 {bm/tm:.0%} 的 mismatch"}
-        return None
-
-    # ---- L4 ----
-
-    @staticmethod
-    def _worst_elements(abs_diff, golden, actual, top_k=10):
-        flat = abs_diff.flatten()
-        k = min(top_k, len(flat))
-        idx = np.argpartition(flat, -k)[-k:]
-        idx = idx[np.argsort(flat[idx])[::-1]]
-        return [{"index": list(map(int, np.unravel_index(i, abs_diff.shape))),
-                 "abs_diff": float(flat[i]),
-                 "golden_value": float(golden.flat[i]),
-                 "actual_value": float(actual.flat[i]),
-                 "L7_gm_offset": None, "L7_source_line": None} for i in idx]
-
-    @staticmethod
-    def _tail_analysis(abs_diff, mm, shape):
-        ld = shape[-1]
-        results = {}
-        for ts in [8, 16, 32, 64, 128, 256]:
-            tl = ld % ts
-            if tl == 0 or ld <= ts:
-                continue
-            t_s = tuple([slice(None)]*(len(shape)-1) + [slice(-tl, None)])
-            b_s = tuple([slice(None)]*(len(shape)-1) + [slice(0, -tl)])
-            results[f"tile_{ts}"] = {
-                "tail_len": tl,
-                "tail_mean_diff": float(np.mean(abs_diff[t_s])),
-                "body_mean_diff": float(np.mean(abs_diff[b_s])),
-                "tail_max_diff": float(np.max(abs_diff[t_s])),
-                "body_max_diff": float(np.max(abs_diff[b_s])),
-                "tail_mismatch_rate": float(np.mean(mm[t_s])),
-                "body_mismatch_rate": float(np.mean(mm[b_s])),
-            }
-        if not results:
-            return {"last_dim": ld, "note": "last_dim 是常见 tile 的整数倍"}
-        results["last_dim"] = ld
-        return results
-
-    @staticmethod
-    def _dimension_analysis(abs_diff, mm, shape):
-        analysis = []
-        for dim in range(len(shape)):
-            if shape[dim] <= 1:
-                continue
-            rates, diffs = [], []
-            for i in range(shape[dim]):
-                s = tuple([slice(None)]*dim + [i] + [slice(None)]*(len(shape)-dim-1))
-                rates.append(float(np.mean(mm[s])))
-                diffs.append(float(np.mean(abs_diff[s])))
-            analysis.append({
-                "dim": dim, "size": shape[dim],
-                "mismatch_rate_min": float(np.min(rates)),
-                "mismatch_rate_max": float(np.max(rates)),
-                "mismatch_rate_std": float(np.std(rates)),
-                "mean_diff_min": float(np.min(diffs)),
-                "mean_diff_max": float(np.max(diffs)),
-                "per_index_rates": [round(r, 4) for r in rates] if shape[dim] <= 64 else None,
-            })
-        return analysis
 
 
 # ============================================================
@@ -769,6 +763,11 @@ class HistoryComparator:
         self.tuning_dir = tuning_dir
         self.current_attempt = current_attempt
 
+    @staticmethod
+    def _improving(trend):
+        ratios = [t["mismatch_ratio"] for t in trend if t["mismatch_ratio"] is not None]
+        return ratios[-1] < ratios[-2] if len(ratios) >= 2 else True
+
     def load_history(self) -> list:
         history = []
         for i in range(self.current_attempt):
@@ -796,11 +795,6 @@ class HistoryComparator:
                           "max_abs_diff": cs.get("max_abs_diff"), "primary_hint": current_report.get("primary_hint")})
         return {"num_attempts": len(trend), "trend": trend,
                 "mismatch_improving": self._improving(trend)}
-
-    @staticmethod
-    def _improving(trend):
-        ratios = [t["mismatch_ratio"] for t in trend if t["mismatch_ratio"] is not None]
-        return ratios[-1] < ratios[-2] if len(ratios) >= 2 else True
 
 
 # ============================================================
@@ -839,59 +833,84 @@ class PrecisionForensics:
         self.tuning_dir = os.path.join(output_path, "precision_tuning")
         os.makedirs(self.tuning_dir, exist_ok=True)
 
+    def _build_report(self, data: dict, op_type_info: dict) -> tuple[dict, dict]:
+        """Analyze outputs and build the forensics report dict."""
+        analyzer = DiffAnalyzer(op_type_info=op_type_info)
+        output_reports = []
+        for i, (ref_t, new_t) in enumerate(zip(data["ref_outputs"], data["new_outputs"])):
+            r = analyzer.analyze(ref_t.float().numpy(), new_t.float().numpy())
+            r["output_index"] = i
+            r["output_shape"] = list(ref_t.shape)
+            r["output_dtype"] = str(ref_t.dtype)
+            output_reports.append(r)
+
+        layout = MemoryLayoutAnalyzer()
+        l5 = IntermediateProbe().probe(self.op_name, self.output_path)
+        l7 = CodeMapper().map(output_reports[0]["worst_elements"] if output_reports else [], "")
+
+        worst = max(output_reports, key=lambda r: r["basic_stats"]["mismatch_ratio"])
+        ph = worst["pattern_hint"]
+
+        final = {
+            "version": "2.0",
+            "op_name": self.op_name,
+            "attempt": self.attempt,
+            "status": "completed",
+            "num_outputs": len(output_reports),
+            "L0_pass": worst["pass_fail"],
+            "outputs": output_reports,
+            "L5_intermediate": l5,
+            "L6_memory_layout": {
+                "inputs": layout.analyze_tensors(data.get("input_tensors", []), "input"),
+                "outputs": layout.analyze_tensors(data["ref_outputs"], "output"),
+            },
+            "L7_code_mapping": l7,
+            "L8_operator": op_type_info,
+            "primary_hint": ph["primary_hint"],
+            "primary_confidence": ph["primary_confidence"],
+            "primary_evidence": ph["primary_evidence"],
+            "all_hints": ph["all_hints"],
+            "history_trend": None,
+            "multi_case_analysis": None,
+            "num_test_cases": 1,
+            "available_files": {
+                "reference": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_reference.py")),
+                "dsl": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_dsl.py")),
+                "op_desc": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_op_desc.json")),
+                "functional": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_functional.py")),
+                "custom": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_custom.py")),
+            },
+        }
+        return final, worst
+
+    def _log_summary(self, final: dict, op_type_info: dict, worst: dict, trend: dict | None,
+                     l5: dict | None, l7: dict | None, report_path: str) -> None:
+        """Log forensics summary to logger."""
+        stats = worst["basic_stats"]
+        logger.info(f"精度取证完成 (attempt={self.attempt})")
+        logger.info(f"  op_type: {op_type_info['op_type']} (source={op_type_info['source']})")
+        logger.info(f"  primary_hint: {final['primary_hint']} "
+                    f"(confidence={final['primary_confidence']:.2f})")
+        logger.info(f"  evidence: {final['primary_evidence']}")
+        logger.info(f"  mismatch: {stats['mismatch_ratio']:.2%} "
+                    f"({stats['num_mismatched']}/{stats['total_elements']})")
+        logger.info(f"  max_diff: {stats['max_abs_diff']:.6f}")
+        logger.info(f"  L5: {'available' if l5 else 'not available (TODO)'}")
+        logger.info(f"  L7: {'available' if l7 else 'not available (TODO/Agent)'}")
+        if trend:
+            logger.info(f"  趋势: {'↓ 改善中' if trend['mismatch_improving'] else '↑ 未改善'}")
+        logger.info(f"  report: {report_path}")
+
     def run(self) -> dict:
         try:
             op_type_info = OperatorTypeDetector().detect(self.op_name, self.output_path)
             data = OperatorExecutor(self.op_name, self.output_path).load_and_execute()
 
-            analyzer = DiffAnalyzer(op_type_info=op_type_info)
-            output_reports = []
-            for i, (ref_t, new_t) in enumerate(zip(data["ref_outputs"], data["new_outputs"])):
-                r = analyzer.analyze(ref_t.float().numpy(), new_t.float().numpy())
-                r["output_index"] = i
-                r["output_shape"] = list(ref_t.shape)
-                r["output_dtype"] = str(ref_t.dtype)
-                output_reports.append(r)
+            final, worst = self._build_report(data, op_type_info)
+            l5 = final["L5_intermediate"]
+            l7 = final["L7_code_mapping"]
 
-            layout = MemoryLayoutAnalyzer()
-            l5 = IntermediateProbe().probe(self.op_name, self.output_path)
-            l7 = CodeMapper().map(output_reports[0]["worst_elements"] if output_reports else [], "")
-
-            worst = max(output_reports, key=lambda r: r["basic_stats"]["mismatch_ratio"])
-            ph = worst["pattern_hint"]
             comparator = HistoryComparator(self.tuning_dir, self.attempt)
-
-            final = {
-                "version": "2.0",
-                "op_name": self.op_name,
-                "attempt": self.attempt,
-                "status": "completed",
-                "num_outputs": len(output_reports),
-                "L0_pass": worst["pass_fail"],
-                "outputs": output_reports,
-                "L5_intermediate": l5,
-                "L6_memory_layout": {
-                    "inputs": layout.analyze_tensors(data.get("input_tensors", []), "input"),
-                    "outputs": layout.analyze_tensors(data["ref_outputs"], "output"),
-                },
-                "L7_code_mapping": l7,
-                "L8_operator": op_type_info,
-                "primary_hint": ph["primary_hint"],
-                "primary_confidence": ph["primary_confidence"],
-                "primary_evidence": ph["primary_evidence"],
-                "all_hints": ph["all_hints"],
-                "history_trend": None,
-                "multi_case_analysis": None,
-                "num_test_cases": 1,
-                "available_files": {
-                    "reference": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_reference.py")),
-                    "dsl": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_dsl.py")),
-                    "op_desc": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_op_desc.json")),
-                    "functional": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_functional.py")),
-                    "custom": os.path.exists(os.path.join(self.output_path, f"{self.op_name}_custom.py")),
-                },
-            }
-
             trend = comparator.build_trend(final)
             if trend:
                 final["history_trend"] = trend
@@ -900,20 +919,7 @@ class PrecisionForensics:
             with open(report_path, "w") as f:
                 json.dump(final, f, indent=2, ensure_ascii=False)
 
-            stats = worst["basic_stats"]
-            logger.info(f"精度取证完成 (attempt={self.attempt})")
-            logger.info(f"  op_type: {op_type_info['op_type']} (source={op_type_info['source']})")
-            logger.info(f"  primary_hint: {final['primary_hint']} "
-                       f"(confidence={final['primary_confidence']:.2f})")
-            logger.info(f"  evidence: {final['primary_evidence']}")
-            logger.info(f"  mismatch: {stats['mismatch_ratio']:.2%} "
-                       f"({stats['num_mismatched']}/{stats['total_elements']})")
-            logger.info(f"  max_diff: {stats['max_abs_diff']:.6f}")
-            logger.info(f"  L5: {'available' if l5 else 'not available (TODO)'}")
-            logger.info(f"  L7: {'available' if l7 else 'not available (TODO/Agent)'}")
-            if trend:
-                logger.info(f"  趋势: {'↓ 改善中' if trend['mismatch_improving'] else '↑ 未改善'}")
-            logger.info(f"  report: {report_path}")
+            self._log_summary(final, op_type_info, worst, trend, l5, l7, report_path)
             return final
 
         except Exception as e:
@@ -923,7 +929,7 @@ class PrecisionForensics:
             with open(rp, "w") as f:
                 json.dump(err, f, indent=2, ensure_ascii=False)
             logger.error(f"取证失败: {e}")
-            sys.exit(1)
+            raise
 
 
 def main():
@@ -932,7 +938,10 @@ def main():
     parser.add_argument("--output-path", required=True)
     parser.add_argument("--attempt", type=int, default=0)
     args = parser.parse_args()
-    PrecisionForensics(args.op_name, args.output_path, args.attempt).run()
+    try:
+        PrecisionForensics(args.op_name, args.output_path, args.attempt).run()
+    except Exception:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

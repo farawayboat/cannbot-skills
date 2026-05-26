@@ -10,6 +10,7 @@
 # ----------------------------------------------------------------------------------------------------------
 
 import sys
+from collections import namedtuple
 from pathlib import Path
 
 import tilelang
@@ -36,44 +37,6 @@ from avg_pool3_d_common import (  # noqa: E402
 # prim_funcs compile their body into separate compute graphs and *cannot* share
 # DSL code via a Python helper.  The common structure is listed in full for
 # clarity of each variant's inner logic.
-
-
-def _setup_tile_tiling(n_batch, c_dim, d_dim, h_dim, w_dim,
-                       out_d, out_h, out_w,
-                       k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
-                       count_include_pad, divisor_override,
-                       block_c=0, dtype="float32",
-                       split_mode=0, split_w_tile_kw=0, multi_w_window_w_num=1):
-    """Compute tile-level tiling parameters for avg_pool3_d dispatch."""
-    in_spatial = d_dim * h_dim * w_dim
-    out_spatial = out_d * out_h * out_w
-    m_out = n_batch * out_spatial
-
-    block_m = 0
-    for candidate in (64, 32, 16, 8, 4, 2):
-        if candidate <= m_out and m_out % candidate == 0:
-            block_m = candidate
-            break
-    if block_m == 0:
-        raise ValueError(
-            f"Unsupported output spatial size: M_out={m_out} is not divisible by any block_M in [2,4,8,16,32,64]"
-        )
-
-    m_num = m_out // block_m
-    vec_num = 2
-    sub_block_m = block_m // vec_num
-
-    pool_size = k_d * k_h * k_w
-    hw = h_dim * w_dim
-
-    split_block_c = block_c if block_c > 0 else 1
-    c_num = c_dim // split_block_c
-    split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else k_w
-    multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
-
-    return (in_spatial, out_spatial, m_out, block_m, m_num,
-            vec_num, sub_block_m, pool_size, hw,
-            split_block_c, c_num, split_w_step, multi_w_window)
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
@@ -308,7 +271,9 @@ def avg_pool3_d(*args):
                     n_idx, in_spatial, hw, od, oh, ow + local_w)
 
     def _process_multi_w_prefix(*args):
-        x_in, y_out, acc_ub, inp_ub, out_ub, out_row, n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m, prefix_len = args
+        x_in, y_out, acc_ub, inp_ub, out_ub, out_row, n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m, prefix_len = (
+            args
+        )
         for local_w in T.serial(multi_w_window):
             if local_w < prefix_len and local_w < sub_block_m - m and local_w < out_w - ow:
                 _accumulate_window(

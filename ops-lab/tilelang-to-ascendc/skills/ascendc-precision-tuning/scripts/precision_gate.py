@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 """
 precision_gate.py — 精度调优 Gate 结构化验证 + 链式前置检查 + 循环控制
 
@@ -22,11 +32,10 @@ precision_gate.py — 精度调优 Gate 结构化验证 + 链式前置检查 + �
 
 返回码: 0=通过, 1=未通过(可重试), 2=致命错误(前置缺失)
 """
-#
-# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
 
 import argparse
 import json
+import logging
 import os
 import re
 import sys
@@ -34,8 +43,6 @@ import sys
 
 MAX_ATTEMPTS = 6  # 与 CLAUDE.md max_d_iterations 一致
 MAX_STAGNANT_ROUNDS = 2
-
-import logging
 
 
 logger = logging.getLogger(__name__)
@@ -52,8 +59,87 @@ class GateChecker:
         self.tuning_dir = os.path.join(output_path, "precision_tuning")
 
     # ================================================================
-    # Gate-F: 取证报告 (无前置依赖)
+    # @staticmethod 方法
     # ================================================================
+
+    @staticmethod
+    def _count_stagnant(trend: list) -> int:
+        ratios = [t["mismatch_ratio"] for t in trend if t.get("mismatch_ratio") is not None]
+        if len(ratios) < 2:
+            return 0
+        count = 0
+        for i in range(len(ratios) - 1, 0, -1):
+            if ratios[i] >= ratios[i - 1]:
+                count += 1
+            else:
+                break
+        return count
+
+    @staticmethod
+    def _detect_harmful_regression(trend: list) -> bool:
+        """
+        检测 A→B→A 振荡型有害回退。
+        条件: 最近3轮中，中间轮 mismatch 改善 > 1%（绝对），当前轮回退至 ≥ 初始轮 - 0.5%。
+        """
+        ratios = [t["mismatch_ratio"] for t in trend if t.get("mismatch_ratio") is not None]
+        if len(ratios) < 3:
+            return False
+        r_prev, r_mid, r_curr = ratios[-3], ratios[-2], ratios[-1]
+        mid_improved = (r_prev - r_mid) > 0.01      # 中间轮改善 > 1%
+        curr_regressed = r_curr >= (r_prev - 0.005)  # 当前轮回退至接近初始水平
+        return mid_improved and curr_regressed
+
+    @staticmethod
+    def _compute_improvement_ratio(prev_mismatch: float, curr_mismatch: float):
+        """
+        计算本轮改善比率（剩余可修复空间中的改善幅度）。
+        improvement_ratio = (curr_match_rate - prev_match_rate) / (100 - prev_match_rate)
+        返回 None 如果上一轮 match_rate 已为 100%（无剩余空间）。
+        """
+        prev_match = (1 - prev_mismatch) * 100
+        curr_match = (1 - curr_mismatch) * 100
+        remaining = 100 - prev_match
+        if remaining <= 0:
+            return None
+        return round((curr_match - prev_match) / remaining, 4)
+
+    @staticmethod
+    def _extract_direction_first_word(text: str) -> str:
+        """从答案文本中提取首个判断词，去除尾部标点干扰。
+        例: "否，已换方向" → "否"；"是（继续分析）" → "是（继续分析）".rstrip → "是"
+        """
+        if not text:
+            return ""
+        first = text.split()[0] if text.split() else text
+        return first.rstrip("，。！？、；：…,.")
+
+    @staticmethod
+    def _extract_section(content: str, section_name: str):
+        """提取 precision_audit_{attempt}.md 中指定 section 的内容。
+        边界: [SECTION_NAME] 到下一个 \\n[ 或 === END AUDIT === 结束。
+        返回 None 如果 section 不存在（不阻断 Gate-A 通过）。
+        """
+        marker = f"[{section_name}]"
+        start = content.find(marker)
+        if start == -1:
+            return None
+        start += len(marker)
+        end_marker = content.find("\n[", start)
+        end_audit = content.find("=== END AUDIT ===", start)
+        candidates = [pos for pos in [end_marker, end_audit] if pos != -1]
+        end = min(candidates) if candidates else len(content)
+        text = content[start:end].strip()
+        return text if text else None
+
+    @staticmethod
+    def _result(gate_name: str, checks: dict) -> dict:
+        return {"gate": gate_name, "passed": all(checks.values()), "checks": checks}
+
+    # ================================================================
+    # 公共方法
+    # ================================================================
+
+    # ---- Gate-F: 取证报告 (无前置依赖) ----
 
     def check_forensics(self) -> dict:
         # AscendOpGenAgent: forensics comes from parsing evaluate_ascendc.sh output,
@@ -98,51 +184,24 @@ class GateChecker:
 
         return gate_result
 
-    def _write_baseline_from_forensics(self, forensics: dict) -> None:
-        """
-        从 forensics_report 的 outputs[0].basic_stats 提取精度数据，
-        写入 baseline_state.json。
+    # ---- Gate-PRE-EDIT: 修改 kernel 前的最后防线 ----
 
-        只在 baseline_state.json 不存在时写入（幂等），确保 baseline
-        永远记录第一次 Gate-F 时代码未修改的原始状态。
-        """
-        baseline_path = os.path.join(self.tuning_dir, "baseline_state.json")
-        if os.path.exists(baseline_path):
-            return  # 已存在，不覆盖
+    SECTION_TAGS = [
+        ("FORENSICS_SUMMARY", "has_forensics_summary"),
+        ("COMPUTATION_DECOMPOSITION", "has_computation_decomposition"),
+        ("REFERENCE_IMPL_SPEC", "has_reference_impl_spec"),
+        ("KERNEL_STEP_TRACE", "has_kernel_step_trace"),
+        ("ROOT_CAUSE", "has_root_cause"),
+        ("FIX_PLAN", "has_fix_plan"),
+        ("TARGET_FILES", "has_target_files"),
+    ]
 
-        try:
-            outputs = forensics.get("outputs", [])
-            if not outputs:
-                return
-            stats = outputs[0].get("basic_stats", {})
-            raw_match_rate = stats.get("match_rate")
-            raw_mismatch_ratio = stats.get("mismatch_ratio")
-            if raw_match_rate is None:
-                return
-
-            # forensics 里的 match_rate 单位是 0~1 的比例（非百分比）
-            # 需要乘以 100 转换为百分比
-            baseline_match_rate = round(float(raw_match_rate) * 100, 4)
-            baseline_mismatch_ratio = float(raw_mismatch_ratio) if raw_mismatch_ratio is not None else None
-
-            baseline_state = {
-                "match_rate":      baseline_match_rate,
-                "mismatch_ratio":  baseline_mismatch_ratio,
-                "max_abs_diff":    stats.get("max_abs_diff"),
-                "mean_abs_diff":   stats.get("mean_abs_diff"),
-                "primary_hint":    forensics.get("primary_hint"),
-                "source":          "forensics_report_0.json/outputs[0]/basic_stats",
-                "note":            "Initial precision captured at Gate-F before any code modification"
-            }
-            os.makedirs(self.tuning_dir, exist_ok=True)
-            with open(baseline_path, "w", encoding="utf-8") as f:
-                json.dump(baseline_state, f, indent=2, ensure_ascii=False)
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
-
-    # ================================================================
-    # Gate-A: 审计报告 — 前置: forensics 已完成
-    # ================================================================
+    def _check_audit_sections(self, content: str, checks: dict) -> bool:
+        """检查审计报告各 section 是否存在，返回 all_sections_present."""
+        checks["audit_report_nonempty"] = len(content) > 200
+        for tag, key in self.SECTION_TAGS:
+            checks[key] = f"[{tag}]" in content
+        return all(checks[key] for _, key in self.SECTION_TAGS)
 
     def check_pre_edit(self) -> dict:
         """
@@ -150,8 +209,6 @@ class GateChecker:
 
         验证 precision-tuning 审计是否完成（6-section audit report 存在且完整）。
         若未完成 → 返回码非零 → agent 禁止使用 Edit/Write 修改 kernel 文件。
-
-        此 Gate 是防止 agent 跳过 precision-tuning 流程直接修改 kernel 代码的最后防线。
         """
         path = os.path.join(self.tuning_dir, f"precision_audit_{self.attempt}.md")
 
@@ -160,43 +217,15 @@ class GateChecker:
             "precision_tuning_dir_exists": os.path.isdir(self.tuning_dir),
             "audit_report_exists": os.path.exists(path),
             "audit_report_nonempty": False,
-            "has_forensics_summary": False,
-            "has_computation_decomposition": False,
-            "has_reference_impl_spec": False,
-            "has_kernel_step_trace": False,
-            "has_root_cause": False,
-            "has_fix_plan": False,
-            "has_target_files": False,
+            **{key: False for _, key in self.SECTION_TAGS},
         }
 
         all_sections_present = False
-
         if checks["audit_report_exists"]:
             try:
                 with open(path, encoding="utf-8") as f:
                     content = f.read()
-                checks["audit_report_nonempty"] = len(content) > 200
-                for tag, key in [
-                    ("FORENSICS_SUMMARY", "has_forensics_summary"),
-                    ("COMPUTATION_DECOMPOSITION", "has_computation_decomposition"),
-                    ("REFERENCE_IMPL_SPEC", "has_reference_impl_spec"),
-                    ("KERNEL_STEP_TRACE", "has_kernel_step_trace"),
-                    ("ROOT_CAUSE", "has_root_cause"),
-                    ("FIX_PLAN", "has_fix_plan"),
-                    ("TARGET_FILES", "has_target_files"),
-                ]:
-                    checks[key] = f"[{tag}]" in content
-
-                # All 6 sections + target_files must be present
-                all_sections_present = all([
-                    checks["has_forensics_summary"],
-                    checks["has_computation_decomposition"],
-                    checks["has_reference_impl_spec"],
-                    checks["has_kernel_step_trace"],
-                    checks["has_root_cause"],
-                    checks["has_fix_plan"],
-                    checks["has_target_files"],
-                ])
+                all_sections_present = self._check_audit_sections(content, checks)
             except (OSError, UnicodeDecodeError):
                 pass
 
@@ -219,9 +248,7 @@ class GateChecker:
 
         return gate_result
 
-    # ================================================================
-    # Gate-A: 审计报告 — 前置: forensics 已完成
-    # ================================================================
+    # ---- Gate-A: 审计报告 — 前置: forensics 已完成 ----
 
     def check_audit(self) -> dict:
         # 链式前置检查: forensics 必须存在且 attempt 匹配
@@ -279,9 +306,7 @@ class GateChecker:
 
         return gate_result
 
-    # ================================================================
-    # Gate-X: 代码完整性 — 前置: audit 已完成
-    # ================================================================
+    # ---- Gate-X: 代码完整性 — 前置: audit 已完成 ----
 
     def check_fix(self) -> dict:
         # 链式前置检查: audit 必须存在
@@ -314,9 +339,7 @@ class GateChecker:
             checks["host_exists"] = os.path.exists(hp)
         return self._result("GATE-X", checks)
 
-    # ================================================================
-    # Gate-V: 验证结果 + 循环控制 — 前置: 代码已修复
-    # ================================================================
+    # ---- Gate-V: 验证结果 + 循环控制 — 前置: 代码已修复 ----
 
     def check_validate(self) -> dict:
         # 链式前置检查: 代码文件必须存在
@@ -373,8 +396,54 @@ class GateChecker:
         return gate_result
 
     # ================================================================
-    # 前置依赖检查
+    # 保护/私有方法
     # ================================================================
+
+    # ---- baseline 写入 ----
+
+    def _write_baseline_from_forensics(self, forensics: dict) -> None:
+        """
+        从 forensics_report 的 outputs[0].basic_stats 提取精度数据，
+        写入 baseline_state.json。
+
+        只在 baseline_state.json 不存在时写入（幂等），确保 baseline
+        永远记录第一次 Gate-F 时代码未修改的原始状态。
+        """
+        baseline_path = os.path.join(self.tuning_dir, "baseline_state.json")
+        if os.path.exists(baseline_path):
+            return  # 已存在，不覆盖
+
+        try:
+            outputs = forensics.get("outputs", [])
+            if not outputs:
+                return
+            stats = outputs[0].get("basic_stats", {})
+            raw_match_rate = stats.get("match_rate")
+            raw_mismatch_ratio = stats.get("mismatch_ratio")
+            if raw_match_rate is None:
+                return
+
+            # forensics 里的 match_rate 单位是 0~1 的比例（非百分比）
+            # 需要乘以 100 转换为百分比
+            baseline_match_rate = round(float(raw_match_rate) * 100, 4)
+            baseline_mismatch_ratio = float(raw_mismatch_ratio) if raw_mismatch_ratio is not None else None
+
+            baseline_state = {
+                "match_rate": baseline_match_rate,
+                "mismatch_ratio": baseline_mismatch_ratio,
+                "max_abs_diff": stats.get("max_abs_diff"),
+                "mean_abs_diff": stats.get("mean_abs_diff"),
+                "primary_hint": forensics.get("primary_hint"),
+                "source": "forensics_report_0.json/outputs[0]/basic_stats",
+                "note": "Initial precision captured at Gate-F before any code modification"
+            }
+            os.makedirs(self.tuning_dir, exist_ok=True)
+            with open(baseline_path, "w", encoding="utf-8") as f:
+                json.dump(baseline_state, f, indent=2, ensure_ascii=False)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    # ---- 前置依赖检查 ----
 
     def _check_prerequisite_forensics(self) -> dict:
         """检查 forensics_report_{attempt}.json 存在且 attempt 匹配"""
@@ -432,119 +501,74 @@ class GateChecker:
                     "detail": {"kernel_exists": False}}
         return {"satisfied": True, "reason": "", "detail": {}}
 
-    # ================================================================
-    # 循环控制
-    # ================================================================
+    # ---- 循环控制 ----
+
+    @staticmethod
+    def _check_nearly_success(match_rate_str) -> tuple | None:
+        if match_rate_str is None:
+            return None
+        try:
+            mr = float(match_rate_str)
+            if mr >= 99.0:
+                return (
+                    "NEARLY_SUCCESS",
+                    f"精度接近通过 (match_rate={mr:.2f}%), 可能为量化误差或精度阈值过严，建议人工确认后决定是否接受",
+                    "nearly_success",
+                )
+        except (ValueError, TypeError):
+            pass
+        return None
+
+    def _check_forensics_stagnation(self) -> tuple | None:
+        forensics_path = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
+        if not os.path.exists(forensics_path):
+            return None
+        try:
+            with open(forensics_path) as f:
+                fr = json.load(f)
+        except (json.JSONDecodeError, KeyError):
+            return None
+        trend = fr.get("history_trend")
+        if not trend:
+            return None
+        trend_list = trend.get("trend", [])
+        if self._detect_harmful_regression(trend_list):
+            return "STOP", "检测到 A→B→A 振荡型有害回退，需人工分析", "harmful_regression"
+        if not trend.get("mismatch_improving", True):
+            stagnant = self._count_stagnant(trend_list)
+            if stagnant >= MAX_STAGNANT_ROUNDS:
+                if self._check_direction_assessment() == "continue":
+                    return "CONTINUE", (
+                        f"mismatch 连续 {stagnant} 轮未改善, "
+                        f"但 Agent 已明确换方向，继续探索"
+                    ), "stagnant_new_direction"
+                return "STOP", (
+                    f"mismatch 连续 {stagnant} 轮未改善, "
+                    f"Agent 仍沿用同一方向，可能方向错误，需人工分析"
+                ), "stagnant_same_direction"
+        return None
 
     def _compute_loop_signal(self, passed: bool, match_rate_str=None) -> tuple:
         if passed:
             return "PASS", "精度验证通过", "precision_passed"
 
-        # Nearly success: evaluate.py 返回 FAIL 但 match_rate >= 99%
-        # 通常为量化噪声或精度阈值过严（非实现错误），标注供人工确认
-        if match_rate_str is not None:
-            try:
-                mr = float(match_rate_str)
-                if mr >= 99.0:
-                    return (
-                        "NEARLY_SUCCESS",
-                        f"精度接近通过 (match_rate={mr:.2f}%), 可能为量化误差或精度阈值过严，建议人工确认后决定是否接受",
-                        "nearly_success",
-                    )
-            except (ValueError, TypeError):
-                pass
+        nearly = self._check_nearly_success(match_rate_str)
+        if nearly:
+            return nearly
 
         if self.attempt + 1 >= MAX_ATTEMPTS:
             return "STOP", f"已达最大轮次 ({MAX_ATTEMPTS})", "max_attempts_reached"
 
-        forensics_path = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
-        if os.path.exists(forensics_path):
-            try:
-                with open(forensics_path) as f:
-                    fr = json.load(f)
-                trend = fr.get("history_trend")
-                if trend:
-                    trend_list = trend.get("trend", [])
-
-                    # 先检测 A→B→A 振荡型有害回退
-                    if self._detect_harmful_regression(trend_list):
-                        return "STOP", "检测到 A→B→A 振荡型有害回退，需人工分析", "harmful_regression"
-
-                    if not trend.get("mismatch_improving", True):
-                        stagnant = self._count_stagnant(trend_list)
-                        if stagnant >= MAX_STAGNANT_ROUNDS:
-                            direction_ok = self._check_direction_assessment()
-                            if direction_ok == "continue":
-                                return "CONTINUE", (
-                                    f"mismatch 连续 {stagnant} 轮未改善, "
-                                    f"但 Agent 已明确换方向，继续探索"
-                                ), "stagnant_new_direction"
-                            else:
-                                return "STOP", (
-                                    f"mismatch 连续 {stagnant} 轮未改善, "
-                                    f"Agent 仍沿用同一方向，可能方向错误，需人工分析"
-                                ), "stagnant_same_direction"
-            except (json.JSONDecodeError, KeyError):
-                pass
+        stagnation = self._check_forensics_stagnation()
+        if stagnation:
+            return stagnation
 
         return "CONTINUE", f"精度未通过, 进入第 {self.attempt + 2} 轮", None
 
-    @staticmethod
-    def _count_stagnant(trend: list) -> int:
-        ratios = [t["mismatch_ratio"] for t in trend if t.get("mismatch_ratio") is not None]
-        if len(ratios) < 2:
-            return 0
-        count = 0
-        for i in range(len(ratios) - 1, 0, -1):
-            if ratios[i] >= ratios[i - 1]:
-                count += 1
-            else:
-                break
-        return count
+    # ---- round_summary / tuning_directions 写入 ----
 
-    @staticmethod
-    def _detect_harmful_regression(trend: list) -> bool:
-        """
-        检测 A→B→A 振荡型有害回退。
-        条件: 最近3轮中，中间轮 mismatch 改善 > 1%（绝对），当前轮回退至 ≥ 初始轮 - 0.5%。
-        """
-        ratios = [t["mismatch_ratio"] for t in trend if t.get("mismatch_ratio") is not None]
-        if len(ratios) < 3:
-            return False
-        r_prev, r_mid, r_curr = ratios[-3], ratios[-2], ratios[-1]
-        mid_improved = (r_prev - r_mid) > 0.01      # 中间轮改善 > 1%
-        curr_regressed = r_curr >= (r_prev - 0.005)  # 当前轮回退至接近初始水平
-        return mid_improved and curr_regressed
-
-    @staticmethod
-    def _compute_improvement_ratio(prev_mismatch: float, curr_mismatch: float):
-        """
-        计算本轮改善比率（剩余可修复空间中的改善幅度）。
-        improvement_ratio = (curr_match_rate - prev_match_rate) / (100 - prev_match_rate)
-        返回 None 如果上一轮 match_rate 已为 100%（无剩余空间）。
-        """
-        prev_match = (1 - prev_mismatch) * 100
-        curr_match = (1 - curr_mismatch) * 100
-        remaining = 100 - prev_match
-        if remaining <= 0:
-            return None
-        return round((curr_match - prev_match) / remaining, 4)
-
-    def _write_round_summary(self, stop_reason_code) -> None:
-        """
-        Gate-V 调用：将 metrics 数值字段合并进 round_summary（Gate-A 已写 diagnostics + index）。
-        同时补充 diagnostics.forensics_hint/op_type 和 index.compilation_log。
-
-        注意：stop_reason_code 可能为 None（当 Gate-V 返回 CONTINUE 且无特殊原因时），
-        此时应设为默认值 "validation_failed"。
-        """
-        summary_path = os.path.join(self.tuning_dir, f"round_summary_{self.attempt}.json")
-
-        # 确保 stop_reason_code 不为 None
-        if stop_reason_code is None:
-            stop_reason_code = "validation_failed"
-
-        # 读取 Gate-A 已写入的初始结构（diagnostics + index）
+    def _load_existing_summary(self, summary_path: str) -> dict:
+        """加载已有 round_summary，必要时从 audit 文件自愈重建."""
         existing = {}
         if os.path.exists(summary_path):
             try:
@@ -553,29 +577,24 @@ class GateChecker:
             except (json.JSONDecodeError, OSError):
                 pass
 
-        # 自愈：若 Gate-A 数据缺失（crash/重入），从 audit 文件重新提取
         if not existing.get("gate_a_complete"):
             audit_path = os.path.join(self.tuning_dir, f"precision_audit_{self.attempt}.md")
             if os.path.exists(audit_path):
                 try:
                     with open(audit_path, encoding="utf-8") as f:
-                        _content = f.read()
-                    self._write_audit_index(_content)
-                    # 重新加载刚写入的 initial_summary
+                        self._write_audit_index(f.read())
                     if os.path.exists(summary_path):
                         with open(summary_path) as f:
                             existing = json.load(f)
                 except (OSError, json.JSONDecodeError):
                     pass
+        return existing
 
+    def _read_validation_metrics(self) -> tuple[float | None, float | None,
+                                                float | None, float | None]:
+        """从 validation_result 读取 match_rate 并计算 improvement."""
         match_rate = None
         mismatch_ratio = None
-        improvement_ratio = None
-        absolute_improvement = None
-        forensics_hint = None
-        op_type = None
-
-        # 从 validation_result_attempt_N.json 读取精确的验证后 match_rate（修复前的来源有误）
         result_path = os.path.join(self.tuning_dir, f"validation_result_attempt_{self.attempt}.json")
         if os.path.exists(result_path):
             try:
@@ -588,83 +607,89 @@ class GateChecker:
             except (json.JSONDecodeError, KeyError, OSError, ValueError):
                 pass
 
-        # 计算相对上一轮的 improvement_ratio（对比 N-1 的 validation_result）
-        # 同时计算绝对改善幅度（match_rate 的百分点变化）
-        if match_rate is not None:
-            if self.attempt == 0:
-                # attempt 0: 对比 baseline（从 forensics_report 的 history_trend 读取）
-                baseline_match_rate = self._get_baseline_match_rate()
-                if baseline_match_rate is not None:
-                    baseline_mismatch = 1 - baseline_match_rate / 100
-                    curr_mismatch = 1 - match_rate / 100
-                    improvement_ratio = self._compute_improvement_ratio(
-                        baseline_mismatch, curr_mismatch
-                    )
-                    absolute_improvement = round(match_rate - baseline_match_rate, 4)
-            elif self.attempt > 0:
-                # attempt N (N>0): 对比 attempt N-1
-                prev_result_path = os.path.join(
-                    self.tuning_dir, f"validation_result_attempt_{self.attempt - 1}.json"
-                )
-                if os.path.exists(prev_result_path):
-                    try:
-                        with open(prev_result_path) as f:
-                            prev_r = json.load(f)
-                        prev_mr_str = prev_r.get("match_rate")
-                        if prev_mr_str is not None:
-                            prev_match_rate = float(prev_mr_str)
-                            prev_mismatch = 1 - prev_match_rate / 100
-                            curr_mismatch = 1 - match_rate / 100
-                            improvement_ratio = self._compute_improvement_ratio(
-                                prev_mismatch, curr_mismatch
-                            )
-                            # 计算绝对改善（百分点变化）
-                            absolute_improvement = round(match_rate - prev_match_rate, 4)
-                    except (json.JSONDecodeError, KeyError, OSError, ValueError):
-                        pass
+        improvement_ratio = None
+        absolute_improvement = None
+        if match_rate is None:
+            return match_rate, mismatch_ratio, improvement_ratio, absolute_improvement
 
-        # 从 forensics_report 读取元数据（hint/op_type），不用于 metrics 计算
+        if self.attempt == 0:
+            baseline_match_rate = self._get_baseline_match_rate()
+            if baseline_match_rate is not None:
+                baseline_mismatch = 1 - baseline_match_rate / 100
+                curr_mismatch = 1 - match_rate / 100
+                improvement_ratio = self._compute_improvement_ratio(baseline_mismatch, curr_mismatch)
+                absolute_improvement = round(match_rate - baseline_match_rate, 4)
+        elif self.attempt > 0:
+            prev_result_path = os.path.join(
+                self.tuning_dir, f"validation_result_attempt_{self.attempt - 1}.json"
+            )
+            if os.path.exists(prev_result_path):
+                try:
+                    with open(prev_result_path) as f:
+                        prev_r = json.load(f)
+                    prev_mr_str = prev_r.get("match_rate")
+                    if prev_mr_str is not None:
+                        prev_match_rate = float(prev_mr_str)
+                        prev_mismatch = 1 - prev_match_rate / 100
+                        curr_mismatch = 1 - match_rate / 100
+                        improvement_ratio = self._compute_improvement_ratio(
+                            prev_mismatch, curr_mismatch
+                        )
+                        absolute_improvement = round(match_rate - prev_match_rate, 4)
+                except (json.JSONDecodeError, KeyError, OSError, ValueError):
+                    pass
+        return match_rate, mismatch_ratio, improvement_ratio, absolute_improvement
+
+    def _read_forensics_meta(self) -> tuple[str | None, str | None]:
+        """从 forensics_report 读取 hint 和 op_type 元数据."""
         forensics_path = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
-        if os.path.exists(forensics_path):
-            try:
-                with open(forensics_path) as f:
-                    fr = json.load(f)
-                forensics_hint = fr.get("primary_hint")
-                op_type = fr.get("op_type") or fr.get("L8_operator", {}).get("op_type")
-            except (json.JSONDecodeError, KeyError, OSError):
-                pass
+        if not os.path.exists(forensics_path):
+            return None, None
+        try:
+            with open(forensics_path) as f:
+                fr = json.load(f)
+            hint = fr.get("primary_hint")
+            op_type = fr.get("op_type") or fr.get("L8_operator", {}).get("op_type")
+            return hint, op_type
+        except (json.JSONDecodeError, KeyError, OSError):
+            return None, None
 
-        # 检查 compilation_log 文件
-        compile_log_abs = os.path.join(
-            self.tuning_dir, f"compilation_log_{self.attempt}.json"
-        )
+    def _write_round_summary(self, stop_reason_code) -> None:
+        """Gate-V 调用：将 metrics 合并进 round_summary."""
+        summary_path = os.path.join(self.tuning_dir, f"round_summary_{self.attempt}.json")
+        if stop_reason_code is None:
+            stop_reason_code = "validation_failed"
+
+        existing = self._load_existing_summary(summary_path)
+        match_rate, mismatch_ratio, improvement_ratio, absolute_improvement = \
+            self._read_validation_metrics()
+        forensics_hint, op_type = self._read_forensics_meta()
+
+        compile_log_abs = os.path.join(self.tuning_dir, f"compilation_log_{self.attempt}.json")
         compilation_log_ref = (
             f"precision_tuning/compilation_log_{self.attempt}.json"
             if os.path.exists(compile_log_abs) else None
         )
 
-        # 在 existing 基础上合并
         summary = dict(existing)
         summary["attempt"] = self.attempt
-
-        metrics = summary.get("metrics", {})
-        metrics.update({
-            "match_rate":            match_rate,
-            "mismatch_ratio":        mismatch_ratio,
-            "improvement_ratio":     improvement_ratio,
-            "absolute_improvement":  absolute_improvement,
-            "stop_reason_code":      stop_reason_code,
-        })
-        summary["metrics"] = metrics
-
-        diagnostics = summary.get("diagnostics", {})
-        diagnostics["forensics_hint"] = forensics_hint
-        diagnostics["op_type"] = op_type
-        summary["diagnostics"] = diagnostics
-
-        index = summary.get("index", {})
-        index["compilation_log"] = compilation_log_ref
-        summary["index"] = index
+        summary["metrics"] = {
+            **summary.get("metrics", {}),
+            "match_rate": match_rate,
+            "mismatch_ratio": mismatch_ratio,
+            "improvement_ratio": improvement_ratio,
+            "absolute_improvement": absolute_improvement,
+            "stop_reason_code": stop_reason_code,
+        }
+        summary["diagnostics"] = {
+            **summary.get("diagnostics", {}),
+            "forensics_hint": forensics_hint,
+            "op_type": op_type,
+        }
+        summary["index"] = {
+            **summary.get("index", {}),
+            "compilation_log": compilation_log_ref,
+        }
 
         try:
             os.makedirs(self.tuning_dir, exist_ok=True)
@@ -674,30 +699,8 @@ class GateChecker:
             pass
 
     def _write_tuning_directions(self, stop_reason_code) -> None:
-        """
-        Gate-V 调用：将本轮方向学习记录追加到 tuning_directions.json。
-        精度通过时回溯标注所有 entry 的 contributed 字段。
-
-        Schema:
-          {
-            "op_name": "...",
-            "final_status": "in_progress" | "success" | "failed",
-            "entries": [
-              {
-                "attempt": N,
-                "fix_type": "FIX_PRECISION_XXX" | null,
-                "forensics_hint": "tail_spike" | null,
-                "direction_verdict": "是" | "否" | null,
-                "improvement_ratio": float | null,
-                "outcome": "passed" | "improved" | "stagnant" | "regressed",
-                "contributed": bool  # 仅 final_status=success 时存在
-              }
-            ]
-          }
-        """
+        """Gate-V 调用：将本轮方向学习记录追加到 tuning_directions.json."""
         directions_path = os.path.join(self.tuning_dir, "tuning_directions.json")
-
-        # 读取已有文件或初始化
         data = {"op_name": self.op_name, "final_status": "in_progress", "entries": []}
         if os.path.exists(directions_path):
             try:
@@ -706,93 +709,34 @@ class GateChecker:
             except (json.JSONDecodeError, OSError):
                 pass
 
-        # 从 round_summary 读取 Gate-A 已写的 diagnostics + Gate-V 刚写的 metrics
-        fix_type = None
-        direction_verdict = None
-        forensics_hint = None
-        improvement_ratio = None
-        absolute_improvement = None
-        match_rate = None
-        mismatch_ratio = None
+        fix_type, direction_verdict, forensics_hint, \
+            improvement_ratio, absolute_improvement, \
+            match_rate, mismatch_ratio = self._read_tuning_summary_meta()
 
-        summary_path = os.path.join(self.tuning_dir, f"round_summary_{self.attempt}.json")
-        if os.path.exists(summary_path):
-            try:
-                with open(summary_path, encoding="utf-8") as f:
-                    summary = json.load(f)
-                diag = summary.get("diagnostics", {})
-                fix_type = diag.get("fix_type")
-                direction_verdict = diag.get("direction_verdict")
-                forensics_hint = diag.get("forensics_hint")
-                metrics = summary.get("metrics", {})
-                improvement_ratio = metrics.get("improvement_ratio")
-                absolute_improvement = metrics.get("absolute_improvement")
-                match_rate = metrics.get("match_rate")
-                mismatch_ratio = metrics.get("mismatch_ratio")
-            except (json.JSONDecodeError, OSError):
-                pass
-
-        # 判断 outcome
-        if stop_reason_code in ("precision_passed", "nearly_success"):
-            outcome = "passed"
-        elif improvement_ratio is None:
-            outcome = "stagnant"   # attempt=0 无前轮可比，或计算失败
-        elif improvement_ratio < -0.05:
-            outcome = "regressed"
-        elif improvement_ratio >= 0.1:
-            outcome = "improved"
-        else:
-            outcome = "stagnant"
-
-        # 提取 direction_reason（换方向理由）
+        outcome = self._resolve_outcome(stop_reason_code, improvement_ratio)
         direction_reason = self._extract_direction_reason()
 
-        # 构造新 entry（contributed 暂不写入，精度通过后回溯）
         new_entry = {
-            "attempt":               self.attempt,
-            "fix_type":              fix_type,
-            "forensics_hint":        forensics_hint,
-            "direction_verdict":     direction_verdict,
-            "direction_reason":      direction_reason,
-            "improvement_ratio":     improvement_ratio,
-            "absolute_improvement":  absolute_improvement,
-            "outcome":               outcome,
+            "attempt": self.attempt,
+            "fix_type": fix_type,
+            "forensics_hint": forensics_hint,
+            "direction_verdict": direction_verdict,
+            "direction_reason": direction_reason,
+            "improvement_ratio": improvement_ratio,
+            "absolute_improvement": absolute_improvement,
+            "outcome": outcome,
             "evidence": {
-                "forensics_ref":     f"precision_tuning/forensics_report_{self.attempt}.json",
-                "audit_ref":         f"precision_tuning/precision_audit_{self.attempt}.md",
-                "match_rate":        match_rate,
-                "mismatch_ratio":    mismatch_ratio,
+                "forensics_ref": f"precision_tuning/forensics_report_{self.attempt}.json",
+                "audit_ref": f"precision_tuning/precision_audit_{self.attempt}.md",
+                "match_rate": match_rate,
+                "mismatch_ratio": mismatch_ratio,
             }
         }
 
-        # 幂等：移除同 attempt 的旧 entry 再追加
         data["entries"] = [e for e in data["entries"] if e.get("attempt") != self.attempt]
         data["entries"].append(new_entry)
         data["entries"].sort(key=lambda e: e.get("attempt", 0))
-
-        # 更新 final_status，精度通过时回溯标注 contributed
-        terminal_codes = {
-            "max_attempts_reached", "stagnant_same_direction",
-            "stagnant_new_direction", "harmful_regression", "prerequisite_failure",
-            "nearly_success",
-        }
-        if stop_reason_code == "precision_passed":
-            data["final_status"] = "success"
-            # 与成功轮 fix_type 相同且未回退的历史轮标注为 contributed
-            for entry in data["entries"]:
-                ir = entry.get("improvement_ratio")
-                same_fix = entry.get("fix_type") == fix_type
-                nonneg = ir is None or ir >= 0  # attempt=0 improvement_ratio=None 视为中性
-                entry["contributed"] = same_fix and nonneg
-            # 成功轮本身必为 contributed
-            for entry in data["entries"]:
-                if entry.get("attempt") == self.attempt:
-                    entry["contributed"] = True
-        elif stop_reason_code == "nearly_success":
-            data["final_status"] = "nearly_success"
-            # nearly_success 不回溯 contributed，由人工确认后决定
-        elif stop_reason_code in terminal_codes:
-            data["final_status"] = "failed"
+        self._apply_tuning_final_status(data, stop_reason_code, fix_type)
 
         try:
             os.makedirs(self.tuning_dir, exist_ok=True)
@@ -801,44 +745,98 @@ class GateChecker:
         except OSError:
             pass
 
-    def _extract_direction_reason(self) -> str | None:
-        """
-        从 precision_audit_{attempt}.md 的 [DIRECTION_ASSESSMENT] section 提取换方向理由。
+    def _read_tuning_summary_meta(self):
+        """从 round_summary 读取 diagnostics 和 metrics 元数据."""
+        summary_path = os.path.join(self.tuning_dir, f"round_summary_{self.attempt}.json")
+        fix_type = direction_verdict = forensics_hint = None
+        improvement_ratio = absolute_improvement = match_rate = mismatch_ratio = None
 
-        返回:
-          换方向理由字符串，如果未找到或不适用则返回 None
-        """
+        if not os.path.exists(summary_path):
+            return fix_type, direction_verdict, forensics_hint, \
+                improvement_ratio, absolute_improvement, match_rate, mismatch_ratio
+
+        try:
+            with open(summary_path, encoding="utf-8") as f:
+                summary = json.load(f)
+            diag = summary.get("diagnostics", {})
+            fix_type = diag.get("fix_type")
+            direction_verdict = diag.get("direction_verdict")
+            forensics_hint = diag.get("forensics_hint")
+            metrics = summary.get("metrics", {})
+            improvement_ratio = metrics.get("improvement_ratio")
+            absolute_improvement = metrics.get("absolute_improvement")
+            match_rate = metrics.get("match_rate")
+            mismatch_ratio = metrics.get("mismatch_ratio")
+        except (json.JSONDecodeError, OSError):
+            pass
+
+        return fix_type, direction_verdict, forensics_hint, \
+            improvement_ratio, absolute_improvement, match_rate, mismatch_ratio
+
+    @staticmethod
+    def _resolve_outcome(stop_reason_code: str, improvement_ratio: float | None) -> str:
+        """根据 stop_reason 和 improvement_ratio 判断 outcome."""
+        if stop_reason_code in ("precision_passed", "nearly_success"):
+            return "passed"
+        if improvement_ratio is None:
+            return "stagnant"
+        if improvement_ratio < -0.05:
+            return "regressed"
+        if improvement_ratio >= 0.1:
+            return "improved"
+        return "stagnant"
+
+    def _apply_tuning_final_status(self, data: dict, stop_reason_code: str,
+                                    fix_type: str | None) -> None:
+        """更新 final_status 并回溯 contributed 标注."""
+        terminal_codes = {
+            "max_attempts_reached", "stagnant_same_direction",
+            "stagnant_new_direction", "harmful_regression", "prerequisite_failure",
+            "nearly_success",
+        }
+        if stop_reason_code == "precision_passed":
+            data["final_status"] = "success"
+            for entry in data["entries"]:
+                ir = entry.get("improvement_ratio")
+                same_fix = entry.get("fix_type") == fix_type
+                nonneg = ir is None or ir >= 0
+                entry["contributed"] = same_fix and nonneg
+            for entry in data["entries"]:
+                if entry.get("attempt") == self.attempt:
+                    entry["contributed"] = True
+        elif stop_reason_code == "nearly_success":
+            data["final_status"] = "nearly_success"
+        elif stop_reason_code in terminal_codes:
+            data["final_status"] = "failed"
+
+    # ---- direction assessment 相关 ----
+
+    @staticmethod
+    def _parse_line_field(section: str, field_name: str) -> str | None:
+        for line in section.split("\n"):
+            if field_name in line:
+                colon_pos = line.find(":")
+                if colon_pos != -1:
+                    val = line[colon_pos + 1:].strip()
+                    if val:
+                        return val
+        return None
+
+    def _extract_direction_reason(self) -> str | None:
         path = os.path.join(self.tuning_dir, f"precision_audit_{self.attempt}.md")
         if not os.path.exists(path):
             return None
+        section = self._extract_section(self._read_file(path), "DIRECTION_ASSESSMENT")
+        if not section:
+            return None
+        return self._parse_line_field(section, "换方向理由")
 
+    def _read_file(self, path: str) -> str:
         try:
             with open(path, encoding="utf-8") as f:
-                content = f.read()
-
-            marker = "[DIRECTION_ASSESSMENT]"
-            start = content.find(marker)
-            if start == -1:
-                return None
-            start += len(marker)
-            next_bracket = content.find("\n[", start)
-            section = content[start:next_bracket].strip() if next_bracket != -1 else content[start:].strip()
-
-            if not section:
-                return None
-
-            # 提取"换方向理由"字段
-            for line in section.split("\n"):
-                if "换方向理由" in line:
-                    colon_pos = line.find(":")
-                    if colon_pos == -1:
-                        continue
-                    reason = line[colon_pos + 1:].strip()
-                    return reason if reason else None
-
-            return None
+                return f.read()
         except (OSError, UnicodeDecodeError):
-            return None
+            return ""
 
     def _check_direction_assessment(self) -> str:
         """
@@ -891,16 +889,6 @@ class GateChecker:
         except (OSError, UnicodeDecodeError):
             return "unknown"
 
-    @staticmethod
-    def _extract_direction_first_word(text: str) -> str:
-        """从答案文本中提取首个判断词，去除尾部标点干扰。
-        例: "否，已换方向" → "否"；"是（继续分析）" → "是（继续分析）".rstrip → "是"
-        """
-        if not text:
-            return ""
-        first = text.split()[0] if text.split() else text
-        return first.rstrip("，。！？、；：…,.")
-
     def _validate_direction_binary(self, content: str) -> bool:
         """验证 [DIRECTION_ASSESSMENT] section 中的答案是严格二值（是/否）。"""
         marker = "[DIRECTION_ASSESSMENT]"
@@ -920,27 +908,7 @@ class GateChecker:
             return first_word in ("是", "否")
         return False
 
-    # ================================================================
-    # Gate-A: Section 提取与 round_summary 初始写入
-    # ================================================================
-
-    @staticmethod
-    def _extract_section(content: str, section_name: str):
-        """提取 precision_audit_{attempt}.md 中指定 section 的内容。
-        边界: [SECTION_NAME] 到下一个 \\n[ 或 === END AUDIT === 结束。
-        返回 None 如果 section 不存在（不阻断 Gate-A 通过）。
-        """
-        marker = f"[{section_name}]"
-        start = content.find(marker)
-        if start == -1:
-            return None
-        start += len(marker)
-        end_marker = content.find("\n[", start)
-        end_audit = content.find("=== END AUDIT ===", start)
-        candidates = [pos for pos in [end_marker, end_audit] if pos != -1]
-        end = min(candidates) if candidates else len(content)
-        text = content[start:end].strip()
-        return text if text else None
+    # ---- Gate-A: Section 提取与 round_summary 初始写入 ----
 
     def _extract_fix_type(self, content: str):
         """从 [FIX_PLAN] section 中提取 FIX_PRECISION_XXX 类型标识。"""
@@ -984,30 +952,23 @@ class GateChecker:
                 return first_word
         return None
 
-    def _write_audit_index(self, content: str) -> None:
-        """Gate-A 通过后：提取各 section 为小文件，写 round_summary 的 diagnostics + index 初始字段。"""
-        attempt_dir = os.path.join(self.tuning_dir, "history", f"attempt_{self.attempt}")
-        sections_dir = os.path.join(attempt_dir, "sections")
-        try:
-            os.makedirs(sections_dir, exist_ok=True)
-        except OSError:
-            return
+    _SECTION_MAP = [
+        ("forensics_summary", "FORENSICS_SUMMARY"),
+        ("computation_decomposition", "COMPUTATION_DECOMPOSITION"),
+        ("reference_impl_spec", "REFERENCE_IMPL_SPEC"),
+        ("kernel_step_trace", "KERNEL_STEP_TRACE"),
+        ("knowledge_match", "KNOWLEDGE_MATCH"),
+        ("root_cause", "ROOT_CAUSE"),
+        ("fix_plan", "FIX_PLAN"),
+        ("target_files", "TARGET_FILES"),
+        ("direction_assessment", "DIRECTION_ASSESSMENT"),
+    ]
 
-        section_map = [
-            ("forensics_summary",        "FORENSICS_SUMMARY"),
-            ("computation_decomposition","COMPUTATION_DECOMPOSITION"),
-            ("reference_impl_spec",      "REFERENCE_IMPL_SPEC"),
-            ("kernel_step_trace",        "KERNEL_STEP_TRACE"),
-            ("knowledge_match",          "KNOWLEDGE_MATCH"),
-            ("root_cause",               "ROOT_CAUSE"),
-            ("fix_plan",                 "FIX_PLAN"),
-            ("target_files",             "TARGET_FILES"),
-            ("direction_assessment",     "DIRECTION_ASSESSMENT"),
-        ]
-
+    def _build_sections_index(self, content: str, sections_dir: str) -> dict:
+        """提取各 section 并写入小文件，返回 sections_index."""
         sections_index = {}
         base = f"precision_tuning/history/attempt_{self.attempt}/sections"
-        for key, tag in section_map:
+        for key, tag in self._SECTION_MAP:
             sec_text = self._extract_section(content, tag)
             rel_path = f"{base}/{key}.md"
             if sec_text is not None:
@@ -1020,36 +981,46 @@ class GateChecker:
                     sections_index[key] = None
             else:
                 sections_index[key] = None
+        return sections_index
+
+    def _write_audit_index(self, content: str) -> None:
+        """Gate-A 通过后：提取各 section 为小文件，写 round_summary 的 diagnostics + index 初始字段。"""
+        attempt_dir = os.path.join(self.tuning_dir, "history", f"attempt_{self.attempt}")
+        sections_dir = os.path.join(attempt_dir, "sections")
+        try:
+            os.makedirs(sections_dir, exist_ok=True)
+        except OSError:
+            return
+
+        sections_index = self._build_sections_index(content, sections_dir)
+        n = self.attempt
 
         diagnostics = {
-            "forensics_hint":    None,  # Gate-V 补充
-            "op_type":           None,  # Gate-V 补充
-            "fix_type":          self._extract_fix_type(content),
+            "forensics_hint": None,
+            "op_type": None,
+            "fix_type": self._extract_fix_type(content),
             "changed_locations": self._extract_changed_locations(content),
             "direction_verdict": self._extract_direction_verdict_value(content),
         }
 
-        n = self.attempt
         index = {
-            "forensics":          f"precision_tuning/history/attempt_{n}/forensics_report.json",
-            "audit_full":         f"precision_tuning/precision_audit_{n}.md",
-            "sections":           sections_index,
-            "code_snapshot":      f"precision_tuning/history/attempt_{n}/code_snapshot/",
-            "validation":         f"precision_tuning/validation_result_attempt_{n}.json",
-            "compilation_log":    None,  # Gate-V 回填（路径: precision_tuning/compilation_log_N.json）
-            "tuning_directions":  "precision_tuning/tuning_directions.json",  # 跨轮方向学习表
-            "forensics_used":     f"precision_tuning/forensics_report_{n}.json",  # 本轮使用的取证报告（当前轮）
+            "forensics": f"precision_tuning/history/attempt_{n}/forensics_report.json",
+            "audit_full": f"precision_tuning/precision_audit_{n}.md",
+            "sections": sections_index,
+            "code_snapshot": f"precision_tuning/history/attempt_{n}/code_snapshot/",
+            "validation": f"precision_tuning/validation_result_attempt_{n}.json",
+            "compilation_log": None,
+            "tuning_directions": "precision_tuning/tuning_directions.json",
+            "forensics_used": f"precision_tuning/forensics_report_{n}.json",
         }
 
         initial_summary = {
             "attempt": self.attempt,
             "gate_a_complete": True,
             "metrics": {
-                "match_rate":            None,
-                "mismatch_ratio":        None,
-                "improvement_ratio":     None,
-                "absolute_improvement":  None,
-                "stop_reason_code":      None,
+                "match_rate": None, "mismatch_ratio": None,
+                "improvement_ratio": None, "absolute_improvement": None,
+                "stop_reason_code": None,
             },
             "diagnostics": diagnostics,
             "index": index,
@@ -1061,9 +1032,7 @@ class GateChecker:
         except OSError:
             pass
 
-    # ================================================================
-    # 工具
-    # ================================================================
+    # ---- 工具 ----
 
     def _get_baseline_match_rate(self) -> float | None:
         """
@@ -1073,55 +1042,51 @@ class GateChecker:
         1. 读 baseline_state.json（由 Gate-F 在 attempt 0 写入，最可靠）
         2. 读 forensics_report_{attempt}.json/history_trend/trend[0]（多轮时有历史数据）
         3. 直接读 forensics_report_{attempt}.json/outputs[0]/basic_stats（当前轮的原始数据）
-
-        注意：层 3 仅当 attempt == 0 时语义正确（forensics 是修改前的状态）。
-        attempt > 0 时 forensics 已是修改后重新取证的数据，不能用作 baseline。
         """
-        # --- 层 1：baseline_state.json（最可靠，Gate-F 时固化的原始状态）---
+        mr = self._read_baseline_state()
+        if mr is not None:
+            return mr
+        return self._read_baseline_from_forensics()
+
+    def _read_baseline_state(self) -> float | None:
         baseline_path = os.path.join(self.tuning_dir, "baseline_state.json")
-        if os.path.exists(baseline_path):
-            try:
-                with open(baseline_path) as f:
-                    bs = json.load(f)
-                mr = bs.get("match_rate")
-                if mr is not None:
-                    return float(mr)
-            except (json.JSONDecodeError, OSError, ValueError):
-                pass
+        if not os.path.exists(baseline_path):
+            return None
+        try:
+            with open(baseline_path) as f:
+                bs = json.load(f)
+            mr = bs.get("match_rate")
+            return float(mr) if mr is not None else None
+        except (json.JSONDecodeError, OSError, ValueError):
+            return None
 
-        # --- 层 2：forensics_report history_trend（attempt >= 1 时有效）---
+    def _read_baseline_from_forensics(self) -> float | None:
         forensics_path = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
-        if os.path.exists(forensics_path):
-            try:
-                with open(forensics_path) as f:
-                    fr = json.load(f)
+        if not os.path.exists(forensics_path):
+            return None
+        try:
+            with open(forensics_path) as f:
+                fr = json.load(f)
+        except (json.JSONDecodeError, OSError, ValueError, KeyError):
+            return None
 
-                history_trend = fr.get("history_trend")
-                if history_trend:
-                    trend_list = history_trend.get("trend", [])
-                    if len(trend_list) >= 2:
-                        # 第一个 entry 是历史最初状态
-                        baseline_mismatch = trend_list[0].get("mismatch_ratio")
-                        if baseline_mismatch is not None:
-                            return round((1 - float(baseline_mismatch)) * 100, 4)
+        # 层 2：history_trend
+        history_trend = fr.get("history_trend")
+        if history_trend:
+            trend_list = history_trend.get("trend", [])
+            if len(trend_list) >= 2:
+                baseline_mismatch = trend_list[0].get("mismatch_ratio")
+                if baseline_mismatch is not None:
+                    return round((1 - float(baseline_mismatch)) * 100, 4)
 
-                # --- 层 3：当前 forensics outputs（仅 attempt 0 语义正确）---
-                if self.attempt == 0:
-                    outputs = fr.get("outputs", [])
-                    if outputs:
-                        raw_mr = outputs[0].get("basic_stats", {}).get("match_rate")
-                        if raw_mr is not None:
-                            # forensics 里 match_rate 是 0~1 的比例
-                            return round(float(raw_mr) * 100, 4)
-
-            except (json.JSONDecodeError, OSError, ValueError, KeyError):
-                pass
-
+        # 层 3：当前 forensics outputs（仅 attempt 0 语义正确）
+        if self.attempt == 0:
+            outputs = fr.get("outputs", [])
+            if outputs:
+                raw_mr = outputs[0].get("basic_stats", {}).get("match_rate")
+                if raw_mr is not None:
+                    return round(float(raw_mr) * 100, 4)
         return None
-
-    # ================================================================
-    # 工具
-    # ================================================================
 
     def _find_project_dir(self) -> str | None:
         # AscendOpGenAgent: kernel lives at {output_dir}/kernel/
@@ -1143,10 +1108,6 @@ class GateChecker:
         except FileNotFoundError:
             pass
         return None
-
-    @staticmethod
-    def _result(gate_name: str, checks: dict) -> dict:
-        return {"gate": gate_name, "passed": all(checks.values()), "checks": checks}
 
 
 # ================================================================
@@ -1174,8 +1135,11 @@ def main():
         "validate": ck.check_validate,
     }
 
-    result = dispatch[args.step]()
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    result = dispatch.get(args.step, lambda: {"gate": "UNKNOWN", "passed": False})()
+    if not result.get("gate") or result["gate"] == "UNKNOWN":
+        logger.error(f"Unknown step: {args.step}")
+        sys.exit(2)
+    logger.info("%s", json.dumps(result, indent=2, ensure_ascii=False))
 
     # 前置依赖失败用返回码 2 (致命), 区别于产物不完整的返回码 1
     if result.get("prerequisite_error"):
@@ -1185,15 +1149,15 @@ def main():
     if result["passed"]:
         logger.info(f"[{result['gate']}] PASSED")
         if args.step == "validate":
-            print(f"  loop_signal: {result.get('loop_signal')}")
-            print(f"  reason: {result.get('loop_reason')}")
+            logger.info(f"  loop_signal: {result.get('loop_signal')}")
+            logger.info(f"  reason: {result.get('loop_reason')}")
         sys.exit(0)
     else:
         failed = [k for k, v in result["checks"].items() if not v]
         logger.warning(f"[{result['gate']}] FAILED — missing: {failed}")
         if args.step == "validate":
-            print(f"  loop_signal: {result.get('loop_signal')}")
-            print(f"  reason: {result.get('loop_reason')}")
+            logger.info(f"  loop_signal: {result.get('loop_signal')}")
+            logger.info(f"  reason: {result.get('loop_reason')}")
         sys.exit(1)
 
 

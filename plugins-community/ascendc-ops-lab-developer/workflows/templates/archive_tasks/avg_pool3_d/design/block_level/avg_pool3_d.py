@@ -17,6 +17,7 @@ Fine-grained compute details are intentionally left as TODO comments.
 """
 
 import sys
+from collections import namedtuple
 from pathlib import Path
 
 import tilelang
@@ -42,6 +43,19 @@ from avg_pool3_d_common import (  # noqa: E402
 # their body into separate compute graphs and *cannot* share DSL code via a
 # Python helper.  The common structure is listed in full for clarity of each
 # variant's inner logic.
+
+
+_BlockArgs = namedtuple("_BlockArgs", [
+    "n_batch", "c_dim", "d_dim", "h_dim", "w_dim", "out_d", "out_h", "out_w",
+    "k_d", "k_h", "k_w", "s_d", "s_h", "s_w", "p_d", "p_h", "p_w",
+    "count_include_pad", "divisor_override",
+    "block_c", "dtype", "split_mode", "split_w_tile_kw", "multi_w_window_w_num",
+    "in_spatial", "out_spatial", "m_out", "block_m", "m_num",
+    "used_core_num_m", "tasks_per_core_m", "vec_num", "sub_block_m",
+    "pool_size", "hw", "split_block_c", "c_num",
+    "total_blocks_mc", "used_core_num_mc", "tasks_per_core_mc",
+    "split_w_step", "multi_w_window",
+])
 
 
 def _parse_block_args(*args):
@@ -90,7 +104,7 @@ def _parse_block_args(*args):
     split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else k_w
     multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
 
-    return (
+    return _BlockArgs(
         n_batch, c_dim, d_dim, h_dim, w_dim, out_d, out_h, out_w,
         k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
         count_include_pad, divisor_override,

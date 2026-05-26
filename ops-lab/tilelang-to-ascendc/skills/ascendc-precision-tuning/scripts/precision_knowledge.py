@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 """
 precision_knowledge.py — 精度问题知识库管理
 
@@ -39,8 +49,6 @@ type 枚举 (精度专项):
     # 成功后写入知识库
     python3 precision_knowledge.py dump --kb-path <path> --output-path <path> --op-name <name>
 """
-#
-# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
 
 import argparse
 import json
@@ -92,7 +100,7 @@ def load_knowledge_base(kb_path: str) -> list:
             valid.append(entry)
 
     logger.info(f"已加载 {len(valid)} 条精度知识")
-    print(json.dumps(valid, indent=2, ensure_ascii=False))
+    logger.info("%s", json.dumps(valid, indent=2, ensure_ascii=False))
     return valid
 
 
@@ -158,111 +166,102 @@ def _extract_op_type_from_feature(feature: str) -> str | None:
     return None
 
 
+_OP_TYPE_KEYWORDS = {
+    "reduction": ["归约", "reduce", "reduction"],
+    "pooling": ["池化", "pool", "pooling"],
+    "loss": ["损失", "loss"],
+    "matmul": ["矩阵", "matmul", "gemm"],
+    "normalization": ["归一化", "norm", "normalization"],
+    "activation": ["激活", "activation", "exp", "sigmoid"],
+}
+
+
+def _score_pattern_match(feature: str, query_pattern: str | None) -> float:
+    if not query_pattern:
+        return 0.0
+    entry_patterns = _extract_patterns_from_feature(feature)
+    if query_pattern in entry_patterns:
+        return W_PATTERN
+    if query_pattern in feature:
+        return W_PATTERN * 0.5
+    return 0.0
+
+
+def _score_op_type_match(entry: dict, feature: str, query_op_type: str | None) -> float:
+    if not query_op_type or _is_checklist(entry):
+        return 0.0
+    entry_op_type = _extract_op_type_from_feature(feature)
+    if entry_op_type and entry_op_type == query_op_type:
+        return W_OP_TYPE
+    keywords = _OP_TYPE_KEYWORDS.get(query_op_type, [])
+    for kw in keywords:
+        if kw.lower() in feature.lower() or kw.lower() in entry.get("title", "").lower():
+            return W_OP_TYPE * 0.5
+    return 0.0
+
+
+def _score_type_cross_match(entry: dict, query_pattern: str | None) -> float:
+    if not query_pattern or query_pattern not in PATTERN_TYPE_AFFINITY:
+        return 0.0
+    if entry.get("type", "") in PATTERN_TYPE_AFFINITY[query_pattern]:
+        return W_TYPE
+    return 0.0
+
+
+def _score_position_affinity(feature: str, query_position: str | None) -> float:
+    if not query_position or query_position not in POSITION_PATTERN_AFFINITY:
+        return 0.0
+    entry_patterns = _extract_patterns_from_feature(feature)
+    for p in POSITION_PATTERN_AFFINITY[query_position]:
+        if p in entry_patterns:
+            return W_POSITION
+    return 0.0
+
+
+def _score_all_wrong_boost(entry: dict, feature: str,
+                           query_pattern: str | None,
+                           query_op_type: str | None) -> float:
+    if query_pattern != "all_wrong" or not query_op_type or _is_checklist(entry):
+        return 0.0
+    entry_op_type_check = _extract_op_type_from_feature(feature)
+    if entry_op_type_check and entry_op_type_check == query_op_type:
+        return W_OP_TYPE_ALL_WRONG_BOOST
+    return 0.0
+
+
 def _score_entry(entry: dict, query_pattern: str | None, query_op_type: str | None,
                  query_position: str | None) -> float:
     """对单条知识库条目评分"""
-    score = 0.0
     feature = entry.get("feature", "")
-    entry_type = entry.get("type", "")
-
-    # 1. pattern 匹配 (权重 3)
-    if query_pattern:
-        entry_patterns = _extract_patterns_from_feature(feature)
-        if query_pattern in entry_patterns:
-            score += W_PATTERN
-        # 部分匹配: feature 中包含 pattern 关键词但非标准 pattern=xxx 格式
-        elif query_pattern in feature:
-            score += W_PATTERN * 0.5
-
-    # 2. op_type 匹配 (权重 2) — 仅对非 CHECKLIST 条目
-    if query_op_type and not _is_checklist(entry):
-        entry_op_type = _extract_op_type_from_feature(feature)
-        if entry_op_type and entry_op_type == query_op_type:
-            score += W_OP_TYPE
-        # 名称推断: feature 中包含算子类型关键词
-        op_type_keywords = {
-            "reduction": ["归约", "reduce", "reduction"],
-            "pooling": ["池化", "pool", "pooling"],
-            "loss": ["损失", "loss"],
-            "matmul": ["矩阵", "matmul", "gemm"],
-            "normalization": ["归一化", "norm", "normalization"],
-            "activation": ["激活", "activation", "exp", "sigmoid"],
-        }
-        if query_op_type in op_type_keywords:
-            for kw in op_type_keywords[query_op_type]:
-                if kw.lower() in feature.lower() or kw.lower() in entry.get("title", "").lower():
-                    score += W_OP_TYPE * 0.5
-                    break
-
-    # 3. type 字段交叉匹配 (权重 1)
-    if query_pattern and query_pattern in PATTERN_TYPE_AFFINITY:
-        affine_types = PATTERN_TYPE_AFFINITY[query_pattern]
-        if entry_type in affine_types:
-            score += W_TYPE
-
-    # 4. position 辅助加分 (仅第二次检索时使用, 权重 1)
-    if query_position and query_position in POSITION_PATTERN_AFFINITY:
-        affine_patterns = POSITION_PATTERN_AFFINITY[query_position]
-        entry_patterns = _extract_patterns_from_feature(feature)
-        for p in affine_patterns:
-            if p in entry_patterns:
-                score += W_POSITION
-                break  # 只加一次
-
-    # 5. all_wrong 特例: op_type 额外加权
-    # all_wrong 是泛化 hint, 不携带具体问题信息, 此时 op_type 精确匹配是最重要的分类依据
-    if query_pattern == "all_wrong" and query_op_type and not _is_checklist(entry):
-        entry_op_type_check = _extract_op_type_from_feature(feature)
-        if entry_op_type_check and entry_op_type_check == query_op_type:
-            score += W_OP_TYPE_ALL_WRONG_BOOST
-
-    return score
+    return (
+        _score_pattern_match(feature, query_pattern)
+        + _score_op_type_match(entry, feature, query_op_type)
+        + _score_type_cross_match(entry, query_pattern)
+        + _score_position_affinity(feature, query_position)
+        + _score_all_wrong_boost(entry, feature, query_pattern, query_op_type)
+    )
 
 
-def search_knowledge_base(kb_path: str, op_type: str | None = None,
-                          pattern: str | None = None, position: str | None = None,
-                          top_k: int = 3) -> dict:
-    """
-    结构化 RAG 检索: 根据 op_type + pattern + position 筛选并评分排序。
-
-    返回:
-      {
-        "query": {"op_type": ..., "pattern": ..., "position": ..., "top_k": ...},
-        "matched_entries": [...],       # top-K 普通条目 (按 score 降序)
-        "checklists": [...],            # op_type 匹配的 CHECKLIST (不占 K 配额)
-        "total_kb_size": N,
-        "fallback_to_full_load": bool   # 普通条目 + checklist 均为 0 时 True
-      }
-    """
-    # 加载知识库
+def _load_and_filter_kb(kb_path: str) -> list | None:
+    """加载知识库并过滤无效条目。返回 None 表示加载失败."""
     if not os.path.exists(kb_path):
         logger.warning(f"[SEARCH] 知识库文件不存在: {kb_path}")
-        return _empty_search_result(op_type, pattern, position, top_k)
-
+        return None
     try:
         with open(kb_path) as f:
             data = json.load(f)
     except (json.JSONDecodeError, OSError) as e:
         logger.warning(f"[SEARCH] 知识库读取失败: {e}")
-        return _empty_search_result(op_type, pattern, position, top_k)
-
+        return None
     if not isinstance(data, list):
         logger.warning(f"[SEARCH] 知识库格式错误 (期望 list)")
-        return _empty_search_result(op_type, pattern, position, top_k)
+        return None
+    return [e for e in data if all(e.get(k) for k in REQUIRED_FIELDS)]
 
-    # 过滤无效条目
-    valid = [e for e in data if all(e.get(k) for k in REQUIRED_FIELDS)]
 
-    # 分离 CHECKLIST 和普通条目
-    checklists = []
-    normal_entries = []
-    for entry in valid:
-        if _is_checklist(entry):
-            checklists.append(entry)
-        else:
-            normal_entries.append(entry)
-
-    # CHECKLIST 按 op_type 精确匹配
+def _score_and_rank(normal_entries: list, checklists: list,
+                    pattern, op_type, position, top_k: int) -> tuple[list, list, bool]:
+    """评分排序并匹配 checklist，返回 (top_entries, matched_checklists, fallback)."""
     matched_checklists = []
     if op_type:
         for cl in checklists:
@@ -270,73 +269,73 @@ def search_knowledge_base(kb_path: str, op_type: str | None = None,
             if cl_op_type and cl_op_type == op_type:
                 matched_checklists.append(cl)
 
-    # 普通条目评分排序
     scored = []
     for entry in normal_entries:
         score = _score_entry(entry, pattern, op_type, position)
         if score > 0:
             scored.append({"score": score, "entry": entry})
-
     scored.sort(key=lambda x: x["score"], reverse=True)
     top_entries = scored[:top_k]
 
-    # Fallback: 无任何命中 → 全量 load
     fallback = len(top_entries) == 0 and len(matched_checklists) == 0
     if fallback:
         logger.warning(f"[SEARCH] 无匹配条目, fallback 到全量加载")
-        # 全量返回所有条目
         top_entries = [{"score": 0, "entry": e} for e in normal_entries]
         matched_checklists = checklists
+    return top_entries, matched_checklists, fallback
 
+
+def _build_search_result(valid: list, top_entries: list, matched_checklists: list,
+                          op_type, pattern, position, top_k: int, fallback: bool) -> dict:
+    """构造 search 返回结果并输出日志."""
     result = {
-        "query": {
-            "op_type": op_type,
-            "pattern": pattern,
-            "position": position,
-            "top_k": top_k,
-        },
+        "query": {"op_type": op_type, "pattern": pattern,
+                  "position": position, "top_k": top_k},
         "matched_entries": [
-            {
-                "index": valid.index(s["entry"]) if s["entry"] in valid else -1,
-                "score": s["score"],
-                "title": s["entry"]["title"],
-                "feature": s["entry"]["feature"],
-                "reason": s["entry"]["reason"],
-                "fix": s["entry"]["fix"],
-                "type": s["entry"]["type"],
-            }
+            {"index": valid.index(s["entry"]) if s["entry"] in valid else -1,
+             "score": s["score"], "title": s["entry"]["title"],
+             "feature": s["entry"]["feature"], "reason": s["entry"]["reason"],
+             "fix": s["entry"]["fix"], "type": s["entry"]["type"]}
             for s in top_entries
         ],
         "checklists": [
-            {
-                "title": cl["title"],
-                "feature": cl["feature"],
-                "reason": cl["reason"],
-                "fix": cl["fix"],
-                "type": cl["type"],
-            }
+            {"title": cl["title"], "feature": cl["feature"],
+             "reason": cl["reason"], "fix": cl["fix"], "type": cl["type"]}
             for cl in matched_checklists
         ],
         "total_kb_size": len(valid),
         "fallback_to_full_load": fallback,
     }
 
-    # 输出
-    n_matched = len(result["matched_entries"])
-    n_checklists = len(result["checklists"])
     logger.info(f"[SEARCH] 检索完成 (op_type={op_type}, pattern={pattern}, position={position})")
     logger.info(f"  知识库总条目: {len(valid)}")
-    logger.info(f"  命中普通条目: {n_matched} / top-K={top_k}")
-    logger.info(f"  命中 CHECKLIST: {n_checklists}")
+    logger.info(f"  命中普通条目: {len(result['matched_entries'])} / top-K={top_k}")
+    logger.info(f"  命中 CHECKLIST: {len(result['checklists'])}")
     if fallback:
         logger.info(f"  FALLBACK: 无匹配, 已返回全量 {len(valid)} 条")
     for s in top_entries[:top_k]:
         logger.info(f"    [{s['score']:.1f}] {s['entry']['title']}")
     for cl in matched_checklists:
         logger.info(f"    [CL] {cl['title']}")
-
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    logger.info("%s", json.dumps(result, indent=2, ensure_ascii=False))
     return result
+
+
+def search_knowledge_base(kb_path: str, op_type: str | None = None,
+                          pattern: str | None = None, position: str | None = None,
+                          top_k: int = 3) -> dict:
+    """结构化 RAG 检索: 根据 op_type + pattern + position 筛选并评分排序."""
+    valid = _load_and_filter_kb(kb_path)
+    if valid is None:
+        return _empty_search_result(op_type, pattern, position, top_k)
+
+    checklists = [e for e in valid if _is_checklist(e)]
+    normal_entries = [e for e in valid if not _is_checklist(e)]
+    top_entries, matched_checklists, fallback = _score_and_rank(
+        normal_entries, checklists, pattern, op_type, position, top_k)
+
+    return _build_search_result(
+        valid, top_entries, matched_checklists, op_type, pattern, position, top_k, fallback)
 
 
 def _empty_search_result(op_type, pattern, position, top_k) -> dict:
@@ -354,28 +353,38 @@ def _empty_search_result(op_type, pattern, position, top_k) -> dict:
 # Dump (仅精度通过时调用)
 # ============================================================
 
+def _count_attempts(tuning_dir: str) -> int:
+    """从 forensics 报告和 history 目录统计 attempt 数量."""
+    import glob as _glob
+    _candidates = sorted(_glob.glob(os.path.join(tuning_dir, "forensics_report_*.json")))
+    forensics_path = _candidates[-1] if _candidates else os.path.join(tuning_dir, "forensics_report.json")
+    num_attempts = 1
+    if not os.path.exists(forensics_path):
+        return num_attempts
+    try:
+        with open(forensics_path) as f:
+            forensics = json.load(f)
+        num_attempts = forensics.get("attempt", 0) + 1
+        history_dir = os.path.join(tuning_dir, "history")
+        if os.path.exists(history_dir):
+            import re as _re
+            attempt_dirs = []
+            for d in os.listdir(history_dir):
+                if _re.match(r'^attempt_\d+$', d) and os.path.isdir(os.path.join(history_dir, d)):
+                    attempt_dirs.append(d)
+            num_attempts = max(num_attempts, len(attempt_dirs))
+    except (json.JSONDecodeError, KeyError, OSError):
+        pass
+    return num_attempts
+
+
 def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict | None:
-    """
-    从 Agent 生成的候选知识库条目追加到知识库。
-
-    读取:
-      - {output_path}/precision_tuning/candidate_kb_entry.json (Agent 生成的候选条目)
-      - {output_path}/precision_tuning/forensics_report_{attempt}.json (用于补充元数据，使用最新一轮编号)
-
-    逻辑:
-      1. 读取候选条目 JSON，验证五字段完整性
-      2. 验证 type 为合法枚举值
-      3. 从取证报告补充元数据 (_meta)
-      4. 按 title 去重
-      5. 追加到知识库文件
-    """
+    """从 Agent 生成的候选知识库条目追加到知识库."""
     tuning_dir = os.path.join(output_path, "precision_tuning")
 
-    # 1. 读取 Agent 生成的候选条目
     candidate_path = os.path.join(tuning_dir, "candidate_kb_entry.json")
     if not os.path.exists(candidate_path):
         logger.warning(f"候选条目文件不存在: {candidate_path}")
-        logger.warning("请先执行 Step 5.1: 生成候选知识库条目")
         return None
 
     try:
@@ -385,47 +394,22 @@ def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict
         logger.warning(f"候选条目 JSON 解析失败: {e}")
         return None
 
-    # 2. 验证五字段完整性
     missing = [f for f in REQUIRED_FIELDS if not candidate.get(f)]
     if missing:
         logger.warning(f"候选条目缺少必填字段: {missing}")
         return None
 
-    # 3. 验证 type 枚举值
     if candidate["type"] not in VALID_TYPES:
         logger.warning(f"type 值非法: {candidate['type']}，应为以下之一: {VALID_TYPES}")
         return None
 
-    # 4. 补充元数据 (从最新取证报告读取，文件名格式 forensics_report_{attempt}.json)
-    import glob as _glob
-    _candidates = sorted(_glob.glob(os.path.join(tuning_dir, "forensics_report_*.json")))
-    forensics_path = _candidates[-1] if _candidates else os.path.join(tuning_dir, "forensics_report.json")
-    num_attempts = 1
-    if os.path.exists(forensics_path):
-        try:
-            with open(forensics_path) as f:
-                forensics = json.load(f)
-            num_attempts = forensics.get("attempt", 0) + 1
-            history_dir = os.path.join(tuning_dir, "history")
-            if os.path.exists(history_dir):
-                import re as _re
-                attempt_dirs = [
-                    d for d in os.listdir(history_dir)
-                    if _re.match(r'^attempt_\d+$', d)
-                    and os.path.isdir(os.path.join(history_dir, d))
-                ]
-                num_attempts = max(num_attempts, len(attempt_dirs))
-        except (json.JSONDecodeError, KeyError, OSError):
-            pass
-
-    entry = dict(candidate)  # 复制五字段
+    entry = dict(candidate)
     entry["_meta"] = {
         "op_name": op_name,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "attempts_needed": num_attempts,
+        "attempts_needed": _count_attempts(tuning_dir),
     }
 
-    # 5. 去重 + 追加
     kb = []
     if os.path.exists(kb_path):
         with open(kb_path) as f:
@@ -437,13 +421,11 @@ def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict
         return None
 
     kb.append(entry)
-
     with open(kb_path, "w") as f:
         json.dump(kb, f, indent=2, ensure_ascii=False)
 
     logger.info(f"已写入知识条目: {entry['title']}")
-    logger.info(f"  type: {entry['type']}")
-    logger.info(f"  attempts_needed: {num_attempts}")
+    logger.info(f"  type: {entry['type']}, attempts_needed: {entry['_meta']['attempts_needed']}")
     logger.info(f"  kb_size: {len(kb)} 条")
     return entry
 
@@ -452,14 +434,20 @@ def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict
 # CLI
 # ============================================================
 
-def _append_search_log(log_dir: str, call_index: int, op_type, pattern,
-                       position, top_k: int, result: dict,
-                       attempt: int | None = None) -> None:
+def _append_search_log(args, result: dict) -> None:
     """
     追加写入知识库检索调用日志到 knowledge_search_log.json（统一文件名，含 attempt 字段）。
-    若 log_dir 是目录，日志文件名固定为 knowledge_search_log.json；
-    若 log_dir 以 .json 结尾则直接作为日志文件路径。
+    若 log_path 是目录，日志文件名固定为 knowledge_search_log.json；
+    若 log_path 以 .json 结尾则直接作为日志文件路径。
     """
+    log_dir = args.log_path
+    call_index = getattr(args, "call_index", 0)
+    op_type = args.op_type
+    pattern = args.pattern
+    position = args.position
+    top_k = args.top_k
+    attempt = getattr(args, "attempt", None)
+
     if log_dir.endswith(".json"):
         log_path = log_dir
     else:
@@ -546,16 +534,7 @@ def main():
         )
         # 追加写入检索日志（可观测性：每次调用记录查询条件 + 命中数量）
         if getattr(args, "log_path", None):
-            _append_search_log(
-                log_dir=args.log_path,
-                call_index=getattr(args, "call_index", 0),
-                op_type=args.op_type,
-                pattern=args.pattern,
-                position=args.position,
-                top_k=args.top_k,
-                result=result,
-                attempt=getattr(args, "attempt", None),
-            )
+            _append_search_log(args, result)
     elif args.command == "dump":
         dump_success_knowledge(args.kb_path, args.output_path, args.op_name)
 
