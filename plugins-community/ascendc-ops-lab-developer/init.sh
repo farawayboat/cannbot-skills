@@ -175,7 +175,7 @@ step "[0/5] Checking items to be installed..."
 # Collect skills to install (from shared ops and ops-lab)
 SKILLS_TO_INSTALL=""
 SKILL_COUNT=0
-for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
+for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/skills/*/; do
     [ -d "$skill_dir" ] || continue
     name=$(basename "$skill_dir")
     echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
@@ -266,7 +266,7 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: per-item symlinks for skills (from shared ops, whitelist filtered)
     mkdir -p "$CANNBOT_DIR/skills"
     # Pre-clean existing skill symlinks (only whitelist items)
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/skills/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
@@ -274,7 +274,7 @@ if [ "$TOOL" = "opencode" ]; then
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
     skill_count=0
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/skills/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
@@ -379,7 +379,7 @@ else
     # Trae/Claude: create per-skill discovery symlinks (with filter, from shared ops)
     DISCOVERY="$CONFIG_ROOT/skills"
 
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/skills/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
@@ -388,7 +388,7 @@ else
     done
 
     link_count=0
-    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/; do
+    for skill_dir in "$SHARED_SKILL_ROOT"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/ "$SHARED_SKILL_ROOT_OPS_LAB"/*/skills/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         echo "$INCLUDED_SKILLS" | tr ' ' '\n' | grep -qxF "$name" || continue
