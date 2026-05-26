@@ -28,7 +28,7 @@ info() { echo -e "  ${DIM}${CYAN}→${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
 
 BRAND="triton-op-generator"
-VERSION="1.0.0"
+VERSION="1.0.1"
 
 # --- Plugin-specific filters ---
 # Skill whitelist (space-separated list) - all skills bundled with this plugin
