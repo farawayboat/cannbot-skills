@@ -609,6 +609,21 @@ def _collect_exec_output(
     return "\n".join(output_lines), error_output, session_file, success
 
 
+def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
+                       eval_id, skill_dir: Path):
+    """创建沙箱和 opencode runner"""
+    sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
+    sandbox_manager.create_skill_link(sandbox_path, skill_dir)
+    logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
+    opencode_runner = OpencodeRunner(
+        keep_session=True,
+        verbose=True,
+        workdir=str(sandbox_path),
+        session_dir=str(logs_dir)
+    )
+    return opencode_runner, sandbox_path
+
+
 def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     skill_name = eval_case["skill_name"]
     eval_data = eval_case["eval"]
@@ -620,7 +635,6 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     expected_output = eval_data.get("expected_output", "")
     expectations = eval_data.get("expectations", [])
 
-    # report_only 模式：跳过测试执行，仅用于触发生成 HTML 报告（读取已有沙箱数据）
     if os.environ.get("REPORT_ONLY") == "1":
         logger.info("[%s] REPORT_ONLY 模式，跳过测试执行 (eval %s)", skill_name, eval_id)
         return
@@ -628,21 +642,11 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     assert prompt, f"Eval {eval_id}: prompt is required"
     _validate_prompt(prompt, str(eval_id))
 
-    # file_based 模式：注入提示，要求输出文件清单而非文件内容
     if eval_mode == "file_based":
         prompt = prompt.rstrip() + FILE_BASED_HINT
 
-    # 创建独立沙箱
-    sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
-    sandbox_manager.create_skill_link(sandbox_path, skill_dir)
-    logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
-
-    # 创建专用的 opencode_runner（工作目录设为沙箱路径，AI 输出文件隔离在沙箱中）
-    opencode_runner = OpencodeRunner(
-        keep_session=True,
-        verbose=True,
-        workdir=str(sandbox_path),
-        session_dir=str(logs_dir)
+    opencode_runner, sandbox_path = _setup_eval_sandbox(
+        sandbox_manager, skill_name, eval_id, skill_dir
     )
 
     _log_eval_case_header(skill_name, eval_id, prompt, expected_output)
@@ -664,7 +668,6 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         output_file=str(opencode_runner.session_dir / f"{session_name}_ses.json")
     )
 
-    # 收集生成文件（排除原始 skill 已有的文件）
     generated_files = collect_generated_files(sandbox_path, original_skill_dir=skill_dir)
 
     ctx = ValidationContext(

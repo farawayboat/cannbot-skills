@@ -750,13 +750,15 @@ def _find_json_by_depth(text: str) -> Optional[str]:
         ch = text[i]
         if ch == '"' and (i == 0 or text[i - 1] != '\\'):
             in_string = not in_string
-        if not in_string:
-            if ch == '{':
-                depth += 1
-            elif ch == '}':
-                depth -= 1
-                if depth == 0:
-                    return text[start:i + 1]
+            continue
+        if in_string:
+            continue
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                return text[start:i + 1]
     return None
 
 
