@@ -15,19 +15,16 @@
 - 希望贡献 Skills / Agents 的社区贡献者
 
 ## 🔥 最新动态
-- **2026-05-25** — 新增 `cuda2ascend-simt` 技能（实验版），支持将 CUDA 算子迁移到 Ascend C SIMT，仅支持 Ascend 950 PR。
-- **2026-05-25** — 【性能调试】新增 Scalar 编码与诊断类目；【代码检视】新增 MC² 领域规则增强通信/计算重叠场景检视；【PyPTO】优化意图解析与规格生成。
-- **2026-05-25** — 【测试框架】修复跨平台稳定性，新增自包含 HTML 报告，统一 License 为 CANN-2.0；【环境检查】修复 npu-smi 表解析误判问题。
-- **2026-05-22** — 【Tiling】新增 tiling-solver Skill，提供自动化 Tiling 方案求解；【UT】新增 def dtype 二进制匹配。
-- **2026-05-22** — 【治理模型】新增社区治理模型（GOVERNANCE.md），定义贡献者/Committer/SIG 角色与协作规则。
-- **2026-05-22** — 【测试框架】优化 CI 门禁看护能力及系统测试（ST）框架，增强增量检测与变更驱动评测。
-- **2026-05-20** — 【GitCode 协作】新增 infra/ 域 4 个协作 Skills（gitcode-pr-handler / gitcode-issue-gen / gitcode-issue-handler / gitcode-toolkit）。
-- **2026-05-20** — 【CI 入口】新增 skill 能力看护 CI 入口及脚本（gate_check.sh），支持变更驱动 ST 评测。
-- **2026-05-19** — 新增支持 Triton 算子生成，适用于通过 Triton 开发高性能 Ascend NPU 算子。
-- **2026-05-16** — 【模型推理】将 `model-infer-optimize` 从 `model/teams/` 迁移到 `plugins-official/` 主线结构，新增完整 plugin 结构。
-- **2026-05-16** — 新增支持 Trae 全局安装，所有官方插件均支持 `global` 和 `project` 两种安装级别。
-- **2026-05-15** — 【算子直调】将 RegBase 最佳实践指导集成到 `ops-direct-invoke` 工作流；init.sh 支持从任意目录执行安装。
-- **2026-05-12** — 【图模式】torch-compile 加入 plugin-official；【TileLang】从 `ops-lab` 迁移至 `plugins-community`。
+- **2026-05-25** — 新增 `cuda2ascend-simt` 实验技能。
+- **2026-05-23** — 性能调试/代码检视/PyPTO 多模块能力增强；测试框架修复跨平台稳定性并统一 License。
+- **2026-05-22** — 新增 tiling-solver Skill 与社区治理模型；UT 与 CI/ST 测试框架能力增强。
+- **2026-05-20** — 新增 4 个 GitCode 协作 Skills 与 skill 能力看护 CI 入口。
+- **2026-05-19** — 新增 Triton 算子生成功能。
+- **2026-05-16** — model-infer-optimize 迁移至 plugins-official；全场景插件支持 Trae 全局安装。
+- **2026-05-15** — RegBase 最佳实践集成至算子直调工作流；init.sh 支持任意目录安装。
+- **2026-05-14** — Skill `ascendc-npu-arch` 重命名为 `npu-arch`。
+- **2026-05-12** — torch-compile 加入 plugin-official；TileLang 迁移至 plugins-community。
+- **2026-05-11** — 新增 ascendc-crash-debug 技能；官方插件新增支持 Cursor IDE。
 
 > 仅展示最近两周动态，更多历史记录详见 [CHANGELOG.md](CHANGELOG.md)。
 
