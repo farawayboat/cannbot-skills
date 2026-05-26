@@ -60,7 +60,8 @@ TEST.md
 | | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.md` |
 | | 汇合验证报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-integration-report.md` |
 | | 迭代验收报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
-| **第三阶段** | 最终性能验收报告 | `operators/{operator_name}/docs/performance-report.md` |
+| **第三阶段** | 最终精度验收报告 | `operators/{operator_name}/docs/precision-report.md` |
+| | 最终性能验收报告 | `operators/{operator_name}/docs/performance-report.md` |
 | **第四阶段** | 算子 README | `operators/{operator_name}/README.md` |
 | | 调用示例 | `operators/{operator_name}/examples/` |
 | | 代码检视报告 | `operators/{operator_name}/docs/review-report.md` |
