@@ -260,8 +260,13 @@ def _load_and_filter_kb(kb_path: str) -> list | None:
 
 
 def _score_and_rank(normal_entries: list, checklists: list,
-                    pattern, op_type, position, top_k: int) -> tuple[list, list, bool]:
+                    query: dict) -> tuple[list, list, bool]:
     """评分排序并匹配 checklist，返回 (top_entries, matched_checklists, fallback)."""
+    op_type = query.get("op_type")
+    pattern = query.get("pattern")
+    position = query.get("position")
+    top_k = query.get("top_k", 3)
+
     matched_checklists = []
     if op_type:
         for cl in checklists:
@@ -286,8 +291,12 @@ def _score_and_rank(normal_entries: list, checklists: list,
 
 
 def _build_search_result(valid: list, top_entries: list, matched_checklists: list,
-                          op_type, pattern, position, top_k: int, fallback: bool) -> dict:
+                          query: dict, fallback: bool) -> dict:
     """构造 search 返回结果并输出日志."""
+    op_type = query.get("op_type")
+    pattern = query.get("pattern")
+    position = query.get("position")
+    top_k = query.get("top_k", 3)
     result = {
         "query": {"op_type": op_type, "pattern": pattern,
                   "position": position, "top_k": top_k},
@@ -331,11 +340,12 @@ def search_knowledge_base(kb_path: str, op_type: str | None = None,
 
     checklists = [e for e in valid if _is_checklist(e)]
     normal_entries = [e for e in valid if not _is_checklist(e)]
+    query = {"op_type": op_type, "pattern": pattern, "position": position, "top_k": top_k}
     top_entries, matched_checklists, fallback = _score_and_rank(
-        normal_entries, checklists, pattern, op_type, position, top_k)
+        normal_entries, checklists, query)
 
     return _build_search_result(
-        valid, top_entries, matched_checklists, op_type, pattern, position, top_k, fallback)
+        valid, top_entries, matched_checklists, query, fallback)
 
 
 def _empty_search_result(op_type, pattern, position, top_k) -> dict:

@@ -833,6 +833,34 @@ class PrecisionForensics:
         self.tuning_dir = os.path.join(output_path, "precision_tuning")
         os.makedirs(self.tuning_dir, exist_ok=True)
 
+    def run(self) -> dict:
+        try:
+            op_type_info = OperatorTypeDetector().detect(self.op_name, self.output_path)
+            data = OperatorExecutor(self.op_name, self.output_path).load_and_execute()
+
+            final, worst = self._build_report(data, op_type_info)
+
+            comparator = HistoryComparator(self.tuning_dir, self.attempt)
+            trend = comparator.build_trend(final)
+            if trend:
+                final["history_trend"] = trend
+
+            report_path = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
+            with open(report_path, "w") as f:
+                json.dump(final, f, indent=2, ensure_ascii=False)
+
+            self._log_summary(final, op_type_info, worst, report_path)
+            return final
+
+        except Exception as e:
+            err = {"version": "2.0", "op_name": self.op_name, "attempt": self.attempt,
+                   "status": "error", "error": str(e), "traceback": traceback.format_exc()}
+            rp = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
+            with open(rp, "w") as f:
+                json.dump(err, f, indent=2, ensure_ascii=False)
+            logger.error(f"取证失败: {e}")
+            raise
+
     def _build_report(self, data: dict, op_type_info: dict) -> tuple[dict, dict]:
         """Analyze outputs and build the forensics report dict."""
         analyzer = DiffAnalyzer(op_type_info=op_type_info)
@@ -883,10 +911,13 @@ class PrecisionForensics:
         }
         return final, worst
 
-    def _log_summary(self, final: dict, op_type_info: dict, worst: dict, trend: dict | None,
-                     l5: dict | None, l7: dict | None, report_path: str) -> None:
+    def _log_summary(self, final: dict, op_type_info: dict, worst: dict,
+                     report_path: str) -> None:
         """Log forensics summary to logger."""
         stats = worst["basic_stats"]
+        trend = final.get("history_trend")
+        l5 = final.get("L5_intermediate")
+        l7 = final.get("L7_code_mapping")
         logger.info(f"精度取证完成 (attempt={self.attempt})")
         logger.info(f"  op_type: {op_type_info['op_type']} (source={op_type_info['source']})")
         logger.info(f"  primary_hint: {final['primary_hint']} "
@@ -900,36 +931,6 @@ class PrecisionForensics:
         if trend:
             logger.info(f"  趋势: {'↓ 改善中' if trend['mismatch_improving'] else '↑ 未改善'}")
         logger.info(f"  report: {report_path}")
-
-    def run(self) -> dict:
-        try:
-            op_type_info = OperatorTypeDetector().detect(self.op_name, self.output_path)
-            data = OperatorExecutor(self.op_name, self.output_path).load_and_execute()
-
-            final, worst = self._build_report(data, op_type_info)
-            l5 = final["L5_intermediate"]
-            l7 = final["L7_code_mapping"]
-
-            comparator = HistoryComparator(self.tuning_dir, self.attempt)
-            trend = comparator.build_trend(final)
-            if trend:
-                final["history_trend"] = trend
-
-            report_path = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
-            with open(report_path, "w") as f:
-                json.dump(final, f, indent=2, ensure_ascii=False)
-
-            self._log_summary(final, op_type_info, worst, trend, l5, l7, report_path)
-            return final
-
-        except Exception as e:
-            err = {"version": "2.0", "op_name": self.op_name, "attempt": self.attempt,
-                   "status": "error", "error": str(e), "traceback": traceback.format_exc()}
-            rp = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
-            with open(rp, "w") as f:
-                json.dump(err, f, indent=2, ensure_ascii=False)
-            logger.error(f"取证失败: {e}")
-            raise
 
 
 def main():

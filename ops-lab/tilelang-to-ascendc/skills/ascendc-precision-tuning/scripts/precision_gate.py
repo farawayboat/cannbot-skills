@@ -135,6 +135,46 @@ class GateChecker:
     def _result(gate_name: str, checks: dict) -> dict:
         return {"gate": gate_name, "passed": all(checks.values()), "checks": checks}
 
+    @staticmethod
+    def _check_nearly_success(match_rate_str) -> tuple | None:
+        if match_rate_str is None:
+            return None
+        try:
+            mr = float(match_rate_str)
+            if mr >= 99.0:
+                return (
+                    "NEARLY_SUCCESS",
+                    f"精度接近通过 (match_rate={mr:.2f}%), 可能为量化误差或精度阈值过严，建议人工确认后决定是否接受",
+                    "nearly_success",
+                )
+        except (ValueError, TypeError):
+            pass
+        return None
+
+    @staticmethod
+    def _resolve_outcome(stop_reason_code: str, improvement_ratio: float | None) -> str:
+        """根据 stop_reason 和 improvement_ratio 判断 outcome."""
+        if stop_reason_code in ("precision_passed", "nearly_success"):
+            return "passed"
+        if improvement_ratio is None:
+            return "stagnant"
+        if improvement_ratio < -0.05:
+            return "regressed"
+        if improvement_ratio >= 0.1:
+            return "improved"
+        return "stagnant"
+
+    @staticmethod
+    def _parse_line_field(section: str, field_name: str) -> str | None:
+        for line in section.split("\n"):
+            if field_name in line:
+                colon_pos = line.find(":")
+                if colon_pos != -1:
+                    val = line[colon_pos + 1:].strip()
+                    if val:
+                        return val
+        return None
+
     # ================================================================
     # 公共方法
     # ================================================================
@@ -195,13 +235,6 @@ class GateChecker:
         ("FIX_PLAN", "has_fix_plan"),
         ("TARGET_FILES", "has_target_files"),
     ]
-
-    def _check_audit_sections(self, content: str, checks: dict) -> bool:
-        """检查审计报告各 section 是否存在，返回 all_sections_present."""
-        checks["audit_report_nonempty"] = len(content) > 200
-        for tag, key in self.SECTION_TAGS:
-            checks[key] = f"[{tag}]" in content
-        return all(checks[key] for _, key in self.SECTION_TAGS)
 
     def check_pre_edit(self) -> dict:
         """
@@ -399,6 +432,13 @@ class GateChecker:
     # 保护/私有方法
     # ================================================================
 
+    def _check_audit_sections(self, content: str, checks: dict) -> bool:
+        """检查审计报告各 section 是否存在，返回 all_sections_present."""
+        checks["audit_report_nonempty"] = len(content) > 200
+        for tag, key in self.SECTION_TAGS:
+            checks[key] = f"[{tag}]" in content
+        return all(checks[key] for _, key in self.SECTION_TAGS)
+
     # ---- baseline 写入 ----
 
     def _write_baseline_from_forensics(self, forensics: dict) -> None:
@@ -502,22 +542,6 @@ class GateChecker:
         return {"satisfied": True, "reason": "", "detail": {}}
 
     # ---- 循环控制 ----
-
-    @staticmethod
-    def _check_nearly_success(match_rate_str) -> tuple | None:
-        if match_rate_str is None:
-            return None
-        try:
-            mr = float(match_rate_str)
-            if mr >= 99.0:
-                return (
-                    "NEARLY_SUCCESS",
-                    f"精度接近通过 (match_rate={mr:.2f}%), 可能为量化误差或精度阈值过严，建议人工确认后决定是否接受",
-                    "nearly_success",
-                )
-        except (ValueError, TypeError):
-            pass
-        return None
 
     def _check_forensics_stagnation(self) -> tuple | None:
         forensics_path = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
@@ -773,19 +797,6 @@ class GateChecker:
         return fix_type, direction_verdict, forensics_hint, \
             improvement_ratio, absolute_improvement, match_rate, mismatch_ratio
 
-    @staticmethod
-    def _resolve_outcome(stop_reason_code: str, improvement_ratio: float | None) -> str:
-        """根据 stop_reason 和 improvement_ratio 判断 outcome."""
-        if stop_reason_code in ("precision_passed", "nearly_success"):
-            return "passed"
-        if improvement_ratio is None:
-            return "stagnant"
-        if improvement_ratio < -0.05:
-            return "regressed"
-        if improvement_ratio >= 0.1:
-            return "improved"
-        return "stagnant"
-
     def _apply_tuning_final_status(self, data: dict, stop_reason_code: str,
                                     fix_type: str | None) -> None:
         """更新 final_status 并回溯 contributed 标注."""
@@ -810,17 +821,6 @@ class GateChecker:
             data["final_status"] = "failed"
 
     # ---- direction assessment 相关 ----
-
-    @staticmethod
-    def _parse_line_field(section: str, field_name: str) -> str | None:
-        for line in section.split("\n"):
-            if field_name in line:
-                colon_pos = line.find(":")
-                if colon_pos != -1:
-                    val = line[colon_pos + 1:].strip()
-                    if val:
-                        return val
-        return None
 
     def _extract_direction_reason(self) -> str | None:
         path = os.path.join(self.tuning_dir, f"precision_audit_{self.attempt}.md")
