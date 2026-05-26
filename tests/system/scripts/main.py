@@ -73,6 +73,16 @@ class GateChecker:
         self.config = self._load_config()
         self.results: List[EvalResult] = []
 
+    @staticmethod
+    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
+        """打印触发评测状态行"""
+        if trigger_result is True:
+            logger.info("  触发评测：✓ 通过")
+        elif trigger_result is False:
+            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
+        else:
+            logger.info("  触发评测：— 无 *_triggers.md，跳过")
+
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -489,15 +499,6 @@ class GateChecker:
                 return yaml.safe_load(f)
         return {"skill_dirs": ["skills"]}
 
-    @staticmethod
-    def _log_trigger_status(trigger_result: Optional[bool]) -> None:
-        """打印触发评测状态行"""
-        if trigger_result is True:
-            logger.info("  触发评测：✓ 通过")
-        elif trigger_result is False:
-            logger.warning("  触发评测：✗ 失败（不阻断 CI）")
-        else:
-            logger.info("  触发评测：— 无 *_triggers.md，跳过")
 
 def main():
     parser = argparse.ArgumentParser(description="Gate check for skill testing framework")
