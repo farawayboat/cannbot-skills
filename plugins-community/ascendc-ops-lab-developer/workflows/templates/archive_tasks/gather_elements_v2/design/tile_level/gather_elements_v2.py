@@ -10,6 +10,7 @@
 # ----------------------------------------------------------------------------------------------------------
 
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import tilelang
@@ -18,7 +19,6 @@ import tilelang.language as T
 _COMMON_DIR = Path(__file__).resolve().parent.parent
 if str(_COMMON_DIR) not in sys.path:
     sys.path.insert(0, str(_COMMON_DIR))
-from dataclasses import dataclass
 
 from gather_elements_v2_common import (  # noqa: E402
     pass_configs,

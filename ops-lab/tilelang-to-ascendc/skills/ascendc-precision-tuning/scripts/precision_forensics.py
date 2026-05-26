@@ -26,13 +26,23 @@ precision_forensics.py — 精度取证数值分析
 
 依赖: torch, torch_npu, numpy
 """
+#
+# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
 
 import argparse
 import json
+import logging
 import os
 import sys
 import traceback
 from pathlib import Path
+
+import numpy as np
+import torch
+import torch_npu  # noqa: F401
+
+
+logger = logging.getLogger(__name__)
 
 
 def setup_ascend_environment(op_name: str, output_path: str) -> str | None:
@@ -115,7 +125,7 @@ def setup_ascend_environment(op_name: str, output_path: str) -> str | None:
             if torch_lib.exists():
                 paths_to_add.append(str(torch_lib))
         except Exception:
-            pass
+            logger.debug("torch lib not found for LD_LIBRARY_PATH")
 
         # 2. torch_npu/lib (必须, 否则 ImportError: libtorch_npu.so)
         try:
@@ -124,7 +134,7 @@ def setup_ascend_environment(op_name: str, output_path: str) -> str | None:
             if torch_npu_lib.exists():
                 paths_to_add.append(str(torch_npu_lib))
         except Exception:
-            pass
+            logger.debug("torch_npu lib not found for LD_LIBRARY_PATH")
 
         # 3. op_api/lib (AscendC算子API库)
         op_api_lib = custom_opp / "op_api" / "lib"
@@ -140,10 +150,6 @@ def setup_ascend_environment(op_name: str, output_path: str) -> str | None:
         return found_in
     return None
 
-
-import numpy as np
-import torch
-import torch_npu  # noqa: F401
 
 
 # ============================================================
@@ -219,7 +225,8 @@ class OperatorTypeDetector:
 
         return result
 
-    def _infer_reduction_axis(self, attributes: dict, shape_info: dict) -> dict | None:
+    @staticmethod
+    def _infer_reduction_axis(attributes: dict, shape_info: dict) -> dict | None:
         """从 attributes.dim 和 shape_info 推断归约轴信息"""
         dim = attributes.get("dim")
         if dim is None:
@@ -251,7 +258,8 @@ class OperatorTypeDetector:
             "tiling_constraint": "reduction_axis_must_be_intact",
         }
 
-    def _infer_from_name(self, op_name: str) -> str:
+    @staticmethod
+    def _infer_from_name(op_name: str) -> str:
         name = op_name.lower()
         rules = [
             (["pool", "avg_pool", "max_pool"], "pooling"),
@@ -398,7 +406,8 @@ class DiffAnalyzer:
 
     # ---- L1 ----
 
-    def _basic_stats(self, golden, actual, abs_diff, mismatch_mask) -> dict:
+    @staticmethod
+    def _basic_stats(golden, actual, abs_diff, mismatch_mask) -> dict:
         total = max(golden.size, 1)
         n = int(np.sum(mismatch_mask))
         return {
@@ -412,7 +421,8 @@ class DiffAnalyzer:
             "match_rate": 1.0 - n / total,
         }
 
-    def _error_distribution(self, golden, actual, abs_diff) -> dict:
+    @staticmethod
+    def _error_distribution(golden, actual, abs_diff) -> dict:
         diff_signed = (actual - golden).flatten()
         abs_flat = abs_diff.flatten()
         percentiles = [10, 25, 50, 75, 90, 95, 99]
@@ -441,7 +451,8 @@ class DiffAnalyzer:
             },
         }
 
-    def _value_range(self, golden, actual) -> dict:
+    @staticmethod
+    def _value_range(golden, actual) -> dict:
         def _s(arr, name):
             return {
                 f"{name}_min": float(np.min(arr)), f"{name}_max": float(np.max(arr)),
@@ -516,7 +527,8 @@ class DiffAnalyzer:
             "all_hints": hints,
         }
 
-    def _check_tail_spike(self, mm, shape):
+    @staticmethod
+    def _check_tail_spike(mm, shape):
         ld = shape[-1]
         for ts in [8, 16, 32, 64, 128, 256]:
             if ld <= ts:
@@ -535,7 +547,8 @@ class DiffAnalyzer:
                         "detail": {"tile_size": ts, "tail_len": tl, "tail_rate": tr, "body_rate": br}}
         return None
 
-    def _check_dim_concentration(self, mm, shape):
+    @staticmethod
+    def _check_dim_concentration(mm, shape):
         for dim in range(len(shape)):
             if shape[dim] <= 1:
                 continue
@@ -550,7 +563,8 @@ class DiffAnalyzer:
                                    "rates": [round(r, 4) for r in rates]}}
         return None
 
-    def _check_magnitude_correlation(self, golden, mm):
+    @staticmethod
+    def _check_magnitude_correlation(golden, mm):
         gf, mf = np.abs(golden.flatten()), mm.flatten()
         if np.sum(mf) < 10 or np.sum(~mf) < 10:
             return None
@@ -568,7 +582,8 @@ class DiffAnalyzer:
                     "evidence": f"mismatch 集中在小值区域"}
         return None
 
-    def _check_boundary_concentration(self, mm, shape):
+    @staticmethod
+    def _check_boundary_concentration(mm, shape):
         if len(shape) < 2:
             return None
         tm = int(np.sum(mm))
@@ -589,7 +604,8 @@ class DiffAnalyzer:
 
     # ---- L4 ----
 
-    def _worst_elements(self, abs_diff, golden, actual, top_k=10):
+    @staticmethod
+    def _worst_elements(abs_diff, golden, actual, top_k=10):
         flat = abs_diff.flatten()
         k = min(top_k, len(flat))
         idx = np.argpartition(flat, -k)[-k:]
@@ -600,7 +616,8 @@ class DiffAnalyzer:
                  "actual_value": float(actual.flat[i]),
                  "L7_gm_offset": None, "L7_source_line": None} for i in idx]
 
-    def _tail_analysis(self, abs_diff, mm, shape):
+    @staticmethod
+    def _tail_analysis(abs_diff, mm, shape):
         ld = shape[-1]
         results = {}
         for ts in [8, 16, 32, 64, 128, 256]:
@@ -623,7 +640,8 @@ class DiffAnalyzer:
         results["last_dim"] = ld
         return results
 
-    def _dimension_analysis(self, abs_diff, mm, shape):
+    @staticmethod
+    def _dimension_analysis(abs_diff, mm, shape):
         analysis = []
         for dim in range(len(shape)):
             if shape[dim] <= 1:
@@ -707,7 +725,8 @@ class IntermediateProbe:
     }
     """
 
-    def probe(self, op_name: str, output_path: str) -> dict | None:
+    @staticmethod
+    def probe(op_name: str, output_path: str) -> dict | None:
         return None
 
 
@@ -735,7 +754,8 @@ class CodeMapper:
     }
     """
 
-    def map(self, worst_elements: list, kernel_path: str) -> dict | None:
+    @staticmethod
+    def map(worst_elements: list, kernel_path: str) -> dict | None:
         return None
 
 
@@ -777,7 +797,8 @@ class HistoryComparator:
         return {"num_attempts": len(trend), "trend": trend,
                 "mismatch_improving": self._improving(trend)}
 
-    def _improving(self, trend):
+    @staticmethod
+    def _improving(trend):
         ratios = [t["mismatch_ratio"] for t in trend if t["mismatch_ratio"] is not None]
         return ratios[-1] < ratios[-2] if len(ratios) >= 2 else True
 
@@ -880,19 +901,19 @@ class PrecisionForensics:
                 json.dump(final, f, indent=2, ensure_ascii=False)
 
             stats = worst["basic_stats"]
-            print(f"[FORENSICS] ✅ 精度取证完成 (attempt={self.attempt})")
-            print(f"  op_type: {op_type_info['op_type']} (source={op_type_info['source']})")
-            print(f"  primary_hint: {final['primary_hint']} "
-                  f"(confidence={final['primary_confidence']:.2f})")
-            print(f"  evidence: {final['primary_evidence']}")
-            print(f"  mismatch: {stats['mismatch_ratio']:.2%} "
-                  f"({stats['num_mismatched']}/{stats['total_elements']})")
-            print(f"  max_diff: {stats['max_abs_diff']:.6f}")
-            print(f"  L5: {'available' if l5 else 'not available (TODO)'}")
-            print(f"  L7: {'available' if l7 else 'not available (TODO/Agent)'}")
+            logger.info(f"精度取证完成 (attempt={self.attempt})")
+            logger.info(f"  op_type: {op_type_info['op_type']} (source={op_type_info['source']})")
+            logger.info(f"  primary_hint: {final['primary_hint']} "
+                       f"(confidence={final['primary_confidence']:.2f})")
+            logger.info(f"  evidence: {final['primary_evidence']}")
+            logger.info(f"  mismatch: {stats['mismatch_ratio']:.2%} "
+                       f"({stats['num_mismatched']}/{stats['total_elements']})")
+            logger.info(f"  max_diff: {stats['max_abs_diff']:.6f}")
+            logger.info(f"  L5: {'available' if l5 else 'not available (TODO)'}")
+            logger.info(f"  L7: {'available' if l7 else 'not available (TODO/Agent)'}")
             if trend:
-                print(f"  趋势: {'↓ 改善中' if trend['mismatch_improving'] else '↑ 未改善'}")
-            print(f"  report: {report_path}")
+                logger.info(f"  趋势: {'↓ 改善中' if trend['mismatch_improving'] else '↑ 未改善'}")
+            logger.info(f"  report: {report_path}")
             return final
 
         except Exception as e:
@@ -901,7 +922,7 @@ class PrecisionForensics:
             rp = os.path.join(self.tuning_dir, f"forensics_report_{self.attempt}.json")
             with open(rp, "w") as f:
                 json.dump(err, f, indent=2, ensure_ascii=False)
-            print(f"[FORENSICS] ❌ 取证失败: {e}", file=sys.stderr)
+            logger.error(f"取证失败: {e}")
             sys.exit(1)
 
 

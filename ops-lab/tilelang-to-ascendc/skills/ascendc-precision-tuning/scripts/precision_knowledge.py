@@ -33,17 +33,24 @@ type 枚举 (精度专项):
     python3 precision_knowledge.py load --kb-path <path>
 
     # 结构化 RAG 检索 (推荐, stdout 输出 JSON)
-    python3 precision_knowledge.py search --kb-path <path> --op-type <type> --pattern <hint> [--position <pos>] [--top-k 3]
+    python3 precision_knowledge.py search --kb-path <path> --op-type <type> \
+        --pattern <hint> [--position <pos>] [--top-k 3]
 
     # 成功后写入知识库
     python3 precision_knowledge.py dump --kb-path <path> --output-path <path> --op-name <name>
 """
+#
+# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
 
 import argparse
 import json
+import logging
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+logger = logging.getLogger(__name__)
 
 
 VALID_TYPES = [
@@ -68,14 +75,14 @@ REQUIRED_FIELDS = ["title", "feature", "reason", "fix", "type"]
 def load_knowledge_base(kb_path: str) -> list:
     """加载知识库, 返回条目列表"""
     if not os.path.exists(kb_path):
-        print(f"[KB] ⚠️ 知识库文件不存在: {kb_path}, 使用空知识库", file=sys.stderr)
+        logger.warning(f"知识库文件不存在: {kb_path}, 使用空知识库")
         return []
 
     with open(kb_path) as f:
         data = json.load(f)
 
     if not isinstance(data, list):
-        print(f"[KB] ⚠️ 知识库格式错误 (期望 list), 使用空知识库", file=sys.stderr)
+        logger.warning(f"知识库格式错误 (期望 list), 使用空知识库")
         return []
 
     # 过滤无效条目
@@ -84,7 +91,7 @@ def load_knowledge_base(kb_path: str) -> list:
         if all(entry.get(k) for k in REQUIRED_FIELDS):
             valid.append(entry)
 
-    print(f"[KB] ✅ 已加载 {len(valid)} 条精度知识")
+    logger.info(f"已加载 {len(valid)} 条精度知识")
     print(json.dumps(valid, indent=2, ensure_ascii=False))
     return valid
 
@@ -229,18 +236,18 @@ def search_knowledge_base(kb_path: str, op_type: str | None = None,
     """
     # 加载知识库
     if not os.path.exists(kb_path):
-        print(f"[KB-SEARCH] ⚠️ 知识库文件不存在: {kb_path}", file=sys.stderr)
+        logger.warning(f"[SEARCH] 知识库文件不存在: {kb_path}")
         return _empty_search_result(op_type, pattern, position, top_k)
 
     try:
         with open(kb_path) as f:
             data = json.load(f)
     except (json.JSONDecodeError, OSError) as e:
-        print(f"[KB-SEARCH] ⚠️ 知识库读取失败: {e}", file=sys.stderr)
+        logger.warning(f"[SEARCH] 知识库读取失败: {e}")
         return _empty_search_result(op_type, pattern, position, top_k)
 
     if not isinstance(data, list):
-        print(f"[KB-SEARCH] ⚠️ 知识库格式错误 (期望 list)", file=sys.stderr)
+        logger.warning(f"[SEARCH] 知识库格式错误 (期望 list)")
         return _empty_search_result(op_type, pattern, position, top_k)
 
     # 过滤无效条目
@@ -276,7 +283,7 @@ def search_knowledge_base(kb_path: str, op_type: str | None = None,
     # Fallback: 无任何命中 → 全量 load
     fallback = len(top_entries) == 0 and len(matched_checklists) == 0
     if fallback:
-        print(f"[KB-SEARCH] ⚠️ 无匹配条目, fallback 到全量加载", file=sys.stderr)
+        logger.warning(f"[SEARCH] 无匹配条目, fallback 到全量加载")
         # 全量返回所有条目
         top_entries = [{"score": 0, "entry": e} for e in normal_entries]
         matched_checklists = checklists
@@ -317,16 +324,16 @@ def search_knowledge_base(kb_path: str, op_type: str | None = None,
     # 输出
     n_matched = len(result["matched_entries"])
     n_checklists = len(result["checklists"])
-    print(f"[KB-SEARCH] ✅ 检索完成 (op_type={op_type}, pattern={pattern}, position={position})")
-    print(f"  知识库总条目: {len(valid)}")
-    print(f"  命中普通条目: {n_matched} / top-K={top_k}")
-    print(f"  命中 CHECKLIST: {n_checklists}")
+    logger.info(f"[SEARCH] 检索完成 (op_type={op_type}, pattern={pattern}, position={position})")
+    logger.info(f"  知识库总条目: {len(valid)}")
+    logger.info(f"  命中普通条目: {n_matched} / top-K={top_k}")
+    logger.info(f"  命中 CHECKLIST: {n_checklists}")
     if fallback:
-        print(f"  ⚠️ FALLBACK: 无匹配, 已返回全量 {len(valid)} 条")
+        logger.info(f"  FALLBACK: 无匹配, 已返回全量 {len(valid)} 条")
     for s in top_entries[:top_k]:
-        print(f"    [{s['score']:.1f}] {s['entry']['title']}")
+        logger.info(f"    [{s['score']:.1f}] {s['entry']['title']}")
     for cl in matched_checklists:
-        print(f"    [CL] {cl['title']}")
+        logger.info(f"    [CL] {cl['title']}")
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return result
@@ -367,26 +374,26 @@ def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict
     # 1. 读取 Agent 生成的候选条目
     candidate_path = os.path.join(tuning_dir, "candidate_kb_entry.json")
     if not os.path.exists(candidate_path):
-        print(f"[KB] ⚠️ 候选条目文件不存在: {candidate_path}", file=sys.stderr)
-        print(f"    请先执行 Step 5.1: 生成候选知识库条目", file=sys.stderr)
+        logger.warning(f"候选条目文件不存在: {candidate_path}")
+        logger.warning("请先执行 Step 5.1: 生成候选知识库条目")
         return None
 
     try:
         with open(candidate_path) as f:
             candidate = json.load(f)
     except json.JSONDecodeError as e:
-        print(f"[KB] ⚠️ 候选条目 JSON 解析失败: {e}", file=sys.stderr)
+        logger.warning(f"候选条目 JSON 解析失败: {e}")
         return None
 
     # 2. 验证五字段完整性
     missing = [f for f in REQUIRED_FIELDS if not candidate.get(f)]
     if missing:
-        print(f"[KB] ⚠️ 候选条目缺少必填字段: {missing}", file=sys.stderr)
+        logger.warning(f"候选条目缺少必填字段: {missing}")
         return None
 
     # 3. 验证 type 枚举值
     if candidate["type"] not in VALID_TYPES:
-        print(f"[KB] ⚠️ type 值非法: {candidate['type']}，应为以下之一: {VALID_TYPES}", file=sys.stderr)
+        logger.warning(f"type 值非法: {candidate['type']}，应为以下之一: {VALID_TYPES}")
         return None
 
     # 4. 补充元数据 (从最新取证报告读取，文件名格式 forensics_report_{attempt}.json)
@@ -414,7 +421,7 @@ def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict
     entry = dict(candidate)  # 复制五字段
     entry["_meta"] = {
         "op_name": op_name,
-        "created_at": datetime.now().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
         "attempts_needed": num_attempts,
     }
 
@@ -426,7 +433,7 @@ def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict
 
     existing_titles = {e.get("title") for e in kb}
     if entry["title"] in existing_titles:
-        print(f"[KB] ⚠️ 知识条目已存在 (title 重复), 跳过: {entry['title']}")
+        logger.warning(f"知识条目已存在 (title 重复), 跳过: {entry['title']}")
         return None
 
     kb.append(entry)
@@ -434,10 +441,10 @@ def dump_success_knowledge(kb_path: str, output_path: str, op_name: str) -> dict
     with open(kb_path, "w") as f:
         json.dump(kb, f, indent=2, ensure_ascii=False)
 
-    print(f"[KB] ✅ 已写入知识条目: {entry['title']}")
-    print(f"  type: {entry['type']}")
-    print(f"  attempts_needed: {num_attempts}")
-    print(f"  kb_size: {len(kb)} 条")
+    logger.info(f"已写入知识条目: {entry['title']}")
+    logger.info(f"  type: {entry['type']}")
+    logger.info(f"  attempts_needed: {num_attempts}")
+    logger.info(f"  kb_size: {len(kb)} 条")
     return entry
 
 
@@ -471,7 +478,7 @@ def _append_search_log(log_dir: str, call_index: int, op_type, pattern,
     entry = {
         "attempt": attempt,
         "call_index": call_index,
-        "timestamp": datetime.utcnow().isoformat() + "Z",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "query": {
             "op_type": op_type,
             "pattern": pattern,

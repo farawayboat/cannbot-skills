@@ -22,6 +22,8 @@ precision_gate.py — 精度调优 Gate 结构化验证 + 链式前置检查 + �
 
 返回码: 0=通过, 1=未通过(可重试), 2=致命错误(前置缺失)
 """
+#
+# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
 
 import argparse
 import json
@@ -32,6 +34,11 @@ import sys
 
 MAX_ATTEMPTS = 6  # 与 CLAUDE.md max_d_iterations 一致
 MAX_STAGNANT_ROUNDS = 2
+
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 class GateChecker:
@@ -482,7 +489,8 @@ class GateChecker:
 
         return "CONTINUE", f"精度未通过, 进入第 {self.attempt + 2} 轮", None
 
-    def _count_stagnant(self, trend: list) -> int:
+    @staticmethod
+    def _count_stagnant(trend: list) -> int:
         ratios = [t["mismatch_ratio"] for t in trend if t.get("mismatch_ratio") is not None]
         if len(ratios) < 2:
             return 0
@@ -494,7 +502,8 @@ class GateChecker:
                 break
         return count
 
-    def _detect_harmful_regression(self, trend: list) -> bool:
+    @staticmethod
+    def _detect_harmful_regression(trend: list) -> bool:
         """
         检测 A→B→A 振荡型有害回退。
         条件: 最近3轮中，中间轮 mismatch 改善 > 1%（绝对），当前轮回退至 ≥ 初始轮 - 0.5%。
@@ -507,7 +516,8 @@ class GateChecker:
         curr_regressed = r_curr >= (r_prev - 0.005)  # 当前轮回退至接近初始水平
         return mid_improved and curr_regressed
 
-    def _compute_improvement_ratio(self, prev_mismatch: float, curr_mismatch: float):
+    @staticmethod
+    def _compute_improvement_ratio(prev_mismatch: float, curr_mismatch: float):
         """
         计算本轮改善比率（剩余可修复空间中的改善幅度）。
         improvement_ratio = (curr_match_rate - prev_match_rate) / (100 - prev_match_rate)
@@ -881,7 +891,8 @@ class GateChecker:
         except (OSError, UnicodeDecodeError):
             return "unknown"
 
-    def _extract_direction_first_word(self, text: str) -> str:
+    @staticmethod
+    def _extract_direction_first_word(text: str) -> str:
         """从答案文本中提取首个判断词，去除尾部标点干扰。
         例: "否，已换方向" → "否"；"是（继续分析）" → "是（继续分析）".rstrip → "是"
         """
@@ -913,7 +924,8 @@ class GateChecker:
     # Gate-A: Section 提取与 round_summary 初始写入
     # ================================================================
 
-    def _extract_section(self, content: str, section_name: str):
+    @staticmethod
+    def _extract_section(content: str, section_name: str):
         """提取 precision_audit_{attempt}.md 中指定 section 的内容。
         边界: [SECTION_NAME] 到下一个 \\n[ 或 === END AUDIT === 结束。
         返回 None 如果 section 不存在（不阻断 Gate-A 通过）。
@@ -981,7 +993,7 @@ class GateChecker:
         except OSError:
             return
 
-        SECTION_MAP = [
+        section_map = [
             ("forensics_summary",        "FORENSICS_SUMMARY"),
             ("computation_decomposition","COMPUTATION_DECOMPOSITION"),
             ("reference_impl_spec",      "REFERENCE_IMPL_SPEC"),
@@ -995,7 +1007,7 @@ class GateChecker:
 
         sections_index = {}
         base = f"precision_tuning/history/attempt_{self.attempt}/sections"
-        for key, tag in SECTION_MAP:
+        for key, tag in section_map:
             sec_text = self._extract_section(content, tag)
             rel_path = f"{base}/{key}.md"
             if sec_text is not None:
@@ -1132,7 +1144,8 @@ class GateChecker:
             pass
         return None
 
-    def _result(self, gate_name: str, checks: dict) -> dict:
+    @staticmethod
+    def _result(gate_name: str, checks: dict) -> dict:
         return {"gate": gate_name, "passed": all(checks.values()), "checks": checks}
 
 
@@ -1141,6 +1154,7 @@ class GateChecker:
 # ================================================================
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     parser = argparse.ArgumentParser(description="精度调优 Gate 验证 (链式)")
     parser.add_argument("--step", required=True,
                         choices=["forensics", "audit", "pre-edit", "fix", "validate"])
@@ -1165,18 +1179,18 @@ def main():
 
     # 前置依赖失败用返回码 2 (致命), 区别于产物不完整的返回码 1
     if result.get("prerequisite_error"):
-        print(f"\n[{result['gate']}] ⛔ PREREQUISITE FAILED — {result['prerequisite_error']}")
+        logger.error(f"[{result['gate']}] PREREQUISITE FAILED — {result['prerequisite_error']}")
         sys.exit(2)
 
     if result["passed"]:
-        print(f"\n[{result['gate']}] ✅ PASSED")
+        logger.info(f"[{result['gate']}] PASSED")
         if args.step == "validate":
             print(f"  loop_signal: {result.get('loop_signal')}")
             print(f"  reason: {result.get('loop_reason')}")
         sys.exit(0)
     else:
         failed = [k for k, v in result["checks"].items() if not v]
-        print(f"\n[{result['gate']}] ❌ FAILED — missing: {failed}")
+        logger.warning(f"[{result['gate']}] FAILED — missing: {failed}")
         if args.step == "validate":
             print(f"  loop_signal: {result.get('loop_signal')}")
             print(f"  reason: {result.get('loop_reason')}")

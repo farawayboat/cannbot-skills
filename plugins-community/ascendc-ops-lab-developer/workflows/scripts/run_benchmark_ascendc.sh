@@ -379,7 +379,7 @@ echo "================================================================"
 echo "正在调用 generate_report_dynamic.py 生成详细报告..."
 echo "================================================================"
 # 请根据你的文件实际路径调整下面这一行
-python3 workflows/scripts/generate_report_dynamic.py -i "$OUTPUT_DIR" -o "$OUTPUT_DIR/final_batch_report.md"
+python3 ops-lab/tilelang-to-ascendc/skills/ascendc-performance-analyzer/script/generate_report_dynamic.py -i "$OUTPUT_DIR" -o "$OUTPUT_DIR/final_batch_report.md"
 
 
 # 最后的结束语
