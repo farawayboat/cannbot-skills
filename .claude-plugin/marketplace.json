@@ -302,7 +302,7 @@
       "description": "Triton-Ascend 算子代码生成与优化 Skills（6 个）。任务提取、算法设计、代码生成、功能验证、性能优化，以及 NPU 架构参考。",
       "source": "./ops",
       "strict": false,
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": {
         "name": "CANNBot"
       },
