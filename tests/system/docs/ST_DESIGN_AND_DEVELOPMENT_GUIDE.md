@@ -97,7 +97,7 @@ tests/system/
     │       │   ├─ 回复质量（20 分）：结构清晰、表达简洁
     │       │   └─ Token 消耗（10 分）：回复长度合理、工具调用高效
     │       │   总分 ≥ 60 为通过
-    │       └─ 模式匹配：检查 expectations 中的 contains/not_contains/file_exists
+    │       └─ 模式匹配：检查 expectations 中的 contains/not_contains/file_exists/skill_activated
     │       耗时：分钟级，需要 opencode CLI
     │
     ├─ 步骤4：保存结果
@@ -136,6 +136,10 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 
 # Case 1: <用例名称>
 
+## Config
+- Max Tokens: 100000
+- Distractor skills: <干扰skill1>;<干扰skill2>   # 可选，正向看护
+
 ## Prompt
 
 <发送给 AI 的测试问题>
@@ -149,6 +153,7 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 - [contains] <期望包含的内容>
 - [not_contains] <不应包含的内容>
 - [file_exists] <期望生成的文件路径>
+- [skill_activated] <期望激活的 skill 名称>      # 正向看护
 
 ---
 
@@ -231,7 +236,9 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 
 #### 2.3.5 skill_activated — 程序化 skill 激活检查
 
-**程序化**检查 AI 执行过程中是否加载了指定 skill。不依赖 AI 评审模型，直接从 tool_use 事件中精确匹配 skill 名称。用于正向看护场景。
+**程序化**检查 AI 执行过程中是否加载了指定 skill。不依赖 AI 评审模型，直接从 opencode 导出的 session JSON（`ses.json`）中精确匹配 skill 名称。用于正向看护场景。
+
+**数据来源：** 从 `ses.json` 导出的 session 数据中读取，遍历 `messages[].parts[]`，查找 `type=tool, tool=skill` 的事件，匹配 `state.input.name` 字段。
 
 ```markdown
 ## Expectations
@@ -239,7 +246,44 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 - [skill_activated] cann-env-setup
 ```
 
-> **注意**：`skill_activated` 是确定性检查，不受评审模型主观判断影响。即使 AI 回复在技术上是正确的，如果它加载了错误的 skill（或没有加载任何 skill），此断言会直接导致测试失败。
+**验证流程：**
+
+```
+ses.json 导出数据
+    │
+    ▼
+遍历 messages → parts
+    │
+    ├── 找到 type=tool, tool=skill
+    │   └── 匹配 state.input.name == "cann-env-setup"
+    │       ├── 匹配 ✓ → PASS（确定性，不依赖评审模型）
+    │       └── 不匹配 ✗ → FAIL
+    │
+    └── 未找到任何 skill 加载事件 → FAIL
+```
+
+**失败报告格式：**
+
+正向看护失败时，HTML 报告会展示结构化的对比信息：
+
+```
+✖ 正向看护失败 — Eval 7
+  期望激活  ascendc-task-focus           ← 红色高亮
+  实际加载  cann-env-setup               ← 实际加载的 skill
+  请检查 prompt 是否与目标 skill 的触发条件匹配，或干扰 skill 列表是否过于相似。
+```
+
+**常见失败原因及排查：**
+
+| 失败信息 | 原因 | 排查方向 |
+|---------|------|---------|
+| "实际加载了以下 skill：- xxx" | AI 加载了干扰 skill 而非目标 skill | 检查 prompt 是否明确指向目标 skill 的领域；干扰 skill 与目标 skill 的 description 是否存在重叠 |
+| "未加载任何 skill" | AI 没有调用 Skill 工具，直接回复 | prompt 可能过于简单，AI 认为不需要加载 skill 即可回答 |
+| "在 session 输出中未找到任何 skill 加载事件" | ses.json 导出文件不存在或格式异常 | 检查 opencode 是否正常导出 session 数据 |
+
+> **注意**：
+> - `skill_activated` 是**确定性检查**，不受评审模型主观判断影响。即使 AI 回复在技术上是正确的，如果它加载了错误的 skill（或没有加载任何 skill），此断言会直接导致测试失败。
+> - 与 AI 评审（`expected_output`）的区别：评审模型评估"回复内容是否覆盖预期要点"，`skill_activated` 验证"是否加载了正确的 skill"。两者互补，建议正向看护用例同时使用。
 
 ### 2.4 评测模式
 
@@ -312,6 +356,46 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 - 不要用 `contains` 逐一验证 expected_output 中的每个要点——语义评测已经做了这件事
 - `contains` 适用于验证关键 API 名称、命令、文件结构标记等
 - `not_contains` 适用于负向验证（如验证不应创建任务计划的场景）
+- `skill_activated` 用于正向看护——验证 AI 在多个 skill 中正确选择了目标 skill。建议正向看护用例**同时配置** `[skill_activated]`（确定性检查）和 `expected_output`（语义检查），前者保证 skill 选择正确，后者保证回复质量
+
+#### 2.5.5 正向看护用例设计原则
+
+**干扰 skill 选型原则：**
+
+| 原则 | 说明 | 错误示例 |
+|------|------|---------|
+| **领域可混淆性** | 干扰 skill 应与目标 skill 在功能领域上有一定重叠，使 AI 确实面临选择 | 目标 `cann-env-setup`（环境配置），干扰选 `ascendc-tiling-design`（Tiling 设计）——领域差异太大，AI 不会选错 |
+| **避免完全无关** | 干扰 skill 如果与 prompt 完全无关，AI 不会考虑加载它们，测试价值低 | 问 NPU 驱动安装，干扰选纯数学计算 skill |
+| **数量适中** | 建议 3-5 个干扰 skill，太少无法验证选择能力，太多增加沙箱部署开销 | 只配 1 个干扰 skill |
+| **排除自身** | 干扰 skill 列表不能包含目标 skill 自身（Phase 1 会拦截） | `Distractor skills: cann-env-setup;npu-arch` 包含目标自身 |
+
+**Prompt 设计原则：**
+
+| 原则 | 说明 |
+|------|------|
+| **贴近目标 skill 领域** | prompt 应明确落在目标 skill 的触发范围内，使正确选择具有可验证性 |
+| **对干扰 skill 有表面吸引力** | prompt 中可包含干扰 skill description 中的关键词，增加混淆度。例如目标 `cann-env-setup`，干扰 `ascendc-runtime-debug`，prompt 可提及"检查驱动" + "如果报错怎么排查" |
+| **自然语言表达** | 使用真实用户会用的表达方式，不用刻意设计"陷阱" |
+
+**Expected Output 设计原则：**
+
+- 明确写明预期激活的目标 skill 名称："应成功激活并使用了 xxx skill"
+- 可选写明不应激活的干扰 skill："不应激活 yyy、zzz 等其他 skill"
+- 仍需包含回复内容的关键要点（与普通用例一致）
+
+**正向看护用例的验证链路：**
+
+```
+用例执行
+    │
+    ├── [skill_activated] (程序化)     ← 是否加载了正确的 skill？
+    │   └── 读取 ses.json → 精确匹配 state.input.name → PASS/FAIL
+    │
+    ├── [contains] / [not_contains] (模式匹配) ← 回复中是否包含关键内容？
+    │
+    └── expected_output (AI 评审)      ← 回复质量是否达标？
+        └── 信息覆盖度 + 技术准确性 + 回复质量 + Token 消耗 ≥ 60
+```
 
 ### 2.6 用例 ID 规范
 
@@ -461,10 +545,10 @@ CANN安装完成后，如何验证安装是否成功？
    ├─ 阅读 references/ 了解详细的领域知识
    └─ 确定 skill 的适用场景和边界
        │
-3. 设计用例场景（参考 1.3 看护维度）
-   ├─ 正向看护：典型使用场景
-   ├─ 负向看护：不应触发的场景
-   └─ 正确性看护：关键信息覆盖验证
+3. 设计用例场景（参考 1.3 看护维度 和 2.5.5 正向看护设计原则）
+   ├─ 正确性看护：关键信息覆盖验证
+   ├─ 正向看护（可选）：选择 3-5 个领域相近的干扰 skill，设计可混淆的 prompt，配置 `[skill_activated]` 断言
+   └─ 负向看护：不应触发的场景
        │
 4. 编写 evals.md 文件
    ├─ 填写 frontmatter（skill_name）
@@ -519,6 +603,36 @@ skill_whitelist:            # 白名单：仅这些 skill 触发评测（为空�
 
 - 需要验证 AI 生成的文件内容（代码、配置、文档等）→ 使用 `file_based`
 - 只需要验证 AI 文本回复的正确性 → 使用 `text`（默认）
+
+**Q5: `[skill_activated]` 断言失败，但 AI 回复内容是正确的，为什么？**
+
+这说明 AI 加载了错误的 skill（或没有加载任何 skill），但仍然给出了技术正确的回复。常见原因：
+1. AI 自身的知识足以回答 prompt，不需要加载 skill——增强 prompt 使其明确需要 skill 的专业知识
+2. 干扰 skill 的 description 与 prompt 的匹配度高于目标 skill——检查各 skill 的 SKILL.md description 是否有重叠
+3. 目标 skill 的 description 中缺少 prompt 对应的触发关键词——优化目标 skill 的 description
+
+查看 HTML 报告中"实际加载"字段，确认 AI 加载了哪个 skill。
+
+**Q6: 如何选择有效的干扰 skill？**
+
+1. 查看 `docs/skills-usage.md` 了解各 skill 的功能领域
+2. 选择与目标 skill 功能领域相近的 skill（同属一个 domain 最佳）
+3. 对比各 skill 的 SKILL.md description 字段，选择触发关键词有重叠的
+4. 建议 3-5 个，避免选择完全无关的 skill（测试价值低）
+5. 排除目标 skill 自身（Phase 1 会拦截）
+
+**Q7: 正向看护报告显示"未加载任何 skill"？**
+
+说明 AI 没有调用 Skill 工具就直接回复了。通常因为：
+1. prompt 过于简单，AI 认为不需要加载 skill 即可回答
+2. prompt 使用了 AI 训练数据中的常见问题，AI 凭记忆回答
+3. 解决方法：设计更具体的 prompt，加入领域特有术语，使 AI 认为需要专业 skill 支持
+
+**Q8: 如何查看正向看护失败的详细信息？**
+
+1. 打开 HTML 报告（`results/<skill>_evals_validation.html`），查看"正向看护失败"卡片
+2. 查看沙箱日志：`sandboxes/<skill>_eval_<id>/logs/<skill>_case_<id>_ses.json`，搜索 `"type": "tool"` 和 `"tool": "skill"` 查看 AI 实际加载了哪些 skill
+3. 查看 AI 回复原文，确认回复内容是否与目标 skill 的领域匹配
 
 ---
 
