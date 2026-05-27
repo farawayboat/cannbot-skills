@@ -395,6 +395,7 @@ def _load_ses_data(ses_path: Path) -> Dict[str, Any]:
         pytest.fail(
             f"[skill_activated] 无法读取 session 导出文件 '{ses_path}': {e}"
         )
+        return {}  # 不可达，仅为满足静态检查（pytest.fail 会 raise）
 
 
 def _extract_skill_name_from_part(part: Dict[str, Any]) -> str:
