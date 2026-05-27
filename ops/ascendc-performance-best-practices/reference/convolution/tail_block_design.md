@@ -13,7 +13,6 @@
 | 多核负载 | 尾核空闲或超载 | 动态 costLimit + 容忍度机制 | 非整除场景性能提升 10-30% |
 | 内存对齐 | 未考虑对齐 | 32B/64B 对齐 + DataCopyPad | 避免非对齐访问性能损失 |
 
-> 适用算子族：`convolution`（含 `conv2d`、`depthwise_conv2d`、`pooling`、`gather` 等）以及需要尾块处理的 `batch_norm`、`rms_norm` 等。
 
 ## 2. 架构概览
 
