@@ -676,6 +676,17 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         output_file=str(opencode_runner.session_dir / f"{session_name}_ses.json")
     )
 
+    # Token 预算检查
+    max_tokens = eval_data.get("max_tokens")
+    if max_tokens is not None:
+        from session_stats import SessionStats
+        ses_file = str(opencode_runner.session_dir / f"{session_name}_ses.json")
+        stats = SessionStats.from_export_file(ses_file)
+        actual_tokens = stats.tokens.total
+        assert actual_tokens <= max_tokens, (
+            f"Eval {eval_id}: token 消耗 ({actual_tokens}) 超过上限 ({max_tokens})"
+        )
+
     generated_files = collect_generated_files(sandbox_path, original_skill_dir=skill_dir)
 
     ctx = ValidationContext(
