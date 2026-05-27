@@ -53,7 +53,7 @@ cmake .. && make
 python3 ../test.py --lib ./libtorch_adapter.so
 ```
 
-**注意**: PyTorch 测试仅支持 Real 模式，需要完整的 CANN/NPU 环境。如需无 NPU 验证，请使用 C++ Mock 模式（`bash run.sh --mock`）。
+**注意**: PyTorch 测试仅支持 Real 模式，需要完整的 CANN/NPU 环境。
 
 ## 测试用例
 
