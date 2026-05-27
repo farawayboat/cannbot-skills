@@ -31,7 +31,7 @@ ST 用例在代码合入前执行，由 `gate_check.sh` 在 CI 流水线中自�
 
 | 看护维度 | 测试目标 | 当前能力 | 设计要点 |
 |----------|---------|---------|---------|
-| **正向看护** | 显式 / 隐式提示词 → 调用到目标 skill | 不具备 | 设计自然语言 prompt 验证 skill 是否被正确触发 |
+| **正向看护** | 显式 / 隐式提示词 → 调用到目标 skill | **具备** | 在 Config 中配置 Distractor skills（干扰技能），验证即使存在多个类似 skill，AI 仍能正确选择和触发目标 skill |
 | **负向看护** | 不该调用的提示词 → 不会误调用 skill | 不具备 | 设计边界场景 prompt 验证 skill 不会被错误触发 |
 | **正确性看护** | 黑盒场景验证、确保结果正确 | **具备** | 设计典型用户场景，描述预期输出要点，验证 AI 回复语义覆盖 |
 | **调用流程看护** | 关键工具被调用、交付件完整输出 | **具备** | 验证 skill 执行过程中关键工具是否被调用、关键文件是否生成 |
@@ -172,8 +172,16 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 |------|------|------|
 | `## Prompt` | **是** | 发送给 AI 的测试问题，应模拟真实用户场景 |
 | `## Expected Output` | **是** | 对 AI 回复的语义预期。**不要求逐字匹配**，描述应覆盖的关键要点即可 |
-| `## Config` | 否 | 用例级配置，支持覆盖 eval_mode（如 `- Eval Mode: file_based`） |
+| `## Config` | 否 | 用例级配置，支持覆盖 eval_mode（如 `- Eval Mode: file_based`）。可用字段见下方 Config 字段说明 |
 | `## Expectations` | 否 | 模式匹配规则列表，用于精确断言 |
+
+**Config 字段说明：**
+
+| Config Key | 说明 |
+|------------|------|
+| `Eval Mode` | 覆盖用例级评测模式：`text`（默认）/ `file_based` |
+| `Max Tokens` | Token 消耗硬上限，超过则测试失败 |
+| `Distractor skills` | 正向看护：分号分隔的干扰 skill 名称列表。这些 skill 会被部署到沙箱中，验证 AI 在多个 skill 同时可用时仍能正确选择目标 skill。示例: `cann-env-setup;ascendc-task-focus;npu-arch` |
 
 ### 2.3 Expectations 类型详解
 
@@ -220,6 +228,18 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 - [file_list] *.md
 - [file_list] src/*.py
 ```
+
+#### 2.3.5 skill_activated — 程序化 skill 激活检查
+
+**程序化**检查 AI 执行过程中是否加载了指定 skill。不依赖 AI 评审模型，直接从 tool_use 事件中精确匹配 skill 名称。用于正向看护场景。
+
+```markdown
+## Expectations
+
+- [skill_activated] cann-env-setup
+```
+
+> **注意**：`skill_activated` 是确定性检查，不受评审模型主观判断影响。即使 AI 回复在技术上是正确的，如果它加载了错误的 skill（或没有加载任何 skill），此断言会直接导致测试失败。
 
 ### 2.4 评测模式
 
@@ -404,6 +424,31 @@ CANN安装完成后，如何验证安装是否成功？
 
 - [contains] Python
 - [contains] pip
+```
+
+#### 正向看护示例
+
+当需要验证 AI 在多个类似 skill 存在时仍能正确选择目标 skill 时，使用 `Distractor skills` 配置：
+
+```markdown
+# Case 7: 正向看护-多skill环境下正确触发目标skill
+
+## Config
+- Max Tokens: 100000
+- Distractor skills: ascendc-runtime-debug;ascendc-task-focus;npu-arch;ascendc-docs-search
+
+## Prompt
+
+我有一台昇腾服务器，想检查NPU驱动是否已安装，应该用什么命令？
+
+## Expected Output
+
+回复应说明使用 npu-smi info 命令检查驱动，并解释如何根据命令输出判断驱动是否已安装。应成功激活并使用了 cann-env-setup skill。
+
+## Expectations
+
+- [skill_activated] cann-env-setup
+- [contains] npu-smi info
 ```
 
 ### 2.8 用例开发工作流

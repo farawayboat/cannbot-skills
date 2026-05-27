@@ -114,6 +114,8 @@ class ValidationContext:
     eval_mode: str = "text"
     sandbox_path: Optional[Path] = None
     generated_files: List[str] = field(default_factory=list)
+    # 正向看护字段
+    skill_name: str = ""
 
 
 @dataclass
@@ -126,6 +128,8 @@ class ExpectationContext:
     sandbox_path: Optional[Path] = None
     eval_id: Optional[str] = None
     truncate_len: int = 2000
+    skill_name: str = ""
+    session_export_path: Optional[Path] = None
 
 
 def _parse_json_line(line: str) -> Optional[Dict[str, Any]]:
@@ -314,13 +318,12 @@ def _check_contains_pattern(
         eval_id: Optional[str], truncate_len: int) -> None:
     """检查输出是否包含指定模式"""
     if pattern not in full_output:
-        msg = (
-            f"Eval {eval_id}: expected pattern not found: '{pattern}'\n"
-            f"--- AI Response ---\n"
+        pytest.fail(
+            f"[contains] 期望输出中包含 \"{pattern}\"，但未找到。\n"
+            f"--- AI 回复 ---\n"
             f"{ai_text[:truncate_len]}\n"
-            f"--- End AI Response ---"
+            f"--- 结束 ---"
         )
-        assert False, msg
 
 
 def _check_not_contains_pattern(
@@ -328,13 +331,12 @@ def _check_not_contains_pattern(
         eval_id: Optional[str], truncate_len: int) -> None:
     """检查输出不应包含指定模式"""
     if pattern in full_output:
-        msg = (
-            f"Eval {eval_id}: unexpected pattern found: '{pattern}'\n"
-            f"--- AI Response ---\n"
+        pytest.fail(
+            f"[not_contains] 期望输出中不包含 \"{pattern}\"，但实际出现了。\n"
+            f"--- AI 回复 ---\n"
             f"{ai_text[:truncate_len]}\n"
-            f"--- End AI Response ---"
+            f"--- 结束 ---"
         )
-        assert False, msg
 
 
 def _check_file_exists(
@@ -353,9 +355,9 @@ def _check_file_exists(
     for fp in candidates:
         if fp.exists():
             return
-    raise AssertionError(
-        f"Eval {eval_id}: expected file not found: '{path}' "
-        f"(checked: {[str(c) for c in candidates]})"
+    pytest.fail(
+        f"[file_exists] 期望文件 \"{path}\" 未找到。"
+        f"搜索路径: {[str(c) for c in candidates]}"
     )
 
 
@@ -378,9 +380,85 @@ def _check_file_list(
             matches = list(base.glob(pattern))
             if matches:
                 return
-    raise AssertionError(
-        f"Eval {eval_id}: no files matching pattern '{pattern}' "
-        f"(checked sandbox and skill subdir)"
+    pytest.fail(
+        f"[file_list] 未找到匹配 glob \"{pattern}\" 的文件。"
+        f"搜索范围: 沙箱及 skill 子目录"
+    )
+
+
+def _validate_skill_activated(ctx: ExpectationContext) -> None:
+    """程序化检查目标 skill 是否被 AI 加载（解析导出 session JSON）
+
+    从导出的 session JSON（ses.json）中遍历所有 message parts，
+    查找 type=tool, tool=skill 的事件，然后匹配 state.input.name。
+    不依赖 AI 评审模型，提供确定性判断。
+    """
+    expected_name = ctx.exp.get("pattern", "")
+    if not expected_name:
+        pytest.fail(
+            f"[skill_activated] 缺少 pattern（期望的 skill 名称）"
+        )
+
+    ses_path = ctx.session_export_path
+    if ses_path and ses_path.exists():
+        try:
+            with open(ses_path, 'r', encoding='utf-8') as f:
+                ses_data = json.load(f)
+        except (json.JSONDecodeError, IOError) as e:
+            pytest.fail(
+                f"[skill_activated] 无法读取 session 导出文件 '{ses_path}': {e}"
+            )
+
+        # 收集所有实际被加载的 skill
+        activated_skills = []
+        for msg in ses_data.get("messages", []):
+            for part in msg.get("parts", []):
+                if part.get("type") != "tool" or part.get("tool") != "skill":
+                    continue
+                state = part.get("state", {})
+                name = (state.get("input", {}).get("name", "")
+                        or state.get("metadata", {}).get("name", ""))
+                if name:
+                    activated_skills.append(name)
+                    if name == expected_name:
+                        return
+
+        # 构建清晰的失败消息（eval_id 内嵌供报告解析）
+        eval_tag = f"(Eval {ctx.eval_id}) " if ctx.eval_id else ""
+        if activated_skills:
+            skill_list = "\n    - ".join(activated_skills)
+            pytest.fail(
+                f"{eval_tag}正向看护失败：期望激活 skill \"{expected_name}\"，"
+                f"但 AI 实际加载了以下 skill：\n"
+                f"    - {skill_list}\n"
+                f"请检查 prompt 是否与目标 skill 的触发条件匹配，"
+                f"或干扰 skill 列表是否过于相似。"
+            )
+        else:
+            pytest.fail(
+                f"{eval_tag}正向看护失败：期望激活 skill \"{expected_name}\"，"
+                f"但 AI 没有加载任何 skill。"
+                f"请检查 prompt 是否能触发目标 skill。"
+            )
+
+    # 回退：从流式输出搜索（兼容旧格式）
+    for line in ctx.full_output.split("\n"):
+        data = _parse_json_line(line)
+        if not data:
+            continue
+        if data.get("type") == "tool_use" and data.get("part", {}).get("tool", "") == "Skill":
+            state = data.get("part", {}).get("state", {})
+            for val in state.get("input", {}).values():
+                if expected_name in str(val):
+                    return
+        if data.get("type") == "tool" and data.get("tool") == "skill":
+            name = data.get("state", {}).get("input", {}).get("name", "")
+            if name == expected_name:
+                return
+
+    pytest.fail(
+        f"正向看护失败：期望激活 skill \"{expected_name}\"，"
+        f"但在 session 输出中未找到任何 skill 加载事件。"
     )
 
 
@@ -398,6 +476,8 @@ def _validate_expectation(ctx: ExpectationContext) -> None:
             ctx.full_output, ctx.ai_text, ctx.exp.get("pattern", ""),
             ctx.eval_id, ctx.truncate_len
         )
+    elif exp_type == "skill_activated":
+        _validate_skill_activated(ctx)
 
 
 def validate_output(ctx: ValidationContext) -> None:
@@ -411,6 +491,7 @@ def validate_output(ctx: ValidationContext) -> None:
         _validate_expected_output(ctx)
 
     if ctx.expectations:
+        ses_path = ctx.opencode_runner.session_dir / f"{ctx.session_name}_ses.json"
         for exp in ctx.expectations:
             exp_ctx = ExpectationContext(
                 exp=exp,
@@ -419,7 +500,9 @@ def validate_output(ctx: ValidationContext) -> None:
                 skill_dir=ctx.skill_dir,
                 sandbox_path=ctx.sandbox_path,
                 eval_id=ctx.eval_id,
-                truncate_len=ctx.truncate_len
+                truncate_len=ctx.truncate_len,
+                skill_name=ctx.skill_name,
+                session_export_path=ses_path,
             )
             _validate_expectation(exp_ctx)
 
@@ -553,11 +636,24 @@ def pytest_generate_tests(metafunc):
             if eval_id and str(eval_item.get("id")) != str(eval_id):
                 continue
 
+            distractor_skills_raw = eval_item.get("distractor_skills", [])
+            distractor_skill_dirs = []
+            for ds_name in distractor_skills_raw:
+                ds_dir = get_skill_path(ds_name)
+                if ds_dir:
+                    distractor_skill_dirs.append(ds_dir)
+                else:
+                    logger.warning(
+                        "Distractor skill '%s' not found for %s::eval_%s, skipping",
+                        ds_name, skill, eval_item.get("id")
+                    )
+
             test_cases.append({
                 "skill_name": skill,
                 "eval_mode": eval_item.get("eval_mode", "text"),
                 "eval": eval_item,
                 "skill_dir": skill_dir,
+                "distractor_skill_dirs": distractor_skill_dirs,
             })
             ids.append(f"{skill}::eval_{eval_item.get('id')}")
 
@@ -565,10 +661,15 @@ def pytest_generate_tests(metafunc):
 
 
 def _log_eval_case_header(skill_name: str, eval_id: Any, prompt: str,
-                           expected_output: str) -> None:
+                           expected_output: str,
+                           distractor_skill_dirs: Optional[List[Path]] = None) -> None:
     """打印评测用例执行前的日志头"""
     logger.info("=" * 60)
     logger.info("[%s] 评测用例 %s 开始执行", skill_name, eval_id)
+    if distractor_skill_dirs:
+        logger.info("[%s] 干扰技能 (%d): %s", skill_name,
+                    len(distractor_skill_dirs),
+                    ", ".join(d.name for d in distractor_skill_dirs))
     logger.info("=" * 60)
     logger.debug("--- INPUT PROMPT ---")
     logger.debug(prompt)
@@ -618,10 +719,13 @@ def _collect_exec_output(
 
 
 def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
-                       eval_id, skill_dir: Path):
+                       eval_id, skill_dir: Path,
+                       distractor_skill_dirs: Optional[List[Path]] = None):
     """创建沙箱和 opencode runner"""
     sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
     sandbox_manager.create_skill_link(sandbox_path, skill_dir)
+    for ds_dir in (distractor_skill_dirs or []):
+        sandbox_manager.create_skill_link(sandbox_path, ds_dir)
     logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
     opencode_runner = OpencodeRunner(
         keep_session=True,
@@ -652,6 +756,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     eval_data = eval_case["eval"]
     skill_dir = eval_case["skill_dir"]
     eval_mode = eval_case.get("eval_mode", "text")
+    distractor_skill_dirs = eval_case.get("distractor_skill_dirs", [])
 
     eval_id = eval_data.get("id")
     prompt = eval_data.get("prompt", "")
@@ -669,10 +774,12 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         prompt = prompt.rstrip() + FILE_BASED_HINT
 
     opencode_runner, sandbox_path = _setup_eval_sandbox(
-        sandbox_manager, skill_name, eval_id, skill_dir
+        sandbox_manager, skill_name, eval_id, skill_dir,
+        distractor_skill_dirs=distractor_skill_dirs
     )
 
-    _log_eval_case_header(skill_name, eval_id, prompt, expected_output)
+    _log_eval_case_header(skill_name, eval_id, prompt, expected_output,
+                          distractor_skill_dirs=distractor_skill_dirs)
 
     session_name = f"{skill_name}_case_{eval_id}"
 
@@ -708,6 +815,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         eval_mode=eval_mode,
         sandbox_path=sandbox_path,
         generated_files=generated_files,
+        skill_name=skill_name,
     )
     validate_output(ctx)
     logger.info("Session file: %s", session_file)
