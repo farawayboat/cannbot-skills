@@ -15,7 +15,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Set
 
 import pytest
 import yaml
@@ -600,72 +600,66 @@ def _parse_pattern_block(longrepr: str, eval_id: str) -> Optional[str]:
     return None
 
 
+def _extract_expected_skill_name(clean: str) -> str:
+    m = re.search(r'期望激活 skill "([^"]+)"', clean)
+    return m.group(1) if m else "?"
+
+
+def _extract_actual_skills(clean: str) -> List[str]:
+    """从清理后的失败消息中提取实际加载 skill 列表（去重保持顺序）"""
+    block = re.search(
+        r'(?:实际加载了以下 skill|loaded the following skills)[：:]\s*\n'
+        r'((?:\s*[-*]\s*\S+\s*\n?)+)',
+        clean,
+    )
+    if not block:
+        return []
+    actual: List[str] = []
+    seen: Set[str] = set()
+    for line in block.group(1).strip().split('\n'):
+        skill = re.sub(r'^\s*[-*]\s*', '', line.strip()).strip()
+        if skill and skill not in seen:
+            actual.append(skill)
+            seen.add(skill)
+    return actual
+
+
+def _extract_suggestion(clean: str) -> str:
+    m = re.search(r'(请检查[^。\n]*[。]?)', clean)
+    return m.group(0).rstrip('"\'') if m else ""
+
+
+def _render_actual_skills_row(actual_skills: List[str]) -> str:
+    if not actual_skills:
+        return ('<div class="fv-row"><span class="fv-label">实际加载</span>'
+                '<em>未加载任何 skill</em></div>')
+    skills_html = ', '.join(
+        f'<code>{html_mod.escape(s)}</code>' for s in actual_skills
+    )
+    return (f'<div class="fv-row"><span class="fv-label">实际加载</span>'
+            f'{skills_html}</div>')
+
+
 def _parse_skill_activated_block(longrepr: str, eval_id: str) -> Optional[str]:
     """解析正向看护 [skill_activated] 失败块"""
     if "正向看护失败" not in longrepr and "[skill_activated]" not in longrepr:
         return None
 
-    # 清理 pytest traceback 行前缀: "E               " → ""
     clean = re.sub(r'^E\s{3,}', '', longrepr, flags=re.MULTILINE)
+    expected = _extract_expected_skill_name(clean)
+    actual_skills = _extract_actual_skills(clean)
+    suggestion = _extract_suggestion(clean)
 
-    # 提取期望的 skill 名称
-    expected_match = re.search(r'期望激活 skill "([^"]+)"', clean)
-    expected = expected_match.group(1) if expected_match else "?"
-
-    # 提取实际加载的 skill（去重并保持顺序）
-    actual_skills = []
-    seen = set()
-    # 匹配 "实际加载了以下 skill：\n    - name1\n    - name2" 格式（可能有缩进）
-    block_match = re.search(
-        r'(?:实际加载了以下 skill|loaded the following skills)[：:]\s*\n((?:\s*[-*]\s*\S+\s*\n?)+)',
-        clean
-    )
-    if block_match:
-        for line in block_match.group(1).strip().split('\n'):
-            skill = re.sub(r'^\s*[-*]\s*', '', line.strip()).strip()
-            if skill and skill not in seen:
-                actual_skills.append(skill)
-                seen.add(skill)
-    # 兼容旧格式：单行 "匹配 'xxx'" / "matched 'xxx'"
-    if not actual_skills:
-        for m in re.finditer(r"(?:no skill tool invocation matched|未匹配)\s+'([^']+)'", clean):
-            pass  # 这种情况说明没有加载任何 skill，actual_skills 保持空
-
-    # 构建 HTML
-    parts = []
-    parts.append(
+    parts = [
         f'<div class="failure-block failure-forward-verification">\n'
         f'  <div class="failure-label">✖ 正向看护失败 — Eval {eval_id}</div>\n'
-        f'  <div class="failure-content">'
-    )
-
-    parts.append(
+        f'  <div class="failure-content">',
         f'<div class="fv-row"><span class="fv-label">期望激活</span>'
-        f'<code class="fv-expected">{html_mod.escape(expected)}</code></div>'
-    )
-
-    if actual_skills:
-        skills_html = ', '.join(
-            f'<code>{html_mod.escape(s)}</code>' for s in actual_skills
-        )
-        parts.append(
-            f'<div class="fv-row"><span class="fv-label">实际加载</span>'
-            f'{skills_html}</div>'
-        )
-    else:
-        parts.append(
-            f'<div class="fv-row"><span class="fv-label">实际加载</span>'
-            f'<em>未加载任何 skill</em></div>'
-        )
-
-    # 提取建议信息（去除 pytest traceback 残留字符）
-    suggestion_match = re.search(r'(请检查[^。\n]*[。]?)', clean)
-    if suggestion_match:
-        suggestion = suggestion_match.group(0).rstrip('"\'')
-        parts.append(
-            f'<div class="fv-suggestion">{html_mod.escape(suggestion)}</div>'
-        )
-
+        f'<code class="fv-expected">{html_mod.escape(expected)}</code></div>',
+        _render_actual_skills_row(actual_skills),
+    ]
+    if suggestion:
+        parts.append(f'<div class="fv-suggestion">{html_mod.escape(suggestion)}</div>')
     parts.append('</div>\n</div>')
     return '\n'.join(parts)
 
