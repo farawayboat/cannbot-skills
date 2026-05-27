@@ -44,7 +44,7 @@ detect_trae_variant() {
 }
 
 BRAND="cannbot"
-VERSION="1.1.0"
+VERSION="1.2.0"
 
 # --- Plugin-specific filters ---
 # Skill whitelist (space-separated list) - references shared ops + local workflow

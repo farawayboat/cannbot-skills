@@ -3,6 +3,9 @@
 #### 新特性 New Features
 - 【ACLNN】支持 ACLNN 直接注册 PyTorch 进行自测试，在 ST 测试目录新增 torch/ 标准化测试结构（CMakeLists.txt、test.py、golden.py、compare.py、torch_adapter.cpp），同步更新 st-test-guide 与 ops-tester Agent。
 
+#### 特性增强 Feature Enhancement
+- 【ops-registry-invoke】引入模板穿刺验证与重试机制（v1.2.0）：新增 A1-P 并行穿刺轨道，通过 Kernel 直调工程在迭代一、二中并行验证其他 TilingKey 分支；新增 A1-P-Retry 失败重试机制（最多 2 次）；新增算子迭代任务整合穿刺结果；验收阶段重构为精度验收（3.1）与性能验收（3.2）；新增精度调试决策树与分级错误处理流程。同步更新 workflow agents、SKILL.md、data-flow.md、development-log-template.md、error-handling.md、issue-template.md、task-prompts.md。
+
 ### 【2026-05-26】
 #### 新特性 New Features
 - 【Ascend C】新增 `cuda2ascend-simt` 技能（实验版，位于 `ops-lab/`），支持将 CUDA 算子迁移到 Ascend C SIMT。**仅支持 Ascend 950 PR平台**。覆盖 `standalone sample`、`torch_npu`、`pybind` 三类交付形态，按原始工程形态选择对应产物。
