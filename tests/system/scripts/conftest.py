@@ -11,6 +11,7 @@
 import html as html_mod
 import json
 import logging
+import os
 import re
 import sys
 from pathlib import Path
@@ -585,15 +586,38 @@ def _parse_execution_error_block(longrepr: str, eval_id: str) -> Optional[str]:
     """解析执行错误块"""
     if "opencode run failed" not in longrepr and "review session error" not in longrepr:
         return None
+    # 仅在真正的断言错误行中匹配，排除 traceback 源码上下文中的误匹配
     msg_match = re.search(
-        r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)(?:\n---|\nassert|\Z)',
+        r'(?:AssertionError|E\s{3,})(?:\s*:\s*)?'
+        r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)'
+        r'(?:\n---|\nassert|\nE\s|\Z)',
         longrepr, re.DOTALL
     )
-    msg = html_mod.escape(msg_match.group(1).strip()) if msg_match else "unknown error"
+    if not msg_match:
+        return None
+    msg = html_mod.escape(msg_match.group(1).strip())
     return (
         f'<div class="failure-block failure-error">\n'
         f'  <div class="failure-label">✖ 执行错误 — Eval {eval_id}</div>\n'
         f'  <div class="failure-content">{msg}</div>\n'
+        f'</div>'
+    )
+
+
+def _parse_token_exceeded_block(longrepr: str, eval_id: str) -> Optional[str]:
+    """解析 token 超限错误块"""
+    if "token" not in longrepr.lower() or "超过上限" not in longrepr:
+        return None
+    actual_match = re.search(r'token\s*消耗\s*\((\d+)\)', longrepr)
+    max_match = re.search(r'超过上限\s*\((\d+)\)', longrepr)
+    actual = actual_match.group(1) if actual_match else "?"
+    limit = max_match.group(1) if max_match else "?"
+    return (
+        f'<div class="failure-block failure-error">\n'
+        f'  <div class="failure-label">Token 超限 — Eval {eval_id}</div>\n'
+        f'  <div class="failure-content">'
+        f'实际消耗 <strong>{actual}</strong> tokens，'
+        f'超过上限 <strong>{limit}</strong> tokens</div>\n'
         f'</div>'
     )
 
@@ -656,6 +680,7 @@ def _parse_failure_to_html(longrepr: str) -> str:
     for parser in (
         _parse_reviewer_reason_block,
         _parse_pattern_block,
+        _parse_token_exceeded_block,
         _parse_execution_error_block,
     ):
         block = parser(longrepr, eval_id)
@@ -704,19 +729,22 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
 def _repair_json(text: str) -> str:
     """Try to repair AI-generated JSON with unescaped quotes inside string values.
 
-    Two common patterns from AI output:
+    Three common patterns from AI output:
     1. Unicode Chinese double quotes (U+201C/U+201D) used for emphasis
     2. ASCII double quotes (U+0022) placed between CJK characters
+    3. ASCII double quotes at CJK/Latin boundaries (e.g. "先安装Toolkit再安装Ops")
 
-    Both break JSON parsing. Fix: replace with guillemets 《》.
+    All break JSON parsing. Fix: replace with guillemets 《》.
     """
     text = text.replace('\u201c', '\u300a')
     text = text.replace('\u201d', '\u300b')
-    text = re.sub(
-        r'(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])"'
-        r'(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])',
-        '\u300b', text
-    )
+    cjk = r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]'
+    # ASCII " between two CJK chars
+    text = re.sub(rf'(?<={cjk})"(?={cjk})', '\u300b', text)
+    # ASCII " at ASCII->CJK boundary (closing quote: Ops"\u52a0\u7c97)
+    text = re.sub(rf'(?<=[a-zA-Z0-9])"(?={cjk})', '\u300b', text)
+    # ASCII " at CJK->ASCII boundary (opening quote)
+    text = re.sub(rf'(?<={cjk})"(?=[a-zA-Z0-9])', '\u300a', text)
     return text
 
 
@@ -732,6 +760,33 @@ def _try_parse_review_json(candidate: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _find_json_by_depth(text: str) -> Optional[str]:
+    """用括号深度追踪法提取第一个完整 JSON 对象。
+
+    正确处理字符串值内的花括号（如 ${ASCEND_HOME_PATH}），
+    避免 } 在内层被误判为 JSON 结束。
+    """
+    start = text.find('{')
+    if start < 0:
+        return None
+    depth = 0
+    in_string = False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if ch == '"' and (i == 0 or text[i - 1] != '\\'):
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                return text[start:i + 1]
+    return None
+
+
 def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
     """从文本中提取评测结果 JSON，兼容 markdown 代码块和裸 JSON"""
     # 策略1: ```json ... ```
@@ -739,12 +794,18 @@ def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
         result = _try_parse_review_json(m.group(1).strip())
         if result:
             return result
-    # 策略2: 裸 JSON 对象含 "status": "pass"/"fail"
+    # 策略2: 括号深度追踪（兼容字符串值内的 { }）
+    json_str = _find_json_by_depth(text)
+    if json_str:
+        result = _try_parse_review_json(json_str)
+        if result:
+            return result
+    # 策略3: 裸 JSON 对象含 "status": "pass"/"fail"（回退，兼容无外围文本的简单 JSON）
     for m in re.finditer(r'\{[^{}]*"status"\s*:\s*"(?:pass|fail)"[^{}]*\}', text, re.DOTALL):
         result = _try_parse_review_json(m.group())
         if result:
             return result
-    # 策略3: 去 markdown 围栏后解析全文
+    # 策略4: 去 markdown 围栏后解析全文
     cleaned = strip_markdown_fence(text)
     if cleaned != text:
         result = _try_parse_review_json(cleaned)
@@ -898,11 +959,26 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
 
     review_data = _load_json_file(review_file)
     review_messages = review_data.get("messages", [])
+    # 兼容 raw_output 包装格式（opencode export 超时时会包裹为 {"raw_output": stdout}）
+    if not review_messages and "raw_output" in review_data:
+        try:
+            raw = json.loads(review_data["raw_output"])
+            review_messages = raw.get("messages", [])
+        except (json.JSONDecodeError, TypeError):
+            pass
 
     review_blocks, score = _extract_review_blocks(review_messages)
 
     ses_data = _load_json_file(ses_file)
     ses_messages = ses_data.get("messages", [])
+    # 兼容 raw_output 包装格式：opencode export 输出非合法 JSON 时
+    # opencode_runner 会将其包裹为 {"raw_output": stdout} 字符串
+    if not ses_messages and "raw_output" in ses_data:
+        try:
+            raw = json.loads(ses_data["raw_output"])
+            ses_messages = raw.get("messages", [])
+        except (json.JSONDecodeError, TypeError):
+            pass
     session_blocks = _extract_session_blocks(ses_messages)
 
     blocks = session_blocks[:1] + review_blocks + session_blocks[1:]
@@ -1003,7 +1079,6 @@ def pytest_runtest_logreport(report):
             for item in extra_items
         )
         phase2_html, score = _build_phase2_html_from_json(skill_name, eval_id)
-
         if phase2_html and not has_phase2:
             extra_items.append(extras.html(phase2_html))
 
@@ -1023,9 +1098,13 @@ def pytest_runtest_logreport(report):
 
 @pytest.fixture(scope="function")
 def sandbox_manager() -> 'SandboxManager':
-    """提供沙箱管理器（function 级别，支持并行执行）"""
+    """提供沙箱管理器（function 级别，支持并行执行）
+
+    默认使用软链接模式；设置 SKILL_SANDBOX_COPY=1 可切回复制模式。
+    """
     from sandbox_manager import SandboxManager
-    manager = SandboxManager(FRAMEWORK_DIR)
+    use_symlink = os.environ.get("SKILL_SANDBOX_COPY", "0") != "1"
+    manager = SandboxManager(FRAMEWORK_DIR, use_symlink=use_symlink)
     manager.ensure_sandbox_root()
     yield manager
     # 不在这里清理，由 main.py 统一清理

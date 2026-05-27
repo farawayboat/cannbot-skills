@@ -1,7 +1,7 @@
 ---
 name: gitcode-issue-gen
 description: 根据 GitCode PR 的代码变更生成关联 Issue（按变更类型自动选用 feature-request / bug-report / documentation 等仓库已有的 Issue 模板），创建 Issue 后回写 PR 描述完成双向关联，并可选地把新 Issue 自助 assign 给当前 token 的 GitCode 用户。当用户提供 PR 链接、要求"创建 Issue / 生成 Issue / 关联 Issue / 给 PR 建 Issue"时触发此 skill。
-license: MIT
+license: CANN-2.0
 ---
 
 # GitCode Issue 生成与关联
@@ -49,6 +49,7 @@ AskUserQuestion 一次只问一个。
 
 | 变更特征 | 推荐模板 |
 |----------|----------|
+| RFC 提案 / 架构设计 / 重大变更 | request-for-comments |
 | 新增功能 / 新增算子 / 新增接口 | feature-request / requirement |
 | Bug 修复 / 异常处理 / 回退 | bug-report |
 | 文档变更 | documentation |
