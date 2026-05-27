@@ -16,6 +16,12 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 
 ## 一、环境搭建
 
+### 前置条件
+
+- 已安装 CANN Toolkit（建议 ≥ 9.0.0），具体版本配套关系请查阅 [CANN Release Notes](https://www.hiascend.com/cann/document)
+- 已配置 NPU 设备（支持 Atlas A2/A3 系列、Ascend 910B/950PR 等芯片）
+- 已安装 opencode、Claude Code 等受支持的 AI 编码工具
+
 ### Claude Code
 
 **首选：Plugin Marketplace（一键安装）**
@@ -50,26 +56,37 @@ bash init.sh global opencode    # 全局级
 
 ### Trae
 
-仅支持项目级安装。
-
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
 cd cannbot-skills/plugins-official/ops-direct-invoke
-bash init.sh project trae
+bash init.sh project trae       # 项目级
+bash init.sh global trae        # 全局级
 ```
 
-安装后在项目根目录生成 `.trae/` 目录，结构与 Claude/OpenCode 基本一致。
+安装后自动检测 TRAE 环境，生成 `.trae/`（TRAE IDE）、`.marscode/`（TRAE Plugin）或 `.traecli/`（TRAE CLI）目录，结构与 Claude/OpenCode 基本一致。
 
 ### Cursor
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/ops-direct-invoke
+cd cannbot-skills/plugins-official/ops-direct-invoke
 bash init.sh project cursor     # 项目级
 bash init.sh global cursor      # 全局级
 ```
 
 安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
+
+### 在其他目录执行
+
+`init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
+
+```bash
+# 安装到当前目录
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude
+
+# 安装到指定项目
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project claude /path/to/your_project_path
+```
 
 ### 验证安装
 
@@ -77,18 +94,24 @@ bash init.sh global cursor      # 全局级
 # Claude Code
 claude plugin list
 # 应看到 ops-direct-invoke@cannbot ✔ enabled
+ls .
+# 应看到 CLAUDE.md 位于项目根目录
 
 # OpenCode
 opencode agent list
 # 应看到 ascendc-kernel-architect / ascendc-kernel-developer / ascendc-kernel-reviewer
 
 # Trae
-ls .trae/
-# 应看到 skills/ agents/ AGENTS.md cannbot-manifest.json
+ls .trae/      # TRAE IDE
+ls .marscode/  # TRAE Plugin（init.sh 自动检测）
+ls .traecli/   # TRAE CLI（init.sh 自动检测）
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 
 # Cursor
 ls .cursor/
-# 应看到 skills/ agents/ AGENTS.md cannbot-manifest.json
+# 应看到 skills/ agents/ cannbot-manifest.json
+# AGENTS.md 位于项目根目录
 ```
 
 ## 二、快速上手
@@ -103,7 +126,7 @@ claude
 opencode
 ```
 
-> **Trae 用户**：Trae 通过 IDE 启动，`.trae/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
+> **Trae 用户**：Trae 通过 IDE、VS Code 插件或 CLI 启动。init.sh 会自动检测 TRAE IDE（`~/.trae-cn`）、Plugin（`~/.marscode`）或 CLI（`~/.traecli`）并安装到对应目录。安装完成后在 IDE 中直接打开项目即可。
 >
 > **Cursor 用户**：Cursor 通过 IDE 启动，`.cursor/` 目录中的配置会自动加载。安装完成后在 IDE 中直接打开项目即可。
 
@@ -132,15 +155,29 @@ opencode
 ```
 operators/add_custom/
 ├── CMakeLists.txt           # 编译配置
-├── build.sh                 # 编译脚本
 ├── run.sh                   # 运行脚本
 ├── op_kernel/
-│   └── add_custom.cpp       # Kernel 实现
-├── op_host/
 │   ├── add_custom_tiling.h  # Tiling 数据结构
-│   └── add_custom.cpp       # Host 端代码
-└── gen_data.py              # 测试数据生成脚本
+│   └── add_custom_kernel.asc # Kernel 实现
+├── op_host/
+│   ├── add_custom.asc       # Host 端代码
+│   └── data_utils.h
+├── op_extension/            # PyTorch 直调层（TORCH_LIBRARY 注册）
+├── scripts/
+│   └── test_torch.py        # PyTorch 通路验证
+└── docs/                    # 设计/计划/审查文档（工作流生成）
 ```
+
+### 开发完成后如何调用算子
+
+`op_extension/` 目录即为直调能力的载体——Step 3 开发阶段自动完成 TORCH_LIBRARY 注册，编译后生成 `lib{operator}_ops.so`，无需 aclnn 接口层即可在 Python 中以 `torch.ops.npu.{operator}()` 直接调用：
+
+```python
+torch.ops.load_library("build/lib{operator}_ops.so")
+output = torch.ops.npu.{operator}(input1, input2)
+```
+
+运行 `bash run.sh` 或 `python3 scripts/test_torch.py` 完成 PyTorch 通路验证。
 
 ## 三、可用技能
 
@@ -150,9 +187,10 @@ operators/add_custom/
 | `ascendc-docs-search` | 文档资源索引 | 查找 API 文档和示例 |
 | `ascendc-api-best-practices` | API 使用最佳实践 | 调用任何 AscendC API 前 |
 | `ascendc-tiling-design` | Tiling 设计 | 多核切分、UB切分、Buffer规划 |
-| `ascendc-npu-arch` | NPU 架构知识 | 查询芯片特性 |
+| `npu-arch` | NPU 架构知识 | 查询芯片特性 |
 | `ascendc-precision-debug` | 精度调试 | 算子精度问题 |
-| `ascendc-runtime-debug` | 运行时调试 | aclnn 错误、超时 |
+| `ascendc-runtime-debug` | 运行时错误调试 | 错误码 |
+| `ascendc-crash-debug` | 卡死/崩溃调试 | 挂起、超时、崩溃 |
 | `ascendc-env-check` | 环境检查 | NPU 设备查询 |
 
 ## 四、开发资源
