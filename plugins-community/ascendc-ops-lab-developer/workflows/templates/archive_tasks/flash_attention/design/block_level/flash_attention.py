@@ -43,16 +43,8 @@ def flash_attention_fwd(
      dtype, accum_dtype, shape, block_num, kv_loops) = _kernel_setup(batch, seq_len, heads, dim)
 
     @T.prim_func
-    def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting
-        q: T.Tensor(shape, dtype),
-        k: T.Tensor(shape, dtype),
-        v: T.Tensor(shape, dtype),
-        output: T.Tensor(shape, dtype),
-        workspace_s: T.Tensor([block_num, ring_slots, block_m, block_n], accum_dtype),
-        workspace_p: T.Tensor([block_num, ring_slots, block_m, block_n], dtype),
-        workspace_o: T.Tensor([block_num, ring_slots, block_m, dim], accum_dtype),
-        workspace_meta: T.Tensor([block_num, ring_slots, block_m, 2], accum_dtype),
-    ):
+    def main(*args):
+        q, k, v, output, workspace_s, workspace_p, workspace_o, workspace_meta = args
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx, by, bz = _kernel_indices(cid, seq_len, block_m, heads, batch)
 

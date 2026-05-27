@@ -46,3 +46,29 @@ def _kernel_setup(m_size):
     vec_num = 2
     cfg.sub_block_m = max(block_m // vec_num, 1)
     return cfg
+
+
+def _gather_cols(i_g, index_ub, out_ub, x_ub):
+    """Gather columns from x_ub into out_ub using index_ub."""
+    for col in T.serial(i_g):
+        gather_idx = T.cast(index_ub[0, col], "int32")
+        out_ub[0, col] = x_ub[0, gather_idx]
+
+
+def _process_rows_for_bx(
+    bx, vid, sub_block_m, block_m, m_size,
+    x_in, index_in, y_out, i_g,
+    x_ub, index_ub, out_ub, row_map=None,
+):
+    """Process rows for a given block index bx and vector id vid."""
+    for row in T.serial(sub_block_m):
+        row_idx = bx * block_m + vid * sub_block_m + row
+        if row_idx < m_size:
+            if row_map is not None:
+                x_row = T.cast(row_map[row_idx], "int32")
+            else:
+                x_row = row_idx
+            T.copy(x_in[x_row, :], x_ub)
+            T.copy(index_in[row_idx, :], index_ub)
+            _gather_cols(i_g, index_ub, out_ub, x_ub)
+            T.copy(out_ub, y_out[row_idx, :])

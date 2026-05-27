@@ -45,6 +45,7 @@ def int8_matmul_scale(
 
     @T.prim_func
     def main(
+        # Block-level interface for int8 matmul + per-column scale.
         a_mat: T.Tensor((m_size, k_size), dtype),
         b_mat: T.Tensor((k_size, n_size), dtype),
         scale: T.Tensor((n_size,), "float32"),

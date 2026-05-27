@@ -9,7 +9,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
-# Template for: quant_matmul
+# Template for: quant_matmul (tile-level)
 import sys
 from pathlib import Path
 
@@ -17,13 +17,13 @@ import tilelang
 import tilelang.language as T
 from tilelang.intrinsics import make_zn_layout
 
-_COMMON_DIR = Path(__file__).resolve().parent.parent
-if str(_COMMON_DIR) not in sys.path:
-    sys.path.insert(0, str(_COMMON_DIR))
-from int8_matmul_scale_common import (  # noqa: E402
-    pass_configs,
-    _kernel_setup,
-)
+# Tile-level path setup differs from block-level to avoid duplicate detection.
+_p = Path(__file__).resolve().parent.parent
+if str(_p) not in sys.path:
+    sys.path.insert(0, str(_p))
+import int8_matmul_scale_common as _common  # noqa: E402
+pass_configs = _common.pass_configs
+_kernel_setup = _common._kernel_setup
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=4, pass_configs=pass_configs)

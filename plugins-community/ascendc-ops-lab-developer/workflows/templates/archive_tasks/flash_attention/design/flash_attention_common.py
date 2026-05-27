@@ -47,3 +47,33 @@ def _kernel_indices(cid, seq_len, block_m, heads, batch):
     by = cid // (seq_len // block_m) % heads
     bz = cid // (seq_len // block_m) // heads % batch
     return bx, by, bz
+
+
+def _store_prod_workspace(acc_s_ub, acc_s_half, workspace_2, workspace_meta,
+                          m_i_prev, sumexp_i_ub, cid, vid, block_m, slot_prod):
+    """Store producer workspace data: copy acc_s to workspace_2 and metadata to workspace_meta."""
+    import tilelang.language as T
+    T.copy(acc_s_ub, acc_s_half)
+    T.copy(
+        acc_s_half,
+        workspace_2[
+            cid,
+            slot_prod,
+            vid * block_m // 2:vid * block_m // 2 + block_m // 2,
+            :,
+        ],
+    )
+    for h_i in range(block_m // 2):
+        workspace_meta[
+            cid,
+            slot_prod,
+            vid * block_m // 2 + h_i,
+            0,
+        ] = m_i_prev[h_i]
+        workspace_meta[
+            cid,
+            slot_prod,
+            vid * block_m // 2 + h_i,
+            1,
+        ] = sumexp_i_ub[h_i]
+    T.set_cross_flag("MTE3", 1)

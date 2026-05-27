@@ -124,7 +124,7 @@ template <typename aType, typename bType, typename cType>
 __aicore__ inline void MatmulKernel<aType, bType, cType>::CopyB(
     const AscendC::GlobalTensor<bType> &B, uint32_t kLen)
 {
-    auto b1Local = inQueueB1.AllocTensor<bType>();
+    AscendC::LocalTensor<bType> b1Local = inQueueB1.AllocTensor<bType>();
     LoadNdGmToNzL1(b1Local, B, kLen, baseN, bDValue);
     inQueueB1.EnQue(b1Local);
 }

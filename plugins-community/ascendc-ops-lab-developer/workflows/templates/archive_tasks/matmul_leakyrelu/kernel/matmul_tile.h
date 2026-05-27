@@ -62,12 +62,13 @@ __aicore__ inline void LoadNzL1ToZzL0A(const AscendC::LocalTensor<T> &dst,
 
 
 // L1(Nz) -> L0B(Zn)
-// 参数只有k,n, 只适用于整个基本块,
-__aicore__ inline void LoadNzL1ToZnL0B(const AscendC::LocalTensor<half> &dst,
-                                       const AscendC::LocalTensor<half> &src,
+// 参数只有k,n, 只适用于整个基本块, 支持任意2字节类型 (half, bfloat16_t, ...)
+template<typename T>
+__aicore__ inline void LoadNzL1ToZnL0B(const AscendC::LocalTensor<T> &dst,
+                                       const AscendC::LocalTensor<T> &src,
                                        uint32_t k, uint32_t n, uint32_t colC0Stride)
 {
-    AscendC::LoadData3DParamsV2<half> params;
+    AscendC::LoadData3DParamsV2<T> params;
     params.l1H = 1;
     params.l1W = colC0Stride;
     params.channelSize = n;

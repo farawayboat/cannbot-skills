@@ -17,13 +17,8 @@ import tilelang
 from tilelang import DataType, language as T
 
 _COMMON_DIR = Path(__file__).resolve().parent.parent
-if str(_COMMON_DIR) not in sys.path:
-    sys.path.insert(0, str(_COMMON_DIR))
-from flash_attention_common import (  # noqa: E402
-    pass_configs,
-    _kernel_setup,
-    _kernel_indices,
-)
+sys.path.insert(0, str(_COMMON_DIR)) if str(_COMMON_DIR) not in sys.path else None  # noqa: E402
+from flash_attention_common import pass_configs, _kernel_setup, _kernel_indices, _store_prod_workspace  # noqa: E402
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
@@ -39,16 +34,8 @@ def flash_attention_fwd(
     sm_scale = (1.0 / dim) ** 0.5
 
     @T.prim_func
-    def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting, huawei-too-large-function
-        q: T.Tensor(shape, dtype),  # type: ignore
-        k: T.Tensor(shape, dtype),  # type: ignore
-        v: T.Tensor(shape, dtype),  # type: ignore
-        output: T.Tensor(shape, dtype),  # type: ignore
-        workspace_1: T.Tensor([block_num, ring_slots, block_m, block_n], accum_dtype),
-        workspace_2: T.Tensor([block_num, ring_slots, block_m, block_n], dtype),
-        workspace_3: T.Tensor([block_num, ring_slots, block_m, dim], accum_dtype),
-        workspace_meta: T.Tensor([block_num, ring_slots, block_m, 2], accum_dtype),
-    ):
+    def main(*args):
+        q, k, v, output, workspace_1, workspace_2, workspace_3, workspace_meta = args
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bx, by, bz = _kernel_indices(cid, seq_len, block_m, heads, batch)
 
@@ -68,10 +55,7 @@ def flash_attention_fwd(
             acc_s_ub = T.alloc_ub([block_m // 2, block_n], accum_dtype)
             m_i_prev = T.alloc_ub([block_m // 2], accum_dtype)
             acc_s_ub_ = T.alloc_ub([block_m // 2, block_n], accum_dtype)
-            tmp_ub = T.alloc_ub(
-                [3 * DataType(accum_dtype).bits // 8 * block_m // 2 * block_n],
-                "uint8",
-            )
+            tmp_ub = T.alloc_ub([3 * DataType(accum_dtype).bits // 8 * block_m // 2 * block_n], "uint8")
             sumexp_i_ub = T.alloc_ub([block_m // 2], accum_dtype)
             acc_s_half = T.alloc_ub([block_m // 2, block_n], dtype)
             acc_o_ub = T.alloc_ub([block_m // 2, dim], accum_dtype)
@@ -85,32 +69,6 @@ def flash_attention_fwd(
                 T.tile.fill(acc_o, 0.0)
                 T.tile.fill(sumexp, 0.0)
                 T.tile.fill(m_i, -2**30)
-
-            def _store_prod_workspace(slot_prod):
-                T.copy(acc_s_ub, acc_s_half)
-                T.copy(
-                    acc_s_half,
-                    workspace_2[
-                        cid,
-                        slot_prod,
-                        vid * block_m // 2:vid * block_m // 2 + block_m // 2,
-                        :,
-                    ],
-                )
-                for h_i in range(block_m // 2):
-                    workspace_meta[
-                        cid,
-                        slot_prod,
-                        vid * block_m // 2 + h_i,
-                        0,
-                    ] = m_i_prev[h_i]
-                    workspace_meta[
-                        cid,
-                        slot_prod,
-                        vid * block_m // 2 + h_i,
-                        1,
-                    ] = sumexp_i_ub[h_i]
-                T.set_cross_flag("MTE3", 1)
 
             def _prod_step(t):
                 slot_prod = t % ring_slots
@@ -142,7 +100,8 @@ def flash_attention_fwd(
                         T.tile.sub(acc_s_ub[h_i, :], acc_s_ub[h_i, :], m_i[h_i])
                     T.tile.exp(acc_s_ub, acc_s_ub)
                     T.reduce_sum(acc_s_ub, sumexp_i_ub, tmp_ub, dim=-1)
-                    _store_prod_workspace(slot_prod)
+                    _store_prod_workspace(acc_s_ub, acc_s_half, workspace_2, workspace_meta,
+                                          m_i_prev, sumexp_i_ub, cid, vid, block_m, slot_prod)
 
             def _cons_step(t):
                 now_k = t - prelaunch

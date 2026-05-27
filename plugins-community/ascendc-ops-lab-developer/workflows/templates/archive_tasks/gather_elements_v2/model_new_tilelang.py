@@ -15,16 +15,9 @@ import torch.nn as nn
 
 from gather_elements_v2.design.tile_level.gather_elements_v2 import gather_elements_v2 as tl_gather_elements_v2
 from gather_elements_v2.model import (
-    normalize_dim,
-    product_dims,
-    validate_gather_inputs,
-    compute_gather_padding,
     compute_row_map,
+    _prepare_gather,
 )
-
-
-TRANSPOSE_MODE_MAX_X_GATHER = 2048
-TRANSPOSE_MODE_MAX_IDX_GATHER = 2048
 
 
 class ModelNew(nn.Module):
@@ -33,29 +26,11 @@ class ModelNew(nn.Module):
         self._kernel_cache = {}
 
     def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int):
-        normalized_dim = self._resolve_dim(x, index, dim)
-        validate_gather_inputs(x, index, normalized_dim)
-
-        perm = [axis for axis in range(x.ndim) if axis != normalized_dim] + [normalized_dim]
-        inverse_perm = [0] * x.ndim
-        for new_axis, old_axis in enumerate(perm):
-            inverse_perm[old_axis] = new_axis
-
-        x_perm = x.permute(perm).contiguous()
-        index_perm = index.permute(perm).contiguous().to(torch.int32)
-        index_perm = torch.where(index_perm < 0, index_perm + x_perm.shape[-1], index_perm)
-
-        x_prefix_shape = tuple(int(v) for v in x_perm.shape[:-1])
-        idx_prefix_shape = tuple(int(v) for v in index_perm.shape[:-1])
-        x_rows = product_dims(x_prefix_shape)
-        idx_rows = product_dims(idx_prefix_shape)
-
-        if idx_rows == 0 or x_perm.shape[-1] == 0:
+        result = _prepare_gather(x, index, dim)
+        if result is None:
             return x.new_empty(index.shape)
+        x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm = result
 
-        p = compute_gather_padding(x_perm, index_perm, x_rows, idx_rows)
-
-        mode = self._choose_mode(x_prefix_shape, idx_prefix_shape, p.x_gather_dim, p.idx_gather_dim)
         kernel = self._build_kernel(
             mode,
             idx_rows,
@@ -76,23 +51,6 @@ class ModelNew(nn.Module):
         y_flat = y_padded[:, :p.idx_gather_dim]
         y_perm = y_flat.reshape(index_perm.shape)
         return y_perm.permute(inverse_perm).contiguous()
-
-    def _resolve_dim(self, x: torch.Tensor, index: torch.Tensor, dim: int) -> int:
-        if x.ndim != index.ndim:
-            raise ValueError(f"Expected x.ndim == index.ndim, got {x.ndim} and {index.ndim}")
-        return normalize_dim(dim, x.ndim)
-
-    def _choose_mode(self, x_prefix_shape, idx_prefix_shape, x_gather_dim: int, idx_gather_dim: int) -> str:
-        if x_prefix_shape == idx_prefix_shape:
-            return "last_dim"
-
-        idx_rows = product_dims(idx_prefix_shape)
-
-        if (idx_rows >= 64
-                and x_gather_dim <= TRANSPOSE_MODE_MAX_X_GATHER
-                and idx_gather_dim <= TRANSPOSE_MODE_MAX_IDX_GATHER):
-            return "transpose"
-        return "indexed"
 
     def _build_kernel(self, *args):
         mode, idx_rows, x_rows, x_gather_dim, idx_gather_dim, x_stride, y_stride, dtype = args

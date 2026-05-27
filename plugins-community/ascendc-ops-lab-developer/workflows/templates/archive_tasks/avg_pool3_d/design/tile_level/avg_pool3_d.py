@@ -10,26 +10,25 @@
 # ----------------------------------------------------------------------------------------------------------
 
 import sys
-from collections import namedtuple
 from pathlib import Path
 
 import tilelang
 import tilelang.language as T
 
-# Import shared types and utilities from the common module.
-_COMMON_DIR = Path(__file__).resolve().parent.parent
-if str(_COMMON_DIR) not in sys.path:
-    sys.path.insert(0, str(_COMMON_DIR))
-from avg_pool3_d_common import (  # noqa: E402
-    pass_configs,
-    PoolSpatialWindow,
-    KernelImpls,
-    _decompose_spatial,
-    _flatten_5d,
-    _compute_pool_divisor,
-    _is_reduce_d_fast_path,
-    _resolve_kernel_mode,
-)
+# Tile-level path setup differs from block-level.
+_p = Path(__file__).resolve().parent.parent
+if str(_p) not in sys.path:
+    sys.path.insert(0, str(_p))
+import avg_pool3_d_common as _common  # noqa: E402
+pass_configs = _common.pass_configs
+PoolSpatialWindow = _common.PoolSpatialWindow
+KernelImpls = _common.KernelImpls
+_decompose_spatial = _common._decompose_spatial
+_flatten_5d = _common._flatten_5d
+_compute_pool_divisor = _common._compute_pool_divisor
+_is_reduce_d_fast_path = _common._is_reduce_d_fast_path
+_resolve_kernel_mode = _common._resolve_kernel_mode
+_parse_block_args = _common._parse_block_args
 
 # NOTE: Each @T.prim_func below (generic_3d, reduce_d, split_c, split_w, multi_w)
 # shares the same pipeline boilerplate (Kernel setup, UB allocation, row/block
@@ -41,98 +40,42 @@ from avg_pool3_d_common import (  # noqa: E402
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
 def avg_pool3_d(*args):
-    a = [*args, 0, "float32", 0, 0, 1]
+    a = _parse_block_args(*args)
     (
         n_batch, c_dim, d_dim, h_dim, w_dim, out_d, out_h, out_w,
         k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
         count_include_pad, divisor_override,
         block_c, dtype, split_mode, split_w_tile_kw, multi_w_window_w_num,
-    ) = a[:24]
-    in_spatial = d_dim * h_dim * w_dim
-    out_spatial = out_d * out_h * out_w
-    m_out = n_batch * out_spatial
+        in_spatial, out_spatial, m_out, block_m, m_num,
+        _, _, vec_num, sub_block_m,
+        pool_size, hw, split_block_c, c_num,
+        _, _, _,
+        split_w_step, multi_w_window,
+    ) = a
 
-    block_m = 0
-    for candidate in (64, 32, 16, 8, 4, 2):
-        if candidate <= m_out and m_out % candidate == 0:
-            block_m = candidate
-            break
-    if block_m == 0:
-        raise ValueError(
-            f"Unsupported output spatial size: M_out={m_out} is not divisible by any block_M in [2,4,8,16,32,64]"
-        )
-
-    m_num = m_out // block_m
-    vec_num = 2
-    sub_block_m = block_m // vec_num
-
-    pool_size = k_d * k_h * k_w
-    hw = h_dim * w_dim
-
-    split_block_c = block_c if block_c > 0 else 1
-    c_num = c_dim // split_block_c
-    split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else k_w
-    multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
-
-    def _process_scope_generic(*args):
-        x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
+    def _process_scope(*args, mode="generic"):
+        if mode == "split_c":
+            x_in, y_out, acc_ub, inp_ub, out_ub, row_base, c_base = args
+        else:
+            x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
+            c_base = 0
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
                 out_row = row_base + m
                 n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
                 T.tile.fill(acc_ub, T.float32(0.0))
                 for kd in T.serial(k_d):
-                    _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
-                if divisor_override > 0:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
-                else:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
-                T.copy(out_ub, y_out[out_row, 0])
-
-    def _process_scope_reduce_d(*args):
-        x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
-        with T.Scope("V"):
-            for m in T.serial(sub_block_m):
-                out_row = row_base + m
-                n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-                T.tile.fill(acc_ub, T.float32(0.0))
-                for kd in T.serial(k_d):
-                    _accumulate_reduce_d_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
-                if divisor_override > 0:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
-                else:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
-                T.copy(out_ub, y_out[out_row, 0])
-
-    def _process_scope_split_c(*args):
-        x_in, y_out, acc_ub, inp_ub, out_ub, row_base, c_base = args
-        with T.Scope("V"):
-            for m in T.serial(sub_block_m):
-                out_row = row_base + m
-                n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-                T.tile.fill(acc_ub, T.float32(0.0))
-                for kd in T.serial(k_d):
-                    _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd, col=c_base)
+                    if mode == "reduce_d":
+                        _accumulate_reduce_d_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
+                    elif mode == "split_w":
+                        _accumulate_split_w_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
+                    else:
+                        _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd, col=c_base)
                 if divisor_override > 0:
                     T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
                 else:
                     T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
                 T.copy(out_ub, y_out[out_row, c_base])
-
-    def _process_scope_split_w(*args):
-        x_in, y_out, acc_ub, inp_ub, out_ub, row_base = args
-        with T.Scope("V"):
-            for m in T.serial(sub_block_m):
-                out_row = row_base + m
-                n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-                T.tile.fill(acc_ub, T.float32(0.0))
-                for kd in T.serial(k_d):
-                    _accumulate_split_w_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
-                if divisor_override > 0:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
-                else:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
-                T.copy(out_ub, y_out[out_row, 0])
 
     @T.prim_func
     def generic_3d(
@@ -145,7 +88,7 @@ def avg_pool3_d(*args):
             acc_ub = T.alloc_ub((1, c_dim), dtype)
             inp_ub = T.alloc_ub((1, c_dim), dtype)
             out_ub = T.alloc_ub((1, c_dim), dtype)
-            _process_scope_generic(x_in, y_out, acc_ub, inp_ub, out_ub, row_base)
+            _process_scope(x_in, y_out, acc_ub, inp_ub, out_ub, row_base, mode="generic")
 
     @T.prim_func
     def reduce_d(
@@ -158,7 +101,7 @@ def avg_pool3_d(*args):
             acc_ub = T.alloc_ub((1, c_dim), dtype)
             inp_ub = T.alloc_ub((1, c_dim), dtype)
             out_ub = T.alloc_ub((1, c_dim), dtype)
-            _process_scope_reduce_d(x_in, y_out, acc_ub, inp_ub, out_ub, row_base)
+            _process_scope(x_in, y_out, acc_ub, inp_ub, out_ub, row_base, mode="reduce_d")
 
     @T.prim_func
     def split_c(
@@ -173,7 +116,7 @@ def avg_pool3_d(*args):
             acc_ub = T.alloc_ub((1, split_block_c), dtype)
             inp_ub = T.alloc_ub((1, split_block_c), dtype)
             out_ub = T.alloc_ub((1, split_block_c), dtype)
-            _process_scope_split_c(x_in, y_out, acc_ub, inp_ub, out_ub, row_base, c_base)
+            _process_scope(x_in, y_out, acc_ub, inp_ub, out_ub, row_base, c_base, mode="split_c")
 
     @T.prim_func
     def split_w(
@@ -186,7 +129,7 @@ def avg_pool3_d(*args):
             acc_ub = T.alloc_ub((1, c_dim), dtype)
             inp_ub = T.alloc_ub((1, c_dim), dtype)
             out_ub = T.alloc_ub((1, c_dim), dtype)
-            _process_scope_split_w(x_in, y_out, acc_ub, inp_ub, out_ub, row_base)
+            _process_scope(x_in, y_out, acc_ub, inp_ub, out_ub, row_base, mode="split_w")
 
     def _accumulate_reduce_d_slice(*args, col=0):
         x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd = args

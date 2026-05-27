@@ -17,13 +17,8 @@ import tilelang
 from tilelang import DataType, language as T
 
 _COMMON_DIR = Path(__file__).resolve().parent.parent
-if str(_COMMON_DIR) not in sys.path:
-    sys.path.insert(0, str(_COMMON_DIR))
-from flash_attention_gqa_common import (  # noqa: E402
-    pass_configs,
-    _kernel_setup,
-    GQAConfig,
-)
+sys.path.insert(0, str(_COMMON_DIR)) if str(_COMMON_DIR) not in sys.path else None  # noqa: E402
+from flash_attention_gqa_common import pass_configs, _kernel_setup, GQAConfig, _store_prod_workspace  # noqa: E402
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
@@ -40,16 +35,8 @@ def flash_attention_gqa_fwd(cfg):
     sm_scale = (1.0 / dim) ** 0.5
 
     @T.prim_func
-    def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting, huawei-too-large-function
-        q: T.Tensor(q_shape, dtype),  # type: ignore
-        k: T.Tensor(kv_shape, dtype),  # type: ignore
-        v: T.Tensor(kv_shape, dtype),  # type: ignore
-        output: T.Tensor(output_shape, dtype),  # type: ignore
-        workspace_1: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], accum_dtype),
-        workspace_2: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], dtype),
-        workspace_3: T.Tensor([block_num, ring_slots, block_q_packed, dim], accum_dtype),
-        workspace_meta: T.Tensor([block_num, ring_slots, block_q_packed, 2], accum_dtype),
-    ):
+    def main(*args):
+        q, k, v, output, workspace_1, workspace_2, workspace_3, workspace_meta = args
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bkvh_block_id = cid
 
@@ -79,32 +66,6 @@ def flash_attention_gqa_fwd(cfg):
             acc_o_half = T.alloc_ub([block_q_packed // 2, dim], dtype)
             alpha_ub = T.alloc_ub([block_q_packed // 2], accum_dtype)
             sumexp_meta_ub = T.alloc_ub([block_q_packed // 2], accum_dtype)
-
-            def _store_prod_workspace(slot_prod):
-                T.copy(acc_s_ub, acc_s_half)
-                T.copy(
-                    acc_s_half,
-                    workspace_2[
-                        cid,
-                        slot_prod,
-                        vid * block_q_packed // 2:vid * block_q_packed // 2 + block_q_packed // 2,
-                        :,
-                    ],
-                )
-                for h_i in range(block_q_packed // 2):
-                    workspace_meta[
-                        cid,
-                        slot_prod,
-                        vid * block_q_packed // 2 + h_i,
-                        0,
-                    ] = m_i_prev[h_i]
-                    workspace_meta[
-                        cid,
-                        slot_prod,
-                        vid * block_q_packed // 2 + h_i,
-                        1,
-                    ] = sumexp_i_ub[h_i]
-                T.set_cross_flag("MTE3", 1)
 
             def _process_producer_timestep(t, global_bkvh, cid, vid):
                 slot_prod = t % ring_slots
@@ -136,7 +97,8 @@ def flash_attention_gqa_fwd(cfg):
                         T.tile.sub(acc_s_ub[h_i, :], acc_s_ub[h_i, :], m_i[h_i])
                     T.tile.exp(acc_s_ub, acc_s_ub)
                     T.reduce_sum(acc_s_ub, sumexp_i_ub, tmp_ub, dim=-1)
-                    _store_prod_workspace(slot_prod)
+                    _store_prod_workspace(acc_s_ub, acc_s_half, workspace_2, workspace_meta,
+                                          m_i_prev, sumexp_i_ub, cid, vid, block_q_packed, slot_prod)
 
             def _process_consumer_timestep(t, global_bkvh, cid, vid):
                 now_k = t - prelaunch

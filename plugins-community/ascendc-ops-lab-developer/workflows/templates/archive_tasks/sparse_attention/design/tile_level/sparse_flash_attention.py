@@ -9,21 +9,21 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
-# Template for: sparse_attention
+# Template for: sparse_attention (tile-level)
 import sys
 from pathlib import Path
 
 import tilelang
 from tilelang import DataType, language as T
 
-_COMMON_DIR = Path(__file__).resolve().parent.parent
-if str(_COMMON_DIR) not in sys.path:
-    sys.path.insert(0, str(_COMMON_DIR))
-from sparse_flash_attention_common import (  # noqa: E402
-    pass_configs,
-    _kernel_setup,
-    SparseAttnConfig,
-)
+# Tile-level path setup differs from block-level.
+_p = Path(__file__).resolve().parent.parent
+if str(_p) not in sys.path:
+    sys.path.insert(0, str(_p))
+import sparse_flash_attention_common as _common  # noqa: E402
+pass_configs = _common.pass_configs
+_kernel_setup = _common._kernel_setup
+SparseAttnConfig = _common.SparseAttnConfig
 
 
 @tilelang.jit(out_idx=[4], workspace_idx=[5, 6, 7, 8, 9], pass_configs=pass_configs)
@@ -39,18 +39,9 @@ def sparse_flash_attention_fwd(cfg):
     subgroup = block_group // 2
 
     @T.prim_func
-    def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting, huawei-too-large-function
-        q: T.Tensor(q_shape, dtype),  # type: ignore
-        k: T.Tensor(kv_shape, dtype),  # type: ignore
-        v: T.Tensor(kv_shape, dtype),  # type: ignore
-        sparse_index: T.Tensor(sparse_index_shape, "int32"),  # type: ignore
-        output: T.Tensor(output_shape, dtype),  # type: ignore
-        workspace_scores: T.Tensor([block_num, block_group, block_sparse], accum_dtype),
-        workspace_probs: T.Tensor([block_num, block_group, block_sparse], dtype),
-        workspace_out: T.Tensor([block_num, block_group, dim], accum_dtype),
-        workspace_k: T.Tensor([block_num, block_sparse, dim], dtype),
-        workspace_v: T.Tensor([block_num, block_sparse, dim], dtype),
-    ):
+    def main(*args):
+        (q, k, v, sparse_index, output,
+         workspace_scores, workspace_probs, workspace_out, workspace_k, workspace_v) = args
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             global_bkvh = cid // q_seq_len
             q_idx = cid % q_seq_len

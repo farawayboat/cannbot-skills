@@ -17,7 +17,6 @@ Fine-grained compute details are intentionally left as TODO comments.
 """
 
 import sys
-from collections import namedtuple
 from pathlib import Path
 
 import tilelang
@@ -34,6 +33,7 @@ from avg_pool3_d_common import (  # noqa: E402
     _decompose_spatial,
     _is_reduce_d_fast_path,
     _resolve_kernel_mode,
+    _parse_block_args,
 )
 
 
@@ -43,78 +43,6 @@ from avg_pool3_d_common import (  # noqa: E402
 # their body into separate compute graphs and *cannot* share DSL code via a
 # Python helper.  The common structure is listed in full for clarity of each
 # variant's inner logic.
-
-
-_BlockArgs = namedtuple("_BlockArgs", [
-    "n_batch", "c_dim", "d_dim", "h_dim", "w_dim", "out_d", "out_h", "out_w",
-    "k_d", "k_h", "k_w", "s_d", "s_h", "s_w", "p_d", "p_h", "p_w",
-    "count_include_pad", "divisor_override",
-    "block_c", "dtype", "split_mode", "split_w_tile_kw", "multi_w_window_w_num",
-    "in_spatial", "out_spatial", "m_out", "block_m", "m_num",
-    "used_core_num_m", "tasks_per_core_m", "vec_num", "sub_block_m",
-    "pool_size", "hw", "split_block_c", "c_num",
-    "total_blocks_mc", "used_core_num_mc", "tasks_per_core_mc",
-    "split_w_step", "multi_w_window",
-])
-
-
-def _parse_block_args(*args):
-    """Parse variadic avg_pool3_d args and compute block-level tiling parameters."""
-    a = [*args, 0, "float32", 0, 0, 1]
-    (
-        n_batch, c_dim, d_dim, h_dim, w_dim, out_d, out_h, out_w,
-        k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
-        count_include_pad, divisor_override,
-        block_c, dtype, split_mode, split_w_tile_kw, multi_w_window_w_num,
-    ) = a[:24]
-    in_spatial = d_dim * h_dim * w_dim
-    out_spatial = out_d * out_h * out_w
-    m_out = n_batch * out_spatial
-
-    block_m = 0
-    for candidate in (64, 32, 16, 8, 4, 2):
-        if candidate <= m_out and m_out % candidate == 0:
-            block_m = candidate
-            break
-    if block_m == 0:
-        raise ValueError(
-            f"Unsupported output spatial size: M_out={m_out} is not divisible by any block_M in [2,4,8,16,32,64]"
-        )
-
-    m_num = m_out // block_m
-    if m_num <= 0:
-        raise ValueError(f"m_num must be positive, got {m_num}")
-
-    num_physical_cores = 20
-    used_core_num_m = min(num_physical_cores, m_num)
-    tasks_per_core_m = (m_num + used_core_num_m - 1) // used_core_num_m
-
-    vec_num = 2
-    sub_block_m = block_m // vec_num
-
-    pool_size = k_d * k_h * k_w
-    hw = h_dim * w_dim
-
-    split_block_c = block_c if block_c > 0 else 1
-    c_num = c_dim // split_block_c
-    total_blocks_mc = m_num * c_num
-    used_core_num_mc = min(num_physical_cores, total_blocks_mc)
-    tasks_per_core_mc = (total_blocks_mc + used_core_num_mc - 1) // used_core_num_mc
-
-    split_w_step = split_w_tile_kw if split_w_tile_kw > 0 else k_w
-    multi_w_window = multi_w_window_w_num if multi_w_window_w_num > 0 else 1
-
-    return _BlockArgs(
-        n_batch, c_dim, d_dim, h_dim, w_dim, out_d, out_h, out_w,
-        k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
-        count_include_pad, divisor_override,
-        block_c, dtype, split_mode, split_w_tile_kw, multi_w_window_w_num,
-        in_spatial, out_spatial, m_out, block_m, m_num,
-        used_core_num_m, tasks_per_core_m, vec_num, sub_block_m,
-        pool_size, hw, split_block_c, c_num,
-        total_blocks_mc, used_core_num_mc, tasks_per_core_mc,
-        split_w_step, multi_w_window,
-    )
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)

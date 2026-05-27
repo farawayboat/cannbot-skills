@@ -213,6 +213,53 @@ class GatherPadding:
     idx_gather_dim: int
 
 
+TRANSPOSE_MODE_MAX_X_GATHER = 2048
+TRANSPOSE_MODE_MAX_IDX_GATHER = 2048
+
+
+def _prepare_gather(x, index, dim):
+    """Common preparation logic for gather_elements_v2 forward methods.
+
+    Returns:
+        tuple: (x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm)
+        or None if the output would be empty.
+    """
+    if x.ndim != index.ndim:
+        raise ValueError(f"Expected x.ndim == index.ndim, got {x.ndim} and {index.ndim}")
+    normalized_dim = normalize_dim(dim, x.ndim)
+    validate_gather_inputs(x, index, normalized_dim)
+
+    perm = [axis for axis in range(x.ndim) if axis != normalized_dim] + [normalized_dim]
+    inverse_perm = [0] * x.ndim
+    for new_axis, old_axis in enumerate(perm):
+        inverse_perm[old_axis] = new_axis
+
+    x_perm = x.permute(perm).contiguous()
+    index_perm = index.permute(perm).contiguous().to(torch.int32)
+    index_perm = torch.where(index_perm < 0, index_perm + x_perm.shape[-1], index_perm)
+
+    x_prefix_shape = tuple(int(v) for v in x_perm.shape[:-1])
+    idx_prefix_shape = tuple(int(v) for v in index_perm.shape[:-1])
+    x_rows = product_dims(x_prefix_shape)
+    idx_rows = product_dims(idx_prefix_shape)
+
+    if idx_rows == 0 or x_perm.shape[-1] == 0:
+        return None
+
+    p = compute_gather_padding(x_perm, index_perm, x_rows, idx_rows)
+
+    if x_prefix_shape == idx_prefix_shape:
+        mode = "last_dim"
+    elif (idx_rows >= 64
+          and p.x_gather_dim <= TRANSPOSE_MODE_MAX_X_GATHER
+          and p.idx_gather_dim <= TRANSPOSE_MODE_MAX_IDX_GATHER):
+        mode = "transpose"
+    else:
+        mode = "indexed"
+
+    return x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm
+
+
 def compute_gather_padding(x_perm, index_perm, x_rows, idx_rows):
     """Pad x_perm and index_perm to aligned strides."""
     x_gather_dim = int(x_perm.shape[-1])
