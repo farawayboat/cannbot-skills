@@ -12,9 +12,13 @@
 | 1.3R 方案评审 | `ascendc-ops-architect` (scene: design-review) | 读取日志继续（失败时重跑前确认 1.3 已按 DESIGN_REVIEW 修复） |
 | 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代一-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代一-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代一-A1-P-Retry | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代一-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代二-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代二-A1-P-Retry | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代二-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代三-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
@@ -22,7 +26,8 @@
 | 2-迭代三-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-测试工程师验收 | `ascendc-ops-tester` | 读取日志继续 |
-| 3.1 性能验收 | `ascendc-ops-developer` | 读取日志继续 |
+| 3.1 精度验收 | `ascendc-ops-tester` | 读取日志继续 |
+| 3.2 性能验收 | `ascendc-ops-developer` | 读取日志继续 |
 | 4.1 文档与示例 | `general` | 读取日志继续 |
 | 4.2 代码检视 | `ascendc-ops-reviewer` | 读取日志继续 |
 | 4.3 开发总结 | `general` | 读取日志继续 |
@@ -57,6 +62,12 @@
 - **问题**:
   - 简单问题（1 行可描述）：直接写解决方案
   - 复杂问题：必须已创建 `./issues/issue_{YYYYMMDD}_{关键词}_序号.md`（如 `issue_20260403_opbuild-dt-float16_01.md`），此处只放链接
+```
+
+**⚠️ A1-P 穿刺任务额外字段**：穿刺任务日志摘要必须包含 `**运行环境**` 字段：
+
+```markdown
+- **运行环境**: NPU / Mock  （必须如实标注，主 Agent 将校验此字段）
 ```
 
 **注意**：Subagent 不直接修改 LOG.md，由主 Agent 汇总后按模板结构更新。
@@ -179,7 +190,7 @@ scene: design
 
 【验收标准】
 1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
-2. 迭代执行计划包含：迭代计划、迭代目标、迭代结果判定规则
+2. 迭代执行计划包含：迭代一穿刺列表、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定规则
 3. 日志摘要已输出
   "
 }
@@ -272,6 +283,133 @@ Task 调用参数：
 }
 ```
 
+## 模板穿刺-迭代一
+
+> ⚠️ **强制并行** - 所有穿刺Task + 主线Task 必须在同一次响应中同时发起
+
+**📌 参数来源**：直接从 `PLAN.md` 的「迭代一穿刺列表」复制，主Agent无需自行判断或修改
+
+```
+Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
+
+{
+  "description": "模板穿刺 {TilingKey}",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "
+执行模板穿刺任务。
+
+【任务信息】
+- Task Name: {task_name}
+- TilingKey: {tiling_key}
+- Dtype: {dtype}
+- Memory Strategy: {memory_strategy}
+- 算子名称: {operator_name}
+
+【输入】
+- 详细设计文档：operators/{operator_name}/docs/DESIGN.md
+- 需求分析文档：operators/{operator_name}/docs/REQUIREMENTS.md
+- 迭代执行计划：operators/{operator_name}/docs/PLAN.md
+
+【输出】
+- 输出目录：operators/{operator_name}/probe/{task_name}/
+- 验证结果：operators/{operator_name}/probe/{task_name}/RESULT.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
+
+【验收标准】
+1. 编译通过
+2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
+3. RESULT.md 已生成，包含状态和验证摘要
+4. 日志摘要已输出
+
+⚠️ **仅完成编译不算通过，必须在 NPU 上实际运行并验证**
+  "
+}
+```
+
+## 模板穿刺-迭代二
+
+> ⚠️ **强制并行** - 迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
+
+**📌 参数来源**：从 `PLAN.md` 的「迭代三任务」中提取相关任务
+
+```
+Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
+
+{
+  "description": "模板穿刺 {任务名称}",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "
+执行模板穿刺任务（验证迭代三任务）。
+
+【任务信息】
+- Task Name: {task_name}
+- TilingKey: {tiling_key}
+- Dtype: {dtype}
+- Memory Strategy: {memory_strategy}
+- 算子名称: {operator_name}
+
+【输入】
+- 详细设计文档：operators/{operator_name}/docs/DESIGN.md
+- 需求分析文档：operators/{operator_name}/docs/REQUIREMENTS.md
+- 迭代二主线代码：operators/{operator_name}/op_kernel/（已编译通过）
+- 迭代执行计划：operators/{operator_name}/docs/PLAN.md
+
+【输出】
+- 输出目录：operators/{operator_name}/probe/{task_name}/
+- 验证结果：operators/{operator_name}/probe/{task_name}/RESULT.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
+
+【验收标准】
+1. 编译通过
+2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
+3. RESULT.md 已生成，包含状态和验证摘要
+4. 日志摘要已输出
+
+⚠️ **仅完成编译不算通过，必须在 NPU 上实际运行并验证**
+  "
+}
+```
+
+## 模板穿刺-失败重试
+
+> 与 A2 UT 开发**强制并行**启动
+
+**📌 基础模板**：复用「模板穿刺-迭代一」，仅替换/新增以下内容
+
+**替换项**：
+- `description` → `"失败穿刺重试 {task_name}"`
+
+**【任务信息】新增字段**：
+- 原失败原因：从 probe/{task_name}/RESULT.md 获取
+- 重试轮次: 第 {N} 迭代第二波
+
+**【输入】新增**：
+- 原穿刺结果：operators/{operator_name}/probe/{task_name}/RESULT.md
+- 当前主线代码：operators/{operator_name}/op_kernel/（当前迭代 A1-Main 产物）
+- 穿刺汇总：operators/{operator_name}/probe/PROBE_SUMMARY.md（筛选条件：状态=失败 AND 重试次数<2）
+
+**【重试策略】新增段落**：
+1. 分析原 RESULT.md 中的失败原因
+2. 基于更新后的主线代码重新实现
+3. 针对性修复已知的失败问题
+
+**【验收标准】修改第 2 条**（其余不变）：
+2. NPU 运行已完成（成功则比对通过，失败则 RESULT.md 记录失败原因和已尝试的修复措施）
+
+**【输出】新增**：
+- 更新 RESULT.md：operators/{operator_name}/probe/{task_name}/RESULT.md（追加重试记录）
+- 更新 PROBE_SUMMARY.md：
+  - 成功：状态改为 ✅ 通过，重试次数+1
+  - 失败：状态保持 ❌ 失败，重试次数+1
+- PROBE_SUMMARY.md 格式：
+  ```markdown
+  | 任务 | 状态 | 重试次数 |
+  |------|------|----------|
+  | {task_name} | ✅/❌ | {0|1|2} |
+  ```
+
+**⚠️ 强制要求**：必须与 A2 在同一次响应中同时发起，禁止串行执行
+
 ## A2-UT开发
 
 ```
@@ -332,7 +470,50 @@ scene: test-development
 - 迭代三：全dtype + 边界 + 广播用例已添加，Mock编译+CPU Golden自测通过（全量）
 - 日志摘要已输出
 
-⚠️ **注意**：本任务只开发 C++ 测试，覆盖 L0+L1 全量用例。
+⚠️ **注意**：本任务只开发 C++ 测试。PyTorch 测试由独立 C 任务一次性完成（L0+L1全量），在最终验收前执行。
+  "
+}
+```
+
+## 算子迭代
+
+```
+Task 调用参数：
+{
+  "description": "迭代二 算子迭代",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "
+执行算子迭代任务（基于穿刺结果）。
+
+【输入】
+- 骨架代码：operators/{operator_name}/op_kernel/（迭代一主线）
+- 穿刺目录：operators/{operator_name}/probe/
+- 穿刺汇总：operators/{operator_name}/probe/PROBE_SUMMARY.md
+- 详细设计文档：operators/{operator_name}/docs/DESIGN.md
+
+【整合策略】
+1. ✅ 成功的穿刺任务（状态=成功）：
+   - 复用 .asc 文件中的 Kernel 实现逻辑
+   - 适配主线工程结构（Tiling参数、Kernel类命名）
+   
+2. ⚠️ 部分成功的穿刺任务：
+   - 参考实现逻辑，修正边界处理
+   - 补充缺失的测试case
+
+3. ❌ 失败的穿刺任务：
+   - 基于设计文档重新实现
+   - 记录失败原因作为参考
+
+【输出】
+- 整合后的算子代码：operators/{operator_name}/op_kernel/
+- 整合报告：operators/{operator_name}/docs/INTEGRATION_REPORT.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
+
+【验收标准】
+- 自定义算子包编译通过
+- 多TilingKey代码整合完成
+- 无命名冲突
+- 日志摘要已输出
   "
 }
 ```
