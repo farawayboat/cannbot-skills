@@ -38,6 +38,7 @@ import json
 import logging
 import os
 import re
+from typing import NamedTuple
 import sys
 
 
@@ -46,6 +47,17 @@ MAX_STAGNANT_ROUNDS = 2
 
 
 logger = logging.getLogger(__name__)
+
+
+class TuningSummaryMeta(NamedTuple):
+    """封装 _read_tuning_summary_meta 的返回值."""
+    fix_type: str | None
+    direction_verdict: str | None
+    forensics_hint: str | None
+    improvement_ratio: float | None
+    absolute_improvement: float | None
+    match_rate: float | None
+    mismatch_ratio: float | None
 
 
 class GateChecker:
@@ -167,12 +179,14 @@ class GateChecker:
     @staticmethod
     def _parse_line_field(section: str, field_name: str) -> str | None:
         for line in section.split("\n"):
-            if field_name in line:
-                colon_pos = line.find(":")
-                if colon_pos != -1:
-                    val = line[colon_pos + 1:].strip()
-                    if val:
-                        return val
+            if field_name not in line:
+                continue
+            colon_pos = line.find(":")
+            if colon_pos == -1:
+                continue
+            val = line[colon_pos + 1:].strip()
+            if val:
+                return val
         return None
 
     # ================================================================
@@ -591,6 +605,21 @@ class GateChecker:
 
     # ---- round_summary / tuning_directions 写入 ----
 
+    def _try_rebuild_from_audit(self, summary_path: str, existing: dict) -> dict:
+        """尝试从 audit 文件重建 summary."""
+        audit_path = os.path.join(self.tuning_dir, f"precision_audit_{self.attempt}.md")
+        if not os.path.exists(audit_path):
+            return existing
+        try:
+            with open(audit_path, encoding="utf-8") as f:
+                self._write_audit_index(f.read())
+            if os.path.exists(summary_path):
+                with open(summary_path) as f:
+                    existing = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            pass
+        return existing
+
     def _load_existing_summary(self, summary_path: str) -> dict:
         """加载已有 round_summary，必要时从 audit 文件自愈重建."""
         existing = {}
@@ -602,66 +631,72 @@ class GateChecker:
                 pass
 
         if not existing.get("gate_a_complete"):
-            audit_path = os.path.join(self.tuning_dir, f"precision_audit_{self.attempt}.md")
-            if os.path.exists(audit_path):
-                try:
-                    with open(audit_path, encoding="utf-8") as f:
-                        self._write_audit_index(f.read())
-                    if os.path.exists(summary_path):
-                        with open(summary_path) as f:
-                            existing = json.load(f)
-                except (OSError, json.JSONDecodeError):
-                    pass
+            existing = self._try_rebuild_from_audit(summary_path, existing)
         return existing
+
+    def _load_match_rate(self, result_path: str) -> tuple[float | None, float | None]:
+        """从 validation_result 文件读取 match_rate 和 mismatch_ratio."""
+        if not os.path.exists(result_path):
+            return None, None
+        try:
+            with open(result_path) as f:
+                r = json.load(f)
+            mr_str = r.get("match_rate")
+            if mr_str is not None:
+                match_rate = round(float(mr_str), 4)
+                mismatch_ratio = round(1 - match_rate / 100, 8)
+                return match_rate, mismatch_ratio
+        except (KeyError, OSError, ValueError):
+            pass
+        return None, None
+
+    def _compute_vs_baseline(self, match_rate: float) -> tuple[float, float]:
+        """与 baseline 比较计算 improvement."""
+        baseline_match_rate = self._get_baseline_match_rate()
+        if baseline_match_rate is None:
+            return None, None
+        baseline_mismatch = 1 - baseline_match_rate / 100
+        curr_mismatch = 1 - match_rate / 100
+        improvement_ratio = self._compute_improvement_ratio(baseline_mismatch, curr_mismatch)
+        absolute_improvement = round(match_rate - baseline_match_rate, 4)
+        return improvement_ratio, absolute_improvement
+
+    def _compute_vs_previous(self, match_rate: float) -> tuple[float | None, float | None]:
+        """与上一 attempt 比较计算 improvement."""
+        prev_result_path = os.path.join(
+            self.tuning_dir, f"validation_result_attempt_{self.attempt - 1}.json"
+        )
+        if not os.path.exists(prev_result_path):
+            return None, None
+        try:
+            with open(prev_result_path) as f:
+                prev_r = json.load(f)
+            prev_mr_str = prev_r.get("match_rate")
+            if prev_mr_str is None:
+                return None, None
+            prev_match_rate = float(prev_mr_str)
+            prev_mismatch = 1 - prev_match_rate / 100
+            curr_mismatch = 1 - match_rate / 100
+            improvement_ratio = self._compute_improvement_ratio(prev_mismatch, curr_mismatch)
+            absolute_improvement = round(match_rate - prev_match_rate, 4)
+            return improvement_ratio, absolute_improvement
+        except (KeyError, OSError, ValueError):
+            pass
+        return None, None
 
     def _read_validation_metrics(self) -> tuple[float | None, float | None,
                                                 float | None, float | None]:
         """从 validation_result 读取 match_rate 并计算 improvement."""
-        match_rate = None
-        mismatch_ratio = None
         result_path = os.path.join(self.tuning_dir, f"validation_result_attempt_{self.attempt}.json")
-        if os.path.exists(result_path):
-            try:
-                with open(result_path) as f:
-                    r = json.load(f)
-                mr_str = r.get("match_rate")
-                if mr_str is not None:
-                    match_rate = round(float(mr_str), 4)
-                    mismatch_ratio = round(1 - match_rate / 100, 8)
-            except (json.JSONDecodeError, KeyError, OSError, ValueError):
-                pass
+        match_rate, mismatch_ratio = self._load_match_rate(result_path)
 
-        improvement_ratio = None
-        absolute_improvement = None
         if match_rate is None:
-            return match_rate, mismatch_ratio, improvement_ratio, absolute_improvement
+            return None, None, None, None
 
         if self.attempt == 0:
-            baseline_match_rate = self._get_baseline_match_rate()
-            if baseline_match_rate is not None:
-                baseline_mismatch = 1 - baseline_match_rate / 100
-                curr_mismatch = 1 - match_rate / 100
-                improvement_ratio = self._compute_improvement_ratio(baseline_mismatch, curr_mismatch)
-                absolute_improvement = round(match_rate - baseline_match_rate, 4)
-        elif self.attempt > 0:
-            prev_result_path = os.path.join(
-                self.tuning_dir, f"validation_result_attempt_{self.attempt - 1}.json"
-            )
-            if os.path.exists(prev_result_path):
-                try:
-                    with open(prev_result_path) as f:
-                        prev_r = json.load(f)
-                    prev_mr_str = prev_r.get("match_rate")
-                    if prev_mr_str is not None:
-                        prev_match_rate = float(prev_mr_str)
-                        prev_mismatch = 1 - prev_match_rate / 100
-                        curr_mismatch = 1 - match_rate / 100
-                        improvement_ratio = self._compute_improvement_ratio(
-                            prev_mismatch, curr_mismatch
-                        )
-                        absolute_improvement = round(match_rate - prev_match_rate, 4)
-                except (json.JSONDecodeError, KeyError, OSError, ValueError):
-                    pass
+            improvement_ratio, absolute_improvement = self._compute_vs_baseline(match_rate)
+        else:
+            improvement_ratio, absolute_improvement = self._compute_vs_previous(match_rate)
         return match_rate, mismatch_ratio, improvement_ratio, absolute_improvement
 
     def _read_forensics_meta(self) -> tuple[str | None, str | None]:
@@ -733,9 +768,14 @@ class GateChecker:
             except (json.JSONDecodeError, OSError):
                 pass
 
-        fix_type, direction_verdict, forensics_hint, \
-            improvement_ratio, absolute_improvement, \
-            match_rate, mismatch_ratio = self._read_tuning_summary_meta()
+        meta = self._read_tuning_summary_meta()
+        fix_type = meta.fix_type
+        direction_verdict = meta.direction_verdict
+        forensics_hint = meta.forensics_hint
+        improvement_ratio = meta.improvement_ratio
+        absolute_improvement = meta.absolute_improvement
+        match_rate = meta.match_rate
+        mismatch_ratio = meta.mismatch_ratio
 
         outcome = self._resolve_outcome(stop_reason_code, improvement_ratio)
         direction_reason = self._extract_direction_reason()
@@ -769,33 +809,32 @@ class GateChecker:
         except OSError:
             pass
 
-    def _read_tuning_summary_meta(self):
+    def _read_tuning_summary_meta(self) -> TuningSummaryMeta:
         """从 round_summary 读取 diagnostics 和 metrics 元数据."""
         summary_path = os.path.join(self.tuning_dir, f"round_summary_{self.attempt}.json")
-        fix_type = direction_verdict = forensics_hint = None
-        improvement_ratio = absolute_improvement = match_rate = mismatch_ratio = None
+        meta = TuningSummaryMeta(None, None, None, None, None, None, None)
 
         if not os.path.exists(summary_path):
-            return fix_type, direction_verdict, forensics_hint, \
-                improvement_ratio, absolute_improvement, match_rate, mismatch_ratio
+            return meta
 
         try:
             with open(summary_path, encoding="utf-8") as f:
                 summary = json.load(f)
             diag = summary.get("diagnostics", {})
-            fix_type = diag.get("fix_type")
-            direction_verdict = diag.get("direction_verdict")
-            forensics_hint = diag.get("forensics_hint")
             metrics = summary.get("metrics", {})
-            improvement_ratio = metrics.get("improvement_ratio")
-            absolute_improvement = metrics.get("absolute_improvement")
-            match_rate = metrics.get("match_rate")
-            mismatch_ratio = metrics.get("mismatch_ratio")
+            meta = TuningSummaryMeta(
+                fix_type=diag.get("fix_type"),
+                direction_verdict=diag.get("direction_verdict"),
+                forensics_hint=diag.get("forensics_hint"),
+                improvement_ratio=metrics.get("improvement_ratio"),
+                absolute_improvement=metrics.get("absolute_improvement"),
+                match_rate=metrics.get("match_rate"),
+                mismatch_ratio=metrics.get("mismatch_ratio"),
+            )
         except (json.JSONDecodeError, OSError):
             pass
 
-        return fix_type, direction_verdict, forensics_hint, \
-            improvement_ratio, absolute_improvement, match_rate, mismatch_ratio
+        return meta
 
     def _apply_tuning_final_status(self, data: dict, stop_reason_code: str,
                                     fix_type: str | None) -> None:
@@ -831,7 +870,8 @@ class GateChecker:
             return None
         return self._parse_line_field(section, "换方向理由")
 
-    def _read_file(self, path: str) -> str:
+    @staticmethod
+    def _read_file(path: str) -> str:
         try:
             with open(path, encoding="utf-8") as f:
                 return f.read()
@@ -964,6 +1004,17 @@ class GateChecker:
         ("direction_assessment", "DIRECTION_ASSESSMENT"),
     ]
 
+    def _write_one_section(self, sections_dir: str, key: str, tag: str,
+                           sec_text: str, rel_path: str) -> str | None:
+        """将单个 section 写入文件，返回相对路径或 None."""
+        abs_path = os.path.join(sections_dir, f"{key}.md")
+        try:
+            with open(abs_path, "w", encoding="utf-8") as f:
+                f.write(f"[{tag}]\n\n{sec_text}\n")
+            return rel_path
+        except OSError:
+            return None
+
     def _build_sections_index(self, content: str, sections_dir: str) -> dict:
         """提取各 section 并写入小文件，返回 sections_index."""
         sections_index = {}
@@ -972,13 +1023,9 @@ class GateChecker:
             sec_text = self._extract_section(content, tag)
             rel_path = f"{base}/{key}.md"
             if sec_text is not None:
-                abs_path = os.path.join(sections_dir, f"{key}.md")
-                try:
-                    with open(abs_path, "w", encoding="utf-8") as f:
-                        f.write(f"[{tag}]\n\n{sec_text}\n")
-                    sections_index[key] = rel_path
-                except OSError:
-                    sections_index[key] = None
+                sections_index[key] = self._write_one_section(
+                    sections_dir, key, tag, sec_text, rel_path
+                )
             else:
                 sections_index[key] = None
         return sections_index
@@ -1057,7 +1104,7 @@ class GateChecker:
                 bs = json.load(f)
             mr = bs.get("match_rate")
             return float(mr) if mr is not None else None
-        except (json.JSONDecodeError, OSError, ValueError):
+        except (OSError, ValueError):
             return None
 
     def _read_baseline_from_forensics(self) -> float | None:
@@ -1067,7 +1114,7 @@ class GateChecker:
         try:
             with open(forensics_path) as f:
                 fr = json.load(f)
-        except (json.JSONDecodeError, OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError):
             return None
 
         # 层 2：history_trend

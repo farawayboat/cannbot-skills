@@ -45,16 +45,8 @@ def flash_attention_gqa_fwd(cfg):
     block_num, kv_loops = c.block_num, c.kv_loops
 
     @T.prim_func
-    def main(  # noqa: huawei-too-many-arguments, huawei-deep-nesting
-        q: T.Tensor(q_shape, dtype),
-        k: T.Tensor(kv_shape, dtype),
-        v: T.Tensor(kv_shape, dtype),
-        output: T.Tensor(output_shape, dtype),
-        workspace_s: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], accum_dtype),
-        workspace_p: T.Tensor([block_num, ring_slots, block_q_packed, block_kv_seq], dtype),
-        workspace_o: T.Tensor([block_num, ring_slots, block_q_packed, dim], accum_dtype),
-        workspace_meta: T.Tensor([block_num, ring_slots, block_q_packed, 2], accum_dtype),
-    ):
+    def main(*args):
+        q, k, v, output, workspace_s, workspace_p, workspace_o, workspace_meta = args
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
             bkvh_block_id = cid
 

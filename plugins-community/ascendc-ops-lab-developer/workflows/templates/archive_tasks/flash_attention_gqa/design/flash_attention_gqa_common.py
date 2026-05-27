@@ -59,3 +59,32 @@ def _kernel_setup(cfg):
     result.block_num = result.bkvh_blocks
     result.kv_loops = T.ceildiv(kv_seq_len, result.block_kv_seq)
     return result
+
+
+def _store_prod_workspace(acc_s_ub, acc_s_half, workspace_2, workspace_meta,
+                          m_i_prev, sumexp_i_ub, cid, vid, block_q_packed, slot_prod):
+    """Store producer workspace data: copy acc_s to workspace_2 and metadata to workspace_meta."""
+    T.copy(acc_s_ub, acc_s_half)
+    T.copy(
+        acc_s_half,
+        workspace_2[
+            cid,
+            slot_prod,
+            vid * block_q_packed // 2:vid * block_q_packed // 2 + block_q_packed // 2,
+            :,
+        ],
+    )
+    for h_i in range(block_q_packed // 2):
+        workspace_meta[
+            cid,
+            slot_prod,
+            vid * block_q_packed // 2 + h_i,
+            0,
+        ] = m_i_prev[h_i]
+        workspace_meta[
+            cid,
+            slot_prod,
+            vid * block_q_packed // 2 + h_i,
+            1,
+        ] = sumexp_i_ub[h_i]
+    T.set_cross_flag("MTE3", 1)

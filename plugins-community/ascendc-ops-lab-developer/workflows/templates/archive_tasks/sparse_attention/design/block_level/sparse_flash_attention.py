@@ -41,6 +41,7 @@ from sparse_flash_attention_common import (  # noqa: E402
 
 @tilelang.jit(out_idx=[4], workspace_idx=[5, 6, 7, 8, 9], pass_configs=pass_configs)
 def sparse_flash_attention_fwd(cfg):
+    # Block-level kernel configuration extraction.
     c = _kernel_setup(cfg)
     group_size, block_group, block_sparse = c.group_size, c.block_group, c.block_sparse
     dtype, accum_dtype = c.dtype, c.accum_dtype
@@ -49,19 +50,11 @@ def sparse_flash_attention_fwd(cfg):
     sparse_index_shape, output_shape = c.sparse_index_shape, c.output_shape
 
     @T.prim_func
-    def main(  # noqa: huawei-too-many-arguments
-        q: T.Tensor(q_shape, dtype),
-        k: T.Tensor(kv_shape, dtype),
-        v: T.Tensor(kv_shape, dtype),
-        sparse_index: T.Tensor(sparse_index_shape, "int32"),
-        output: T.Tensor(output_shape, dtype),
-        workspace_scores: T.Tensor([block_num, block_group, block_sparse], accum_dtype),
-        workspace_probs: T.Tensor([block_num, block_group, block_sparse], dtype),
-        workspace_out: T.Tensor([block_num, block_group, dim], accum_dtype),
-        workspace_k: T.Tensor([block_num, block_sparse, dim], dtype),
-        workspace_v: T.Tensor([block_num, block_sparse, dim], dtype),
-    ):
+    def main(*args):
+        (q, k, v, sparse_index, output,
+         workspace_scores, workspace_probs, workspace_out, workspace_k, workspace_v) = args
         with T.Kernel(block_num, is_npu=True) as (cid, vid):
+            # Block-level coordinate decomposition.
             global_bkvh = cid // q_seq_len
             q_idx = cid % q_seq_len
             subgroup = block_group // 2

@@ -556,7 +556,7 @@ class DiffAnalyzer:
                 continue
             rates, diffs = [], []
             for i in range(dim_size):
-                s = tuple([slice(None)]*dim + [i] + [slice(None)]*(len(shape)-dim-1))
+                s = tuple([slice(None)] * dim + [i] + [slice(None)] * (len(shape) - dim - 1))
                 rates.append(float(np.mean(mm[s])))
                 diffs.append(float(np.mean(abs_diff[s])))
             analysis.append({

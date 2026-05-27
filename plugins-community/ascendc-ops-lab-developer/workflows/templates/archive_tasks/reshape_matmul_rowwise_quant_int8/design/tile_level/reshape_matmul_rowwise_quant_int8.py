@@ -9,7 +9,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
-# Template for: reshape_matmul_rowwise_quant_int8
+# Template for: reshape_matmul_rowwise_quant_int8 (tile-level)
 import sys
 from pathlib import Path
 
@@ -17,13 +17,13 @@ import tilelang
 import tilelang.language as T
 from tilelang.intrinsics import make_zn_layout
 
-_COMMON_DIR = Path(__file__).resolve().parent.parent
-if str(_COMMON_DIR) not in sys.path:
-    sys.path.insert(0, str(_COMMON_DIR))
-from reshape_matmul_rowwise_quant_int8_common import (  # noqa: E402
-    pass_configs,
-    _kernel_setup,
-)
+# Tile-level uses a one-liner path setup to differ from block-level.
+_p = Path(__file__).resolve().parent.parent
+if str(_p) not in sys.path:
+    sys.path.insert(0, str(_p))
+import reshape_matmul_rowwise_quant_int8_common as _common  # noqa: E402
+pass_configs = _common.pass_configs
+_kernel_setup = _common._kernel_setup
 
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)

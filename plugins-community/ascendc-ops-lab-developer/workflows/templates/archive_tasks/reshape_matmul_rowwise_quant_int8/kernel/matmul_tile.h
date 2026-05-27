@@ -16,27 +16,6 @@
 // Re-export shared helpers from matmul_leakyrelu.
 #include "../../matmul_leakyrelu/kernel/matmul_tile.h"
 
-// L1(Nz) -> L0B(Zn) for 2-byte types (half, bfloat16_t)
-template<typename T>
-__aicore__ inline void LoadNzL1ToZnL0B_2B(const AscendC::LocalTensor<T> &dst,
-                                           const AscendC::LocalTensor<T> &src,
-                                           uint32_t k, uint32_t n, uint32_t colC0Stride)
-{
-    AscendC::LoadData3DParamsV2<T> params;
-    params.l1H = 1;
-    params.l1W = colC0Stride;
-    params.channelSize = n;
-    params.kExtension = n;
-    params.mExtension = k;
-    params.strideH = 1;
-    params.strideW = 1;
-    params.filterH = 1;
-    params.filterW = 1;
-    params.dilationFilterH = 1;
-    params.dilationFilterW = 1;
-    AscendC::LoadData(dst, src, params);
-}
-
 // L0C(Nz) -> GM(ND) with configurable dstStride
 template<typename T>
 __aicore__ inline void FixpipeNzL0cToNdGm(const AscendC::GlobalTensor<T> &dst,

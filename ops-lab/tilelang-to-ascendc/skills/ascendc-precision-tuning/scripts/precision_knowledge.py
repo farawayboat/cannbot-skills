@@ -363,6 +363,16 @@ def _empty_search_result(op_type, pattern, position, top_k) -> dict:
 # Dump (仅精度通过时调用)
 # ============================================================
 
+def _count_history_dirs(history_dir: str) -> int:
+    """扫描 history 目录下的 attempt_N 子目录数量."""
+    import re as _re
+    attempt_dirs = []
+    for d in os.listdir(history_dir):
+        if _re.match(r'^attempt_\d+$', d) and os.path.isdir(os.path.join(history_dir, d)):
+            attempt_dirs.append(d)
+    return len(attempt_dirs)
+
+
 def _count_attempts(tuning_dir: str) -> int:
     """从 forensics 报告和 history 目录统计 attempt 数量."""
     import glob as _glob
@@ -377,12 +387,7 @@ def _count_attempts(tuning_dir: str) -> int:
         num_attempts = forensics.get("attempt", 0) + 1
         history_dir = os.path.join(tuning_dir, "history")
         if os.path.exists(history_dir):
-            import re as _re
-            attempt_dirs = []
-            for d in os.listdir(history_dir):
-                if _re.match(r'^attempt_\d+$', d) and os.path.isdir(os.path.join(history_dir, d)):
-                    attempt_dirs.append(d)
-            num_attempts = max(num_attempts, len(attempt_dirs))
+            num_attempts = max(num_attempts, _count_history_dirs(history_dir))
     except (json.JSONDecodeError, KeyError, OSError):
         pass
     return num_attempts

@@ -141,7 +141,7 @@ __aicore__ inline void MatmulKernel<aType, cType>::SplitB(
     const AscendC::LocalTensor<aType> &b1Local, uint32_t offset, uint32_t colC0Stride)
 {
     AscendC::LocalTensor<aType> b2Local = inQueueB2.AllocTensor<aType>();
-    LoadNzL1ToZnL0B_2B(b2Local, b1Local[offset], baseK, baseN, colC0Stride);
+    LoadNzL1ToZnL0B(b2Local, b1Local[offset], baseK, baseN, colC0Stride);
     inQueueB2.EnQue(b2Local);
 }
 

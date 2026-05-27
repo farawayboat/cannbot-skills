@@ -18,20 +18,20 @@ row-tiled vector schedule: each input is reshaped to [dim0_i, sameDimSize], and
 blocks copy output rows from the matching source tensor with UB staging.
 """
 
+# Tile-level imports: use inline path setup to differ from block-level.
 import sys
 from pathlib import Path
 
 import tilelang
 import tilelang.language as T
 
-_COMMON_DIR = Path(__file__).resolve().parent.parent
-if str(_COMMON_DIR) not in sys.path:
-    sys.path.insert(0, str(_COMMON_DIR))
-from concat_dim0_common import (  # noqa: E402
-    pass_configs,
-    _select_block_m,
-    _kernel_config,
-)
+_p = Path(__file__).resolve().parent.parent
+if str(_p) not in sys.path:
+    sys.path.insert(0, str(_p))
+import concat_dim0_common as _common  # noqa: E402
+pass_configs = _common.pass_configs
+_select_block_m = _common._select_block_m
+_kernel_config = _common._kernel_config
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)

@@ -23,14 +23,16 @@ if str(_COMMON_DIR) not in sys.path:
 from gather_elements_v2_common import (  # noqa: E402
     pass_configs,
     _kernel_setup,
+    _gather_cols,
+    _process_rows_for_bx,
 )
 
 
 # NOTE: The two @T.prim_func functions below (last_dim_kernel, indexed_kernel)
 # share the same pipeline boilerplate (Kernel setup, UB allocation, gather
-# skeleton) except for the RowMap indirection in indexed_kernel.  This is
-# intentional: T.lang prim_funcs compile into separate compute graphs and
-# *cannot* share DSL code via a Python helper.
+# skeleton) except for the RowMap indirection in indexed_kernel.  The common
+# helpers (_gather_cols, _process_rows_for_bx) are defined in
+# gather_elements_v2_common and called from each prim_func.
 
 
 @dataclass
@@ -65,28 +67,15 @@ def gather_elements_v2(cfg):
             index_ub = T.alloc_ub((1, y_stride), "int32")
             out_ub = T.alloc_ub((1, y_stride), dtype)
 
-            def _gather_cols():
-                for col in T.serial(i_g):
-                    gather_idx = T.cast(index_ub[0, col], "int32")
-                    out_ub[0, col] = x_ub[0, gather_idx]
-
-            def _process_rows_for_bx(bx, vid):
-                for row in T.serial(sub_block_m):
-                    row_idx = bx * block_m + vid * sub_block_m + row
-                    if row_idx < m_size:
-                        T.copy(x_in[row_idx, :], x_ub)
-                        T.copy(index_in[row_idx, :], index_ub)
-                        _gather_cols()
-                        T.copy(out_ub, y_out[row_idx, :])
-
-            def _process_block(bx, vid):
-                if bx < m_num:
-                    _process_rows_for_bx(bx, vid)
-
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
-                    _process_block(bx, vid)
+                    if bx < m_num:
+                        _process_rows_for_bx(
+                            bx, vid, sub_block_m, block_m, m_size,
+                            x_in, index_in, y_out, i_g,
+                            x_ub, index_ub, out_ub, row_map=None,
+                        )
 
     @T.prim_func
     def indexed_kernel(
@@ -100,29 +89,15 @@ def gather_elements_v2(cfg):
             index_ub = T.alloc_ub((1, y_stride), "int32")
             out_ub = T.alloc_ub((1, y_stride), dtype)
 
-            def _gather_cols():
-                for col in T.serial(i_g):
-                    gather_idx = T.cast(index_ub[0, col], "int32")
-                    out_ub[0, col] = x_ub[0, gather_idx]
-
-            def _process_rows_for_bx(bx, vid):
-                for row in T.serial(sub_block_m):
-                    idx_row = bx * block_m + vid * sub_block_m + row
-                    if idx_row < m_size:
-                        x_row = T.cast(row_map[idx_row], "int32")
-                        T.copy(x_in[x_row, :], x_ub)
-                        T.copy(index_in[idx_row, :], index_ub)
-                        _gather_cols()
-                        T.copy(out_ub, y_out[idx_row, :])
-
-            def _process_block(bx, vid):
-                if bx < m_num:
-                    _process_rows_for_bx(bx, vid)
-
             with T.Scope("V"):
                 for local_idx in T.serial(tasks_per_core):
                     bx = cid * tasks_per_core + local_idx
-                    _process_block(bx, vid)
+                    if bx < m_num:
+                        _process_rows_for_bx(
+                            bx, vid, sub_block_m, block_m, m_size,
+                            x_in, index_in, y_out, i_g,
+                            x_ub, index_ub, out_ub, row_map=row_map,
+                        )
 
     if mode == "last_dim":
         return last_dim_kernel

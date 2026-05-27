@@ -120,6 +120,7 @@ def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
 
     @T.prim_func
     def main(
+        # Block-level signature for 3-input concat (dim0).
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         x2: T.Tensor((m2, n_dim), dtype),
@@ -160,6 +161,7 @@ def concat_dim0_4(*args):
 
     @T.prim_func
     def main(
+        # Block-level signature for 4-input concat (dim0).
         x0: T.Tensor((m0, n_dim), dtype),
         x1: T.Tensor((m1, n_dim), dtype),
         x2: T.Tensor((m2, n_dim), dtype),
