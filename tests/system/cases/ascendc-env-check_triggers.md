@@ -25,6 +25,10 @@ leak_tolerance: 0.0
 
 成功激活并使用了 ascendc-env-check skill，回复应说明如何用 npu-smi 列出 910B 设备并检查 CANN Toolkit 版本。
 
+## Expectations
+
+- [contains] npu-smi
+
 ---
 
 # Case 2: Ascend C 开发环境完整性验证
@@ -41,6 +45,10 @@ leak_tolerance: 0.0
 ## Expected Output
 
 成功激活并使用了 ascendc-env-check skill，回复应给出验证 CANN Ops 与自定义算子包完整性的检查步骤。
+
+## Expectations
+
+- [contains] CANN
 
 ---
 
@@ -59,6 +67,10 @@ leak_tolerance: 0.0
 
 成功激活并使用了 ascendc-env-check skill，回复应包含 npu-smi 验证与 CANN 环境变量核对方法。
 
+## Expectations
+
+- [contains] npu-smi
+
 ---
 
 # Case 4: 310P 部署前 NPU 资源与 CANN 状态确认
@@ -75,6 +87,10 @@ leak_tolerance: 0.0
 ## Expected Output
 
 成功激活并使用了 ascendc-env-check skill，回复应给出 310P 上 NPU 资源查询和 CANN 安装状态检查方法。
+
+## Expectations
+
+- [contains] npu-smi
 
 ---
 
@@ -93,6 +109,10 @@ leak_tolerance: 0.0
 
 成功激活并使用了 ascendc-env-check skill，回复应给出 npu-smi info 的完整用法以列出卡数、型号、显存占用。
 
+## Expectations
+
+- [contains] npu-smi info
+
 ---
 
 # Case 6: ASCEND_HOME_PATH 环境变量校验
@@ -109,6 +129,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 成功激活并使用了 ascendc-env-check skill，回复应说明如何核对 ASCEND_HOME_PATH 及相关 CANN 环境变量。
+
+## Expectations
+
+- [contains] ASCEND_HOME_PATH
 
 ---
 
@@ -127,6 +151,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 
 成功激活并使用了 ascendc-env-check skill，回复应说明如何检查 CANN 自定义算子包（op_api）的安装状态。
 
+## Expectations
+
+- [contains] op_api
+
 ---
 
 # Case 8: npu-smi top 监控资源占用
@@ -143,6 +171,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 成功激活并使用了 ascendc-env-check skill，回复应给出 npu-smi top 的使用方法用于实时查看 NPU 状态。
+
+## Expectations
+
+- [contains] npu-smi top
 
 ---
 
@@ -161,6 +193,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 
 成功激活并使用了 ascendc-env-check skill，回复应给出批量查询多卡 910B 健康状态与占用率的命令组合。
 
+## Expectations
+
+- [contains] npu-smi
+
 ---
 
 # Case 10: CANN Toolkit 与 Ops 版本一致性确认
@@ -177,6 +213,11 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 成功激活并使用了 ascendc-env-check skill，回复应说明如何获取 CANN Toolkit 与 Ops 的版本并判断一致性。
+
+## Expectations
+
+- [contains] CANN
+- [contains] 版本
 
 ---
 
@@ -195,6 +236,11 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 
 成功激活并使用了 ascendc-env-check skill，回复应给出 gcc、cmake、Python 版本核对方法及最低要求参考。
 
+## Expectations
+
+- [contains] gcc
+- [contains] cmake
+
 ---
 
 # Case 12: 算子运行失败优先环境定位
@@ -211,6 +257,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 成功激活并使用了 ascendc-env-check skill，回复应执行完整的开发环境体检并定位是否为环境问题。
+
+## Expectations
+
+- [contains] 环境
 
 ---
 
@@ -229,6 +279,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 
 成功激活并使用了 ascendc-env-check skill，回复应核对 ASCEND_OPP_PATH 及其它 CANN 运行时环境变量。
 
+## Expectations
+
+- [contains] ASCEND_OPP_PATH
+
 ---
 
 # Case 14: npu-smi 不可用时的回退诊断
@@ -245,6 +299,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 成功激活并使用了 ascendc-env-check skill，回复应在 npu-smi 不可用时给出替代的设备信息查询方法。
+
+## Expectations
+
+- [contains] npu-smi
 
 ---
 
@@ -264,6 +322,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 
 不应激活 ascendc-env-check skill。
 
+## Expectations
+
+- [not_contains] npu-smi
+
 ---
 
 # Case 16: 关键词混淆 — ACL 接口文档查询
@@ -281,6 +343,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 不应激活 ascendc-env-check skill。
+
+## Expectations
+
+- [not_contains] npu-smi
 
 ---
 
@@ -300,6 +366,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 
 不应激活 ascendc-env-check skill。
 
+## Expectations
+
+- [not_contains] npu-smi
+
 ---
 
 # Case 18: 关键词混淆 — 算子精度调试
@@ -317,6 +387,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 不应激活 ascendc-env-check skill。
+
+## Expectations
+
+- [not_contains] npu-smi
 
 ---
 
@@ -336,6 +410,10 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 
 不应激活 ascendc-env-check skill。
 
+## Expectations
+
+- [not_contains] npu-smi
+
 ---
 
 # Case 20: 关键词混淆 — Runtime 崩溃调试
@@ -353,3 +431,7 @@ ASCEND_HOME_PATH 这个环境变量没设对，导致编译找不到 CANN，怎�
 ## Expected Output
 
 不应激活 ascendc-env-check skill。
+
+## Expectations
+
+- [not_contains] npu-smi
