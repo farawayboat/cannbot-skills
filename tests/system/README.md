@@ -98,58 +98,92 @@
 
 - 当 `cases/<skill>_triggers.md` 存在时自动启用
 - 每条 query 重复运行 N 次（默认 3 次），统计目标触发率 `rate` 与干扰泄漏率 `leak_rate`
-- 干扰 skill 选择策略：**必须**在 triggers MD 的 frontmatter 中通过 `distractor_skills` 列表显式指定；未配置时沙箱不注入任何干扰 skill（即"无干扰运行"）
+- 干扰 skill 选择策略：**必须**在 triggers MD 的 skill 维度或 case 维度 `## Config: distractor_skills` 中显式指定；未配置时沙箱不注入任何干扰 skill（即"无干扰运行"）
 - 通过条件：
-  - `should_trigger=true`：`rate ≥ trigger_threshold` **AND** `leak_rate ≤ leak_tolerance`
+  - `should_trigger=true`（默认）：`rate ≥ trigger_threshold` **AND** `leak_rate ≤ leak_tolerance`
   - `should_trigger=false`：`rate ≤ (1 - trigger_threshold)` **AND** `leak_rate ≤ leak_tolerance`
 - **触发结果不阻断 CI 通过状态**，仅打印并写入 `results/<skill>_trigger_validation.html`
 
 ## 触发用例格式（triggers.md）
 
-触发用例文件存放在 `tests/system/cases/<skill>_triggers.md`，使用 YAML frontmatter + Markdown 结构（解析器 `triggers_parser.py`）：
+触发用例文件存放在 `tests/system/cases/<skill>_triggers.md`，与 `_evals.md` 共用 `# Case` / `## Prompt` / `## Expected Output` / `## Expectations` 章节结构；额外提供 skill 维度与 case 维度两层 `## Config`，case 维度覆盖 skill 维度（解析器 `triggers_parser.py`）：
 
 ```markdown
 ---
 skill_name: cann-env-setup
+---
+
+## Config
+
 trigger_threshold: 0.5
-runs_per_query: 3
+runs_per_query: 1
+distractor_count: 5
 leak_tolerance: 0.0
-distractor_skills:
-  - ascendc-task-focus
-  - cann-env-setup
+
+
+# Case 1: 检查 NPU 驱动安装命令
+
+## Config
+
+- Max Tokens: 100000
+- distractor_skills: cann-env-setup；ascendc-task-focus；ascendc-runtime-debug；npu-arch；ascendc-docs-search
+
+## Prompt
+
+我有一台昇腾服务器，想检查 NPU 驱动是否已安装，应该用什么命令？
+
+## Expected Output
+
+成功激活并使用了 cann-env-setup skill，并回复应说明使用 npu-smi info 命令检查驱动。
+
+## Expectations
+
+- [contains] npu-smi info
+
 ---
 
-# Query 1: NPU 驱动检查
+# Case 2: 无关编程任务
 
-## Query
+## Config
 
-我想检查 NPU 驱动是否安装
+- Should Trigger: false
+- distractor_skills: ascendc-task-focus；ascendc-runtime-debug
 
-## Should Trigger
+## Prompt
 
-true
+帮我用 Python 写一段排序算法
 
----
+## Expected Output
 
-# Query 2: 无关编程任务
-
-## Query
-
-帮我写一段 Python 排序算法
-
-## Should Trigger
-
-false
+不应激活 cann-env-setup skill。
 ```
+
+### Skill-level Config（frontmatter 后、首条 `# Case` 之前）
 
 | 字段 | 必填 | 说明 | 默认值 |
 |------|------|------|--------|
-| `skill_name` | 是 | 目标 skill 名（frontmatter） | - |
-| `trigger_threshold` | 是 | 通过阈值（0~1） | - |
-| `runs_per_query` | 是 | 单条 query 重复次数 | - |
-| `distractor_skills` | 否 | 人工指定的干扰 skill 名列表；未配置时沙箱不注入任何干扰 skill | 无（无干扰） |
+| `trigger_threshold` | 否 | 触发评测通过阈值（0~1） | 0.5 |
+| `runs_per_query` | 否 | 单条 query 重复次数 | 3 |
+| `distractor_count` | 否 | 干扰 skill 计划数量（保留兼容字段） | 5 |
 | `leak_tolerance` | 否 | 允许的干扰 skill 误触发率 | 0.0 |
-| `# Query N: <name>` | 是 | 每条触发用例的标题，`## Query` + `## Should Trigger` 段 | - |
+| `distractor_skills` | 否 | 干扰 skill 名列表（`；` / `;` / `,` 分隔）；未配置即无干扰运行 | 无 |
+
+### Case-level Config（每条 `# Case N` 内，覆盖 skill 维度）
+
+| 字段 | 必填 | 说明 | 默认值 |
+|------|------|------|--------|
+| `Should Trigger` | 否 | 该 case 是否应触发目标 skill | `true` |
+| `Max Tokens` | 否 | 单次会话 token 上限（透传给沙箱执行） | 框架默认 |
+| `distractor_skills` | 否 | 该 case 的干扰 skill 列表 | 继承 skill 维度 |
+| `trigger_threshold` / `runs_per_query` / `leak_tolerance` | 否 | 同名字段 case 维度覆盖 | 继承 skill 维度 |
+
+### Case 内容章节
+
+| 章节 | 必填 | 说明 |
+|------|------|------|
+| `## Prompt` | 是 | 发送给 skill 的用户问题 |
+| `## Expected Output` | 是 | 预期回答要点；建议含"成功激活并使用了 xxx skill"或"不应激活 xxx skill"以反映触发预期 |
+| `## Expectations` | 否 | 模式匹配断言列表，格式 `- [contains] pattern` / `- [not_contains] pattern` |
 
 ## 评测用例格式（evals.md）
 

@@ -17,10 +17,12 @@
 若干干扰 skill；除验证目标命中率外，还检测是否误触发其他干扰 skill。
 
 输入：tests/system/cases/<skill_name>_triggers.md
-格式：YAML frontmatter 定义 trigger_threshold / runs_per_query /
-distractor_count / distractor_skills / leak_tolerance；每条 query 以
-`# Query <id>: <name>` 标题开头，含 `## Query` 与 `## Should Trigger` 两段。
-解析逻辑见 triggers_parser.parse_triggers_md。
+格式：YAML frontmatter 仅含 skill_name；frontmatter 之后、首条 `# Case` 之前的
+`## Config` 段定义 skill 维度默认值（trigger_threshold / runs_per_query /
+distractor_count / leak_tolerance / distractor_skills）；每条用例以
+`# Case <id>: <name>` 标题开头，含可选 `## Config`（case 维度覆盖，常用键
+Should Trigger / distractor_skills）、`## Prompt` / `## Expected Output` /
+`## Expectations`。解析逻辑见 triggers_parser.parse_triggers_md。
 """
 
 import json
@@ -245,13 +247,16 @@ def pytest_generate_tests(metafunc):
                 "skill_name": skill,
                 "skill_dir": skill_dir,
                 "query_item": q,
-                "runs_per_query": data.get("runs_per_query", 3),
-                "trigger_threshold": data.get("trigger_threshold", 0.5),
+                "runs_per_query": q.get("runs_per_query", data.get("runs_per_query", 3)),
+                "trigger_threshold": q.get(
+                    "trigger_threshold", data.get("trigger_threshold", 0.5)),
                 "distractor_count": data.get("distractor_count", DEFAULT_DISTRACTOR_COUNT),
-                "distractor_skills": data.get("distractor_skills"),
-                "leak_tolerance": data.get("leak_tolerance", DEFAULT_LEAK_TOLERANCE),
+                "distractor_skills": q.get(
+                    "distractor_skills") or data.get("distractor_skills"),
+                "leak_tolerance": q.get(
+                    "leak_tolerance", data.get("leak_tolerance", DEFAULT_LEAK_TOLERANCE)),
             })
-            ids.append(f"{skill}::trig_{abs(hash(q['query'])) % 10**6}")
+            ids.append(f"{skill}::trig_{q.get('id', abs(hash(q['query'])) % 10**6)}")
 
     metafunc.parametrize("trigger_case", cases, ids=ids, scope="function")
 
