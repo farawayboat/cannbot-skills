@@ -6,7 +6,7 @@ skill_name: ascendc-task-focus
 
 ## Config
 - Eval Mode: file_based
-- Max Tokens: 15000
+- Max Tokens: 150000
 
 ## Prompt
 
@@ -26,7 +26,7 @@ skill_name: ascendc-task-focus
 # Case 2: 更新任务进度
 
 ## Config
-- Max Tokens: 12000
+- Max Tokens: 120000
 
 ## Prompt
 
@@ -46,7 +46,7 @@ skill_name: ascendc-task-focus
 # Case 3: 不应创建任务计划的场景
 
 ## Config
-- Max Tokens: 8000
+- Max Tokens: 80000
 
 ## Prompt
 
@@ -63,7 +63,7 @@ skill_name: ascendc-task-focus
 # Case 4: 创建精度调试任务计划
 
 ## Config
-- Max Tokens: 20000
+- Max Tokens: 200000
 
 ## Prompt
 
@@ -80,7 +80,7 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 # Case 5: 创建分阶段开发任务计划
 
 ## Config
-- Max Tokens: 25000
+- Max Tokens: 250000
 
 ## Prompt
 
