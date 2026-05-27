@@ -53,6 +53,23 @@ class SandboxManager:
         self.sandbox_root = self.framework_dir / self.SANDBOX_DIR_NAME
         self.use_symlink = use_symlink
 
+    @staticmethod
+    def cleanup_sandbox(sandbox_path: Path) -> None:
+        """
+        清理单个沙箱目录
+
+        Args:
+            sandbox_path: 沙箱目录路径
+        """
+        if sandbox_path.exists():
+            shutil.rmtree(sandbox_path)
+            logger.debug("[Sandbox] 清理沙箱: %s", sandbox_path)
+
+    @staticmethod
+    def get_logs_dir(sandbox_path: Path) -> Path:
+        """获取沙箱的 logs 目录路径"""
+        return sandbox_path / "logs"
+
     def create_skill_link(self, sandbox_path: Path, skill_dir: Path) -> Path:
         """
         在沙箱的 .opencode/skills/ 下部署 skill 目录
@@ -87,23 +104,6 @@ class SandboxManager:
             logger.debug("[Sandbox] 复制 skill 目录: %s -> %s", abs_skill_dir, link_path)
 
         return link_path
-
-    @staticmethod
-    def cleanup_sandbox(sandbox_path: Path) -> None:
-        """
-        清理单个沙箱目录
-
-        Args:
-            sandbox_path: 沙箱目录路径
-        """
-        if sandbox_path.exists():
-            shutil.rmtree(sandbox_path)
-            logger.debug("[Sandbox] 清理沙箱: %s", sandbox_path)
-
-    @staticmethod
-    def get_logs_dir(sandbox_path: Path) -> Path:
-        """获取沙箱的 logs 目录路径"""
-        return sandbox_path / "logs"
 
     def ensure_sandbox_root(self) -> None:
         """确保沙箱根目录存在"""

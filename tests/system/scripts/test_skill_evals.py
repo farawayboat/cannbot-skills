@@ -632,6 +632,21 @@ def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
     return opencode_runner, sandbox_path
 
 
+def _check_token_budget(eval_data: Dict[str, Any], eval_id, opencode_runner,
+                        session_name: str) -> None:
+    """检查 token 消耗是否超过硬性阈值"""
+    max_tokens = eval_data.get("max_tokens")
+    if max_tokens is None:
+        return
+    from session_stats import SessionStats
+    ses_file = str(opencode_runner.session_dir / f"{session_name}_ses.json")
+    stats = SessionStats.from_export_file(ses_file)
+    actual_tokens = stats.tokens.total
+    assert actual_tokens <= max_tokens, (
+        f"Eval {eval_id}: token 消耗 ({actual_tokens}) 超过上限 ({max_tokens})"
+    )
+
+
 def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     skill_name = eval_case["skill_name"]
     eval_data = eval_case["eval"]
@@ -676,16 +691,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         output_file=str(opencode_runner.session_dir / f"{session_name}_ses.json")
     )
 
-    # Token 预算检查
-    max_tokens = eval_data.get("max_tokens")
-    if max_tokens is not None:
-        from session_stats import SessionStats
-        ses_file = str(opencode_runner.session_dir / f"{session_name}_ses.json")
-        stats = SessionStats.from_export_file(ses_file)
-        actual_tokens = stats.tokens.total
-        assert actual_tokens <= max_tokens, (
-            f"Eval {eval_id}: token 消耗 ({actual_tokens}) 超过上限 ({max_tokens})"
-        )
+    _check_token_budget(eval_data, eval_id, opencode_runner, session_name)
 
     generated_files = collect_generated_files(sandbox_path, original_skill_dir=skill_dir)
 

@@ -588,7 +588,9 @@ def _parse_execution_error_block(longrepr: str, eval_id: str) -> Optional[str]:
         return None
     # 仅在真正的断言错误行中匹配，排除 traceback 源码上下文中的误匹配
     msg_match = re.search(
-        r'(?:AssertionError|E\s{3,})(?:\s*:\s*)?(?:opencode run failed|review session error)\s*[-:]\s*(.+?)(?:\n---|\nassert|\nE\s|\Z)',
+        r'(?:AssertionError|E\s{3,})(?:\s*:\s*)?'
+        r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)'
+        r'(?:\n---|\nassert|\nE\s|\Z)',
         longrepr, re.DOTALL
     )
     if not msg_match:
