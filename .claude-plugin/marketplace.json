@@ -160,6 +160,26 @@
       ]
     },
     {
+      "name": "skill-governance-skills",
+      "description": "CANNBot Skill 入库治理工具。审查新增或修改的 SKILL.md，输出结构门禁、九维评分、阻塞问题和整改建议。",
+      "source": "./infra",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "skill-review",
+        "governance",
+        "quality-gate",
+        "cannbot"
+      ],
+      "category": "skills",
+      "skills": [
+        "./skill-reviewer"
+      ]
+    },
+    {
       "name": "tilelang-op-orchestrator-skills",
       "description": "TileLang 算子开发 Skills（5 个）。API 最佳实践、编程模式指南、算子设计、算子开发、代码审查。",
       "source": "./ops-lab/tilelang/skills",
