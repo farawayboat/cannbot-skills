@@ -71,7 +71,19 @@ rg "using MatmulKernel|using BlockMmad|BlockEpilogue|DispatchPolicy" catlass/exa
 
 ## Component Selection Methodology
 
-### Step 1: Identify Operator Type
+### Step 1: Select ArchTag by NPU_ARCH
+
+```
+NPU_ARCH:
+│
+├── DAV_3510 → Arch::Ascend950 → 旁路：参考 43_ascend950_* ~ 57_* example 选型 → 跳到 Step 5
+│
+└── DAV_2201 → Arch::AtlasA2 → 进入以下 A2 详细决策树 ↓
+```
+
+> **Ascend950 旁路说明**：DAV_3510 的 ArchTag、DispatchPolicy、Kernel 均与 A2 不同，直接查对应 range 的 example `using` 链即可确定全链路选型，无需走 A2 的分步决策。
+
+### Step 2: Identify Operator Type（A2）
 
 ```
 量化（有 scale/dequant）？ → QuantMatmul 路径
@@ -85,10 +97,10 @@ rg "using MatmulKernel|using BlockMmad|BlockEpilogue|DispatchPolicy" catlass/exa
 └── 需 Preload  → 场景 F
 ```
 
-### Step 2: Select DispatchPolicy
+### Step 3: Select DispatchPolicy（A2）
 
 ```
-DispatchPolicy 选型：
+DispatchPolicy 选型（A2 only）：
 │
 ├── 量化算子（AIC/AIV 协同）
 │   └── MmadAtlasA2PreloadAsyncWithCallback
@@ -96,15 +108,12 @@ DispatchPolicy 选型：
 ├── Grouped Matmul
 │   └── MmadAtlasA2PreloadAsync
 │
-├── 常规 Matmul（A2 芯片）
-│   ├── 需要 ShuffleK or 预加载？ → MmadAtlasA2Preload
-│   └── 默认                       → MmadAtlasA2Pingpong
-│
-└── Ascend950
-    └── 参考 43_ascend950_* 到 57_ascend950_* 的 DispatchPolicy
+└── 常规 Matmul
+    ├── 需要 ShuffleK or 预加载？ → MmadAtlasA2Preload
+    └── 默认                       → MmadAtlasA2Pingpong
 ```
 
-### Step 3: Select Kernel Type
+### Step 4: Select Kernel Type
 
 | 条件 | Kernel | 参考 example |
 |------|--------|-------------|
@@ -117,15 +126,16 @@ DispatchPolicy 选型：
 | A 全量 L1 常驻 | `MatmulFullLoadA` | 25_matmul_full_loadA |
 | Preload 优化 | `OptimizedMatmul` | 06_optimized_matmul |
 | 量化 | `QuantMatmulMultiStageWorkspace` | 12_quant_matmul |
+| Ascend950 | 查对应 example 的 Kernel 类型 | 43~57_ascend950_* |
 
-### Step 4: Select BlockScheduler
+### Step 5: Select BlockScheduler
 
 ```
 M >= N → GemmIdentityBlockSwizzle<3, 0>
 M < N  → GemmIdentityBlockSwizzle<3, 1>
 ```
 
-### Step 5: BlockEpilogue Slot Analysis
+### Step 6: BlockEpilogue Slot Analysis
 
 当 BlockEpilogue ≠ void，强制执行：
 
@@ -134,7 +144,7 @@ M < N  → GemmIdentityBlockSwizzle<3, 1>
 3. 逐槽标记 ✅（现成）/ 🔧（自定义）/ ❌（槽不够）
 4. 输出槽位清单表格
 
-### Step 6: Branch Conditions
+### Step 7: Branch Conditions
 
 枚举所有改变 catlass 模板参数的条件：
 - 输入 dtype → AType, BType, CType

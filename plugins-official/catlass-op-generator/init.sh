@@ -73,7 +73,7 @@ Usage: init.sh [level] [tool]
 
 Arguments:
   level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "opencode" (default), "claude", or "trae"
+  tool    - Target tool: "opencode" (default), "claude", "trae", or "cursor"
 
 Options:
   --help  - Show this help message
@@ -84,6 +84,7 @@ Examples:
   init.sh global claude        # Global-level, Claude Code
   init.sh project claude       # Project-level, Claude Code
   init.sh project trae         # Project-level, Trae
+  init.sh project cursor       # Project-level, Cursor
 
 Installation paths (CANNBot brand):
   OpenCode:     .opencode/{skills,agents}/     (auto-discovered)
@@ -91,11 +92,13 @@ Installation paths (CANNBot brand):
   Trae IDE:     .trae/{skills,agents}/         (symlinks, project-level only)
   Trae Plugin:  .marscode/{skills,agents}/     (symlinks, project-level only)
   Trae CLI:     .traecli/{skills,agents}/      (symlinks, project-level only)
+  Cursor:       .cursor/{skills,agents}/       (symlinks, project-level only)
 
 After installation, launch directly:
   OpenCode: opencode
   Claude:   claude
   Trae:     通过 CLI 或 IDE 启动
+  Cursor:   通过 Cursor IDE 启动
 EOF
 }
 
@@ -113,8 +116,8 @@ for arg in "$@"; do
     case "$arg" in
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
-        opencode|claude|trae)   TOOL="$arg" ;;
-        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, --help."
+        opencode|claude|trae|cursor)   TOOL="$arg" ;;
+        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, cursor, --help."
             exit 1 ;;
     esac
 done
@@ -126,6 +129,8 @@ if [ "$LEVEL" = "global" ]; then
     elif [ "$TOOL" = "trae" ]; then
         echo "Error: Global installation is not supported for Trae. Use project-level instead."
         exit 1
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$HOME/.cursor"
     else
         CONFIG_ROOT="$HOME/.claude"
     fi
@@ -140,6 +145,8 @@ else
             cli)    CONFIG_ROOT="$CONFIG_ROOT_BASE/.traecli" ;;
             *)      CONFIG_ROOT="$CONFIG_ROOT_BASE/.trae" ;;
         esac
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
     else
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.claude"
     fi
@@ -242,20 +249,20 @@ fi
 
 echo -e "${CYAN}配置文件：${NC}"
 if [ "$LEVEL" = "project" ]; then
-    if [ "$TOOL" = "opencode" ]; then
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         config_target="$PWD/AGENTS.md"
     else
         config_target="$PWD/CLAUDE.md"
     fi
 else
-    if [ "$TOOL" = "opencode" ]; then
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
     else
         config_target="$CONFIG_ROOT/CLAUDE.md"
     fi
 fi
 config_src="$PLUGIN_ROOT/AGENTS.md"
-if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
     echo -e "  ${GREEN}$(basename "$config_target")${NC} (已存在，无需操作)"
 elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
     echo -e "  ${YELLOW}$(basename "$config_target")${NC} (将被替换)"
@@ -323,7 +330,7 @@ if [ "$TOOL" = "opencode" ]; then
     step1_summary="${step1_summary}agents(${agent_count})"
     ok "Linked: $step1_summary"
 else
-    # Trae/Claude: create directories (per-item symlinks handled in Step 3)
+    # Trae/Claude/Cursor: create directories (per-item symlinks handled in Step 3)
     mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
     ok "Prepared: skills/, agents/"
 fi
@@ -336,7 +343,7 @@ step "[2/5] Installing configuration..."
 # Determine target path for config file
 if [ "$LEVEL" = "project" ]; then
     # Project-level: config file should be in current directory (PWD)
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ]; then
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         config_target="$PWD/AGENTS.md"
     else
         config_target="$PWD/CLAUDE.md"
@@ -344,7 +351,7 @@ if [ "$LEVEL" = "project" ]; then
 else
     # Global-level: config file in CONFIG_ROOT
     mkdir -p "$CONFIG_ROOT"
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ]; then
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
     else
         config_target="$CONFIG_ROOT/CLAUDE.md"
@@ -354,12 +361,12 @@ fi
 config_src="$PLUGIN_ROOT/AGENTS.md"
 
 # Primary config symlink / copy
-if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
     ok "$(basename "$config_target") already in current directory"
 else
     if [ "$LEVEL" = "global" ]; then
         # Global mode: generate a copy with absolute paths so that
-        # relative references (workflows/, asc-devkit/) work from any CWD.
+        # relative references (workflows/, catlass/) work from any CWD.
         # Must remove existing symlink first, otherwise `>` would truncate
         # the symlink target (the original AGENTS.md) before sed reads it.
         [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
@@ -369,8 +376,8 @@ else
           -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
           -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
           -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
-          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
-          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
+          -e "s#catlass/docs/#${ESCAPED_ROOT}/catlass/docs/#g" \
+          -e "s#catlass/examples/#${ESCAPED_ROOT}/catlass/examples/#g" \
           "$config_src" > "$config_target"
         ok "$(basename "$config_target") (absolute paths for global mode)"
     else
@@ -379,8 +386,8 @@ else
     fi
 fi
 
-# Also create config symlink in CONFIG_ROOT (for OpenCode/Trae discovery in .opencode/ / .trae/)
-if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ]; } && [ "$LEVEL" = "project" ]; then
+# Also create config symlink in CONFIG_ROOT (for OpenCode/Trae/Cursor discovery in .opencode/ / .trae/ / .cursor/)
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ]; then
     if [ "$CONFIG_ROOT/AGENTS.md" != "$config_target" ]; then
         mkdir -p "$CONFIG_ROOT"
         ln -sf "$config_src" "$CONFIG_ROOT/AGENTS.md"
@@ -405,7 +412,7 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/ agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Trae/Claude: create per-skill discovery symlinks (with filter, from shared ops)
+    # Trae/Claude/Cursor: create per-skill discovery symlinks (with filter, from shared ops)
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills (only whitelist items)
@@ -438,7 +445,7 @@ else
 
     ok "Skills: $link_count discovery symlinks"
 
-    # Claude: also create agent discovery symlinks (from local agents/)
+    # Claude/Cursor: also create agent discovery symlinks (from local agents/)
     AGENT_DISCOVERY="$CONFIG_ROOT/agents"
 
     # Pre-clean existing agents (only whitelist items)
@@ -472,30 +479,30 @@ else
 fi
 echo ""
 
-# --- Step 4: Setup asc-devkit ---
-step "[4/5] Setting up asc-devkit..."
-ASC_DEVKIT_DIR="$SCRIPT_DIR/asc-devkit"
+# --- Step 4: Setup catlass ---
+step "[4/5] Setting up catlass..."
+CATLASS_DIR="$SCRIPT_DIR/catlass"
 
-if [ -d "$ASC_DEVKIT_DIR" ]; then
-    cd "$ASC_DEVKIT_DIR"
+if [ -d "$CATLASS_DIR" ]; then
+    cd "$CATLASS_DIR"
     git checkout . 2>/dev/null || true
     git pull --quiet 2>/dev/null || warn "git pull failed, using existing version"
     cd "$SCRIPT_DIR"
-    ok "asc-devkit updated"
+    ok "catlass updated"
 else
-    git clone --quiet https://gitcode.com/cann/asc-devkit.git "$ASC_DEVKIT_DIR" 2>/dev/null && cd "$ASC_DEVKIT_DIR" && git checkout --quiet 31f3ab38 || warn "git clone failed, skipping asc-devkit"
-    [ -d "$ASC_DEVKIT_DIR" ] && ok "asc-devkit cloned"
+    git clone --quiet https://gitcode.com/cann/catlass.git "$CATLASS_DIR" 2>/dev/null || warn "git clone failed, skipping catlass"
+    [ -d "$CATLASS_DIR" ] && ok "catlass cloned"
 fi
 
-if [ -d "$ASC_DEVKIT_DIR" ]; then
-    python3 "$SHARED_SKILL_ROOT/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
+if [ -d "$CATLASS_DIR" ]; then
+    python3 "$SHARED_SKILL_ROOT/ascendc-docs-search/scripts/clean_markdown.py" --dir "$CATLASS_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
 fi
 
-# For global mode: also symlink asc-devkit into CONFIG_ROOT so it can be discovered
+# For global mode: also symlink catlass into CONFIG_ROOT so it can be discovered
 # from any working directory (not just the plugin directory)
-if [ "$LEVEL" = "global" ] && [ -d "$ASC_DEVKIT_DIR" ]; then
-    ln -sfn "$(realpath "$ASC_DEVKIT_DIR")" "$CONFIG_ROOT/asc-devkit"
-    ok "asc-devkit → $CONFIG_ROOT/"
+if [ "$LEVEL" = "global" ] && [ -d "$CATLASS_DIR" ]; then
+    ln -sfn "$(realpath "$CATLASS_DIR")" "$CONFIG_ROOT/catlass"
+    ok "catlass → $CONFIG_ROOT/"
 fi
 echo ""
 
@@ -516,26 +523,26 @@ for sub in skills agents; do
   fi
 done
 
-# Check asc-devkit
-if [ ! -d "$ASC_DEVKIT_DIR" ]; then
-  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit not available"
+# Check catlass
+if [ ! -d "$CATLASS_DIR" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} catlass not available"
 fi
-# Check global asc-devkit symlink
-if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/asc-devkit" ]; then
-  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit symlink missing in $CONFIG_ROOT"
+# Check global catlass symlink
+if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/catlass" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} catlass symlink missing in $CONFIG_ROOT"
 fi
 
 # Check config file
 if [ "$LEVEL" = "project" ]; then
     # Project-level: config file is in current directory (PWD)
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ]; then
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         [ -f "$PWD/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in current directory"; health_ok=false; }
     else
         [ -f "$PWD/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in current directory"; health_ok=false; }
     fi
 else
     # Global-level: config file in CONFIG_ROOT
-    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ]; then
+    if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "trae" ] || [ "$TOOL" = "cursor" ]; then
         [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
     else
         [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
@@ -593,6 +600,10 @@ if [ "$TOOL" = "opencode" ]; then
   echo -e "  ${CYAN}3.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 catlass_matmul_add 算子，A/B 为 fp16，C 为 fp32，目标 SoC Atlas A2，shape 主要是 M=N=K=512${NC}"
 elif [ "$TOOL" = "trae" ]; then
   echo -e "  ${CYAN}1.${NC} 通过 CLI/IDE 启动${NC}"
+  echo -e "  ${CYAN}2.${NC} 在工作区根准备 catlass 源码（与 operators/ 平级）：${GREEN}git clone https://gitcode.com/cann/catlass.git${NC}"
+  echo -e "  ${CYAN}3.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 catlass_matmul_add 算子，A/B 为 fp16，C 为 fp32，目标 SoC Atlas A2，shape 主要是 M=N=K=512${NC}"
+elif [ "$TOOL" = "cursor" ]; then
+  echo -e "  ${CYAN}1.${NC} 通过 Cursor IDE 启动${NC}"
   echo -e "  ${CYAN}2.${NC} 在工作区根准备 catlass 源码（与 operators/ 平级）：${GREEN}git clone https://gitcode.com/cann/catlass.git${NC}"
   echo -e "  ${CYAN}3.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 catlass_matmul_add 算子，A/B 为 fp16，C 为 fp32，目标 SoC Atlas A2，shape 主要是 M=N=K=512${NC}"
 else
