@@ -205,8 +205,9 @@ cannbot-skills/
 ║  └────────────────────────────────────────────────────────────────────────┘   ║
 ║                                                                               ║
 ║  ┌─ 工具辅助类 ────────────────────────────────────────────────────────────┐   ║
-║  │  ops-profiling        算子性能采集分析                                   │  ║
+║  │  env-check            NPU 设备查询与环境验证                             │  ║
 ║  │  task-focus           长任务聚焦防迷失                                   │  ║
+║  │  gitcode-issue-report GitCode Issue 草稿质量清单与 API 参考               │   ║
 ║  └─────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                               ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
@@ -296,6 +297,7 @@ cannbot-skills/
 | **ascendc-regbase-best-practice** | DAV_3510 RegBase 算子 API 约束、实现结构、常见陷阱及真实参考算子 | — |
 | **cann-env-setup** | 昇腾 NPU CANN 安装与环境配置指导 | — |
 | **aiss-tiling-solver** | AISS-TilingSolver 工具自动求解最优 Tiling 参数，覆盖安装、输入构造、运行求解、结果解读 | — |
+| **gitcode-issue-report** | GitCode Issue 草稿质量清单、信息收集字段、模板读取策略和 OpenAPI 参考 | — |
 
 ### PyPTO 算子开发
 
@@ -360,6 +362,7 @@ cannbot-skills/
 | **ascendc-kernel-architect** | Kernel直调架构师，支持需求分析、API验证、方案设计 |
 | **ascendc-kernel-developer** | Kernel直调开发者，支持代码实现、编译测试、性能采集、文档编写 |
 | **ascendc-kernel-reviewer** | Kernel直调审查者，支持独立构建验证、7维度评分、精度验证 |
+| **gitcode-issue-assistant** | GitCode Issue 草稿与提交助手，仅在用户明确要求提单或生成草稿时触发，支持读取模板、查重、确认后提交 |
 
 ### PyPTO 算子开发
 
