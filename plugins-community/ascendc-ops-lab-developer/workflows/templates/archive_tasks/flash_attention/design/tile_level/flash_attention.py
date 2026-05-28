@@ -13,13 +13,13 @@
 import sys
 from pathlib import Path
 
-_COMMON_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_COMMON_DIR)) if str(_COMMON_DIR) not in sys.path else None
-
 import tilelang
 from tilelang import DataType, language as T
 from flash_attention_common import pass_configs, _kernel_setup, _kernel_indices, \
     ProdWorkspace, _store_prod_workspace
+
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_COMMON_DIR)) if str(_COMMON_DIR) not in sys.path else None
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
