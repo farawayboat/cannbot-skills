@@ -1,3 +1,4 @@
+#!/bin/bash
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
@@ -23,6 +24,20 @@ warn() { echo -e "  ${YELLOW}⚠${NC}${DIM} $*${NC}"; }
 err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
 info() { echo -e "  ${DIM}${CYAN}→${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
+
+# Detect TRAE variant by scanning global config directories.
+# Sets global: TRAE_VARIANT=(ide|plugin|cli|unknown)
+detect_trae_variant() {
+    if [ -d "$HOME/.trae-cn" ]; then
+        TRAE_VARIANT="ide"
+    elif [ -d "$HOME/.marscode" ]; then
+        TRAE_VARIANT="plugin"
+    elif [ -d "$HOME/.traecli" ]; then
+        TRAE_VARIANT="cli"
+    else
+        TRAE_VARIANT="unknown"
+    fi
+}
 
 BRAND="cannbot"
 VERSION="1.0.1"
@@ -132,7 +147,12 @@ else
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$INSTALL_BASE/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$INSTALL_BASE/.trae"
+        detect_trae_variant
+        case "$TRAE_VARIANT" in
+            plugin) CONFIG_ROOT="$INSTALL_BASE/.marscode" ;;
+            cli)    CONFIG_ROOT="$INSTALL_BASE/.traecli" ;;
+            *)      CONFIG_ROOT="$INSTALL_BASE/.trae" ;;
+        esac
     elif [ "$TOOL" = "cursor" ]; then
         CONFIG_ROOT="$INSTALL_BASE/.cursor"
     elif [ "$TOOL" = "codex" ]; then
@@ -160,6 +180,26 @@ echo "  Tool:      $TOOL"
 echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
 echo ""
+
+if [ "$TOOL" = "trae" ] && [ "$LEVEL" = "project" ]; then
+    case "$TRAE_VARIANT" in
+        ide)
+            info "Detected: TRAE IDE (.trae-cn / .trae)"
+            ;;
+        plugin)
+            info "Detected: TRAE Plugin (.marscode)"
+            ;;
+        cli)
+            info "Detected: TRAE CLI (.traecli)"
+            ;;
+        unknown)
+            warn "TRAE variant not detected; defaulting to IDE path"
+            warn "If you use TRAE Plugin, ensure ~/.marscode exists before re-running"
+            warn "If you use TRAE CLI, ensure ~/.traecli exists before re-running"
+            ;;
+    esac
+    echo ""
+fi
 
 # --- Step 0: Confirmation before installation ---
 step "[0/4] Checking items to be installed..."
