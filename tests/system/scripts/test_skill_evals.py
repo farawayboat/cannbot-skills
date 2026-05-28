@@ -439,7 +439,7 @@ def _fail_skill_not_activated(eval_tag: str, expected: str,
 
 def _stream_event_matches_skill(data: Dict[str, Any], expected: str) -> bool:
     """旧流式格式兼容：单个事件是否命中目标 skill"""
-    if data.get("type") == "tool_use" and data.get("part", {}).get("tool", "") == "Skill":
+    if data.get("type") == "tool_use" and data.get("part", {}).get("tool", "").lower() == "skill":
         state = data.get("part", {}).get("state", {})
         return any(expected in str(v) for v in state.get("input", {}).values())
     if data.get("type") == "tool" and data.get("tool") == "skill":
@@ -468,20 +468,28 @@ def _validate_skill_activated(ctx: ExpectationContext) -> None:
         pytest.fail("[skill_activated] 缺少 pattern（期望的 skill 名称）")
 
     ses_path = ctx.session_export_path
+    activated: List[str] = []
     if ses_path and ses_path.exists():
         activated = _collect_activated_skills(_load_ses_data(ses_path))
         if expected in activated:
             return
-        eval_tag = f"(Eval {ctx.eval_id}) " if ctx.eval_id else ""
-        _fail_skill_not_activated(eval_tag, expected, activated)
+        if activated:
+            # AI 加载了其他 skill 而非目标 skill — 立即失败
+            eval_tag = f"(Eval {ctx.eval_id}) " if ctx.eval_id else ""
+            _fail_skill_not_activated(eval_tag, expected, activated)
 
     if _scan_stream_fallback(ctx.full_output, expected):
         return
 
-    pytest.fail(
-        f"正向看护失败：期望激活 skill \"{expected}\"，"
-        f"但在 session 输出中未找到任何 skill 加载事件。"
-    )
+    eval_tag = f"(Eval {ctx.eval_id}) " if ctx.eval_id else ""
+    if activated:
+        _fail_skill_not_activated(eval_tag, expected, activated)
+    else:
+        pytest.fail(
+            f"{eval_tag}正向看护失败：期望激活 skill \"{expected}\"，"
+            f"但 AI 没有加载任何 skill。"
+            f"请检查 prompt 是否能触发目标 skill。"
+        )
 
 
 def _validate_expectation(ctx: ExpectationContext) -> None:
