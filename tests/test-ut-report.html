@@ -1,0 +1,2379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CANNBot-skills UT 测试报告</title>
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --border: #30363d;
+  --text: #c9d1d9;
+  --muted: #8b949e;
+  --pass: #3fb950;
+  --fail: #f85149;
+  --skip: #d29922;
+  --warn: #d29922;
+  --info: #58a6ff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+.dashboard {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.5rem;
+}
+.dashboard h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.stat {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  min-width: 90px;
+  text-align: center;
+}
+.stat .count {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.stat.pass { border-color: var(--pass); }
+.stat.pass .count { color: var(--pass); }
+.stat.fail { border-color: var(--fail); }
+.stat.fail .count { color: var(--fail); }
+.stat.skip { border-color: var(--skip); }
+.stat.skip .count { color: var(--skip); }
+.stat.warn { border-color: var(--warn); }
+.stat.warn .count { color: var(--warn); }
+.meta {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  position: sticky;
+  top: 140px;
+  z-index: 9;
+}
+.toolbar input {
+  flex: 1;
+  min-width: 200px;
+  padding: 0.4rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+}
+.toolbar button {
+  padding: 0.4rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+.toolbar button:hover {
+  border-color: var(--info);
+}
+#test-list {
+  padding: 1rem 1.5rem 3rem;
+  max-width: 1200px;
+}
+.test-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+}
+.test-card summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.test-card summary::-webkit-details-marker { display: none; }
+.badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  min-width: 48px;
+  text-align: center;
+}
+.badge.pass { background: rgba(63,185,80,0.15); color: var(--pass); }
+.badge.fail { background: rgba(248,81,73,0.15); color: var(--fail); }
+.badge.skip { background: rgba(210,153,34,0.15); color: var(--skip); }
+.test-card .name {
+  flex: 1;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.9rem;
+}
+.test-card .duration {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.test-card .warn-count {
+  color: var(--warn);
+  font-size: 0.8rem;
+}
+.log {
+  margin: 0;
+  padding: 1rem;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 600px;
+  overflow: auto;
+}
+.a-r { color: #f85149; }
+.a-g { color: #3fb950; }
+.a-y { color: #d29922; }
+.a-b { color: #58a6ff; }
+.a-c { color: #39c5cf; }
+.a-B { font-weight: 700; }
+.empty-tip {
+  text-align: center;
+  color: var(--muted);
+  padding: 3rem;
+}
+.fix-guide {
+  max-width: 1200px;
+  margin: 0 1.5rem 2rem;
+  background: var(--surface);
+  border: 1px solid var(--fail);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.fix-guide summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: rgba(248,81,73,0.08);
+}
+.fix-guide summary::-webkit-details-marker { display: none; }
+.fix-guide .guide-title {
+  flex: 1;
+  font-weight: 700;
+  color: var(--fail);
+}
+.fix-guide .guide-body {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+.fix-guide .guide-body h3 {
+  font-size: 0.95rem;
+  color: var(--info);
+  margin: 1rem 0 0.5rem;
+}
+.fix-guide .guide-body h3:first-child { margin-top: 0; }
+.fix-guide .guide-body code {
+  background: var(--bg);
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.82rem;
+}
+.fix-guide .guide-body pre {
+  background: var(--bg);
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.8rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+.fix-guide .do-dont {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+.fix-guide .do, .fix-guide .dont {
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+.fix-guide .do  { background: rgba(63,185,80,0.1); border-left: 3px solid var(--pass); }
+.fix-guide .dont { background: rgba(248,81,73,0.1); border-left: 3px solid var(--fail); }
+.fix-guide .do ul, .fix-guide .dont ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}
+.fix-guide .copy-btn {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  background: var(--info);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.fix-guide .copy-btn:hover { opacity: 0.85; }
+.fix-guide .copy-btn.copied { background: var(--pass); }
+@media (max-width: 640px) {
+  .stats { justify-content: center; }
+  .toolbar { top: 180px; }
+  .fix-guide .do-dont { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="dashboard">
+  <h1>CANNBot-skills UT 测试报告</h1>
+  <div class="stats">
+    <div class="stat pass"><span class="count">9</span>通过</div>
+    <div class="stat fail"><span class="count">1</span>失败</div>
+    <div class="stat skip"><span class="count">0</span>跳过</div>
+    <div class="stat warn"><span class="count">95</span>警告</div>
+    <div class="stat time"><span class="count">717s</span>耗时</div>
+  </div>
+  <div class="meta">Platform: opencode | 2026-05-29 06:42:13</div>
+</header>
+<div class="toolbar">
+  <input type="text" id="search" placeholder="搜索测试名称..." oninput="doSearch()">
+  <button onclick="filter('all')">全部</button>
+  <button onclick="filter('fail')">仅失败</button>
+  <button onclick="filter('pass')">仅通过</button>
+  <button onclick="filter('skip')">仅跳过</button>
+  <button onclick="expandAll()">展开全部</button>
+  <button onclick="collapseAll()">收起全部</button>
+</div>
+<main id="test-list">
+
+  <details class="test-card fail" data-name="unit/skills/test-content.sh" data-status="fail">
+    <summary>
+      <span class="badge fail">失败</span>
+      <span class="name">unit/skills/test-content.sh</span>
+      <span class="warn-count">⚠ 47 警告</span>
+      <span class="duration">184s</span>
+    </summary>
+    <pre class="log">=== Test: Skill Content ===
+
+This test validates content quality for all skills.
+Run time: ~15 seconds (no CLI needed)
+
+Skills to test: 78
+
+
+<span class="a-B"><span class="a-c">=== Test: Skill Content (S-CON-01 to S-CON-09, S-STR-13) ===</span>
+
+  <span class="a-g">[PASS]</span> aiss-tiling-solver: valid
+  <span class="a-g">[PASS]</span> ascendc-api-best-practices: valid
+    <span class="a-y">[WARN]</span> ascendc-blaze-best-practice: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> ascendc-blaze-best-practice: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> ascendc-blaze-best-practice: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-code-review: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> ascendc-code-review: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> ascendc-code-review: valid (2 warning(s))
+  <span class="a-g">[PASS]</span> ascendc-crash-debug: valid
+    <span class="a-y">[WARN]</span> ascendc-direct-invoke-template: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-direct-invoke-template: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> ascendc-direct-invoke-to-registry-invoke: valid
+    <span class="a-y">[WARN]</span> ascendc-docs-gen: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-docs-gen: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-docs-search: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-docs-search: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> ascendc-env-check: valid
+    <span class="a-y">[WARN]</span> ascendc-performance-best-practices: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> ascendc-performance-best-practices: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> ascendc-precision-debug: valid
+    <span class="a-y">[WARN]</span> ascendc-regbase-best-practice: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> ascendc-regbase-best-practice: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> ascendc-regbase-best-practice: valid (2 warning(s))
+  <span class="a-g">[PASS]</span> ascendc-registry-invoke-template: valid
+  <span class="a-g">[PASS]</span> ascendc-registry-invoke-to-direct-invoke: valid
+  <span class="a-g">[PASS]</span> ascendc-runtime-debug: valid
+    <span class="a-y">[WARN]</span> ascendc-st-design: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-st-design: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-task-focus: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-task-focus: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-tiling-design: S-CON-04: No actionable instructions found (add code blocks, numbered steps, or script references)
+    <span class="a-y">[WARN]</span> ascendc-tiling-design: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> ascendc-tiling-design: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> ascendc-tiling-design: valid (3 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-ut-develop: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-ut-develop: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-whitebox-design: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-whitebox-design: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> cann-env-setup: valid
+    <span class="a-y">[WARN]</span> catlass-op-design: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> catlass-op-design: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> catlass-op-develop: valid
+    <span class="a-y">[WARN]</span> catlass-op-perf-tune: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> catlass-op-perf-tune: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> cuda2ascend-simt: S-CON-07: SKILL.md is 517 lines but no references/ links (use progressive disclosure)
+  <span class="a-g">[PASS]</span> cuda2ascend-simt: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> gitcode-issue-gen: valid
+  <span class="a-g">[PASS]</span> gitcode-issue-handler: valid
+  <span class="a-g">[PASS]</span> gitcode-pr-handler: valid
+  <span class="a-g">[PASS]</span> gitcode-toolkit: valid
+  <span class="a-g">[PASS]</span> model-infer-fusion: valid
+  <span class="a-g">[PASS]</span> model-infer-graph-mode: valid
+  <span class="a-g">[PASS]</span> model-infer-kvcache: valid
+  <span class="a-g">[PASS]</span> model-infer-migrator: valid
+    <span class="a-y">[WARN]</span> model-infer-multi-stream: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> model-infer-multi-stream: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> model-infer-multi-stream: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> model-infer-parallel-analysis: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> model-infer-parallel-analysis: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> model-infer-parallel-impl: valid
+    <span class="a-y">[WARN]</span> model-infer-precision-debug: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> model-infer-precision-debug: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> model-infer-prefetch: S-CON-07: SKILL.md is 517 lines but no references/ links (use progressive disclosure)
+  <span class="a-g">[PASS]</span> model-infer-prefetch: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> model-infer-runtime-debug: S-CON-07: SKILL.md is 506 lines but no references/ links (use progressive disclosure)
+  <span class="a-g">[PASS]</span> model-infer-runtime-debug: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> model-infer-superkernel: valid
+  <span class="a-g">[PASS]</span> npu-arch: valid
+    <span class="a-y">[WARN]</span> ops-precision-standard: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ops-precision-standard: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ops-profiling: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ops-profiling: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> ops-simulator: valid
+  <span class="a-g">[PASS]</span> ops-spec-gen: valid
+    <span class="a-y">[WARN]</span> perf-analyzer: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> perf-analyzer: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> pypto-api-explore: valid
+  <span class="a-g">[PASS]</span> pypto-golden-generate: valid
+    <span class="a-y">[WARN]</span> pypto-intent-understand: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> pypto-intent-understand: S-CON-07: SKILL.md is 607 lines but no references/ links (use progressive disclosure)
+  <span class="a-g">[PASS]</span> pypto-intent-understand: valid (2 warning(s))
+  <span class="a-g">[PASS]</span> pypto-op-design: valid
+  <span class="a-g">[PASS]</span> pypto-op-develop: valid
+    <span class="a-y">[WARN]</span> pypto-op-perf-tune: S-CON-07: SKILL.md is 655 lines but no references/ links (use progressive disclosure)
+  <span class="a-g">[PASS]</span> pypto-op-perf-tune: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> pypto-precision-compare: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> pypto-precision-compare: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> pypto-precision-compare: valid (2 warning(s))
+  <span class="a-g">[PASS]</span> pypto-precision-debug: valid
+  <span class="a-r">[ERROR]</span> S-CON-01: name 'ops-easyasc-dsl' != directory 'skill'
+  <span class="a-r">[ERROR]</span> S-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> skill: S-CON-08: Description should combine action + trigger + keywords (PDF 'What + When + Key capabilities')
+    <span class="a-y">[WARN]</span> skill: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-r">[FAIL]</span> skill: 2 error(s), 2 warning(s)
+    <span class="a-y">[WARN]</span> tilelang-api-best-practices: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> tilelang-api-best-practices: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> tilelang-op-design: valid
+  <span class="a-g">[PASS]</span> tilelang-op-developer: valid
+    <span class="a-y">[WARN]</span> tilelang-programming-model-guide: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> tilelang-programming-model-guide: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> tilelang-review: S-CON-07: SKILL.md is 551 lines but no references/ links (use progressive disclosure)
+  <span class="a-g">[PASS]</span> tilelang-review: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> torch-ascendc-op-extension: valid
+    <span class="a-y">[WARN]</span> torch-custom-ops-guide: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> torch-custom-ops-guide: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> torch-custom-ops-guide: valid (2 warning(s))
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-compile-error-diagnosis: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-dfx-triage: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-knowledge: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-runtime-error-diagnosis: valid
+    <span class="a-y">[WARN]</span> torch-npugraph-ex-template: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-template: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> torch-ops-profiler: S-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> torch-ops-profiler: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> triton-latency-optimizer: valid
+  <span class="a-g">[PASS]</span> triton-op-coding: valid
+    <span class="a-y">[WARN]</span> triton-op-designer: S-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> triton-op-designer: S-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> triton-op-designer: valid (2 warning(s))
+  <span class="a-g">[PASS]</span> triton-op-verifier: valid
+  <span class="a-g">[PASS]</span> triton-task-extractor: valid
+  <span class="a-g">[PASS]</span> tune-frontend: valid
+  <span class="a-g">[PASS]</span> tune-incore: valid
+  <span class="a-g">[PASS]</span> tune-swimlane: valid
+  <span class="a-r">[ERROR]</span> S-CON-01: name 'ops-registry-invoke-workflow' != directory 'workflow'
+  <span class="a-r">[ERROR]</span> S-CON-02: Description lacks trigger keywords
+  <span class="a-r">[ERROR]</span> S-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> workflow: S-CON-08: Description should combine action + trigger + keywords (PDF 'What + When + Key capabilities')
+    <span class="a-y">[WARN]</span> workflow: S-CON-07: SKILL.md is 736 lines but no references/ links (use progressive disclosure)
+  <span class="a-r">[FAIL]</span> workflow: 3 error(s), 2 warning(s)
+
+========================================
+ <span class="a-B">Skill Content Test Summary</span>
+========================================
+
+  Total skills: 78
+  <span class="a-g">Passed:</span>       76
+  <span class="a-r">Failed:</span>       2
+  <span class="a-y">Skipped:</span>      0
+
+<span class="a-r"><span class="a-B">STATUS: FAILED</span>
+
+Please fix the failed content checks.</pre>
+  </details>
+
+  <details class="test-card pass" data-name="behavior/install/test-init-behavior.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">behavior/install/test-init-behavior.sh</span>
+      <span class="warn-count">⚠ 12 警告</span>
+      <span class="duration">156s</span>
+    </summary>
+    <pre class="log">========================================
+  Behavior Test: Init Script Install
+========================================
+
+Teams to test: catlass-op-generator model-infer-optimize ops-code-reviewer ops-direct-invoke ops-registry-invoke pypto-op-orchestrator torch-compile
+
+========================================
+  Team: catlass-op-generator
+  Expected skills: 14
+  Expected agents: 3
+========================================
+
+
+<span class="a-B"><span class="a-c">=== Scenario: project + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.HwZhlFjDzP/.opencode
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md exists
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md is a symlink (plugin dir = PWD)
+  <span class="a-g">[PASS]</span> asc-devkit not symlinked into CONFIG_ROOT (project mode, correct)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: catlass-op-architect
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: catlass-op-generator
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: catlass-op-reviewer
+
+<span class="a-B"><span class="a-c">=== Scenario: global + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.dfBT8MSxa5/.config/opencode
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> AGENTS.md is a regular file (global mode copy, not symlink)
+  <span class="a-g">[PASS]</span> AGENTS.md contains absolute paths (global mode rewrite detected)
+  <span class="a-g">[PASS]</span> asc-devkit symlinked into CONFIG_ROOT (global mode, correct)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+
+<span class="a-B"><span class="a-c">=== Scenario: project + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.IEZWBb6myH/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md in project root exists
+  <span class="a-g">[PASS]</span> CLAUDE.md is a symlink (plugin dir = PWD)
+  <span class="a-g">[PASS]</span> asc-devkit not symlinked into CONFIG_ROOT (project mode, correct)
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: global + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.VPtcrtVZXn/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md is a regular file (global mode copy, not symlink)
+  <span class="a-g">[PASS]</span> CLAUDE.md contains absolute paths (global mode rewrite detected)
+  <span class="a-g">[PASS]</span> asc-devkit symlinked into CONFIG_ROOT (global mode, correct)
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (IDE path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .trae/ (IDE path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE IDE detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.XeI1gQo3jG/.trae
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (Plugin path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .marscode/ (Plugin path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE Plugin detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.YFQQJonZ62/.marscode
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (CLI path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .traecli/ (CLI path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE CLI detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.mOXE4RNzai/.traecli
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+========================================
+  Team: model-infer-optimize
+  Expected skills: 11
+  Expected agents: 3
+========================================
+
+
+<span class="a-B"><span class="a-c">=== Scenario: project + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.ncOWgmEbnm/.opencode
+  <span class="a-g">[PASS]</span> skills/ contains 11 item(s) (expected 11)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 11 (expected 11)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md exists
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md is a symlink (plugin dir = PWD)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: model-infer-analyzer
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: model-infer-implementer
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: model-infer-reviewer
+
+<span class="a-B"><span class="a-c">=== Scenario: global + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.uiFxROBjuT/.config/opencode
+  <span class="a-g">[PASS]</span> skills/ contains 11 item(s) (expected 11)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 11 (expected 11)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+
+<span class="a-B"><span class="a-c">=== Scenario: project + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.xtGSuZaIKm/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 11 item(s) (expected 11)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 11 (expected 11)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md in project root exists
+  <span class="a-g">[PASS]</span> CLAUDE.md is a symlink (plugin dir = PWD)
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: global + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.ArVMrGyrEz/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 11 item(s) (expected 11)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 11 (expected 11)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (IDE path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .trae/ (IDE path detected)
+  <span class="a-y">[WARN]</span> Output missing TRAE IDE detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.ECNYVHybUK/.trae
+  <span class="a-g">[PASS]</span> skills/ contains 11 item(s) (expected 11)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 11 (expected 11)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (Plugin path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .marscode/ (Plugin path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE Plugin detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.pXP6ICQvDT/.marscode
+  <span class="a-g">[PASS]</span> skills/ contains 11 item(s) (expected 11)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 11 (expected 11)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (CLI path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .traecli/ (CLI path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE CLI detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.mite4OWmka/.traecli
+  <span class="a-g">[PASS]</span> skills/ contains 11 item(s) (expected 11)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 11 (expected 11)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+========================================
+  Team: ops-code-reviewer
+  Expected skills: 4
+  Expected agents: 2
+========================================
+
+
+<span class="a-B"><span class="a-c">=== Scenario: project + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.TbTe03boHx/.opencode
+  <span class="a-g">[PASS]</span> skills/ contains 4 item(s) (expected 4)
+  <span class="a-g">[PASS]</span> agents/ contains 2 symlink(s) (expected 2)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 2 (expected 2)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md exists
+  <span class="a-g">[PASS]</span> OpenCode scan: all 2 agents are readable .md files
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-code-summarizer
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-ops-reviewer
+
+<span class="a-B"><span class="a-c">=== Scenario: global + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.5YyaCp73dp/.config/opencode
+  <span class="a-g">[PASS]</span> skills/ contains 4 item(s) (expected 4)
+  <span class="a-g">[PASS]</span> agents/ contains 2 symlink(s) (expected 2)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 2 (expected 2)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> AGENTS.md is a regular file (global mode copy, not symlink)
+  <span class="a-y">[WARN]</span> AGENTS.md does not contain absolute paths (may be OK if no relative refs)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 2 agents are readable .md files
+
+<span class="a-B"><span class="a-c">=== Scenario: project + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.FEO4pfBLmR/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 4 item(s) (expected 4)
+  <span class="a-g">[PASS]</span> agents/ contains 2 symlink(s) (expected 2)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 2 (expected 2)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md in project root exists
+  <span class="a-g">[PASS]</span> Claude scan: all 2 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: global + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.FYZ330Ka7C/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 4 item(s) (expected 4)
+  <span class="a-g">[PASS]</span> agents/ contains 2 symlink(s) (expected 2)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 2 (expected 2)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md is a regular file (global mode copy, not symlink)
+  <span class="a-y">[WARN]</span> CLAUDE.md does not contain absolute paths (may be OK if no relative refs)
+  <span class="a-g">[PASS]</span> Claude scan: all 2 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (IDE path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .trae/ (IDE path detected)
+  <span class="a-y">[WARN]</span> Output missing TRAE IDE detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.dr9c71bGRF/.trae
+  <span class="a-g">[PASS]</span> skills/ contains 4 item(s) (expected 4)
+  <span class="a-g">[PASS]</span> agents/ contains 2 symlink(s) (expected 2)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 2 (expected 2)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (Plugin path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .marscode/ (Plugin path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE Plugin detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.wYfdtW6fhY/.marscode
+  <span class="a-g">[PASS]</span> skills/ contains 4 item(s) (expected 4)
+  <span class="a-g">[PASS]</span> agents/ contains 2 symlink(s) (expected 2)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 2 (expected 2)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (CLI path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .traecli/ (CLI path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE CLI detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.NWRW0A5OI3/.traecli
+  <span class="a-g">[PASS]</span> skills/ contains 4 item(s) (expected 4)
+  <span class="a-g">[PASS]</span> agents/ contains 2 symlink(s) (expected 2)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 2 (expected 2)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+========================================
+  Team: ops-direct-invoke
+  Expected skills: 14
+  Expected agents: 3
+========================================
+
+
+<span class="a-B"><span class="a-c">=== Scenario: project + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.QayLl85u0U/.opencode
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md exists
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md contains absolute paths (project mode rewrite)
+  <span class="a-g">[PASS]</span> asc-devkit not symlinked into CONFIG_ROOT (project mode, correct)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-kernel-architect
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-kernel-developer
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-kernel-reviewer
+
+<span class="a-B"><span class="a-c">=== Scenario: global + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.PLe70aMjQU/.config/opencode
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> AGENTS.md is a regular file (global mode copy, not symlink)
+  <span class="a-g">[PASS]</span> AGENTS.md contains absolute paths (global mode rewrite detected)
+  <span class="a-g">[PASS]</span> asc-devkit symlinked into CONFIG_ROOT (global mode, correct)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+
+<span class="a-B"><span class="a-c">=== Scenario: project + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.96gBk2YqVw/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md in project root exists
+  <span class="a-g">[PASS]</span> CLAUDE.md contains absolute paths (project mode rewrite)
+  <span class="a-g">[PASS]</span> asc-devkit not symlinked into CONFIG_ROOT (project mode, correct)
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: global + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.1hLaH2K3Eq/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md is a regular file (global mode copy, not symlink)
+  <span class="a-g">[PASS]</span> CLAUDE.md contains absolute paths (global mode rewrite detected)
+  <span class="a-g">[PASS]</span> asc-devkit symlinked into CONFIG_ROOT (global mode, correct)
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (IDE path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .trae/ (IDE path detected)
+  <span class="a-y">[WARN]</span> Output missing TRAE IDE detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.8qJQ2wtHf5/.trae
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (Plugin path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .marscode/ (Plugin path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE Plugin detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.Jhk9kug461/.marscode
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (CLI path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .traecli/ (CLI path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE CLI detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.rrRTu3LxMG/.traecli
+  <span class="a-g">[PASS]</span> skills/ contains 14 item(s) (expected 14)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> workflows symlink resolves to existing directory
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 14 (expected 14)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+========================================
+  Team: ops-registry-invoke
+  Expected skills: 20
+  Expected agents: 4
+========================================
+
+
+<span class="a-B"><span class="a-c">=== Scenario: project + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.62dJoEM7vc/.opencode
+  <span class="a-g">[PASS]</span> skills/ contains 20 item(s) (expected 20)
+  <span class="a-g">[PASS]</span> agents/ contains 4 symlink(s) (expected 4)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 20 (expected 20)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md exists
+  <span class="a-g">[PASS]</span> OpenCode scan: all 4 agents are readable .md files
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-ops-architect
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-ops-developer
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-ops-reviewer
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: ascendc-ops-tester
+
+<span class="a-B"><span class="a-c">=== Scenario: global + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.f7HOrM2TD1/.config/opencode
+  <span class="a-g">[PASS]</span> skills/ contains 20 item(s) (expected 20)
+  <span class="a-g">[PASS]</span> agents/ contains 4 symlink(s) (expected 4)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 20 (expected 20)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> AGENTS.md is a regular file (global mode copy, not symlink)
+  <span class="a-y">[WARN]</span> AGENTS.md does not contain absolute paths (may be OK if no relative refs)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 4 agents are readable .md files
+
+<span class="a-B"><span class="a-c">=== Scenario: project + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.dzmM8PoGGF/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 20 item(s) (expected 20)
+  <span class="a-g">[PASS]</span> agents/ contains 4 symlink(s) (expected 4)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 20 (expected 20)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md in project root exists
+  <span class="a-g">[PASS]</span> Claude scan: all 4 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: global + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.i3ovSKypaA/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 20 item(s) (expected 20)
+  <span class="a-g">[PASS]</span> agents/ contains 4 symlink(s) (expected 4)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 20 (expected 20)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md is a regular file (global mode copy, not symlink)
+  <span class="a-y">[WARN]</span> CLAUDE.md does not contain absolute paths (may be OK if no relative refs)
+  <span class="a-g">[PASS]</span> Claude scan: all 4 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (IDE path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .trae/ (IDE path detected)
+  <span class="a-y">[WARN]</span> Output missing TRAE IDE detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.g9dVZA7HG4/.trae
+  <span class="a-g">[PASS]</span> skills/ contains 20 item(s) (expected 20)
+  <span class="a-g">[PASS]</span> agents/ contains 4 symlink(s) (expected 4)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 20 (expected 20)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (Plugin path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .marscode/ (Plugin path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE Plugin detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.a31MuPhZOx/.marscode
+  <span class="a-g">[PASS]</span> skills/ contains 20 item(s) (expected 20)
+  <span class="a-g">[PASS]</span> agents/ contains 4 symlink(s) (expected 4)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 20 (expected 20)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (CLI path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .traecli/ (CLI path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE CLI detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.8C6NGefHpc/.traecli
+  <span class="a-g">[PASS]</span> skills/ contains 20 item(s) (expected 20)
+  <span class="a-g">[PASS]</span> agents/ contains 4 symlink(s) (expected 4)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 20 (expected 20)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 4 (expected 4)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+========================================
+  Team: pypto-op-orchestrator
+  Expected skills: 7
+  Expected agents: 3
+========================================
+
+
+<span class="a-B"><span class="a-c">=== Scenario: project + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.HWWMtnhANN/.opencode
+  <span class="a-g">[PASS]</span> skills/ contains 7 item(s) (expected 7)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 7 (expected 7)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md exists
+  <span class="a-g">[PASS]</span> pypto not symlinked into CONFIG_ROOT (project mode, correct)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: pypto-op-analyst
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: pypto-op-developer
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: pypto-op-perf-tuner
+
+<span class="a-B"><span class="a-c">=== Scenario: global + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.ZnxSAkCqRi/.config/opencode
+  <span class="a-g">[PASS]</span> skills/ contains 7 item(s) (expected 7)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 7 (expected 7)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> AGENTS.md is a regular file (global mode copy, not symlink)
+  <span class="a-y">[WARN]</span> AGENTS.md does not contain absolute paths (may be OK if no relative refs)
+  <span class="a-g">[PASS]</span> pypto symlinked into CONFIG_ROOT (global mode, correct)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 3 agents are readable .md files
+
+<span class="a-B"><span class="a-c">=== Scenario: project + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.JJ5sEUuYCE/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 7 item(s) (expected 7)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 7 (expected 7)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md in project root exists
+  <span class="a-g">[PASS]</span> pypto not symlinked into CONFIG_ROOT (project mode, correct)
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: global + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.L7azoqqUoq/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 7 item(s) (expected 7)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 7 (expected 7)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md is a regular file (global mode copy, not symlink)
+  <span class="a-y">[WARN]</span> CLAUDE.md does not contain absolute paths (may be OK if no relative refs)
+  <span class="a-g">[PASS]</span> pypto symlinked into CONFIG_ROOT (global mode, correct)
+  <span class="a-g">[PASS]</span> Claude scan: all 3 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (IDE path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .trae/ (IDE path detected)
+  <span class="a-y">[WARN]</span> Output missing TRAE IDE detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.ywutdPiix9/.trae
+  <span class="a-g">[PASS]</span> skills/ contains 7 item(s) (expected 7)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 7 (expected 7)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (Plugin path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .marscode/ (Plugin path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE Plugin detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.o2d2DxiMi6/.marscode
+  <span class="a-g">[PASS]</span> skills/ contains 7 item(s) (expected 7)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 7 (expected 7)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (CLI path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .traecli/ (CLI path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE CLI detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.DcJWYELPld/.traecli
+  <span class="a-g">[PASS]</span> skills/ contains 7 item(s) (expected 7)
+  <span class="a-g">[PASS]</span> agents/ contains 3 symlink(s) (expected 3)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 7 (expected 7)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 3 (expected 3)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+========================================
+  Team: torch-compile
+  Expected skills: 6
+  Expected agents: 1
+========================================
+
+
+<span class="a-B"><span class="a-c">=== Scenario: project + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.sCVf5aVAH5/.opencode
+  <span class="a-g">[PASS]</span> skills/ contains 6 item(s) (expected 6)
+  <span class="a-g">[PASS]</span> agents/ contains 1 symlink(s) (expected 1)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 6 (expected 6)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 1 (expected 1)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md exists
+  <span class="a-g">[PASS]</span> PWD/AGENTS.md is a symlink (plugin dir = PWD)
+  <span class="a-g">[PASS]</span> OpenCode scan: all 1 agents are readable .md files
+  <span class="a-g">[PASS]</span> opencode CLI recognizes agent: torch-npugraph-ex
+
+<span class="a-B"><span class="a-c">=== Scenario: global + opencode ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.zPPe8kg6Xq/.config/opencode
+  <span class="a-g">[PASS]</span> skills/ contains 6 item(s) (expected 6)
+  <span class="a-g">[PASS]</span> agents/ contains 1 symlink(s) (expected 1)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 6 (expected 6)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 1 (expected 1)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'opencode'
+  <span class="a-g">[PASS]</span> OpenCode scan: all 1 agents are readable .md files
+
+<span class="a-B"><span class="a-c">=== Scenario: project + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.Zfu5IdnMyM/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 6 item(s) (expected 6)
+  <span class="a-g">[PASS]</span> agents/ contains 1 symlink(s) (expected 1)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 6 (expected 6)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 1 (expected 1)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> CLAUDE.md in project root exists
+  <span class="a-g">[PASS]</span> CLAUDE.md is a symlink (plugin dir = PWD)
+  <span class="a-g">[PASS]</span> Claude scan: all 1 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: global + claude ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.irVpyYl1Iq/.claude
+  <span class="a-g">[PASS]</span> skills/ contains 6 item(s) (expected 6)
+  <span class="a-g">[PASS]</span> agents/ contains 1 symlink(s) (expected 1)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 6 (expected 6)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 1 (expected 1)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'global'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'claude'
+  <span class="a-g">[PASS]</span> Claude scan: all 1 agents are readable .md files
+  <span class="a-g">[PASS]</span> Claude scan: CLAUDE.md in project root is present and non-empty
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (IDE path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .trae/ (IDE path detected)
+  <span class="a-y">[WARN]</span> Output missing TRAE IDE detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.ODs2XeUyOz/.trae
+  <span class="a-g">[PASS]</span> skills/ contains 6 item(s) (expected 6)
+  <span class="a-g">[PASS]</span> agents/ contains 1 symlink(s) (expected 1)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 6 (expected 6)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 1 (expected 1)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (Plugin path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .marscode/ (Plugin path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE Plugin detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.sp2lcQzCUx/.marscode
+  <span class="a-g">[PASS]</span> skills/ contains 6 item(s) (expected 6)
+  <span class="a-g">[PASS]</span> agents/ contains 1 symlink(s) (expected 1)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 6 (expected 6)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 1 (expected 1)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+<span class="a-B"><span class="a-c">=== Scenario: project + trae (CLI path) ===</span>
+
+  <span class="a-g">[PASS]</span> init.sh exited with code 0
+  <span class="a-g">[PASS]</span> Artifacts installed to .traecli/ (CLI path detected)
+  <span class="a-g">[PASS]</span> Output contains TRAE CLI detection message
+  <span class="a-g">[PASS]</span> CONFIG_ROOT exists: /tmp/tmp.Dsi5MVCH8M/.traecli
+  <span class="a-g">[PASS]</span> skills/ contains 6 item(s) (expected 6)
+  <span class="a-g">[PASS]</span> agents/ contains 1 symlink(s) (expected 1)
+  <span class="a-g">[PASS]</span> skills/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> agents/: all symlinks resolve to existing targets
+  <span class="a-g">[PASS]</span> skills/: no unexpected items installed
+  <span class="a-g">[PASS]</span> manifest is valid JSON
+  <span class="a-g">[PASS]</span> manifest: installed_skills count = 6 (expected 6)
+  <span class="a-g">[PASS]</span> manifest: installed_agents count = 1 (expected 1)
+  <span class="a-g">[PASS]</span> manifest: 'brand' = 'CANNBot'
+  <span class="a-g">[PASS]</span> manifest: 'level' = 'project'
+  <span class="a-g">[PASS]</span> manifest: 'tool' = 'trae'
+
+========================================
+  Init Behavior Test Summary
+========================================
+  Teams: 7
+  Passed: 803
+  Failed: 0
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/agents/test-content.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/agents/test-content.sh</span>
+      <span class="warn-count">⚠ 24 警告</span>
+      <span class="duration">54s</span>
+    </summary>
+    <pre class="log">=== Test: Agent Content ===
+
+This test validates content quality for all agents.
+Run time: ~10 seconds (no CLI needed)
+
+Agents to test: 18
+
+
+<span class="a-B"><span class="a-c">=== Test: Agent Content (A-CON-01 to A-CON-09) ===</span>
+
+    <span class="a-y">[WARN]</span> ascendc-code-summarizer: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> ascendc-code-summarizer: A-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> ascendc-code-summarizer: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-kernel-architect: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> ascendc-kernel-architect: A-CON-05: No error handling or troubleshooting section found
+    <span class="a-y">[WARN]</span> ascendc-kernel-architect: A-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> ascendc-kernel-architect: valid (3 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-kernel-developer: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+  <span class="a-g">[PASS]</span> ascendc-kernel-developer: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-kernel-reviewer: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> ascendc-kernel-reviewer: A-CON-08: Description should combine action + trigger + keywords (PDF 'What + When + Key capabilities')
+  <span class="a-g">[PASS]</span> ascendc-kernel-reviewer: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-ops-architect: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> ascendc-ops-architect: A-CON-07: Agent file is 767 lines but no references/ links (use progressive disclosure)
+  <span class="a-g">[PASS]</span> ascendc-ops-architect: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-ops-developer: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> ascendc-ops-developer: A-CON-08: Description should combine action + trigger + keywords (PDF 'What + When + Key capabilities')
+  <span class="a-g">[PASS]</span> ascendc-ops-developer: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-ops-reviewer: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+  <span class="a-g">[PASS]</span> ascendc-ops-reviewer: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ascendc-ops-tester: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+  <span class="a-g">[PASS]</span> ascendc-ops-tester: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> catlass-op-architect: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> catlass-op-architect: A-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> catlass-op-architect: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> catlass-op-generator: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+  <span class="a-g">[PASS]</span> catlass-op-generator: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> catlass-op-reviewer: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+    <span class="a-y">[WARN]</span> catlass-op-reviewer: A-CON-08: Description should combine action + trigger + keywords (PDF 'What + When + Key capabilities')
+  <span class="a-g">[PASS]</span> catlass-op-reviewer: valid (2 warning(s))
+    <span class="a-y">[WARN]</span> model-infer-analyzer: A-CON-05: No error handling or troubleshooting section found
+  <span class="a-g">[PASS]</span> model-infer-analyzer: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> model-infer-implementer: valid
+  <span class="a-g">[PASS]</span> model-infer-reviewer: valid
+    <span class="a-y">[WARN]</span> pypto-op-analyst: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+  <span class="a-g">[PASS]</span> pypto-op-analyst: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> pypto-op-developer: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+  <span class="a-g">[PASS]</span> pypto-op-developer: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> pypto-op-perf-tuner: A-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '触发：...')
+  <span class="a-g">[PASS]</span> pypto-op-perf-tuner: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> torch-npugraph-ex: A-CON-06: No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)
+  <span class="a-g">[PASS]</span> torch-npugraph-ex: valid (1 warning(s))
+
+========================================
+ <span class="a-B">Agent Content Test Summary</span>
+========================================
+
+  Total agents: 18
+  <span class="a-g">Passed:</span>       18
+  <span class="a-r">Failed:</span>       0
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/agents/test-structure.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/agents/test-structure.sh</span>
+      
+      <span class="duration">56s</span>
+    </summary>
+    <pre class="log">=== Test: Agent Structure ===
+
+This test validates structure for all agents.
+Run time: ~15 seconds (no CLI needed)
+
+Agents to test: 18
+
+
+<span class="a-B"><span class="a-c">=== Test: Agent Structure (A-STR-01 to A-STR-07) ===</span>
+
+  <span class="a-g">[PASS]</span> ascendc-code-summarizer: valid
+  <span class="a-g">[PASS]</span> ascendc-kernel-architect: valid
+  <span class="a-g">[PASS]</span> ascendc-kernel-developer: valid
+  <span class="a-g">[PASS]</span> ascendc-kernel-reviewer: valid
+  <span class="a-g">[PASS]</span> ascendc-ops-architect: valid
+  <span class="a-g">[PASS]</span> ascendc-ops-developer: valid
+  <span class="a-g">[PASS]</span> ascendc-ops-reviewer: valid
+  <span class="a-g">[PASS]</span> ascendc-ops-tester: valid
+  <span class="a-g">[PASS]</span> catlass-op-architect: valid
+  <span class="a-g">[PASS]</span> catlass-op-generator: valid
+  <span class="a-g">[PASS]</span> catlass-op-reviewer: valid
+  <span class="a-g">[PASS]</span> model-infer-analyzer: valid
+  <span class="a-g">[PASS]</span> model-infer-implementer: valid
+  <span class="a-g">[PASS]</span> model-infer-reviewer: valid
+  <span class="a-g">[PASS]</span> pypto-op-analyst: valid
+  <span class="a-g">[PASS]</span> pypto-op-developer: valid
+  <span class="a-g">[PASS]</span> pypto-op-perf-tuner: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex: valid
+
+
+<span class="a-B"><span class="a-c">=== Test: Link Validity (A-STR-08) ===</span>
+
+  <span class="a-g">[PASS]</span> agent/ascendc-code-summarizer: All links valid
+  <span class="a-g">[PASS]</span> agent/ascendc-kernel-architect: All links valid
+  <span class="a-g">[PASS]</span> agent/ascendc-kernel-developer: All links valid
+  <span class="a-g">[PASS]</span> agent/ascendc-kernel-reviewer: All links valid
+  <span class="a-g">[PASS]</span> agent/ascendc-ops-architect: All links valid
+  <span class="a-g">[PASS]</span> agent/ascendc-ops-developer: All links valid
+  <span class="a-g">[PASS]</span> agent/ascendc-ops-reviewer: All links valid
+  <span class="a-g">[PASS]</span> agent/ascendc-ops-tester: All links valid
+  <span class="a-g">[PASS]</span> agent/catlass-op-architect: All links valid
+  <span class="a-g">[PASS]</span> agent/catlass-op-generator: All links valid
+  <span class="a-g">[PASS]</span> agent/catlass-op-reviewer: All links valid
+  <span class="a-g">[PASS]</span> agent/model-infer-analyzer: All links valid
+  <span class="a-g">[PASS]</span> agent/model-infer-implementer: All links valid
+  <span class="a-g">[PASS]</span> agent/model-infer-reviewer: All links valid
+  <span class="a-g">[PASS]</span> agent/pypto-op-analyst: All links valid
+  <span class="a-g">[PASS]</span> agent/pypto-op-developer: All links valid
+  <span class="a-g">[PASS]</span> agent/pypto-op-perf-tuner: All links valid
+  <span class="a-g">[PASS]</span> agent/torch-npugraph-ex: All links valid
+
+
+<span class="a-B"><span class="a-c">=== Test: Agent Name Uniqueness (A-STR-09) ===</span>
+
+  <span class="a-g">[PASS]</span> agent: uniqueness OK
+
+========================================
+ <span class="a-B">Agent Structure Test Summary</span>
+========================================
+
+  Total agents: 18
+  Structure tests: <span class="a-g">18 passed</span>, <span class="a-r">0 failed</span>
+  Link tests:      <span class="a-g">18 passed</span>, <span class="a-r">0 failed</span>
+  Uniqueness:      <span class="a-g">passed</span>
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/install/test-init-install.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/install/test-init-install.sh</span>
+      <span class="warn-count">⚠ 5 警告</span>
+      <span class="duration">0s</span>
+    </summary>
+    <pre class="log">
+<span class="a-B"><span class="a-c">=== Check: init.sh existence &amp; permissions ===</span>
+
+  <span class="a-g">[PASS]</span> [catlass-op-generator] init.sh exists
+  <span class="a-g">[PASS]</span> [catlass-op-generator] init.sh is executable
+  <span class="a-y">[WARN]</span> [catlass-op-generator] init.sh missing shebang (use 'bash init.sh' to run)
+  <span class="a-g">[PASS]</span> [model-infer-optimize] init.sh exists
+  <span class="a-g">[PASS]</span> [model-infer-optimize] init.sh is executable
+  <span class="a-g">[PASS]</span> [model-infer-optimize] init.sh shebang correct: #!/bin/bash
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] init.sh exists
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] init.sh is executable
+  <span class="a-y">[WARN]</span> [ops-code-reviewer] init.sh missing shebang (use 'bash init.sh' to run)
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] init.sh exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] init.sh is executable
+  <span class="a-y">[WARN]</span> [ops-direct-invoke] init.sh missing shebang (use 'bash init.sh' to run)
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] init.sh exists
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] init.sh is executable
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] init.sh shebang correct: #!/bin/bash
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] init.sh exists
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] init.sh is executable
+  <span class="a-y">[WARN]</span> [pypto-op-orchestrator] init.sh missing shebang (use 'bash init.sh' to run)
+  <span class="a-g">[PASS]</span> [torch-compile] init.sh exists
+  <span class="a-g">[PASS]</span> [torch-compile] init.sh is executable
+  <span class="a-g">[PASS]</span> [torch-compile] init.sh shebang correct: #!/bin/bash
+  <span class="a-y">[WARN]</span> [triton-op-generator] init.sh not found (may be placeholder team)
+
+<span class="a-B"><span class="a-c">=== Check: init.sh referenced paths exist ===</span>
+
+  <span class="a-g">[PASS]</span> [catlass-op-generator] AGENTS.md exists
+  <span class="a-g">[PASS]</span> [catlass-op-generator] workflows/ exists
+  <span class="a-g">[PASS]</span> [catlass-op-generator] agents/ exists
+  <span class="a-g">[PASS]</span> [catlass-op-generator] agents/ has 3 agent file(s)
+  <span class="a-g">[PASS]</span> [model-infer-optimize] AGENTS.md exists
+  <span class="a-g">[PASS]</span> [model-infer-optimize] workflows/ exists
+  <span class="a-g">[PASS]</span> [model-infer-optimize] agents/ exists
+  <span class="a-g">[PASS]</span> [model-infer-optimize] agents/ has 3 agent file(s)
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] AGENTS.md exists
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] agents/ exists
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] agents/ has 2 agent file(s)
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] AGENTS.md exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] workflows/ exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] agents/ exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] agents/ has 3 agent file(s)
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] AGENTS.md exists
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] agents/ exists
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] agents/ has 4 agent file(s)
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] AGENTS.md exists
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] agents/ exists
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] agents/ has 3 agent file(s)
+  <span class="a-g">[PASS]</span> [torch-compile] AGENTS.md exists
+  <span class="a-g">[PASS]</span> [torch-compile] agents/ exists
+  <span class="a-g">[PASS]</span> [torch-compile] agents/ has 1 agent file(s)
+
+<span class="a-B"><span class="a-c">=== Check: workflow scripts existence ===</span>
+
+  <span class="a-g">[PASS]</span> [catlass-op-generator] workflow script init_operator_project.sh exists
+  <span class="a-g">[PASS]</span> [catlass-op-generator] workflow script verify_catlass_ready.sh exists
+  <span class="a-g">[PASS]</span> [catlass-op-generator] workflow script verify_environment.sh exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] workflow script init_operator_project.sh exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] workflow script verify_environment.sh exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] verify_environment.sh exists
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] init_operator_project.sh exists
+
+<span class="a-B"><span class="a-c">=== Check: init.sh skill references exist ===</span>
+
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'catlass-op-design' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'catlass-op-develop' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'catlass-op-perf-tune' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ascendc-tiling-design' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'npu-arch' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ascendc-api-best-practices' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ops-precision-standard' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ascendc-docs-search' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ascendc-env-check' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ascendc-precision-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ops-profiling' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ascendc-runtime-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'ascendc-code-review' exists in ops/
+  <span class="a-g">[PASS]</span> [catlass-op-generator] skill 'torch-ascendc-op-extension' exists in ops/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-migrator' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-parallel-analysis' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-parallel-impl' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-kvcache' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-fusion' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-graph-mode' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-precision-debug' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-runtime-debug' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-multi-stream' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-prefetch' exists in model/
+  <span class="a-g">[PASS]</span> [model-infer-optimize] skill 'model-infer-superkernel' exists in model/
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] skill 'ascendc-code-review' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] skill 'ascendc-docs-search' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] skill 'ascendc-task-focus' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] skill 'ascendc-api-best-practices' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-tiling-design' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'npu-arch' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-api-best-practices' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-regbase-best-practice' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ops-precision-standard' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-docs-search' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-env-check' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-precision-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ops-profiling' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-direct-invoke-template' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'torch-ascendc-op-extension' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-runtime-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-crash-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] skill 'ascendc-code-review' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-api-best-practices' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-code-review' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-crash-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-direct-invoke-template' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-docs-gen' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-docs-search' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-env-check' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'npu-arch' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-performance-best-practices' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-precision-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-regbase-best-practice' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-registry-invoke-template' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-runtime-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-st-design' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-tiling-design' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ascendc-ut-develop' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ops-precision-standard' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ops-profiling' exists in ops/
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ops-registry-invoke-workflow' exists as team workflow skill
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] skill 'ops-spec-gen' exists in ops/
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] skill 'pypto-intent-understand' exists in ops/
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] skill 'pypto-api-explore' exists in ops/
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] skill 'pypto-op-design' exists in ops/
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] skill 'pypto-op-develop' exists in ops/
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] skill 'pypto-precision-debug' exists in ops/
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] skill 'pypto-op-perf-tune' exists in ops/
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] skill 'pypto-golden-generate' exists in ops/
+  <span class="a-g">[PASS]</span> [torch-compile] skill 'torch-npugraph-ex-knowledge' exists in graph/
+  <span class="a-g">[PASS]</span> [torch-compile] skill 'torch-npugraph-ex-template' exists in graph/
+  <span class="a-g">[PASS]</span> [torch-compile] skill 'torch-npugraph-ex-dfx-triage' exists in graph/
+  <span class="a-g">[PASS]</span> [torch-compile] skill 'torch-npugraph-ex-compile-error-diagnosis' exists in graph/
+  <span class="a-g">[PASS]</span> [torch-compile] skill 'torch-npugraph-ex-runtime-error-diagnosis' exists in graph/
+  <span class="a-g">[PASS]</span> [torch-compile] skill 'torch-custom-ops-guide' exists in graph/
+
+<span class="a-B"><span class="a-c">=== Check: INCLUDED_AGENT_PATTERN consistency ===</span>
+
+  <span class="a-g">[PASS]</span> [catlass-op-generator] INCLUDED_AGENT_PATTERN defined: 'catlass-op-*'
+  <span class="a-g">[PASS]</span> [catlass-op-generator] at least one agent matches pattern 'catlass-op-*'
+  <span class="a-g">[PASS]</span> [model-infer-optimize] INCLUDED_AGENT_PATTERN defined: 'model-infer-*'
+  <span class="a-g">[PASS]</span> [model-infer-optimize] at least one agent matches pattern 'model-infer-*'
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] INCLUDED_AGENT_PATTERN defined: '@(ascendc-ops-reviewer|ascendc-code-summarizer)'
+  <span class="a-g">[PASS]</span> [ops-code-reviewer] at least one agent matches pattern '@(ascendc-ops-reviewer|ascendc-code-summarizer)'
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] INCLUDED_AGENT_PATTERN defined: 'ascendc-kernel-*'
+  <span class="a-g">[PASS]</span> [ops-direct-invoke] at least one agent matches pattern 'ascendc-kernel-*'
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] INCLUDED_AGENT_PATTERN defined: 'ascendc-ops-*'
+  <span class="a-g">[PASS]</span> [ops-registry-invoke] at least one agent matches pattern 'ascendc-ops-*'
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] INCLUDED_AGENT_PATTERN defined: 'pypto-op-*'
+  <span class="a-g">[PASS]</span> [pypto-op-orchestrator] at least one agent matches pattern 'pypto-op-*'
+  <span class="a-g">[PASS]</span> [torch-compile] INCLUDED_AGENT_PATTERN defined: 'torch-*'
+  <span class="a-g">[PASS]</span> [torch-compile] at least one agent matches pattern 'torch-*'
+
+<span class="a-B"><span class="a-c">=== Check: SHARED_SKILL_ROOT path computation ===</span>
+
+  <span class="a-g">[PASS]</span> SHARED_SKILL_ROOT target exists: /git/skills/ops
+  <span class="a-g">[PASS]</span> ops/ contains 45 SKILL.md file(s)
+
+========================================
+  Init Install Test Summary
+========================================
+  Passed:  140
+  Failed:  0
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/skills/test-structure.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/skills/test-structure.sh</span>
+      
+      <span class="duration">193s</span>
+    </summary>
+    <pre class="log">=== Test: Skill Structure ===
+
+This test validates structure for all skills.
+Run time: ~15 seconds (no CLI needed)
+
+Skills to test: 78
+
+
+<span class="a-B"><span class="a-c">=== Test: Skill Structure (S-STR-01 to S-STR-07) ===</span>
+
+  <span class="a-g">[PASS]</span> aiss-tiling-solver: valid
+  <span class="a-g">[PASS]</span> ascendc-api-best-practices: valid
+  <span class="a-g">[PASS]</span> ascendc-blaze-best-practice: valid
+  <span class="a-g">[PASS]</span> ascendc-code-review: valid
+  <span class="a-g">[PASS]</span> ascendc-crash-debug: valid
+  <span class="a-g">[PASS]</span> ascendc-direct-invoke-template: valid
+  <span class="a-g">[PASS]</span> ascendc-direct-invoke-to-registry-invoke: valid
+  <span class="a-g">[PASS]</span> ascendc-docs-gen: valid
+  <span class="a-g">[PASS]</span> ascendc-docs-search: valid
+  <span class="a-g">[PASS]</span> ascendc-env-check: valid
+  <span class="a-g">[PASS]</span> ascendc-performance-best-practices: valid
+  <span class="a-g">[PASS]</span> ascendc-precision-debug: valid
+  <span class="a-g">[PASS]</span> ascendc-regbase-best-practice: valid
+  <span class="a-g">[PASS]</span> ascendc-registry-invoke-template: valid
+  <span class="a-g">[PASS]</span> ascendc-registry-invoke-to-direct-invoke: valid
+  <span class="a-g">[PASS]</span> ascendc-runtime-debug: valid
+  <span class="a-g">[PASS]</span> ascendc-st-design: valid
+  <span class="a-g">[PASS]</span> ascendc-task-focus: valid
+  <span class="a-g">[PASS]</span> ascendc-tiling-design: valid
+  <span class="a-g">[PASS]</span> ascendc-ut-develop: valid
+  <span class="a-g">[PASS]</span> ascendc-whitebox-design: valid
+  <span class="a-g">[PASS]</span> cann-env-setup: valid
+  <span class="a-g">[PASS]</span> catlass-op-design: valid
+  <span class="a-g">[PASS]</span> catlass-op-develop: valid
+  <span class="a-g">[PASS]</span> catlass-op-perf-tune: valid
+  <span class="a-g">[PASS]</span> cuda2ascend-simt: valid
+  <span class="a-g">[PASS]</span> gitcode-issue-gen: valid
+  <span class="a-g">[PASS]</span> gitcode-issue-handler: valid
+  <span class="a-g">[PASS]</span> gitcode-pr-handler: valid
+  <span class="a-g">[PASS]</span> gitcode-toolkit: valid
+  <span class="a-g">[PASS]</span> model-infer-fusion: valid
+  <span class="a-g">[PASS]</span> model-infer-graph-mode: valid
+  <span class="a-g">[PASS]</span> model-infer-kvcache: valid
+  <span class="a-g">[PASS]</span> model-infer-migrator: valid
+  <span class="a-g">[PASS]</span> model-infer-multi-stream: valid
+  <span class="a-g">[PASS]</span> model-infer-parallel-analysis: valid
+  <span class="a-g">[PASS]</span> model-infer-parallel-impl: valid
+  <span class="a-g">[PASS]</span> model-infer-precision-debug: valid
+  <span class="a-g">[PASS]</span> model-infer-prefetch: valid
+  <span class="a-g">[PASS]</span> model-infer-runtime-debug: valid
+  <span class="a-g">[PASS]</span> model-infer-superkernel: valid
+  <span class="a-g">[PASS]</span> npu-arch: valid
+  <span class="a-g">[PASS]</span> ops-precision-standard: valid
+  <span class="a-g">[PASS]</span> ops-profiling: valid
+  <span class="a-g">[PASS]</span> ops-simulator: valid
+  <span class="a-g">[PASS]</span> ops-spec-gen: valid
+  <span class="a-g">[PASS]</span> perf-analyzer: valid
+  <span class="a-g">[PASS]</span> pypto-api-explore: valid
+  <span class="a-g">[PASS]</span> pypto-golden-generate: valid
+  <span class="a-g">[PASS]</span> pypto-intent-understand: valid
+  <span class="a-g">[PASS]</span> pypto-op-design: valid
+  <span class="a-g">[PASS]</span> pypto-op-develop: valid
+  <span class="a-g">[PASS]</span> pypto-op-perf-tune: valid
+  <span class="a-g">[PASS]</span> pypto-precision-compare: valid
+  <span class="a-g">[PASS]</span> pypto-precision-debug: valid
+  <span class="a-g">[PASS]</span> skill: valid
+  <span class="a-g">[PASS]</span> tilelang-api-best-practices: valid
+  <span class="a-g">[PASS]</span> tilelang-op-design: valid
+  <span class="a-g">[PASS]</span> tilelang-op-developer: valid
+  <span class="a-g">[PASS]</span> tilelang-programming-model-guide: valid
+  <span class="a-g">[PASS]</span> tilelang-review: valid
+  <span class="a-g">[PASS]</span> torch-ascendc-op-extension: valid
+  <span class="a-g">[PASS]</span> torch-custom-ops-guide: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-compile-error-diagnosis: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-dfx-triage: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-knowledge: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-runtime-error-diagnosis: valid
+  <span class="a-g">[PASS]</span> torch-npugraph-ex-template: valid
+  <span class="a-g">[PASS]</span> torch-ops-profiler: valid
+  <span class="a-g">[PASS]</span> triton-latency-optimizer: valid
+  <span class="a-g">[PASS]</span> triton-op-coding: valid
+  <span class="a-g">[PASS]</span> triton-op-designer: valid
+  <span class="a-g">[PASS]</span> triton-op-verifier: valid
+  <span class="a-g">[PASS]</span> triton-task-extractor: valid
+  <span class="a-g">[PASS]</span> tune-frontend: valid
+  <span class="a-g">[PASS]</span> tune-incore: valid
+  <span class="a-g">[PASS]</span> tune-swimlane: valid
+  <span class="a-g">[PASS]</span> workflow: valid
+
+
+<span class="a-B"><span class="a-c">=== Test: Link Validity (S-STR-08) ===</span>
+
+  <span class="a-g">[PASS]</span> skill/aiss-tiling-solver: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-api-best-practices: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-blaze-best-practice: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-code-review: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-crash-debug: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-direct-invoke-template: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-direct-invoke-to-registry-invoke: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-docs-gen: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-docs-search: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-env-check: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-performance-best-practices: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-precision-debug: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-regbase-best-practice: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-registry-invoke-template: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-registry-invoke-to-direct-invoke: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-runtime-debug: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-st-design: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-task-focus: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-tiling-design: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-ut-develop: All links valid
+  <span class="a-g">[PASS]</span> skill/ascendc-whitebox-design: All links valid
+  <span class="a-g">[PASS]</span> skill/cann-env-setup: All links valid
+  <span class="a-g">[PASS]</span> skill/catlass-op-design: All links valid
+  <span class="a-g">[PASS]</span> skill/catlass-op-develop: All links valid
+  <span class="a-g">[PASS]</span> skill/catlass-op-perf-tune: All links valid
+  <span class="a-g">[PASS]</span> skill/cuda2ascend-simt: All links valid
+  <span class="a-g">[PASS]</span> skill/gitcode-issue-gen: All links valid
+  <span class="a-g">[PASS]</span> skill/gitcode-issue-handler: All links valid
+  <span class="a-g">[PASS]</span> skill/gitcode-pr-handler: All links valid
+  <span class="a-g">[PASS]</span> skill/gitcode-toolkit: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-fusion: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-graph-mode: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-kvcache: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-migrator: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-multi-stream: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-parallel-analysis: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-parallel-impl: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-precision-debug: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-prefetch: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-runtime-debug: All links valid
+  <span class="a-g">[PASS]</span> skill/model-infer-superkernel: All links valid
+  <span class="a-g">[PASS]</span> skill/npu-arch: All links valid
+  <span class="a-g">[PASS]</span> skill/ops-precision-standard: All links valid
+  <span class="a-g">[PASS]</span> skill/ops-profiling: All links valid
+  <span class="a-g">[PASS]</span> skill/ops-simulator: All links valid
+  <span class="a-g">[PASS]</span> skill/ops-spec-gen: All links valid
+  <span class="a-g">[PASS]</span> skill/perf-analyzer: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-api-explore: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-golden-generate: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-intent-understand: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-op-design: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-op-develop: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-op-perf-tune: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-precision-compare: All links valid
+  <span class="a-g">[PASS]</span> skill/pypto-precision-debug: All links valid
+  <span class="a-g">[PASS]</span> skill/skill: All links valid
+  <span class="a-g">[PASS]</span> skill/tilelang-api-best-practices: All links valid
+  <span class="a-g">[PASS]</span> skill/tilelang-op-design: All links valid
+  <span class="a-g">[PASS]</span> skill/tilelang-op-developer: All links valid
+  <span class="a-g">[PASS]</span> skill/tilelang-programming-model-guide: All links valid
+  <span class="a-g">[PASS]</span> skill/tilelang-review: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-ascendc-op-extension: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-custom-ops-guide: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-npugraph-ex-compile-error-diagnosis: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-npugraph-ex-dfx-triage: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-npugraph-ex-knowledge: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-npugraph-ex-runtime-error-diagnosis: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-npugraph-ex-template: All links valid
+  <span class="a-g">[PASS]</span> skill/torch-ops-profiler: All links valid
+  <span class="a-g">[PASS]</span> skill/triton-latency-optimizer: All links valid
+  <span class="a-g">[PASS]</span> skill/triton-op-coding: All links valid
+  <span class="a-g">[PASS]</span> skill/triton-op-designer: All links valid
+  <span class="a-g">[PASS]</span> skill/triton-op-verifier: All links valid
+  <span class="a-g">[PASS]</span> skill/triton-task-extractor: All links valid
+  <span class="a-g">[PASS]</span> skill/tune-frontend: All links valid
+  <span class="a-g">[PASS]</span> skill/tune-incore: All links valid
+  <span class="a-g">[PASS]</span> skill/tune-swimlane: All links valid
+  <span class="a-g">[PASS]</span> skill/workflow: All links valid
+
+
+<span class="a-B"><span class="a-c">=== Test: Skill Name Uniqueness (S-STR-15) ===</span>
+
+  <span class="a-g">[PASS]</span> skill: uniqueness OK
+
+========================================
+ <span class="a-B">Skill Structure Test Summary</span>
+========================================
+
+  Total skills: 78
+  Structure tests: <span class="a-g">78 passed</span>, <span class="a-r">0 failed</span>
+  Link tests:      <span class="a-g">78 passed</span>, <span class="a-r">0 failed</span>
+  Uniqueness:      <span class="a-g">passed</span>
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/teams/test-content.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/teams/test-content.sh</span>
+      <span class="warn-count">⚠ 5 警告</span>
+      <span class="duration">22s</span>
+    </summary>
+    <pre class="log">=== Test: Team Content ===
+
+This test validates content quality for all teams.
+Run time: ~10 seconds (no CLI needed)
+
+Teams to test: 8
+
+
+<span class="a-B"><span class="a-c">=== Test: Team Content (T-CON-01 to T-CON-03) ===</span>
+
+    <span class="a-y">[WARN]</span> catlass-op-generator: T-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '当...时')
+  <span class="a-g">[PASS]</span> catlass-op-generator: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> model-infer-optimize: valid
+    <span class="a-y">[WARN]</span> ops-code-reviewer: T-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '当...时')
+  <span class="a-g">[PASS]</span> ops-code-reviewer: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ops-direct-invoke: T-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '当...时')
+  <span class="a-g">[PASS]</span> ops-direct-invoke: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> ops-registry-invoke: T-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '当...时')
+  <span class="a-g">[PASS]</span> ops-registry-invoke: valid (1 warning(s))
+    <span class="a-y">[WARN]</span> pypto-op-orchestrator: T-CON-03: Description missing trigger conditions (e.g. 'Use when...' or '当...时')
+  <span class="a-g">[PASS]</span> pypto-op-orchestrator: valid (1 warning(s))
+  <span class="a-g">[PASS]</span> torch-compile: valid
+  <span class="a-g">[PASS]</span> triton-op-generator: valid
+
+========================================
+ <span class="a-B">Team Content Test Summary</span>
+========================================
+
+  Total teams: 8
+  <span class="a-g">Passed:</span>       8
+  <span class="a-r">Failed:</span>       0
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/teams/test-structure.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/teams/test-structure.sh</span>
+      
+      <span class="duration">22s</span>
+    </summary>
+    <pre class="log">=== Test: Team Structure ===
+
+This test validates structure for all teams.
+Run time: ~15 seconds (no CLI needed)
+
+Teams to test: 8
+
+
+<span class="a-B"><span class="a-c">=== Test: Team Structure (T-STR-01 to T-STR-07) ===</span>
+
+  <span class="a-g">[PASS]</span> catlass-op-generator: valid
+  <span class="a-g">[PASS]</span> model-infer-optimize: valid
+  <span class="a-g">[PASS]</span> ops-code-reviewer: valid
+  <span class="a-g">[PASS]</span> ops-direct-invoke: valid
+  <span class="a-g">[PASS]</span> ops-registry-invoke: valid
+  <span class="a-g">[PASS]</span> pypto-op-orchestrator: valid
+  <span class="a-g">[PASS]</span> torch-compile: valid
+  <span class="a-g">[PASS]</span> triton-op-generator: valid
+
+
+<span class="a-B"><span class="a-c">=== Test: Link Validity (T-STR-08) ===</span>
+
+  <span class="a-g">[PASS]</span> team/catlass-op-generator: All links valid
+  <span class="a-g">[PASS]</span> team/model-infer-optimize: All links valid
+  <span class="a-g">[PASS]</span> team/ops-code-reviewer: All links valid
+  <span class="a-g">[PASS]</span> team/ops-direct-invoke: All links valid
+  <span class="a-g">[PASS]</span> team/ops-registry-invoke: All links valid
+  <span class="a-g">[PASS]</span> team/pypto-op-orchestrator: All links valid
+  <span class="a-g">[PASS]</span> team/torch-compile: All links valid
+  <span class="a-g">[PASS]</span> team/triton-op-generator: All links valid
+
+
+<span class="a-B"><span class="a-c">=== Test: Team Name Uniqueness (T-STR-07) ===</span>
+
+  <span class="a-g">[PASS]</span> team: uniqueness OK
+
+========================================
+ <span class="a-B">Team Structure Test Summary</span>
+========================================
+
+  Total teams: 8
+  Structure tests: <span class="a-g">8 passed</span>, <span class="a-r">0 failed</span>
+  Link tests:      <span class="a-g">8 passed</span>, <span class="a-r">0 failed</span>
+  Uniqueness:      <span class="a-g">passed</span>
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/teams/test-version.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/teams/test-version.sh</span>
+      <span class="warn-count">⚠ 2 警告</span>
+      <span class="duration">2s</span>
+    </summary>
+    <pre class="log">=== Test: Team Plugin Version Care ===
+
+Validates plugin.json version correctness against dependency changes.
+Run time: ~5 seconds (no CLI needed)
+
+Teams to check: 8
+
+  <span class="a-y">[WARN]</span> Uncommitted changes detected — only committed changes are checked
+Comparing against: origin/master
+Changed files: 2
+
+
+<span class="a-B"><span class="a-c">=== Version Check ===</span>
+
+
+----------------------------------------
+ Team: catlass-op-generator
+----------------------------------------
+  <span class="a-b">[INFO]</span> Current version: 1.0.0
+  <span class="a-g">[PASS]</span> Version 1.0.0 consistent (no changes detected)
+
+
+----------------------------------------
+ Team: model-infer-optimize
+----------------------------------------
+  <span class="a-b">[INFO]</span> Current version: 1.0.1
+  <span class="a-g">[PASS]</span> Version 1.0.1 consistent (no changes detected)
+
+
+----------------------------------------
+ Team: ops-code-reviewer
+----------------------------------------
+  <span class="a-b">[INFO]</span> Current version: 1.0.4
+  <span class="a-g">[PASS]</span> Version 1.0.4 consistent (no changes detected)
+
+
+----------------------------------------
+ Team: ops-direct-invoke
+----------------------------------------
+  <span class="a-b">[INFO]</span> Current version: 1.1.12
+  <span class="a-g">[PASS]</span> Version 1.1.12 consistent (no changes detected)
+
+
+----------------------------------------
+ Team: ops-registry-invoke
+----------------------------------------
+  <span class="a-y">[SKIP]</span> ops-registry-invoke: plugin.json not found
+
+----------------------------------------
+ Team: pypto-op-orchestrator
+----------------------------------------
+  <span class="a-b">[INFO]</span> Current version: 1.1.4
+  <span class="a-g">[PASS]</span> Version 1.1.4 consistent (no changes detected)
+
+
+----------------------------------------
+ Team: torch-compile
+----------------------------------------
+  <span class="a-b">[INFO]</span> Current version: 1.0.3
+  <span class="a-g">[PASS]</span> Version 1.0.3 consistent (no changes detected)
+
+
+----------------------------------------
+ Team: triton-op-generator
+----------------------------------------
+  <span class="a-b">[INFO]</span> Current version: 1.0.0
+  <span class="a-g">[PASS]</span> Version 1.0.0 consistent (no changes detected)
+
+
+<span class="a-B"><span class="a-c">=== Marketplace Version Consistency ===</span>
+
+  <span class="a-y">[SKIP]</span> skills/package.json: not found
+
+----------------------------------------
+ Checking: .claude-plugin/marketplace.json
+----------------------------------------
+  <span class="a-y">[WARN]</span> catlass-op-generator: not found in .claude-plugin/marketplace.json
+  <span class="a-g">[PASS]</span> model-infer-optimize: version 1.0.1 matches
+  <span class="a-g">[PASS]</span> ops-code-reviewer: version 1.0.4 matches
+  <span class="a-g">[PASS]</span> ops-direct-invoke: version 1.1.12 matches
+  <span class="a-g">[PASS]</span> pypto-op-orchestrator: version 1.1.4 matches
+  <span class="a-g">[PASS]</span> torch-compile: version 1.0.3 matches
+  <span class="a-g">[PASS]</span> triton-op-generator: version 1.0.0 matches
+========================================
+ <span class="a-B">Version Care Test Summary</span>
+========================================
+
+  Total teams: 8
+  <span class="a-g">Passed:</span>   13
+  <span class="a-r">Failed:</span>   0
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+  <details class="test-card pass" data-name="unit/test-line-endings.sh" data-status="pass">
+    <summary>
+      <span class="badge pass">通过</span>
+      <span class="name">unit/test-line-endings.sh</span>
+      
+      <span class="duration">28s</span>
+    </summary>
+    <pre class="log">
+========================================
+ Line Endings Check
+========================================
+
+Scanning repository for CRLF (DOS-style) line endings...
+
+  <span class="a-b">[INFO]</span> Scanning repository at: /git/skills
+
+  <span class="a-b">[INFO]</span> Files scanned: 1111
+  <span class="a-g">[PASS]</span> All text files use Unix (LF) line endings
+
+
+========================================
+ <span class="a-B">Test Results Summary</span>
+========================================
+
+  <span class="a-g">Passed:</span>  0
+  <span class="a-r">Failed:</span>  0
+  <span class="a-y">Skipped:</span> 0
+  Duration: 27s
+
+<span class="a-g"><span class="a-B">STATUS: PASSED</span></pre>
+  </details>
+
+</main>
+
+<details class="fix-guide" open>
+    <summary>
+      <span>&#128736;</span>
+      <span class="guide-title">UT Test 失败修复指南 — 将此提示词粘贴给 AI 自动修复</span>
+      <button class="copy-btn" onclick="copyFixPrompt()" id="copy-btn">复制提示词</button>
+    </summary>
+    <div class="guide-body">
+      <h3>执行流程</h3>
+      <p><strong>Step 1:</strong> 运行 <code>./tests/run-tests.sh --fast</code> 收集所有 <code>[FAIL]</code> 项。</p>
+      <p><strong>Step 2:</strong> 按失败信息反向定位源文件 — 组件名 → 源文件路径 → 判断修改内容。</p>
+      <p><strong>Step 3:</strong> 只修改项目源文件（SKILL.md、AGENT.md、plugin.json、init.sh 等），最小化修复。</p>
+      <p><strong>Step 4:</strong> 重新运行 <code>./tests/run-tests.sh --fast</code>，确认 <code>Failed: 0</code>。</p>
+
+      <div class="do-dont">
+        <div class="do">
+          <strong>&#10004; 允许</strong>
+          <ul>
+            <li>修改 SKILL.md / AGENT.md / AGENTS.md</li>
+            <li>修改 plugin.json / 目录结构</li>
+            <li>修改 init.sh / marketplace.json</li>
+            <li>修复失效链接、补充缺失字段</li>
+          </ul>
+        </div>
+        <div class="dont">
+          <strong>&#10008; 禁止</strong>
+          <ul>
+            <li>修改 tests/ 目录下任何文件</li>
+            <li>修改测试脚本逻辑或阈值</li>
+            <li>修改测试 lib 库或 helper</li>
+            <li>跳过/绕过/禁用测试规则</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>分析框架</h3>
+      <p>测试要求什么 → 哪个文件没满足 → 为什么没满足 → 怎么最小修复 → 全量重跑验证</p>
+
+      <h3>&#128203; 可复制提示词（粘贴给 AI 助手）</h3>
+      <pre id="fix-prompt-text"># PR 提交前 UT Test 自检修复
+
+你的 PR 需要确保 `./tests/run-tests.sh --fast` 全部通过。
+根据下方失败报告定位根因，修改源文件来消除失败项。
+
+## 执行步骤
+
+### 1. 收集失败项
+```bash
+cd &lt;项目根目录&gt;
+./tests/run-tests.sh --fast
+```
+记录 [FAIL] 项及其错误信息；超时时可单独运行失败的子脚本。
+
+### 2. 定位源文件
+根据组件名找到源文件路径，结合错误描述判断修改内容。
+
+### 3. 修改源文件（最小化修复）
+只改项目业务文件，不做无关重构。
+
+### 4. 验证
+```bash
+./tests/run-tests.sh --fast
+```
+确认 `Failed: 0` 且 `STATUS: PASSED`。
+
+## 约束
+- 允许: 修改 SKILL.md / AGENT.md / AGENTS.md / plugin.json / init.sh / 目录结构 / marketplace.json
+- 禁止: 修改 tests/ 目录下任何文件（测试脚本、lib 库、配置）
+- 禁止: 跳过/绕过/禁用任何测试规则
+
+## 分析框架
+1. 测试要求什么？→ 2. 哪个文件没满足？→ 3. 为什么没满足？→ 4. 怎么最小修复？→ 5. 全量重跑验证</pre>
+    </div>
+  </details>
+
+<script>
+function filter(status) {
+  const cards = document.querySelectorAll('.test-card');
+  let visible = 0;
+  cards.forEach(c => {
+    const show = status === 'all' || c.dataset.status === status;
+    c.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  const list = document.getElementById('test-list');
+  let tip = list.querySelector('.empty-tip');
+  if (visible === 0) {
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = '没有匹配的测试';
+      list.appendChild(tip);
+    }
+    tip.style.display = '';
+  } else if (tip) {
+    tip.style.display = 'none';
+  }
+}
+function doSearch() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const cards = document.querySelectorAll('.test-card');
+  let visible = 0;
+  cards.forEach(c => {
+    const show = !q || c.dataset.name.toLowerCase().includes(q);
+    c.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  const list = document.getElementById('test-list');
+  let tip = list.querySelector('.empty-tip');
+  if (visible === 0) {
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = '没有匹配的测试';
+      list.appendChild(tip);
+    }
+    tip.style.display = '';
+  } else if (tip) {
+    tip.style.display = 'none';
+  }
+}
+function expandAll() {
+  document.querySelectorAll('.test-card').forEach(c => c.open = true);
+}
+function collapseAll() {
+  document.querySelectorAll('.test-card').forEach(c => c.open = false);
+}
+// Auto-expand failed tests on load
+document.querySelectorAll('.test-card.fail').forEach(c => c.open = true);
+function copyFixPrompt() {
+  const el = document.getElementById('fix-prompt-text');
+  const btn = document.getElementById('copy-btn');
+  if (!el || !btn) return;
+  // The pre text is HTML-escaped; decode it before copying
+  const txt = document.createElement('textarea');
+  txt.innerHTML = el.innerHTML;
+  navigator.clipboard.writeText(txt.value).then(() => {
+    btn.textContent = '已复制!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '复制提示词'; btn.classList.remove('copied'); }, 2000);
+  }).catch(() => {
+    // Fallback for non-HTTPS contexts
+    txt.style.position = 'fixed'; txt.style.left = '-9999px';
+    document.body.appendChild(txt);
+    txt.select(); document.execCommand('copy');
+    document.body.removeChild(txt);
+    btn.textContent = '已复制!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '复制提示词'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+</script>
+</body>
+</html>
