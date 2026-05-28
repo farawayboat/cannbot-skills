@@ -55,6 +55,9 @@ EVAL_DETECT_REGRESSION=false
 EVAL_INCREMENTAL=false
 EVAL_BASE_BRANCH="master"
 
+# Auto-fix option (applies to all tests that support --fix)
+AUTO_FIX=false
+
 # =============================================================================
 # Argument Parsing
 # =============================================================================
@@ -83,6 +86,7 @@ Incremental Testing Options (for CI/CD):
   --incremental        Only test changed skills/agents/teams
   --base-branch BRANCH Base branch for comparison (default: master)
   --force-full         Force full test run even in incremental mode
+  --auto-fix           Auto-fix issues in tests that support it (CRLF, version bump, etc.)
 
 Skill Evaluation Options:
   --eval-results       Run skill evaluation results check (workspace benchmark validation)
@@ -273,6 +277,10 @@ parse_args() {
                 ;;
             --force-full)
                 FORCE_FULL_TEST=true
+                shift
+                ;;
+            --auto-fix)
+                AUTO_FIX=true
                 shift
                 ;;
             *)
@@ -602,7 +610,11 @@ run_test_file() {
     # Always capture output silently; compact summary printed after.
     local test_outfile=$(mktemp)
     local exit_code=0
-    timeout $TIMEOUT bash "$test_path" > "$test_outfile" 2>&1 || exit_code=$?
+    local extra_args=()
+    if $AUTO_FIX; then
+        extra_args+=("--auto-fix")
+    fi
+    timeout $TIMEOUT bash "$test_path" "${extra_args[@]}" > "$test_outfile" 2>&1 || exit_code=$?
     output=$(cat "$test_outfile")
     rm -f "$test_outfile"
 
