@@ -12,7 +12,9 @@ cannbot-skills 项目的质量看护体系分为三层：
 | **第二层：ST** | Plugin / Agent / Skill 独立能力的正确性、稳定性看护 | 语义评测、行为验证 | 动态看护 |
 | **第三层：冒烟** | Cannbot 整体算子生成能力看护 | 端到端业务验证（对接 bench） | 集成看护 |
 
-ST（System Test）处于看护体系的核心位置，负责验证每个 Skill / Agent / Plugin 的独立功能正确性和稳定性。
+ST（System Test）处于看护体系的核心位置，负责验证 Skill / Agent / Plugin 的独立功能正确性和稳定性。
+
+> **当前范围**：本文档目前聚焦 **Skill 级别**的 ST 用例设计。Agent（`AGENTS.md`）和 Plugin（`plugin.json` + 团队工作流）的 ST 用例规范将在后续版本补充，目前 Agent/Plugin 的验证由 UT 层的结构校验（`test_skill_basic.py` 中的 `TestSkillDirectory` 类）覆盖。
 
 ### 1.2 看护流程
 
@@ -32,7 +34,7 @@ ST 用例在代码合入前执行，由 `gate_check.sh` 在 CI 流水线中自�
 | 看护维度 | 测试目标 | 当前能力 | 设计要点 |
 |----------|---------|---------|---------|
 | **正向看护** | 显式 / 隐式提示词 → 调用到目标 skill | **具备** | 在 Config 中配置 Distractor skills（干扰技能），验证即使存在多个类似 skill，AI 仍能正确选择和触发目标 skill |
-| **负向看护** | 不该调用的提示词 → 不会误调用 skill | 不具备 | 设计边界场景 prompt 验证 skill 不会被错误触发 |
+| **负向看护** | 不该调用的提示词 → 不会误调用 skill | 部分具备 | 支持 `[not_contains]` 检查 AI 输出不应包含的内容。但**程序化断言**（如 `[skill_not_activated]`）暂未实现——当前需结合 Expected Output 语义评测间接验证 |
 | **正确性看护** | 黑盒场景验证、确保结果正确 | **具备** | 设计典型用户场景，描述预期输出要点，验证 AI 回复语义覆盖 |
 | **调用流程看护** | 关键工具被调用、交付件完整输出 | **具备** | 验证 skill 执行过程中关键工具是否被调用、关键文件是否生成 |
 | **资源消耗看护** | Token 消耗监控、防止资源浪费 | **具备** | 评测 session 自动检查 Token 消耗合理性（占总分 10 分） |
@@ -131,7 +133,7 @@ tests/system/cases/<skill_name>_evals.md
 ```markdown
 ---
 skill_name: <skill名称>
-eval_mode: text          # 评测模式，可选值：text（默认）/ file_based
+eval_mode: text          # 评测模式: text(默认) / file_based
 ---
 
 # Case 1: <用例名称>
@@ -164,6 +166,8 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 | `skill_name` | **是** | 目标 skill 名称，需与 SKILL.md 中的 `name` 字段一致 |
 | `eval_mode` | 否 | 评测模式，默认 `text`。`file_based` 用于需要验证沙箱中生成文件的场景 |
 
+> **注意**：YAML frontmatter 中的字段名**区分大小写**，请严格按上表书写。但 `## Config` 块中的键名**不区分大小写**（如 `Max Tokens` 与 `max tokens` 等价），参见下一节。
+
 #### 2.2.3 用例字段说明
 
 每个 `# Case N: 用例名称` 块包含以下字段：
@@ -175,13 +179,13 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 | `## Config` | 否 | 用例级配置，支持覆盖 eval_mode（如 `- Eval Mode: file_based`）。可用字段见下方 Config 字段说明 |
 | `## Expectations` | 否 | 模式匹配规则列表，用于精确断言 |
 
-**Config 字段说明：**
+**Config 字段说明（键名不区分大小写）：**
 
-| Config Key | 说明 |
-|------------|------|
-| `Eval Mode` | 覆盖用例级评测模式：`text`（默认）/ `file_based` |
-| `Max Tokens` | Token 消耗硬上限，超过则测试失败 |
-| `Distractor skills` | 正向看护：分号分隔的干扰 skill 名称列表。这些 skill 会被部署到沙箱中，验证 AI 在多个 skill 同时可用时仍能正确选择目标 skill。示例: `cann-env-setup;ascendc-task-focus;npu-arch` |
+| Config Key | 说明 | 使用建议 |
+|------------|------|---------|
+| `Eval Mode` | 覆盖用例级评测模式：`text`（默认）/ `file_based` | 仅在该 case 需要与 frontmatter 级别不同的模式时设置 |
+| `Max Tokens` | Token 消耗硬上限，超过则测试失败 | 一般无特殊需求的 case 可省略。简单问答场景建议 50000-100000，复杂多步骤场景建议 100000-200000。设置过小容易误杀合理回复 |
+| `Distractor skills` | 正向看护：分号分隔的干扰 skill 名称列表。这些 skill 会被部署到沙箱中，验证 AI 在多个 skill 同时可用时仍能正确选择目标 skill | **选择策略**：选取功能相似（易混淆）的 3-5 个 skill。避免选无关 skill（无干扰价值）或目标 skill 自身（无意义）。示例: `ascendc-runtime-debug;ascendc-task-focus;npu-arch;ascendc-docs-search` |
 
 ### 2.3 Expectations 类型详解
 
@@ -231,7 +235,7 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 
 #### 2.3.5 skill_activated — 程序化 skill 激活检查
 
-**程序化**检查 AI 执行过程中是否加载了指定 skill。不依赖 AI 评审模型，直接从 tool_use 事件中精确匹配 skill 名称。用于正向看护场景。
+**程序化**检查 AI 执行过程中是否加载了指定 skill。不依赖 AI 评审模型，直接从导出的 session JSON 中遍历 `messages[].parts[].state.input.name` 精确匹配 skill 名称。用于正向看护场景。
 
 ```markdown
 ## Expectations
@@ -240,6 +244,8 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 ```
 
 > **注意**：`skill_activated` 是确定性检查，不受评审模型主观判断影响。即使 AI 回复在技术上是正确的，如果它加载了错误的 skill（或没有加载任何 skill），此断言会直接导致测试失败。
+
+**工作原理**：评测会导出 opencode 执行 session 的 JSON（`<skill>_case_<N>_ses.json`），从中提取所有 `type: "tool"` 且 `tool: "skill"` 的消息，检查 `state.input.name` 是否包含期望的 skill 名。若导出文件不可用，回退到流式输出的 JSON Lines 做模糊匹配。
 
 ### 2.4 评测模式
 
@@ -257,6 +263,13 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 2. 执行 session：AI 在沙箱中创建/修改文件
 3. 评测 session：独立 session 读取沙箱中的生成文件，基于文件内容评审质量
 4. 模式匹配：检查 expectations 中的 file_exists/file_list 规则
+
+**文件收集规则**：`collect_generated_files()` 自动收集沙箱中的生成文件，排除以下路径：
+- `logs/` 目录（session 日志）
+- `.opencode/` 目录（opencode 配置）
+- 软链接模式下，源 skill 目录中原有的文件（避免将 skill 自带的文件误判为 AI 生成）
+
+> **安全性**：每个 prompt 发送前会经过 `_validate_prompt()` 校验，检查长度（≤10000 字符）、不可打印控制字符、前导空白和 CLI 参数注入（禁止以 `-` 开头的 prompt）等风险。
 
 **使用 file_based 模式的用例示例：**
 
@@ -306,7 +319,20 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 - **避免过于精确的措辞约束**：AI 输出是非确定性的，语义等价即可
 - **技术准确性是底线**：期望的要点必须与官方文档或社区标准一致
 
-#### 2.5.4 Expectations 使用建议
+#### 2.5.4 并行执行策略
+
+CI 门禁（`gate_check.sh` → `main.py`）支持通过 `--parallel auto` 参数自动并行执行测试。并行度由 pytest 自动管理，开发者无需额外配置。
+
+本地运行时，可手工控制并行：
+```bash
+# 串行执行（便于观察日志）
+python -m pytest tests/system/scripts/test_skill_evals.py --skill <skill> -v -p no:xdist
+
+# 并行执行
+python -m pytest tests/system/scripts/test_skill_evals.py --skill <skill> -v -n auto
+```
+
+#### 2.5.5 Expectations 使用建议
 
 - `contains` / `not_contains` 用于精确的关键词 / 结构断言，是对 expected_output 语义评测的**补充**，不是替代
 - 不要用 `contains` 逐一验证 expected_output 中的每个要点——语义评测已经做了这件事
@@ -472,8 +498,28 @@ CANN安装完成后，如何验证安装是否成功？
    └─ 检查 ID 连续递增、格式正确
        │
 5. 本地验证（开发调试）
-   ├─ Phase 1: python -m pytest tests/system/scripts/test_skill_basic.py -v -k "<skill>"
-   └─ Phase 2: python -m pytest tests/system/scripts/test_skill_evals.py --skill <skill> -v
+   ├─ Phase 1: 结构验证（秒级）
+   │   python -m pytest tests/system/scripts/test_skill_basic.py \\
+   │       --rootdir=tests/system/scripts -v -k "<skill>"
+   │
+   ├─ Phase 2: AI 语义评测（分钟级，需 opencode CLI）
+   │   python -m pytest tests/system/scripts/test_skill_evals.py \\
+   │       --rootdir=tests/system/scripts --skill <skill> -v
+   │
+   ├─ 仅重跑单个用例（指定 eval_id）
+   │   python -m pytest tests/system/scripts/test_skill_evals.py \\
+   │       --rootdir=tests/system/scripts --skill <skill> --eval-id 1 -v
+   │
+   ├─ 跳过执行，仅生成 HTML 报告（已有 session 导出文件时）
+   │   REPORT_ONLY=1 python -m pytest tests/system/scripts/test_skill_evals.py \\
+   │       --rootdir=tests/system/scripts --skill <skill> -v \\
+   │       --html=report.html --self-contained-html
+   │
+   └─ 通过 run_eval.py 统一入口运行
+       python tests/system/scripts/run_eval.py --skill <skill> --html-report
+
+   > **查看报告**：使用 `--html` 参数生成独立的 HTML 报告（含 test case 结果徽章、评测得分、
+   > 正向看护失败详情、AI 回复原文、Token 消耗等信息），用浏览器打开即可查看。
        │
 6. 提交到 tests/system/cases/ 目录
        │
@@ -482,21 +528,25 @@ CANN安装完成后，如何验证安装是否成功？
 
 ### 2.9 配置新的 Skill 扫描路径
 
-如需为新 Skill 目录添加 ST 看护，在 `tests/system/config/skill-test.config` 中配置：
+如需为新 Skill 目录添加 ST 看护，在 `tests/system/config/skill-test.config` 中配置。当前实际配置：
 
 ```yaml
 skill_dirs:
   - "ops"
   - "graph"
   - "model"
-  - "ops-lab"              # 新增
+  # ops-lab/ 等实验性目录暂未纳入 ST，待稳定后加入
 
 skill_whitelist:            # 白名单：仅这些 skill 触发评测（为空表示全部生效）
   - "ascendc-task-focus"
   - "cann-env-setup"
 ```
 
-> **注意**：`skill_whitelist` 非空时仅列出的 skill 会被评测。如果要新增 skill 的白名单支持，需要同时添加到此列表。
+> **当前阶段**：ST 框架处于灰度启用期，`skill_whitelist` 仅含 2 个 skill。后续逐步扩大覆盖范围。新增 skill 入白名单步骤：
+> 1. 确认 `skill_dirs` 包含该 skill 所在目录
+> 2. 在 `skill_whitelist` 中添加 skill 名称
+> 3. 在 `tests/system/cases/` 下创建 `<skill_name>_evals.md`
+> 4. 本地运行 Phase 1 + Phase 2 验证通过
 
 ### 2.10 常见问题
 
@@ -520,137 +570,66 @@ skill_whitelist:            # 白名单：仅这些 skill 触发评测（为空�
 - 需要验证 AI 生成的文件内容（代码、配置、文档等）→ 使用 `file_based`
 - 只需要验证 AI 文本回复的正确性 → 使用 `text`（默认）
 
----
+**Q5: opencode CLI 未找到怎么办？**
 
-### 3.1 ops/ — Ascend C 算子开发（23 个）
+确保 opencode 已安装并添加到 `PATH`。可通过 `opencode --version` 验证。如果使用自定义路径，设置环境变量或修改 `opencode_runner.py` 中的 `OPENCODE_COMMANDS` 列表。CI 环境应预装 opencode。
 
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 1 | aiss-tiling-solver | 使用 AISS-TilingSolver 工具自动求解 Ascend C 算子最优 Tiling 参数 | `ops/aiss-tiling-solver` |
-| 2 | ascendc-api-best-practices | Ascend C API 使用最佳实践，提供算术、归约、数据搬运、Buffer 管理等 API 正确用法 | `ops/ascendc-api-best-practices` |
-| 3 | ascendc-blaze-best-practice | Matmul/Cube/GEMM/BMM 单算子直调生成（Blaze/tensor_api 路径），覆盖模板选型、改造、Tiling 及排错 | `ops/ascendc-blaze-best-practice` |
-| 4 | ascendc-code-review | Ascend C 代码检视，基于假设检验方法论进行安全规范检视 | `ops/ascendc-code-review` |
-| 5 | ascendc-crash-debug | Ascend C 算子卡死/崩溃调试，处理 hang/crash/deadlock/plog 解析 | `ops/ascendc-crash-debug` |
-| 6 | ascendc-direct-invoke-template | Kernel 直调工程模板，用于创建 Ascend C Kernel 直调工程项目 | `ops/ascendc-direct-invoke-template` |
-| 7 | ascendc-direct-invoke-to-registry-invoke | Kernel 直调形式改造为自定义算子工程 | `ops/ascendc-direct-invoke-to-registry-invoke` |
-| 8 | ascendc-docs-gen | Ascend C 算子文档写作，提供需求分析、设计、接口文档等标准模板 | `ops/ascendc-docs-gen` |
-| 9 | ascendc-docs-search | Ascend C 开发资源检索，优先查本地索引、缺失时查在线文档 | `ops/ascendc-docs-search` |
-| 10 | ascendc-env-check | Ascend C 算子开发环境检查，查询 NPU 设备信息、CANN 环境配置 | `ops/ascendc-env-check` |
-| 11 | ascendc-performance-best-practices | Ascend C 算子性能优化最佳实践库，按算子族组织优化经验 | `ops/ascendc-performance-best-practices` |
-| 12 | ascendc-precision-debug | Ascend C 算子精度调试，输出异常、精度验证失败、FP16 精度等诊断 | `ops/ascendc-precision-debug` |
-| 13 | ascendc-regbase-best-practice | DAV_3510 RegBase 算子 API 约束确认、实现结构、常见陷阱排查 | `ops/ascendc-regbase-best-practice` |
-| 14 | ascendc-registry-invoke-template | 完整自定义算子工程模板，标准工程结构、UT/ST 样例、多芯片架构参考 | `ops/ascendc-registry-invoke-template` |
-| 15 | ascendc-registry-invoke-to-direct-invoke | 自定义算子工程中的 kernel 模板改造为 `<<<>>>` 直调形式 | `ops/ascendc-registry-invoke-to-direct-invoke` |
-| 16 | ascendc-runtime-debug | Ascend C 算子运行时错误调试，aclnn 错误码、plog 日志解析 | `ops/ascendc-runtime-debug` |
-| 17 | ascendc-st-design | Ascend C 算子系统测试（ST）设计，参数定义、测试因子提取、用例生成 | `ops/ascendc-st-design` |
-| 18 | ascendc-task-focus | 任务聚焦与注意力管理，通过 todo.md 保持长任务焦点 | `ops/ascendc-task-focus` |
-| 19 | ascendc-tiling-design | Ascend C 算子 Tiling 设计指南，多核切分、UB 切分、Buffer 规划 | `ops/ascendc-tiling-design` |
-| 20 | ascendc-ut-develop | Ascend C 算子 UT 开发与覆盖率增强，补充测试用例、生成覆盖率报告 | `ops/ascendc-ut-develop` |
-| 21 | ascendc-whitebox-design | Ascend C 算子白盒测试用例生成，参数枚举、三档覆盖级别 | `ops/ascendc-whitebox-design` |
-| 22 | cann-env-setup | 昇腾 NPU CANN 安装与环境配置指导 | `ops/cann-env-setup` |
-| 23 | npu-arch | Ascend NPU 架构知识查询，芯片型号映射、架构代际、条件编译策略 | `ops/npu-arch` |
+**Q6: 正向看护（skill_activated）持续失败，但 AI 回复看起来正确？**
 
-### 3.2 ops/ — 辅助工具（5 个）
+1. 检查 prompt 是否与目标 skill 的触发条件（SKILL.md 中的 description）匹配
+2. 检查 Distractor skills 是否包含了与目标 skill 过于相似的 skill，导致 AI 选择了错误 skill
+3. 查看 sandbox 中导出的 session JSON（`<skill>_eval_<id>/logs/`）：确认 AI 实际调用了哪个 skill 的 `Skill` 工具
+4. 尝试减少 Distractor 数量，逐步定位干扰源
 
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 24 | ops-precision-standard | 算子精度标准，各 dtype 精度比对标准（atol/rtol） | `ops/ops-precision-standard` |
-| 25 | ops-profiling | NPU 性能采集与分析，采集算子性能数据、定位瓶颈 | `ops/ops-profiling` |
-| 26 | ops-simulator | NPU 仿真器使用指导，精度仿真、性能仿真、流水线分析 | `ops/ops-simulator` |
-| 27 | torch-ascendc-op-extension | 通过 TORCH_LIBRARY 将 Ascend C 直调工程对接 PyTorch | `ops/torch-ascendc-op-extension` |
-| 28 | torch-ops-profiler | 使用 torch_npu.profiler 维护 JSONL 用例并输出性能对比报告 | `ops/torch-ops-profiler` |
+**Q7: Token 超限（Max Tokens exceeded）该如何处理？**
 
-### 3.3 ops/ — Catlass 算子开发（3 个）
+1. 确认 prompt 是否过于冗长（系统会自动限制 ≤10000 字符）
+2. 检查 AI 回复是否出现死循环或大量无效工具调用
+3. 适当增大 `Max Tokens` 配置值（简单问答 50000，复杂场景 100000-200000）
+4. 如果反复超限，可能是 skill 设计过于复杂，建议拆分为多个子 skill
 
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 29 | catlass-op-design | Catlass 算子方案设计 | `ops/catlass-op-design` |
-| 30 | catlass-op-develop | Catlass 算子代码实现与测试 | `ops/catlass-op-develop` |
-| 31 | catlass-op-perf-tune | Catlass 算子性能调优 | `ops/catlass-op-perf-tune` |
+**Q8: 本地 Phase 2 运行正常，但 CI 上失败？**
 
-### 3.4 ops/ — PyPTO 算子开发（8 个）
-
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 32 | pypto-api-explore | 探索 PyPTO API，提供 API 映射、约束检查和 Tiling 需求分析 | `ops/pypto-api-explore` |
-| 33 | pypto-golden-generate | 生成 PyTorch golden 参考实现作为精度验证基准 | `ops/pypto-golden-generate` |
-| 34 | pypto-intent-understand | PyPTO 算子需求意图理解，将自然语言描述转化为结构化需求文档 | `ops/pypto-intent-understand` |
-| 35 | pypto-op-design | 设计 PyPTO 算子实现方案，生成 DESIGN.md | `ops/pypto-op-design` |
-| 36 | pypto-op-develop | 编写 PyPTO 算子实现，生成完整可运行代码与测试 | `ops/pypto-op-develop` |
-| 37 | pypto-op-perf-tune | PyPTO 算子性能分析和自动调优，用例执行、数据采集、分步骤调优（含 4 个子技能：perf-analyzer / tune-frontend / tune-incore / tune-swimlane） | `ops/pypto-op-perf-tune` |
-| 38 | pypto-precision-compare | PyPTO 算子精度对比，文件保存和二分对比两种方法 | `ops/pypto-precision-compare` |
-| 39 | pypto-precision-debug | PyPTO 算子精度调试，用户代码层面语法逻辑检查和规避方法 | `ops/pypto-precision-debug` |
-
-### 3.5 ops/ — Triton 算子开发（5 个）
-
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 40 | triton-latency-optimizer | Triton-Ascend 算子延迟优化 | `ops/triton-latency-optimizer` |
-| 41 | triton-op-coding | Triton-Ascend 算子代码生成 | `ops/triton-op-coding` |
-| 42 | triton-op-designer | Triton-Ascend 算子方案设计 | `ops/triton-op-designer` |
-| 43 | triton-op-verifier | Triton-Ascend 算子验证 | `ops/triton-op-verifier` |
-| 44 | triton-task-extractor | Triton-Ascend 任务提取 | `ops/triton-task-extractor` |
-
-### 3.6 graph/ — PyTorch 图模式（6 个）
-
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 45 | torch-custom-ops-guide | 自定义算子入图完整指南，Eager 算子适配 npugraph_ex 图模式 | `graph/torch-custom-ops-guide` |
-| 46 | torch-npugraph-ex-compile-error-diagnosis | npugraph_ex 编译期报错诊断，TorchDynamo/FX/AOTAutograd 阶段排查 | `graph/torch-npugraph-ex-compile-error-diagnosis` |
-| 47 | torch-npugraph-ex-dfx-triage | npugraph_ex DFX 问题分诊入口，采集+分类+路由到专科 sub-skill | `graph/torch-npugraph-ex-dfx-triage` |
-| 48 | torch-npugraph-ex-knowledge | npugraph_ex（aclgraph）模式使用指南，Capture & Replay 方式 | `graph/torch-npugraph-ex-knowledge` |
-| 49 | torch-npugraph-ex-runtime-error-diagnosis | npugraph_ex 运行时报错诊断，aclnn/HCCL/stream/OOM 排查 | `graph/torch-npugraph-ex-runtime-error-diagnosis` |
-| 50 | torch-npugraph-ex-template | npugraph_ex 模式 MRE 代码模板，标准编译模板和缓存编译模板 | `graph/torch-npugraph-ex-template` |
-
-### 3.7 model/ — 模型推理优化（11 个）
-
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 51 | model-infer-fusion | 昇腾 NPU 模型推理融合算子优化，识别可替换为 torch_npu 融合算子的计算模式 | `model/model-infer-fusion` |
-| 52 | model-infer-graph-mode | 昇腾 NPU 模型推理图模式适配，torch.compile/npugraph_ex/GE 图模式 | `model/model-infer-graph-mode` |
-| 53 | model-infer-kvcache | 昇腾 NPU KVCache 优化，连续缓存、PagedAttention、MLA 压缩缓存 | `model/model-infer-kvcache` |
-| 54 | model-infer-migrator | 昇腾 NPU 模型推理适配与部署基线，适配到 ModelRunner 推理框架 | `model/model-infer-migrator` |
-| 55 | model-infer-multi-stream | 昇腾 NPU 多流整网优化，双流、stream overlap、TorchAir 多流改造 | `model/model-infer-multi-stream` |
-| 56 | model-infer-parallel-analysis | 昇腾 NPU 推理并行策略分析，推荐最优 TP/EP/DP 并行配置 | `model/model-infer-parallel-analysis` |
-| 57 | model-infer-parallel-impl | 昇腾 NPU 推理并行切分实施，并行线性层、MoE 并行、通信组创建 | `model/model-infer-parallel-impl` |
-| 58 | model-infer-precision-debug | 昇腾 NPU 推理精度问题诊断，KVCache/FlashAttention 精度排查 | `model/model-infer-precision-debug` |
-| 59 | model-infer-prefetch | 昇腾 NPU 推理权重预取优化，torch_npu.npu_prefetch 特性 | `model/model-infer-prefetch` |
-| 60 | model-infer-runtime-debug | 昇腾 NPU 推理运行时错误诊断，aicore timeout/HCCL/OOM/算子约束 | `model/model-infer-runtime-debug` |
-| 61 | model-infer-superkernel | 昇腾 NPU SuperKernel 算子二进制融合技术，ge_graph 模式/decode 阶段 | `model/model-infer-superkernel` |
-
-### 3.8 infra/ — GitCode 协作工具（4 个）
-
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 62 | gitcode-issue-gen | 根据 PR 代码变更生成关联 Issue，自动选用模板并回写 PR 描述 | `infra/gitcode-issue-gen` |
-| 63 | gitcode-issue-handler | GitCode Issue 端到端处置，自动判断 PR 路径或 Comment 路径 | `infra/gitcode-issue-handler` |
-| 64 | gitcode-pr-handler | 重新生成符合约定式提交规范的 PR 标题与描述 | `infra/gitcode-pr-handler` |
-| 65 | gitcode-toolkit | GitCode 协作通用基础参考（API/Token/URL/工作流等，内部使用） | `infra/gitcode-toolkit` |
-
-### 3.9 ops-lab/ — 实验性模块（7 个）
-
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 66 | cuda2ascend-simt | CUDA 算子迁移到 Ascend C SIMT，支持 standalone sample / torch_npu / pybind 三类交付形态 | `ops-lab/cuda2ascend-simt` |
-| 67 | ops-easyasc-dsl | EasyAsc DSL 到 AscendC 的工作流，编写/调试/验证 Ascend NPU kernel | `ops-lab/ops-easyasc-dsl/skill` |
-| 68 | tilelang-api-best-practices | TileLang Ascend API 使用最佳实践，内存分配、数据搬运、矩阵计算等 | `ops-lab/tilelang/skills/tilelang-api-best-practices` |
-| 69 | tilelang-op-design | TileLang-Ascend 算子设计文档生成，编程模式选型、内存层级规划 | `ops-lab/tilelang/skills/tilelang-op-design` |
-| 70 | tilelang-op-developer | 基于设计文档生成 TileLang-Ascend 算子实现代码与测试 | `ops-lab/tilelang/skills/tilelang-op-developer` |
-| 71 | tilelang-programming-model-guide | TileLang Ascend Developer/Expert 模式选择与 pass_configs 配置指南 | `ops-lab/tilelang/skills/tilelang-programming-model-guide` |
-| 72 | tilelang-review | TileLang NPU kernel 代码格式检查与自动修复（ruff/clang-format） | `ops-lab/tilelang/skills/tilelang-review` |
-
-### 3.10 plugins-official/ — 插件内置 Skill（2 个）
-
-| 序号 | Skill 名称 | 功能描述 | 路径 |
-|------|-----------|---------|------|
-| 73 | asc-api-ut-gen | Ascend C API 单元测试生成，分支覆盖分析、参数化测试设计 | `plugins-official/ops-registry-invoke/asc-devkit/.agent/skills/asc-api-ut-gen` |
-| 74 | asc-npu-arch | Ascend NPU 架构知识，芯片型号、NpuArch、SocVersion、条件编译 | `plugins-official/ops-registry-invoke/asc-devkit/.agent/skills/asc-npu-arch` |
+1. CI 环境可能使用不同的 opencode 版本或模型版本
+2. 确认 CI 的 `TARGET_BRANCH` 环境变量设置正确
+3. CI 默认使用 `--parallel auto` 并行执行，日志交错可能导致排查困难，建议本地串行重跑确认
 
 ---
 
-> **统计**：全仓共 **74 个 Skill**，分布在 10 个目录域中。
+### 3. Skill 目录索引
+
+> 以下 skill 清单为撰写时的快照（2026.05），可能已过时。最新列表请运行：
+> ```bash
+> cd tests && python3 -c "
+> from system.scripts.conftest import get_all_skills, get_skills_with_evals
+> print('所有 skill:', len(get_all_skills()))
+> print('有 evals 的 skill:', get_skills_with_evals())
+> "
+> ```
+
+#### 3.1 各目录分布概览
+
+| 目录 | 领域 | 典型 skill 数 | ST 覆盖状态 |
+|------|------|--------------|------------|
+| `ops/` | Ascend C 算子开发 / PyPTO / Triton / Catlass / 辅助工具 | ~44 | 首批白名单中 |
+| `graph/` | PyTorch 图模式 (npugraph_ex) | ~6 | 待纳入 |
+| `model/` | NPU 模型推理优化 | ~11 | 待纳入 |
+| `infra/` | GitCode 协作工具 | ~4 | 待纳入 |
+| `ops-lab/` | 实验性 (TileLang / EasyAsc / CUDA2Ascend) | ~7 | 暂不纳入 |
+| `plugins-official/` | 插件内置 skill | ~2 | 待纳入 |
+
+> **获取最新完整列表**：
+> ```bash
+> cd tests && python3 -c "
+> from system.scripts.conftest import get_all_skills
+> for s in get_all_skills():
+>     print(s)
+> "
+> ```
+> 当前有 ST 用例的 skill：`ascendc-task-focus`、`cann-env-setup`（查看 `tests/system/cases/` 目录）。
 
 ## 参考文档
 
 - [Skill Test Framework 使用指南](USER_GUIDE.md)
 - [Skill Test Framework README](../README.md)
+- 技能目录索引（运行 `python3 -c "from tests.system.scripts.conftest import get_all_skills; print('\n'.join(get_all_skills()))"` 获取最新列表）
