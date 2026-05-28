@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Regression tests for the Step 6 pytest generator prompt."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+PROMPT_PATH = Path(__file__).resolve().parents[1] / "references" / "prompts" / "S6-pytest-generator.md"
+
+
+class S6PytestGeneratorPromptTest(unittest.TestCase):
+    def test_cases_file_option_is_registered_before_test_module_load(self) -> None:
+        prompt = PROMPT_PATH.read_text(encoding="utf-8")
+
+        self.assertIn("conftest.py", prompt)
+        self.assertIn("pytest_addoption", prompt)
+        self.assertIn("--cases-file", prompt)
+        self.assertIn("禁止在 `S6_test_{op_name}.py` 中定义 `pytest_addoption`", prompt)
+
+
+if __name__ == "__main__":
+    unittest.main()

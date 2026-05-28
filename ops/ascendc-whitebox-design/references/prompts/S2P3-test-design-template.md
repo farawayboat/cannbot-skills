@@ -1,9 +1,9 @@
-# test_design.md 模板
+# S2P3_test_design.md 模板
 
 ## 用途
 
-源码分析完成后，根据此模板生成 test_design.md。
-输入来源：参数推导结果（`param_def.json`）+ 常见网络 shape（`low_configs`）+ 用户确认结果。
+源码分析完成后，根据此模板生成 S2P3_test_design.md。
+输入来源：参数推导结果（`S2P2_param_def.json`）+ 常见网络 shape（`low_configs`）+ 用户确认结果。
 
 ## 必填章节
 
@@ -14,7 +14,7 @@
 | 输入类别 | 是否提供 | 说明 |
 |----------|----------|------|
 | torch 接口 | 是/否 | |
-| tiling 代码 | 是/否 | |
+| tiling 代码 | 是/否（框架代理） | |
 | kernel 代码 | 是/否 | |
 | 资料描述 | 是/否 | |
 
@@ -24,9 +24,9 @@
 
 ## 3. 代码路径全景
 
-从 tiling 入口到 kernel 叶子节点的完整分支树（由 Agent A 产出）：
+从 tiling 入口到 kernel 叶子节点的完整分支树（主 Agent 根据 S2P1_path_list.json 的 paths 数组和 source_constraints 重建）：
 
-```
+---```
 {op_name} ({平台}路径)
 ├── 条件 ...
 │   └── [路径名] ...
@@ -34,9 +34,15 @@
 │       └── 子条件 ... → 函数/指令
 └── 条件 ...
     └── ...
-```
+---```
 
-共 {N} 条路径，分为 {M} 个 group。
+共 {N} 条路径（N 必须等于 S2P1_path_list.json paths 数组长度），分为 {M} 个 group（M 必须等于 S2P2_param_def.json groups 数组长度）。
+
+**约束**：
+- 每条路径必须单独列出，禁止折叠（如"内部复用各 tiling mode"的概述写法不允许）
+- 路径 ID 必须与 S2P1_path_list.json 中的 id 一一对应
+- 路径总数 N = S2P1_path_list.json paths 数组长度（不含 disputed）
+- group 总数 M = S2P2_param_def.json groups 数组长度
 
 ## 4. 关键派生变量
 | 变量 | 公式 | 依赖项 | 是否参与分支 | 来源 |
@@ -46,7 +52,13 @@
 
 每个 group 自包含：路由条件 + 约束 + 维度表 + 预估组合数。
 
-### 4.N {group_id}
+**约束**：
+- group 列表必须与 S2P2_param_def.json groups 数组完全一致（数量、id、顺序）
+- 每个 group 中的维度值（dtype、epsilon、ndim 等）必须与 S2P2_param_def.json 中对应 group 的 params 一致
+- 禁止在 S2P3_test_design.md 中引入 S2P2_param_def.json 中不存在的维度值
+- 每个 group 的 constraints 描述必须与 S2P2_param_def.json 中对应 group 的 constraints 语义一致
+
+### 5.N {group_id}
 **路由条件**：{什么条件进入此路径}
 **约束**：{此路径下的参数限制}
 
@@ -130,20 +142,3 @@ Step 2 完成后，将此表展示给用户，等用户逐条确认或补充后�
 ```
 
 pytest 代码根据 ndim 构造不同 rank 的 tensor（如 ndim=2 → `[batch, D]`，ndim=4 → `[B, N, S, D]`）。如果算子固定 ndim（如必须 4D），不加此维度。
-
-## desc_rules 格式
-
-每个 group 应包含 `desc_rules` 字段，引擎会根据规则为每个参数组合自动生成 `_desc` 描述。规则基于 kernel 覆盖策略表中的条件：
-
-```json
-"desc_rules": [
-  {"formula": "inDimx < 64", "desc": "未开满核"},
-  {"formula": "inDimx == 64", "desc": "开满核无尾核"},
-  {"formula": "inDimx > 64", "desc": "开满核有尾核"},
-  {"formula": "x_last % 32 == 0", "desc": "指令对齐"},
-  {"formula": "x_last % 32 != 0", "desc": "指令非对齐"},
-  {"if": {"dst_type": [40, 41]}, "desc": "fp4输出"}
-]
-```
-
-多条规则匹配时用 "; " 拼接，如 `"未开满核; 指令非对齐"`。low_configs 的 `note` 字段会自动作为 `_desc`。

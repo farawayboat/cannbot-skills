@@ -111,6 +111,29 @@
 - 如有失败用例，状态必须标记为 `❌失败`，禁止标记为 `✅通过`
 - 仅编译通过不等于验证通过，必须实际运行测试
 
+## 黑盒/白盒证据通用要求
+
+黑盒和白盒结果必须由机器可对账证据驱动，不能只依赖 Markdown 摘要或 LOG.md 当前阶段文字。
+
+黑盒要求：
+- 黑盒用例必须按 `ascendc-st-design` 的完整流程和默认目标产出；禁止手写少量 CSV 或只生成 smoke 用例替代。
+- 黑盒分级用例、执行清单、开发期结果和最终结果必须是可对账的机器证据。
+- 单 case 调试、真实 NPU debug、失败复现或临时运行结果不得覆盖黑盒主证据。
+- ST/UT 源码、runner 脚本或执行日志必须保留可执行 `case_id` 证据；仅有 CSV、manifest、result JSON 自洽不能放行。
+- UT 报告必须是逐 case 机器证据；禁止只有 suite 级汇总。
+
+白盒要求：
+- CP3 前必须按仓库内 `ascendc-whitebox-design` skill 启动白盒子任务并完成该 skill 的完整 Step 流程；禁止经 `ascendc-ops-tester` 间接转派白盒分析。
+- 白盒流程必须保留 skill 契约产物和可对账执行证据；禁止只手写最终结果或只枚举少量分支来冒充白盒 skill 产物。
+- high 档白盒用例是主验收输入，必须完成主验收执行；pytest 只作为辅助证据。
+- 黑盒和白盒关键结果必须进入证据汇总，并与机器统计一致。
+
+主 Agent 校验命令：
+- 开发期黑盒证据：`python3 workflow/resources/validate-workflow-state.py --stage cp2 --operator-dir operators/{operator_name}`
+- 最终黑盒/白盒证据：`python3 workflow/resources/validate-workflow-state.py --stage cp3 --operator-dir operators/{operator_name}`
+- 命令输出不是 `STATUS: PASSED` 时，必须按校验器列出的差距修复并重跑；最多 2 轮，仍失败则创建阻塞 issue 并停止推进。
+- 普通算子完整开发交付的最终答复前必须通过 `completion`；阶段性目标只能声明对应阶段已通过，只有 `completion` 通过才能声明完整端到端交付。
+
 ---
 
 ## 1.1 开发准备
@@ -364,7 +387,7 @@ scene: test-design
 
 【验收标准】
 - 测试场景覆盖正常/边界（boundary_conditions / extreme_inputs 覆盖 spec.yaml 中各项）
-- 用例分级完成（L0门槛/L1功能）
+- 用例分级完成（L0门槛/L1功能/L2异常），并按 `ascendc-st-design` 默认目标产出黑盒用例
 - 精度标准已定义（从 spec.yaml 的 numerical_tolerance.per_dtype 读取），并包含 spec.yaml 测试映射
 - 日志摘要已输出
 
@@ -615,7 +638,7 @@ scene: test-development
 - 需求文档（含ACLNN接口定义）：operators/{operator_name}/docs/REQUIREMENTS.md
 - L0 数学契约：operators/{operator_name}/docs/spec.yaml（精度 tolerance / boundary case 真值）
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
-- 测试用例：operators/{operator_name}/tests/st/testcases/（L0_test_cases.csv、L1_test_cases.csv）
+- 测试用例：operators/{operator_name}/tests/st/testcases/（L0/L1/L2 分级用例）
 - 算子目录：operators/{operator_name}/
 
 【输出】
@@ -623,6 +646,8 @@ scene: test-development
   - test_aclnn_${op_name}.cpp
   - CMakeLists.txt
   - run.sh
+  - 黑盒执行清单
+  - 开发期执行结果
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
@@ -831,6 +856,30 @@ scene: test-development
   "
 }
 ```
+
+---
+
+## 白盒测试生成与用例汇合（主 Agent 编排）
+
+本任务由主 Agent 按 `ascendc-whitebox-design` skill 启动白盒子 Agent/子任务完成白盒用例生成，不能通过 `ascendc-ops-tester` 间接转派白盒分析。主 Agent 只负责提供上下文、接收日志摘要和校验结果，白盒生成细节由该 skill 自身维护。
+
+【输入】
+- 算子目录：operators/{operator_name}/
+- 需求文档、spec.yaml、DESIGN.md、TEST.md
+- 当前实现源码与 UT/ST 证据
+- 使用白盒 skill 的输出结果进行主验收。
+- 子 Agent/子任务日志摘要只需说明已按白盒 skill 完整 Step 流程产出关键契约和执行证据。
+
+【输出】
+- 白盒 skill 契约产物
+- high 档白盒用例主验收结果
+- pytest 辅助证据
+- 黑盒/白盒证据汇总
+
+【验收标准】
+- 白盒生成由 `ascendc-whitebox-design` 完整 Step 流程完成
+- high 档白盒用例已完成主验收执行，pytest 证据已保留
+- 具体契约文件、结果格式和对账规则由 workflow validator 校验通过
 
 ---
 

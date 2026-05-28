@@ -23,6 +23,7 @@
 3. **先定位后修复** - 不要盲目修改代码，先定位问题根因
 4. **分层排查** - 按照 Host → Kernel → 环境的顺序排查
 5. **记录问题** - 复杂问题创建 `./issues/issue_{YYYYMMDD}_{关键词}_序号.md`（如 `issue_20260403_opbuild-dt-float16_01.md`，模板见 [issue-template.md](issue-template.md)），LOG.md 只放链接
+6. **黑盒/白盒证据优先** - 黑盒和白盒验收以 workflow validator 的机器证据校验结果为准；Markdown 摘要和 LOG.md 当前阶段不能替代机器证据
 
 ### 重试阈值
 
@@ -396,6 +397,34 @@ Phase 3 验证失败
     └─ UT/ST 回归？
         └─ 检查新增代码 → 修复 → 重新验证
 ```
+
+---
+
+### 黑盒/白盒证据校验
+
+#### 常见错误类型
+
+| 错误类型 | 典型表现 | 严重程度 |
+|---------|---------|---------|
+| 黑盒产物缺失 | 黑盒用例、执行清单或执行结果缺失 | 高 |
+| 黑盒证据不一致 | 黑盒用例、执行清单和结果之间无法对账 | 高 |
+| 黑盒调试覆盖主证据 | 单 case debug 或真实 NPU 临时结果覆盖主证据，导致完整证据丢失 | 高 |
+| 黑盒执行证据缺失 | ST/UT 源码、runner 脚本或执行日志缺少可执行 case_id 证据，仅有自洽 JSON | 高 |
+| UT 机器证据缺失 | UT 报告缺失、只有 suite 级汇总，或缺少逐 case 证据 | 高 |
+| 黑盒数量不一致 | 黑盒 skill 目标、生成用例和执行结果数量不一致 | 高 |
+| 白盒产物缺失 | 白盒 skill 契约产物、主验收结果或辅助证据缺失 | 高 |
+| 白盒证据不一致 | 白盒 high 用例、主验收结果和辅助证据无法对账 | 高 |
+| 证据汇总不一致 | 证据汇总缺少关键结果，或摘要数字与机器结果不一致 | 高 |
+
+#### 阻断处理策略
+
+1. 黑盒产物缺失时，按 `ascendc-st-design` 的完整流程和默认目标重新补齐，不允许用少量手写用例或 Markdown 说明替代。
+2. 黑盒用例、执行清单或执行结果缺失，或 required case_id 缺口不为 0 时，补齐 required case_id 到 C++ ST 或 UT/Host 验证的映射。
+3. 若主结果只包含少量单 case 调试结果，不得视为完整验收证据；保留为调试证据后重新生成覆盖全部 required case 的主证据。
+4. 缺少可执行 case_id 证据时，必须让 ST/UT 源码、runner 脚本或执行日志列出对应 `case_id`，禁止只用脚本按 CSV 机械生成通过 result JSON。
+5. UT 报告缺失或只有 suite 级汇总时，重新执行或补充 UT runner，输出逐 case 机器证据。
+6. 白盒产物缺失时，主 Agent 调用 `ascendc-whitebox-design` 重新完成该 skill 的完整 Step 流程，补齐白盒契约产物、high 档主验收结果和 pytest 辅助证据。
+7. `validate-workflow-state.py --stage cp2|cp3|completion` 失败时，最多进行两轮按校验器差距修复并重跑；两轮后仍失败必须创建或链接 issue，报告状态写 `❌失败`，停止阶段推进。完整交付的最终答复前必须使用 `completion`，只有 `completion` 的 `STATUS: PASSED` 可作为完整端到端完成结论。
 
 ---
 
