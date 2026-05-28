@@ -104,6 +104,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 |---------|------|
 | ascendc-env-check | 环境检查（NPU 设备、CANN 配置） |
 | ascendc-task-focus | 任务聚焦，解决长任务"迷失在中间"问题 |
+| gitcode-issue-report | GitCode Issue 草稿质量清单、模板读取策略和 OpenAPI 参考 |
 
 > 查看完整技能列表: `ls ops/`
 
