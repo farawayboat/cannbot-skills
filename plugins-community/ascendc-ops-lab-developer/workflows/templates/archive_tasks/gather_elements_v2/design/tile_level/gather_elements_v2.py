@@ -57,7 +57,8 @@ def gather_elements_v2(cfg):
     block_m, m_num, used_core_num = c.block_m, c.m_num, c.used_core_num
     tasks_per_core, sub_block_m = c.tasks_per_core, c.sub_block_m
 
-    def _gather_scope_body(cid, vid, x_ub, index_ub, out_ub, x_in, index_in, y_out, row_map=None):
+    def _gather_scope_body(*args):
+        cid, vid, x_ub, index_ub, out_ub, x_in, index_in, y_out, row_map = args
         for local_idx in T.serial(tasks_per_core):
             bx = cid * tasks_per_core + local_idx
             if bx < m_num:
@@ -80,7 +81,7 @@ def gather_elements_v2(cfg):
 
             with T.Scope("V"):
                 _gather_scope_body(cid, vid, x_ub, index_ub, out_ub,
-                                   x_in, index_in, y_out)
+                                   x_in, index_in, y_out, None)
 
     @T.prim_func
     def indexed_kernel(
@@ -96,7 +97,7 @@ def gather_elements_v2(cfg):
 
             with T.Scope("V"):
                 _gather_scope_body(cid, vid, x_ub, index_ub, out_ub,
-                                   x_in, index_in, y_out, row_map=row_map)
+                                   x_in, index_in, y_out, row_map)
 
     if mode == "last_dim":
         return last_dim_kernel

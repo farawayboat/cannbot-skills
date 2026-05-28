@@ -66,7 +66,8 @@ def avg_pool3_d(*args):
                     row_base + m, c_base, mode,
                 )
 
-    def _process_scope_row(x_in, y_out, acc_ub, inp_ub, out_ub, out_row, c_base, mode):
+    def _process_scope_row(*args):
+        x_in, y_out, acc_ub, inp_ub, out_ub, out_row, c_base, mode = args
         n_idx, od, oh, ow = decompose_spatial(out_row, out_spatial, out_h, out_w)
         T.tile.fill(acc_ub, T.float32(0.0))
         for kd in T.serial(k_d):

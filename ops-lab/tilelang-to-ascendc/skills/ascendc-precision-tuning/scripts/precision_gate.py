@@ -197,6 +197,35 @@ class GateChecker:
         except (OSError, UnicodeDecodeError):
             return ""
 
+    @staticmethod
+    def _load_match_rate(result_path: str) -> tuple[float | None, float | None]:
+        """从 validation_result 文件读取 match_rate 和 mismatch_ratio."""
+        if not os.path.exists(result_path):
+            return None, None
+        try:
+            with open(result_path) as f:
+                r = json.load(f)
+            mr_str = r.get("match_rate")
+            if mr_str is not None:
+                match_rate = round(float(mr_str), 4)
+                mismatch_ratio = round(1 - match_rate / 100, 8)
+                return match_rate, mismatch_ratio
+        except (KeyError, OSError, ValueError):
+            pass
+        return None, None
+
+    @staticmethod
+    def _write_one_section(sections_dir: str, key: str, tag: str,
+                           sec_text: str, rel_path: str) -> str | None:
+        """将单个 section 写入文件，返回相对路径或 None."""
+        abs_path = os.path.join(sections_dir, f"{key}.md")
+        try:
+            with open(abs_path, "w", encoding="utf-8") as f:
+                f.write(f"[{tag}]\n\n{sec_text}\n")
+            return rel_path
+        except OSError:
+            return None
+
     # ================================================================
     # 公共方法
     # ================================================================
@@ -642,23 +671,6 @@ class GateChecker:
             existing = self._try_rebuild_from_audit(summary_path, existing)
         return existing
 
-    @staticmethod
-    def _load_match_rate(result_path: str) -> tuple[float | None, float | None]:
-        """从 validation_result 文件读取 match_rate 和 mismatch_ratio."""
-        if not os.path.exists(result_path):
-            return None, None
-        try:
-            with open(result_path) as f:
-                r = json.load(f)
-            mr_str = r.get("match_rate")
-            if mr_str is not None:
-                match_rate = round(float(mr_str), 4)
-                mismatch_ratio = round(1 - match_rate / 100, 8)
-                return match_rate, mismatch_ratio
-        except (KeyError, OSError, ValueError):
-            pass
-        return None, None
-
     def _compute_vs_baseline(self, match_rate: float) -> tuple[float, float]:
         """与 baseline 比较计算 improvement."""
         baseline_match_rate = self._get_baseline_match_rate()
@@ -1004,18 +1016,6 @@ class GateChecker:
         ("target_files", "TARGET_FILES"),
         ("direction_assessment", "DIRECTION_ASSESSMENT"),
     ]
-
-    @staticmethod
-    def _write_one_section(sections_dir: str, key: str, tag: str,
-                           sec_text: str, rel_path: str) -> str | None:
-        """将单个 section 写入文件，返回相对路径或 None."""
-        abs_path = os.path.join(sections_dir, f"{key}.md")
-        try:
-            with open(abs_path, "w", encoding="utf-8") as f:
-                f.write(f"[{tag}]\n\n{sec_text}\n")
-            return rel_path
-        except OSError:
-            return None
 
     def _build_sections_index(self, content: str, sections_dir: str) -> dict:
         """提取各 section 并写入小文件，返回 sections_index."""

@@ -270,7 +270,8 @@ def _prepare_gather(x, index, dim):
     else:
         mode = "indexed"
 
-    return GatherPrepareResult(x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm)
+    return GatherPrepareResult(
+        x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm)
 
 
 def compute_gather_padding(x_perm, index_perm, x_rows, idx_rows):

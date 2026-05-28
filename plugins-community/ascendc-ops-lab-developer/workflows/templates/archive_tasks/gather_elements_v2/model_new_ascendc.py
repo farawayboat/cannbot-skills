@@ -48,7 +48,8 @@ class ModelNew(nn.Module):
         else:
             row_map = compute_row_map(r.x_prefix_shape, r.idx_prefix_shape, index.device)
 
-        y_padded = _ext.run_gather_elements_v2(r.padding.x_padded, r.padding.index_padded, row_map, r.padding.idx_gather_dim, mode)
+        y_padded = _ext.run_gather_elements_v2(
+            r.padding.x_padded, r.padding.index_padded, row_map, r.padding.idx_gather_dim, mode)
         y_flat = y_padded[:, :r.padding.idx_gather_dim]
         y_perm = y_flat.reshape(r.index_perm.shape)
         return y_perm.permute(r.inverse_perm).contiguous()
