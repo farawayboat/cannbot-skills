@@ -109,7 +109,6 @@ memcheck_output/
 - 多核场景下偶发崩溃
 - 代码提交前的内存安全检查
 
-**注意**：如果程序能稳定运行完但数值输出有偏差，请使用 [`ascendc-precision-loop`](skill:ascendc-precision-loop) 或 [`ascendc-dumptensor`](skill:ascendc-dumptensor) skill 进行精度调试。本工具专注于检测导致崩溃的内存错误。
 
 ## 目录结构
 
