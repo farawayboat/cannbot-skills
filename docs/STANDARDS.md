@@ -104,6 +104,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 |---------|------|
 | ascendc-env-check | 环境检查（NPU 设备、CANN 配置） |
 | ascendc-task-focus | 任务聚焦，解决长任务"迷失在中间"问题 |
+| gitcode-issue-report | GitCode Issue 草稿质量清单、模板读取策略和 OpenAPI 参考 |
 
 > 查看完整技能列表: `ls ops/`
 
@@ -194,6 +195,7 @@ skills:
 
 | 分类 | Agent 名称 | 核心职责 | 典型场景 |
 |------|-----------|---------|---------|
+| **基础能力类** | `gitcode-issue-assistant` | GitCode Issue 草稿生成、模板读取、查重和确认后提交 | 用户明确要求提单或生成 Issue 草稿 |
 | **架构类** | `ascendc-ops-architect` | 需求分析、方案设计、技术选型 | 新算子开发启动时 |
 | **检视类** | `ascendc-ops-reviewer` | 代码检视、规范检查 | 开发完成后、上库前 |
 
@@ -203,6 +205,7 @@ skills:
 - `ops-direct-invoke/agents/` - 直调开发子 Agent（architect / developer / reviewer）
 - `pypto-op-orchestrator/agents/` - PyPTO 开发子 Agent（analyst / developer / perf-tuner）
 - `ops-code-reviewer/agents/` - 代码检视子 Agent
+- `gitcode-issue-assistant` - GitCode Issue 草稿与提交助手
 
 ---
 
