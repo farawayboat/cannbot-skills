@@ -20,8 +20,6 @@
             └─ aic error 代码逻辑复杂
 ```
 
-**注意**：如果程序能稳定运行完但数值输出有偏差，请使用 [`ascendc-precision-loop`](skill:ascendc-precision-loop) 或 [`ascendc-dumptensor`](skill:ascendc-dumptensor) skill 进行精度调试。
-
 ## 流程1：Kernel挂起调试
 
 ### Step 1: 查看plog日志

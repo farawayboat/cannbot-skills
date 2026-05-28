@@ -1,6 +1,6 @@
 ---
 name: ascendc-crash-debug
-description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用于处理程序无法运行完或执行异常崩溃的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 偶发崩溃/结果异常（怀疑内存越界踩踏），需要主动检测内存错误。触发关键词：卡死、挂起、超时、崩溃、hang、crash、deadlock、Segmentation Fault、Abort、Kernel hang、内存越界、plog、memcheck、内存检查、内存错误、偶发崩溃、aic error、非法读写。注意：精度问题（输出数值偏差、算法实现错误）请使用 ascendc-precision-loop 或 ascendc-dumptensor skill。
+description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用于处理程序无法运行完或执行异常崩溃的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 偶发崩溃/结果异常（怀疑内存越界踩踏），需要主动检测内存错误。触发关键词：卡死、挂起、超时、崩溃、hang、crash、deadlock、Segmentation Fault、Abort、Kernel hang、内存越界、plog、memcheck、内存检查、内存错误、偶发崩溃、aic error、非法读写。
 ---
 
 # Ascend C 算子卡死/崩溃调试
@@ -30,8 +30,6 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
             ├─ 非对齐访问（Misaligned Access）
             └─ 内存泄漏（Memory Leak）
 ```
-
-**注意**：如果程序能稳定运行完但数值输出有偏差，请使用 [`ascendc-precision-loop`](skill:ascendc-precision-loop) 或 [`ascendc-dumptensor`](skill:ascendc-dumptensor) skill 进行精度调试。
 
 ## 症状-原因速查表
 
