@@ -23,13 +23,14 @@ description: Ascend C 算子性能优化最佳实践库。按算子族组织优�
 | NN 神经网络类 | FlashAttention, GroupNorm | — | 📋 规划中 |
 | Random 随机类 | RandomUniform, Dropout | — | 📋 规划中 |
 
+> 未收录的算子族返回「该算子族优化知识暂未收录」。各族详细的优化类型、叠加关系、选型决策见该族 `reference/<family>/` 目录。
+
 ## 公共优化能力（跨算子族通用）
 
 | 优化类型 | 适用场景 | 文档 |
 |---------|---------|------|
-| **尾块处理（Tail Block）** | 数据量不能被 tile 大小整除的场景 | ✅ [尾块处理指南](reference/common/tail_block_design.md) |
+| **尾块处理（Tail Block）** | 数据量不能被 tile 大小整除的场景 | ✅ [尾块处理指南](reference/common/tail_block.md) |
 
-> 未收录的算子族返回「该算子族优化知识暂未收录」。各族详细的优化类型、叠加关系、选型决策见该族 `reference/<family>/` 目录。跨族通用优化能力见 `reference/common/` 目录。
 
 ## 查询方式
 
