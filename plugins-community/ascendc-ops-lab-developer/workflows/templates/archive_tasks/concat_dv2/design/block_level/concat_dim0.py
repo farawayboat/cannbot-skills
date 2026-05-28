@@ -29,14 +29,14 @@ if str(_COMMON_DIR) not in sys.path:
     sys.path.insert(0, str(_COMMON_DIR))
 from concat_dim0_common import (  # noqa: E402
     pass_configs,
-    _select_block_m,
+    select_block_m,
 )
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
 def concat_dim0_1(m0, n_dim, dtype="float32"):
     total_m = m0
-    block_m = _select_block_m(total_m)
+    block_m = select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
@@ -68,7 +68,7 @@ def concat_dim0_1(m0, n_dim, dtype="float32"):
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
 def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
     total_m = m0 + m1
-    block_m = _select_block_m(total_m)
+    block_m = select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
@@ -102,7 +102,7 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
 @tilelang.jit(out_idx=[3], pass_configs=pass_configs)
 def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
     total_m = m0 + m1 + m2
-    block_m = _select_block_m(total_m)
+    block_m = select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
@@ -142,7 +142,7 @@ def concat_dim0_4(*args):
     a = [*args, "float32"]
     m0, m1, m2, m3, n_dim, dtype = a[:6]
     total_m = m0 + m1 + m2 + m3
-    block_m = _select_block_m(total_m)
+    block_m = select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m

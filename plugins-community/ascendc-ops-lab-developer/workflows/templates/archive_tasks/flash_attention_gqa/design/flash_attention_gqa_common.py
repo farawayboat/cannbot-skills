@@ -34,6 +34,20 @@ class GQAConfig:
     dim: int
 
 
+@dataclass
+class ProdWorkspace:
+    acc_s_ub: ...
+    acc_s_half: ...
+    workspace_2: ...
+    workspace_meta: ...
+    m_i_prev: ...
+    sumexp_i_ub: ...
+    cid: ...
+    vid: ...
+    block_q_packed: ...
+    slot_prod: ...
+
+
 def _kernel_setup(cfg):
     """Return common block/tile sizing and scheduling parameters for GQA."""
     batch, q_seq_len, kv_seq_len, heads, kv_heads, dim = (
@@ -61,30 +75,29 @@ def _kernel_setup(cfg):
     return result
 
 
-def _store_prod_workspace(acc_s_ub, acc_s_half, workspace_2, workspace_meta,
-                          m_i_prev, sumexp_i_ub, cid, vid, block_q_packed, slot_prod):
+def _store_prod_workspace(ws):
     """Store producer workspace data: copy acc_s to workspace_2 and metadata to workspace_meta."""
-    T.copy(acc_s_ub, acc_s_half)
+    T.copy(ws.acc_s_ub, ws.acc_s_half)
     T.copy(
-        acc_s_half,
-        workspace_2[
-            cid,
-            slot_prod,
-            vid * block_q_packed // 2:vid * block_q_packed // 2 + block_q_packed // 2,
+        ws.acc_s_half,
+        ws.workspace_2[
+            ws.cid,
+            ws.slot_prod,
+            ws.vid * ws.block_q_packed // 2:ws.vid * ws.block_q_packed // 2 + ws.block_q_packed // 2,
             :,
         ],
     )
-    for h_i in range(block_q_packed // 2):
-        workspace_meta[
-            cid,
-            slot_prod,
-            vid * block_q_packed // 2 + h_i,
+    for h_i in range(ws.block_q_packed // 2):
+        ws.workspace_meta[
+            ws.cid,
+            ws.slot_prod,
+            ws.vid * ws.block_q_packed // 2 + h_i,
             0,
-        ] = m_i_prev[h_i]
-        workspace_meta[
-            cid,
-            slot_prod,
-            vid * block_q_packed // 2 + h_i,
+        ] = ws.m_i_prev[h_i]
+        ws.workspace_meta[
+            ws.cid,
+            ws.slot_prod,
+            ws.vid * ws.block_q_packed // 2 + h_i,
             1,
-        ] = sumexp_i_ub[h_i]
+        ] = ws.sumexp_i_ub[h_i]
     T.set_cross_flag("MTE3", 1)

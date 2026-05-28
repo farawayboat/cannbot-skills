@@ -23,7 +23,7 @@ if str(_p) not in sys.path:
     sys.path.insert(0, str(_p))
 import reshape_matmul_rowwise_quant_int8_common as _common  # noqa: E402
 pass_configs = _common.pass_configs
-_kernel_setup = _common._kernel_setup
+kernel_setup = _common.kernel_setup
 
 
 @tilelang.jit(out_idx=[2], workspace_idx=3, pass_configs=pass_configs)
@@ -34,7 +34,7 @@ def reshape_matmul_rowwise_quant_int8(
     dtype="bfloat16",
     accum_dtype="float",
 ):
-    c = _kernel_setup(m_size, n_size, h_k)
+    c = kernel_setup(m_size, n_size, h_k)
     block_m, block_n, block_k, k_l1 = c.block_m, c.block_n, c.block_k, c.k_l1
     m_num, n_num, n_tiles_per_h = c.m_num, c.n_num, c.n_tiles_per_h
     vec_num = 2

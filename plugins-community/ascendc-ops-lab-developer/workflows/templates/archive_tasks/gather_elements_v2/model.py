@@ -213,6 +213,20 @@ class GatherPadding:
     idx_gather_dim: int
 
 
+@dataclass
+class GatherPrepareResult:
+    """Result of _prepare_gather: permuted tensors, shape metadata, padding, mode, and inverse permutation."""
+    x_perm: torch.Tensor
+    index_perm: torch.Tensor
+    x_prefix_shape: tuple
+    idx_prefix_shape: tuple
+    x_rows: int
+    idx_rows: int
+    padding: GatherPadding
+    mode: str
+    inverse_perm: list
+
+
 TRANSPOSE_MODE_MAX_X_GATHER = 2048
 TRANSPOSE_MODE_MAX_IDX_GATHER = 2048
 
@@ -221,8 +235,7 @@ def _prepare_gather(x, index, dim):
     """Common preparation logic for gather_elements_v2 forward methods.
 
     Returns:
-        tuple: (x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm)
-        or None if the output would be empty.
+        GatherPrepareResult or None if the output would be empty.
     """
     if x.ndim != index.ndim:
         raise ValueError(f"Expected x.ndim == index.ndim, got {x.ndim} and {index.ndim}")
@@ -257,7 +270,7 @@ def _prepare_gather(x, index, dim):
     else:
         mode = "indexed"
 
-    return x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm
+    return GatherPrepareResult(x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm)
 
 
 def compute_gather_padding(x_perm, index_perm, x_rows, idx_rows):

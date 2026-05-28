@@ -189,6 +189,14 @@ class GateChecker:
                 return val
         return None
 
+    @staticmethod
+    def _read_file(path: str) -> str:
+        try:
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+        except (OSError, UnicodeDecodeError):
+            return ""
+
     # ================================================================
     # 公共方法
     # ================================================================
@@ -634,7 +642,8 @@ class GateChecker:
             existing = self._try_rebuild_from_audit(summary_path, existing)
         return existing
 
-    def _load_match_rate(self, result_path: str) -> tuple[float | None, float | None]:
+    @staticmethod
+    def _load_match_rate(result_path: str) -> tuple[float | None, float | None]:
         """从 validation_result 文件读取 match_rate 和 mismatch_ratio."""
         if not os.path.exists(result_path):
             return None, None
@@ -870,14 +879,6 @@ class GateChecker:
             return None
         return self._parse_line_field(section, "换方向理由")
 
-    @staticmethod
-    def _read_file(path: str) -> str:
-        try:
-            with open(path, encoding="utf-8") as f:
-                return f.read()
-        except (OSError, UnicodeDecodeError):
-            return ""
-
     def _check_direction_assessment(self) -> str:
         """
         读取当前轮 precision_audit_{attempt}.md 中的 [DIRECTION_ASSESSMENT] section，
@@ -1004,7 +1005,8 @@ class GateChecker:
         ("direction_assessment", "DIRECTION_ASSESSMENT"),
     ]
 
-    def _write_one_section(self, sections_dir: str, key: str, tag: str,
+    @staticmethod
+    def _write_one_section(sections_dir: str, key: str, tag: str,
                            sec_text: str, rel_path: str) -> str | None:
         """将单个 section 写入文件，返回相对路径或 None."""
         abs_path = os.path.join(sections_dir, f"{key}.md")

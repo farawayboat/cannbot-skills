@@ -23,7 +23,7 @@ if str(_p) not in sys.path:
     sys.path.insert(0, str(_p))
 import int8_matmul_scale_common as _common  # noqa: E402
 pass_configs = _common.pass_configs
-_kernel_setup = _common._kernel_setup
+kernel_setup = _common.kernel_setup
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=4, pass_configs=pass_configs)
@@ -34,7 +34,7 @@ def int8_matmul_scale(
     dtype="int8",
     accum_dtype="int32",
 ):
-    c = _kernel_setup(m_size, n_size, k_size)
+    c = kernel_setup(m_size, n_size, k_size)
     block_m, block_n, block_k, k_l1 = c.block_m, c.block_n, c.block_k, c.k_l1
     m_num, n_num = c.m_num, c.n_num
     vec_num = 2

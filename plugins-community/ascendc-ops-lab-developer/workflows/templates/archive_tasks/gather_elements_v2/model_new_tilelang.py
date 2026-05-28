@@ -26,31 +26,30 @@ class ModelNew(nn.Module):
         self._kernel_cache = {}
 
     def forward(self, x: torch.Tensor, index: torch.Tensor, dim: int):
-        result = _prepare_gather(x, index, dim)
-        if result is None:
+        r = _prepare_gather(x, index, dim)
+        if r is None:
             return x.new_empty(index.shape)
-        x_perm, index_perm, x_prefix_shape, idx_prefix_shape, x_rows, idx_rows, p, mode, inverse_perm = result
 
         kernel = self._build_kernel(
-            mode,
-            idx_rows,
-            x_rows,
-            p.x_gather_dim,
-            p.idx_gather_dim,
-            p.x_stride,
-            p.y_stride,
+            r.mode,
+            r.idx_rows,
+            r.x_rows,
+            r.padding.x_gather_dim,
+            r.padding.idx_gather_dim,
+            r.padding.x_stride,
+            r.padding.y_stride,
             x.dtype,
         )
 
-        if mode == "last_dim":
-            y_padded = kernel(p.x_padded, p.index_padded)
+        if r.mode == "last_dim":
+            y_padded = kernel(r.padding.x_padded, r.padding.index_padded)
         else:
-            row_map = compute_row_map(x_prefix_shape, idx_prefix_shape, index.device)
-            y_padded = kernel(p.x_padded, p.index_padded, row_map)
+            row_map = compute_row_map(r.x_prefix_shape, r.idx_prefix_shape, index.device)
+            y_padded = kernel(r.padding.x_padded, r.padding.index_padded, row_map)
 
-        y_flat = y_padded[:, :p.idx_gather_dim]
-        y_perm = y_flat.reshape(index_perm.shape)
-        return y_perm.permute(inverse_perm).contiguous()
+        y_flat = y_padded[:, :r.padding.idx_gather_dim]
+        y_perm = y_flat.reshape(r.index_perm.shape)
+        return y_perm.permute(r.inverse_perm).contiguous()
 
     def _build_kernel(self, *args):
         mode, idx_rows, x_rows, x_gather_dim, idx_gather_dim, x_stride, y_stride, dtype = args

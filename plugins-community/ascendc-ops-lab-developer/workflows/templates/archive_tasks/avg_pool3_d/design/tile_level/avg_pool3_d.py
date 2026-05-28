@@ -23,12 +23,12 @@ import avg_pool3_d_common as _common  # noqa: E402
 pass_configs = _common.pass_configs
 PoolSpatialWindow = _common.PoolSpatialWindow
 KernelImpls = _common.KernelImpls
-_decompose_spatial = _common._decompose_spatial
-_flatten_5d = _common._flatten_5d
-_compute_pool_divisor = _common._compute_pool_divisor
-_is_reduce_d_fast_path = _common._is_reduce_d_fast_path
-_resolve_kernel_mode = _common._resolve_kernel_mode
-_parse_block_args = _common._parse_block_args
+decompose_spatial = _common.decompose_spatial
+flatten_5d = _common.flatten_5d
+compute_pool_divisor = _common.compute_pool_divisor
+is_reduce_d_fast_path = _common.is_reduce_d_fast_path
+resolve_kernel_mode = _common.resolve_kernel_mode
+parse_block_args = _common.parse_block_args
 
 # NOTE: Each @T.prim_func below (generic_3d, reduce_d, split_c, split_w, multi_w)
 # shares the same pipeline boilerplate (Kernel setup, UB allocation, row/block
@@ -40,7 +40,7 @@ _parse_block_args = _common._parse_block_args
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
 def avg_pool3_d(*args):
-    a = _parse_block_args(*args)
+    a = parse_block_args(*args)
     (
         n_batch, c_dim, d_dim, h_dim, w_dim, out_d, out_h, out_w,
         k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
@@ -61,21 +61,26 @@ def avg_pool3_d(*args):
             c_base = 0
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
-                out_row = row_base + m
-                n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
-                T.tile.fill(acc_ub, T.float32(0.0))
-                for kd in T.serial(k_d):
-                    if mode == "reduce_d":
-                        _accumulate_reduce_d_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
-                    elif mode == "split_w":
-                        _accumulate_split_w_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
-                    else:
-                        _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd, col=c_base)
-                if divisor_override > 0:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
-                else:
-                    T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
-                T.copy(out_ub, y_out[out_row, c_base])
+                _process_scope_row(
+                    x_in, y_out, acc_ub, inp_ub, out_ub,
+                    row_base + m, c_base, mode,
+                )
+
+    def _process_scope_row(x_in, y_out, acc_ub, inp_ub, out_ub, out_row, c_base, mode):
+        n_idx, od, oh, ow = decompose_spatial(out_row, out_spatial, out_h, out_w)
+        T.tile.fill(acc_ub, T.float32(0.0))
+        for kd in T.serial(k_d):
+            if mode == "reduce_d":
+                _accumulate_reduce_d_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
+            elif mode == "split_w":
+                _accumulate_split_w_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd)
+            else:
+                _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd, col=c_base)
+        if divisor_override > 0:
+            T.tile.mul(out_ub, acc_ub, T.float32(1.0 / divisor_override))
+        else:
+            T.tile.mul(out_ub, acc_ub, T.float32(1.0 / pool_size))
+        T.copy(out_ub, y_out[out_row, c_base])
 
     @T.prim_func
     def generic_3d(
@@ -135,7 +140,7 @@ def avg_pool3_d(*args):
         x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, ow, kd = args
         id_val = od * s_d - p_d + kd
         if 0 <= id_val < d_dim:
-            in_row = _flatten_5d(n_idx, in_spatial, id_val, hw, oh, w_dim, ow)
+            in_row = flatten_5d(n_idx, in_spatial, id_val, hw, oh, w_dim, ow)
             T.copy(x_in[in_row, col], inp_ub)
             T.tile.add(acc_ub, acc_ub, inp_ub)
 
@@ -144,7 +149,7 @@ def avg_pool3_d(*args):
         for kw in T.serial(k_w):
             iw_val = cur_ow * s_w - p_w + kw
             if 0 <= iw_val < w_dim:
-                in_row = _flatten_5d(
+                in_row = flatten_5d(
                     n_idx, in_spatial,
                     id_val, hw, ih_val,
                     w_dim, iw_val)
@@ -164,7 +169,7 @@ def avg_pool3_d(*args):
     def _accumulate_split_w_element(*args):
         x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, id_val, ih_val, iw_val = args
         if 0 <= iw_val < w_dim:
-            in_row = _flatten_5d(
+            in_row = flatten_5d(
                 n_idx, in_spatial,
                 id_val, hw, ih_val,
                 w_dim, iw_val)
@@ -196,7 +201,7 @@ def avg_pool3_d(*args):
         T.tile.fill(acc_ub, T.float32(0.0))
         for kd in T.serial(k_d):
             _accumulate_depth_slice(x_in, acc_ub, inp_ub, n_idx, in_spatial, hw, od, oh, cur_ow, kd)
-        divisor = _compute_pool_divisor(
+        divisor = compute_pool_divisor(
             od, oh, cur_ow, k_d, k_h, k_w, s_d, s_h, s_w, p_d, p_h, p_w,
             d_dim, h_dim, w_dim, count_include_pad, divisor_override, pool_size)
         if divisor > 0:
@@ -238,7 +243,7 @@ def avg_pool3_d(*args):
         with T.Scope("V"):
             for m in T.serial(sub_block_m):
                 out_row = row_base + m
-                n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
+                n_idx, od, oh, ow = decompose_spatial(out_row, out_spatial, out_h, out_w)
                 _process_multi_w_branch(x_in, y_out, acc_ub, inp_ub, out_ub, out_row,
                                         n_idx, in_spatial, hw, od, oh, ow, m, sub_block_m)
 
@@ -259,5 +264,5 @@ def avg_pool3_d(*args):
     window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)
     impls = KernelImpls(generic_3d=generic_3d, reduce_d=reduce_d,
                         split_c=split_c, split_w=split_w, multi_w=multi_w)
-    return _resolve_kernel_mode(split_mode, split_c_ready, multi_w_window,
+    return resolve_kernel_mode(split_mode, split_c_ready, multi_w_window,
                                 window, impls, default=impls.generic_3d)

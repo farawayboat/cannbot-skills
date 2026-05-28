@@ -30,10 +30,10 @@ from avg_pool3_d_common import (  # noqa: E402
     pass_configs,
     PoolSpatialWindow,
     KernelImpls,
-    _decompose_spatial,
-    _is_reduce_d_fast_path,
-    _resolve_kernel_mode,
-    _parse_block_args,
+    decompose_spatial,
+    is_reduce_d_fast_path,
+    resolve_kernel_mode,
+    parse_block_args,
 )
 
 
@@ -57,18 +57,18 @@ def avg_pool3_d(*args):
         pool_size, hw, split_block_c, c_num,
         total_blocks_mc, used_core_num_mc, tasks_per_core_mc,
         split_w_step, multi_w_window,
-    ) = _parse_block_args(*args)
+    ) = parse_block_args(*args)
 
     def _process_rows(x_in, y_out, row_base, sub_block_m):
         for m in T.serial(sub_block_m):
             out_row = row_base + m
-            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
+            n_idx, od, oh, ow = decompose_spatial(out_row, out_spatial, out_h, out_w)
             _ = (x_in, y_out, n_idx, od, oh, ow)
 
     def _process_split_c_rows(x_in, y_out, row_base, c_base, sub_block_m):
         for m in T.serial(sub_block_m):
             out_row = row_base + m
-            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
+            n_idx, od, oh, ow = decompose_spatial(out_row, out_spatial, out_h, out_w)
             _ = (x_in, y_out, c_base, n_idx, od, oh, ow)
 
     def _scope_process_rows(x_in, y_out, bx, vid):
@@ -103,7 +103,7 @@ def avg_pool3_d(*args):
     def _process_multi_w_rows(x_in, y_out, row_base, sub_block_m):
         for m in T.serial(sub_block_m):
             out_row = row_base + m
-            n_idx, od, oh, ow = _decompose_spatial(out_row, out_spatial, out_h, out_w)
+            n_idx, od, oh, ow = decompose_spatial(out_row, out_spatial, out_h, out_w)
             if multi_w_window > 1 and ow % multi_w_window == 0:
                 _process_multi_w_aligned(x_in, y_out, n_idx, od, oh, ow, m, sub_block_m)
             elif m == 0:
@@ -171,6 +171,6 @@ def avg_pool3_d(*args):
     window = PoolSpatialWindow(k_h=k_h, k_w=k_w, s_h=s_h, s_w=s_w, p_h=p_h, p_w=p_w)
     impls = KernelImpls(generic_3d=generic_3d, reduce_d=reduce_d,
                         split_c=split_c, split_w=split_w, multi_w=multi_w)
-    return _resolve_kernel_mode(window, impls,
+    return resolve_kernel_mode(window, impls,
                                 split_mode=split_mode, split_c_ready=split_c_ready,
                                 multi_w_window=multi_w_window)

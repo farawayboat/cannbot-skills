@@ -22,13 +22,13 @@ if str(_p) not in sys.path:
     sys.path.insert(0, str(_p))
 import sparse_flash_attention_common as _common  # noqa: E402
 pass_configs = _common.pass_configs
-_kernel_setup = _common._kernel_setup
+kernel_setup = _common.kernel_setup
 SparseAttnConfig = _common.SparseAttnConfig
 
 
 @tilelang.jit(out_idx=[4], workspace_idx=[5, 6, 7, 8, 9], pass_configs=pass_configs)
 def sparse_flash_attention_fwd(cfg):
-    c = _kernel_setup(cfg)
+    c = kernel_setup(cfg)
     group_size, block_group, block_sparse = c.group_size, c.block_group, c.block_sparse
     dtype, accum_dtype = c.dtype, c.accum_dtype
     total_bkvh, block_num = c.total_bkvh, c.block_num

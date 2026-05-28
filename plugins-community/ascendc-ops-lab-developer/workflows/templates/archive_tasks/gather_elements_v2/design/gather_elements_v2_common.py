@@ -11,6 +11,7 @@
 
 """Shared config and helpers for gather_elements_v2 block-level and tile-level designs."""
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import tilelang
@@ -21,6 +22,23 @@ pass_configs = {
     tilelang.PassConfigKey.TL_ASCEND_AUTO_SYNC: True,
     tilelang.PassConfigKey.TL_ASCEND_MEMORY_PLANNING: True,
 }
+
+
+@dataclass
+class RowProcessCtx:
+    bx: ...
+    vid: ...
+    sub_block_m: ...
+    block_m: ...
+    m_size: ...
+    x_in: ...
+    index_in: ...
+    y_out: ...
+    i_g: ...
+    x_ub: ...
+    index_ub: ...
+    out_ub: ...
+    row_map: ... = None
 
 
 def _kernel_setup(m_size):
@@ -55,20 +73,16 @@ def _gather_cols(i_g, index_ub, out_ub, x_ub):
         out_ub[0, col] = x_ub[0, gather_idx]
 
 
-def _process_rows_for_bx(
-    bx, vid, sub_block_m, block_m, m_size,
-    x_in, index_in, y_out, i_g,
-    x_ub, index_ub, out_ub, row_map=None,
-):
+def _process_rows_for_bx(ctx):
     """Process rows for a given block index bx and vector id vid."""
-    for row in T.serial(sub_block_m):
-        row_idx = bx * block_m + vid * sub_block_m + row
-        if row_idx < m_size:
-            if row_map is not None:
-                x_row = T.cast(row_map[row_idx], "int32")
+    for row in T.serial(ctx.sub_block_m):
+        row_idx = ctx.bx * ctx.block_m + ctx.vid * ctx.sub_block_m + row
+        if row_idx < ctx.m_size:
+            if ctx.row_map is not None:
+                x_row = T.cast(ctx.row_map[row_idx], "int32")
             else:
                 x_row = row_idx
-            T.copy(x_in[x_row, :], x_ub)
-            T.copy(index_in[row_idx, :], index_ub)
-            _gather_cols(i_g, index_ub, out_ub, x_ub)
-            T.copy(out_ub, y_out[row_idx, :])
+            T.copy(ctx.x_in[x_row, :], ctx.x_ub)
+            T.copy(ctx.index_in[row_idx, :], ctx.index_ub)
+            _gather_cols(ctx.i_g, ctx.index_ub, ctx.out_ub, ctx.x_ub)
+            T.copy(ctx.out_ub, ctx.y_out[row_idx, :])

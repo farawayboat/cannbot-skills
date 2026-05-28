@@ -34,7 +34,7 @@ class SparseAttnConfig:
     sparse_size: int
 
 
-def _kernel_setup(cfg):
+def kernel_setup(cfg):
     """Return common block/tile sizing and scheduling parameters for sparse attention."""
     batch, q_seq_len, kv_seq_len, heads, kv_heads, dim, sparse_size = (
         cfg.batch, cfg.q_seq_len, cfg.kv_seq_len, cfg.heads, cfg.kv_heads, cfg.dim, cfg.sparse_size

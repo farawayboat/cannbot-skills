@@ -43,7 +43,7 @@ class KernelImpls(NamedTuple):
 
 
 class PoolParams(NamedTuple):
-    """Pool kernel parameters for _compute_pool_divisor."""
+    """Pool kernel parameters for compute_pool_divisor."""
     k_d: int
     k_h: int
     k_w: int
@@ -74,7 +74,7 @@ _BlockArgs = namedtuple("_BlockArgs", [
 ])
 
 
-def _parse_block_args(*args):
+def parse_block_args(*args):
     """Parse variadic avg_pool3_d args and compute block-level tiling parameters."""
     a = [*args, 0, "float32", 0, 0, 1]
     (
@@ -133,7 +133,7 @@ def _parse_block_args(*args):
     )
 
 
-def _decompose_spatial(out_row, out_spatial, out_h, out_w):
+def decompose_spatial(out_row, out_spatial, out_h, out_w):
     """Decompose a flattened output row index into (n_idx, od, oh, ow)."""
     n_idx = out_row // out_spatial
     out_rem = out_row - n_idx * out_spatial
@@ -144,13 +144,13 @@ def _decompose_spatial(out_row, out_spatial, out_h, out_w):
     return n_idx, od, oh, ow
 
 
-def _flatten_5d(*args):
+def flatten_5d(*args):
     """Flatten a (batch, d, h, w) 5-D coordinate into a row offset."""
     n_idx, in_spatial, id_val, hw, h_val, w_dim, w_val = args
     return n_idx * in_spatial + id_val * hw + h_val * w_dim + w_val
 
 
-def _compute_pool_divisor(od, oh, ow, params: PoolParams):
+def compute_pool_divisor(od, oh, ow, params: PoolParams):
     """Compute the reciprocal divisor for a pooling window at (od, oh, ow)."""
     if params.divisor_override > 0:
         return 1.0 / params.divisor_override
@@ -166,20 +166,20 @@ def _compute_pool_divisor(od, oh, ow, params: PoolParams):
     return 1.0 / valid if valid > 0 else 0.0
 
 
-def _is_reduce_d_fast_path(window: PoolSpatialWindow):
+def is_reduce_d_fast_path(window: PoolSpatialWindow):
     """Return True if only the depth dimension participates in pooling."""
     return (window.k_h == 1 and window.k_w == 1
             and window.s_h == 1 and window.s_w == 1
             and window.p_h == 0 and window.p_w == 0)
 
 
-def _resolve_kernel_mode(window, impls, **kwargs):
+def resolve_kernel_mode(window, impls, **kwargs):
     """Resolve which kernel implementation to use based on input parameters."""
     split_mode = kwargs.get('split_mode', 0)
     split_c_ready = kwargs.get('split_c_ready', False)
     multi_w_window = kwargs.get('multi_w_window', 1)
     default = kwargs.get('default')
-    if _is_reduce_d_fast_path(window):
+    if is_reduce_d_fast_path(window):
         return impls.reduce_d
     if split_mode == 1:
         if split_c_ready:

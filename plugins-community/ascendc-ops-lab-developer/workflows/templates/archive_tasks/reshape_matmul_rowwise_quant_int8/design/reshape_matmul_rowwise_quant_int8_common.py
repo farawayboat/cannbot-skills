@@ -22,7 +22,7 @@ pass_configs = {
 }
 
 
-def _kernel_setup(m_size, n_size, h_k):
+def kernel_setup(m_size, n_size, h_k):
     """Return common block/tile sizing and grid parameters."""
     cfg = SimpleNamespace()
     cfg.block_m = 128

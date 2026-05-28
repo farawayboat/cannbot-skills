@@ -34,7 +34,7 @@ if str(_COMMON_DIR) not in sys.path:
     sys.path.insert(0, str(_COMMON_DIR))
 from reshape_matmul_rowwise_quant_int8_common import (  # noqa: E402
     pass_configs,
-    _kernel_setup,
+    kernel_setup,
 )
 
 
@@ -46,7 +46,7 @@ def reshape_matmul_rowwise_quant_int8(
     dtype="bfloat16",
     accum_dtype="float",
 ):
-    c = _kernel_setup(m_size, n_size, h_k)
+    c = kernel_setup(m_size, n_size, h_k)
     block_m, block_n, block_k, k_l1 = c.block_m, c.block_n, c.block_k, c.k_l1
     m_num, n_num, n_tiles_per_h = c.m_num, c.n_num, c.n_tiles_per_h
 

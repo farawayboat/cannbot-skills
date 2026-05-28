@@ -30,14 +30,14 @@ if str(_p) not in sys.path:
     sys.path.insert(0, str(_p))
 import concat_dim0_common as _common  # noqa: E402
 pass_configs = _common.pass_configs
-_select_block_m = _common._select_block_m
-_kernel_config = _common._kernel_config
+select_block_m = _common.select_block_m
+kernel_config = _common.kernel_config
 
 
 @tilelang.jit(out_idx=[1], pass_configs=pass_configs)
 def concat_dim0_1(m0, n_dim, dtype="float32"):
     total_m = m0
-    block_m, sub_block_m, block_num = _kernel_config(total_m)
+    block_m, sub_block_m, block_num = kernel_config(total_m)
 
     def _process_row(r, row_base, row_ub, x0, y_out):
         row_idx = row_base + r
@@ -65,7 +65,7 @@ def concat_dim0_1(m0, n_dim, dtype="float32"):
 @tilelang.jit(out_idx=[2], pass_configs=pass_configs)
 def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
     total_m = m0 + m1
-    block_m, sub_block_m, block_num = _kernel_config(total_m)
+    block_m, sub_block_m, block_num = kernel_config(total_m)
 
     def _process_row(r, row_base, row_ub, inputs, y_out):
         x0, x1 = inputs
@@ -98,7 +98,7 @@ def concat_dim0_2(m0, m1, n_dim, dtype="float32"):
 @tilelang.jit(out_idx=[3], pass_configs=pass_configs)
 def concat_dim0_3(m0, m1, m2, n_dim, dtype="float32"):
     total_m = m0 + m1 + m2
-    block_m, sub_block_m, block_num = _kernel_config(total_m)
+    block_m, sub_block_m, block_num = kernel_config(total_m)
     prefix01 = m0 + m1
 
     def _process_row(r, row_base, row_ub, inputs, y_out):
@@ -137,7 +137,7 @@ def concat_dim0_4(*args):
     a = [*args, "float32"]
     m0, m1, m2, m3, n_dim, dtype = a[:6]
     total_m = m0 + m1 + m2 + m3
-    block_m, sub_block_m, block_num = _kernel_config(total_m)
+    block_m, sub_block_m, block_num = kernel_config(total_m)
     prefix01 = m0 + m1
     prefix012 = m0 + m1 + m2
 

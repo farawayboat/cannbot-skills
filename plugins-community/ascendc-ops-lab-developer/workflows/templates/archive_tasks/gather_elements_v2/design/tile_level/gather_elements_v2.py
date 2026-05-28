@@ -24,6 +24,7 @@ from gather_elements_v2_common import (  # noqa: E402
     pass_configs,
     _kernel_setup,
     _gather_cols,
+    RowProcessCtx,
     _process_rows_for_bx,
 )
 
@@ -56,6 +57,16 @@ def gather_elements_v2(cfg):
     block_m, m_num, used_core_num = c.block_m, c.m_num, c.used_core_num
     tasks_per_core, sub_block_m = c.tasks_per_core, c.sub_block_m
 
+    def _gather_scope_body(cid, vid, x_ub, index_ub, out_ub, x_in, index_in, y_out, row_map=None):
+        for local_idx in T.serial(tasks_per_core):
+            bx = cid * tasks_per_core + local_idx
+            if bx < m_num:
+                _process_rows_for_bx(RowProcessCtx(
+                    bx, vid, sub_block_m, block_m, m_size,
+                    x_in, index_in, y_out, i_g,
+                    x_ub, index_ub, out_ub, row_map=row_map,
+                ))
+
     @T.prim_func
     def last_dim_kernel(
         x_in: T.Tensor((m_size, x_stride), dtype),
@@ -68,14 +79,8 @@ def gather_elements_v2(cfg):
             out_ub = T.alloc_ub((1, y_stride), dtype)
 
             with T.Scope("V"):
-                for local_idx in T.serial(tasks_per_core):
-                    bx = cid * tasks_per_core + local_idx
-                    if bx < m_num:
-                        _process_rows_for_bx(
-                            bx, vid, sub_block_m, block_m, m_size,
-                            x_in, index_in, y_out, i_g,
-                            x_ub, index_ub, out_ub, row_map=None,
-                        )
+                _gather_scope_body(cid, vid, x_ub, index_ub, out_ub,
+                                   x_in, index_in, y_out)
 
     @T.prim_func
     def indexed_kernel(
@@ -90,14 +95,8 @@ def gather_elements_v2(cfg):
             out_ub = T.alloc_ub((1, y_stride), dtype)
 
             with T.Scope("V"):
-                for local_idx in T.serial(tasks_per_core):
-                    bx = cid * tasks_per_core + local_idx
-                    if bx < m_num:
-                        _process_rows_for_bx(
-                            bx, vid, sub_block_m, block_m, m_size,
-                            x_in, index_in, y_out, i_g,
-                            x_ub, index_ub, out_ub, row_map=row_map,
-                        )
+                _gather_scope_body(cid, vid, x_ub, index_ub, out_ub,
+                                   x_in, index_in, y_out, row_map=row_map)
 
     if mode == "last_dim":
         return last_dim_kernel

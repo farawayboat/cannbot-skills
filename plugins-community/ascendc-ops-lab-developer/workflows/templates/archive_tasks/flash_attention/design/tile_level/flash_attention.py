@@ -13,12 +13,13 @@
 import sys
 from pathlib import Path
 
+_COMMON_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_COMMON_DIR)) if str(_COMMON_DIR) not in sys.path else None
+
 import tilelang
 from tilelang import DataType, language as T
-
-_COMMON_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_COMMON_DIR)) if str(_COMMON_DIR) not in sys.path else None  # noqa: E402
-from flash_attention_common import pass_configs, _kernel_setup, _kernel_indices, _store_prod_workspace  # noqa: E402
+from flash_attention_common import pass_configs, _kernel_setup, _kernel_indices, \
+    ProdWorkspace, _store_prod_workspace
 
 
 @tilelang.jit(out_idx=[3], workspace_idx=[4, 5, 6, 7], pass_configs=pass_configs)
@@ -100,8 +101,9 @@ def flash_attention_fwd(
                         T.tile.sub(acc_s_ub[h_i, :], acc_s_ub[h_i, :], m_i[h_i])
                     T.tile.exp(acc_s_ub, acc_s_ub)
                     T.reduce_sum(acc_s_ub, sumexp_i_ub, tmp_ub, dim=-1)
-                    _store_prod_workspace(acc_s_ub, acc_s_half, workspace_2, workspace_meta,
-                                          m_i_prev, sumexp_i_ub, cid, vid, block_m, slot_prod)
+                    _store_prod_workspace(ProdWorkspace(
+                        acc_s_ub, acc_s_half, workspace_2, workspace_meta,
+                        m_i_prev, sumexp_i_ub, cid, vid, block_m, slot_prod))
 
             def _cons_step(t):
                 now_k = t - prelaunch

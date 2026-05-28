@@ -20,16 +20,16 @@ pass_configs = {
 }
 
 
-def _select_block_m(total_m: int) -> int:
+def select_block_m(total_m: int) -> int:
     for candidate in (64, 32, 16, 8, 4, 2):
         if total_m >= candidate:
             return candidate
     return 2
 
 
-def _kernel_config(total_m):
+def kernel_config(total_m):
     """Return (block_m, sub_block_m, block_num) for a given total row count."""
-    block_m = _select_block_m(total_m)
+    block_m = select_block_m(total_m)
     vec_num = 2
     sub_block_m = block_m // vec_num
     block_num = (total_m + block_m - 1) // block_m
