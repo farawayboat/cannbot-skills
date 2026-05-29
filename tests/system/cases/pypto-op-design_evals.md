@@ -99,7 +99,7 @@ skill_name: pypto-op-design
 # Case 4: 正向看护-多 Skill 环境下正确触发 PyPTO 算子设计
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Distractor skills: pypto-op-develop;pypto-api-explore;ascendc-st-design;ascendc-tiling-design
 
 ## Prompt
