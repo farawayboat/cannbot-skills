@@ -1,7 +1,140 @@
 ## 🔥 更新日志
+### 【2026-05-27】
+#### 新特性 New Features
+- 【ACLNN】支持 ACLNN 直接注册 PyTorch 进行自测试，在 ST 测试目录新增 torch/ 标准化测试结构（CMakeLists.txt、test.py、golden.py、compare.py、torch_adapter.cpp），同步更新 st-test-guide 与 ops-tester Agent。
+
+#### 特性增强 Feature Enhancement
+- 【ops-registry-invoke】新增模板穿刺验证与重试机制（v1.2.0），支持 A1-P 并行穿刺、A1-P-Retry 自动重试及算子迭代整合，重构验收阶段为精度/性能两级验收。同步更新 workflow 全部文档与 agents。
+
+### 【2026-05-26】
+#### 新特性 New Features
+- 【Ascend C】新增 `cuda2ascend-simt` 技能（实验版，位于 `ops-lab/`），支持将 CUDA 算子迁移到 Ascend C SIMT。**仅支持 Ascend 950 PR平台**。覆盖 `standalone sample`、`torch_npu`、`pybind` 三类交付形态，按原始工程形态选择对应产物。
+- 产物固定输出在 `ported-ops/<operator_name>/`，附中文 `plan.md` 与 `README.md`，并在 Ascend 950 PR 上做硬件验证后才报 `success`。
+- **当前不支持**：native JIT 路径（`nvrtc`、运行时编译、extension JIT 加载）、torch 复数 dtype 分支、device 侧 `double`（FP64）执行路径、CUDA 生态库依赖（cuBLAS / cuDNN / cuFFT / cuSPARSE / Thrust / CUB / NCCL 等）、协作组、Ascend C SIMD API、矢量编程 API。
+- 【PyPTO】更新 Golden 生成 Skill（pypto-golden-generate），优化算子精度验证流程。
+
+#### 测试框架 Test Framework
+- 【PR 模板】统一测试报告命名规范，修正 PR 模板指引。
+
+### 【2026-05-25】
+#### 新特性 New Features
+- 【性能调试】新增 Scalar 编码与诊断类目（ascendc-perf），扩展性能分析覆盖场景。
+- 【代码检视】新增 MC²（Micro/Macro/Compute/Communication）领域规则，增强 ascendc-code-review 在通信与计算重叠场景的检视能力。
+- 【PyPTO】更新需求理解 Skill（pypto-intent-understand），优化意图解析与规格生成准确性。
+- 【文档测试】补充 ST 系统测试框架文档与本地开发调试指南，降低社区开发者学习门槛。
+
+#### 测试框架 Test Framework
+- 【跨平台稳定性】修复测试框架跨平台兼容性问题，新增自包含 HTML 报告，优化终端失败摘要与紧凑输出。
+- 【失败修复指南】内嵌 UT 失败修复指南及一键复制提示词，提升测试失败排查效率。
+- 【License 统一】统一全部测试脚本 License 声明为 CANN Open Software License 2.0。
+
+#### 问题修复 Bug Fix
+- 【环境检查】修复 npu-smi 表解析在特定设备布局下误判 NPU-occupied 的问题。
+- 【工作流集成】修复 catlass-op-dev-workflow 错误引用为 fake skill 目录的问题，改为集成到 workflows/references/。
+
+### 【2026-05-22】
+#### 新特性 New Features
+- 【UT 开发】新增 def dtype 二进制匹配能力，支持默认数据类型自动推断。
+- 【Matmul】基于 Blaze 框架新增 matmul 单算子直调支持。
+- 【治理模型】新增 CANNBot Skills 社区治理模型（GOVERNANCE.md），定义贡献者/Committer/SIG 角色与协作规则。
+
+#### 特性增强 Feature Enhancement
+- 【测试框架】优化 CI 门禁看护能力及系统测试（ST）框架，增强增量检测与变更驱动评测。
+
+#### 问题修复 Bug Fix
+- 【CI 门禁】修复 ST 任务检测遗漏及安装脚本路径问题。
+- 【Trae IDE】修复 TRAE 初始化与 UT 测试的兼容性问题。
+
+### 【2026-05-21】
+#### 新特性 New Features
+- 【Tiling】新增 tiling-solver Skill，提供自动化 Tiling 方案求解能力。
+
+#### 特性增强 Feature Enhancement
+- 【示例提示词】补充算子直调工程调用与验证的示例提示词。
+
+### 【2026-05-20】
+#### 新特性 New Features
+- 【GitCode 协作】新增 infra/ 域 4 个协作 Skills：gitcode-pr-handler（PR 标题/描述自动生成）、gitcode-issue-gen（PR→Issue 关联生成）、gitcode-issue-handler（Issue 端到端处置）、gitcode-toolkit（API/Token/日志共享参考）。
+- 【CI 入口】新增 skill 能力看护 CI 入口及脚本（gate_check.sh），支持变更驱动 ST 评测。
+
+#### 特性增强 Feature Enhancement
+- 【Triton】README 补充 triton-op-generator plugin 安装信息。
+- 【diff 工具】升级 diff 工具以支持 cannbot 仓库的 diff 获取。
+
+#### 问题修复 Bug Fix
+- 【模型推理】修复 torch_npu_list 中算子接口链接错误。
+- 【路径链接】修复多处路径引用错误。
+
+### 【2026-05-19】
+#### 新特性 New Features
+- 新增支持 Triton 算子生成，适用于通过 Triton 开发高性能 Ascend NPU 算子。
+- 采用 6 阶段工作流驱动，覆盖从任务构建到性能优化的完整生成流程，支持迭代修复与自动优化。
+
+### 【2026-05-19】
+#### 特性增强 Feature Enhancement
+- 【环境检查】check_env.sh 新增 CANN 版本自动检测（从 version.info 读取版本号与运行时依赖基线），新增「CANN 版本兼容性」文档章节，补充版本信息来源、官方配套关系查询和常见版本问题 FAQ。
+- 【快速入门】ops-direct-invoke / ops-registry-invoke 前置条件升级至 CANN Toolkit ≥ 9.0.0，ops-direct-invoke 补充芯片支持（Atlas A2/A3、910B/950PR）和 CLI 工具清单。
+
+### 【2026-05-16】
+#### 新特性 New Features
+- 【官方插件】全面适配 Trae 全局安装，`ops-code-reviewer`、`ops-direct-invoke`、`ops-registry-invoke`、`pypto-op-orchestrator` 4 个插件统一支持 `global trae` 和 `project trae` 两种级别。
+
+#### 重构 Refactor
+- 【模型推理】将 `model-infer-optimize` 从 `model/teams/` 迁移到 `plugins-official/` 主线结构，新增完整 plugin 结构（AGENTS.md、hooks、workflows、init.sh、quickstart.md）。
+
+#### 代码清理
+- 删除旧版 OpenCode 插件安装机制的遗留产物 `package.json`。
+
+### 【2026-05-15】
+#### 特性增强 Feature Enhancement
+- 【算子直调】将 RegBase 最佳实践指导集成到 `ops-direct-invoke` 工作流，Architect 负责 SIMD/MemBase vs RegBase 方案决策，Reviewer 承接 RegBase 路线审查。
+- 【安装部署】init.sh 支持从任意目录执行安装，可通过 `install_path` 参数指定目标项目路径，配置文件统一安装到项目根目录或 `CONFIG_ROOT`。
+
+#### 问题修复 Bug Fix
+- 【UT 开发】修复 UT skill ascend950 SOC 问题，新增交互模式。
+
+### 【2026-05-14】
+#### 重构 Refactor
+- 【Ascend C】Skill `ascendc-npu-arch` 重命名为 `npu-arch`，作为通用 NPU 架构知识技能供各领域共用。同步更新全量引用（ops、plugins、tests、docs）。
+
+### 【2026-05-12】
+#### 新特性 New Features
+- 【图模式】torch-compile 加入 plugin-official，提供 PyTorch torch.compile 图模式编排入口。
+- 【安装部署】将 TileLang 从 `ops-lab/tilelang` 转移至 `plugins-community/tilelang-op-orchestrator`。
+
+#### 特性增强 Feature Enhancement
+- 【测试框架】优化行尾扫描排除临时目录，PR 模板增加 UT_Test 故障排查指引。
+
+### 【2026-05-11】
+#### 新特性 New Features
+- 新增 ascendc-crash-debug 技能，剥离 runtime-debug 中卡死/崩溃/挂起内容，与 precision-debug 形成三分类调试体系。
+- 调整技能分类：env-check 归入调试与测试类，ops-profiling 归入工具辅助类。
+- 【安装部署】CANNBot 官方插件新增支持 Cursor IDE 和 Trae IDE 安装，总体已支持 OpenCode / Claude / Trae / Cursor。
+
+#### 文档更新
+- 修正 README、quickstart 中仓库路径（skills/ → cannbot-skills/），清理废弃的 `.opencode/` 目录。
+
+#### 测试
+- 新增 CRLF 行尾检测测试和 `.gitattributes`。
+
+### 【2026-05-09】
+#### 新特性 New Features
+- 新增 Simt C Style Skills。
+
+#### 配置变更
+- 添加 `.gitignore` 文件。
+
+### 【2026-05-07】
+#### 新特性 New Features
+- 新增 kernel 直调工程接入 ACLNN / GEIR 接口的 skill（ascendc-direct-invoke-to-registry-invoke），支持 kernel 直调形式改造成自定义算子工程。
+
+#### 问题修复 Bug Fix
+- 【测试框架】修复 tests 测试框架无效/冗余测试项，补齐 test-version.sh 看护盲区，统一为 git-diff 变更检测模式。
+- 【skill 迁移】配合主仓进行 skill 位置迁移。
+
 ### 【2026-05-06】
 #### 新特性 New Features
-- 新增算子注册调用的开发工作流（ops-registry-invoke），支持ACLNN和GEIR两种接入方式，覆盖需求分析到代码检视全流程。
+- 新增算子注册调用的开发工作流（ops-registry-invoke），支持 ACLNN 和 GEIR 两种接入方式，覆盖需求分析到代码检视全流程。
 
 ### 【2026-04-30】
 #### 配置 Configuration
@@ -131,7 +264,7 @@
 - 【Ascend C】新增 Skill：ascendc-docs-search，文档搜索。
 - 【Ascend C】新增 Skill：ascendc-env-check，NPU 设备查询、CANN 环境验证。
 - 【Ascend C】新增 Skill：ascendc-kernel-develop-workflow，七阶段工作流。
-- 【Ascend C】新增 Skill：ascendc-npu-arch，NPU 架构知识、芯片型号映射。
+- 【Ascend C】新增 Skill：npu-arch，NPU 架构知识、芯片型号映射。
 - 【Ascend C】新增 Skill：ascendc-precision-debug，算子精度调试。
 - 【Ascend C】新增 Skill：ascendc-runtime-debug，算子运行时错误调试。
 - 【Ascend C】新增 Skill：ascendc-st-design，接口测试用例设计。
