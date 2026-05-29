@@ -1,0 +1,80 @@
+# 求解配置
+# 基于约束定义自动生成
+# 
+# 依赖关系分析：
+# - IMPLICIT-SHAPE-input1: input1.shape <- input1.dimensions (隐式)
+# - IMPLICIT-RANGE-input1: input1.value_range <- input1.dtype (隐式)
+# - IMPLICIT-SHAPE-input2: input2.shape <- input2.dimensions (隐式)
+# - IMPLICIT-RANGE-input2: input2.value_range <- input2.dtype (隐式)
+# - IMPLICIT-SHAPE-output: output.shape <- output.dimensions (隐式)
+# - C-001-dtype-equal: input2.dtype <- input1.dtype
+# - C-002-output-dtype: output.dtype <- input1.dtype
+# - C-003-broadcast-shape: input1.shape -> output.shape ( 广播)
+
+solver:
+  strategy: topological
+  
+  # ========== 锚点因子 ==========
+  # 定义：入度为0的因子，无依赖，可独立随机采样
+  anchors:
+    # 类型锚点
+    - input1.dtype
+    # 固定值因子（无依赖）
+    - input1.dimensions
+    - input2.dimensions
+    - output.dimensions
+  
+  # ========== 推导顺序 ==========
+  derivation_order:
+    # Level 0: 锚点因子（无依赖，可独立采样）
+    level_0:
+      - input1.dimensions
+      - input1.dtype
+      - input2.dimensions
+      - output.dimensions
+    # Level 1: 从前面层级推导
+    #   - input1.shape <- [input1.dimensions]
+    #   - input1.value_range <- [input1.dtype]
+    #   - input2.dtype <- [input1.dtype]
+    #   - input2.shape <- [input2.dimensions]
+    #   - output.dtype <- [input1.dtype]
+    level_1:
+      - input1.shape
+      - input1.value_range
+      - input2.dtype
+      - input2.shape
+      - output.dtype
+    # Level 2: 从前面层级推导
+    #   - input2.value_range <- [input2.dtype]
+    #   - output.shape <- [input1.shape, input2.shape, output.dimensions]
+    level_2:
+      - input2.value_range
+      - output.shape
+
+# ========== 隐式依赖说明 ==========
+# 
+# 隐式约束由 generate_implicit_constraints.py 自动生成，
+# 描述参数内部属性的推导关系。
+# 
+#   input1.shape <- input1.dimensions  (IMPLICIT-SHAPE-input1: 根据dimensions生成input1.shape)
+#   input1.value_range <- input1.dtype  (IMPLICIT-RANGE-input1: 根据dtype选择input1.value_range)
+#   input2.shape <- input2.dimensions  (IMPLICIT-SHAPE-input2: 根据dimensions生成input2.shape)
+#   input2.value_range <- input2.dtype  (IMPLICIT-RANGE-input2: 根据dtype选择input2.value_range)
+#   output.shape <- output.dimensions  (IMPLICIT-SHAPE-output: 根据dimensions生成output.shape)
+# 
+# ========== 依赖图说明 ==========
+# 
+# 类型依赖图：
+#   input1.shape <- input1.dimensions  (IMPLICIT-SHAPE-input1)
+#   input1.value_range <- input1.dtype  (IMPLICIT-RANGE-input1)
+#   input2.shape <- input2.dimensions  (IMPLICIT-SHAPE-input2)
+#   input2.value_range <- input2.dtype  (IMPLICIT-RANGE-input2)
+#   output.shape <- output.dimensions  (IMPLICIT-SHAPE-output)
+#   input2.dtype <- input1.dtype  (C-001-dtype-equal)
+#   output.dtype <- input1.dtype  (C-002-output-dtype)
+# 
+# 形状依赖图：
+#   input1.shape <- input1.dimensions  (IMPLICIT-SHAPE-input1)
+#   input2.shape <- input2.dimensions  (IMPLICIT-SHAPE-input2)
+#   output.shape <- output.dimensions  (IMPLICIT-SHAPE-output)
+#   input1.shape <- output.shape  (广播约束，C-003-broadcast-shape)

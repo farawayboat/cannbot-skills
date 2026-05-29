@@ -1,0 +1,157 @@
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+
+# ============================================================
+# add_custom — L0 数学约束 spec
+# 覆盖范式: Elementwise, Broadcast
+# 由 ops/ops-spec-gen/scripts/generate_spec.py 生成；请手动填充 {{...}} 占位符
+# ============================================================
+schema_version: 1
+
+op:
+  name: add_custom
+  version: "1.0"
+  description: "Element-wise addition with numpy broadcast (custom)"
+  category: elementwise
+  paradigms: [Elementwise, Broadcast]
+  error_codes:
+    - null_input
+    - shape_mismatch
+  platform_constraints:
+    supported_chips: [Ascend910B]
+
+inputs:
+  - name: input1
+    role: tensor
+    dtype_set: [float16, bfloat16, float32]
+    rank_range: [0, 8]
+    layout: ND
+    shape:
+      symbolic: ["...input1"]
+  - name: input2
+    role: tensor
+    dtype_set: [float16, bfloat16, float32]
+    rank_range: [0, 8]
+    layout: ND
+    shape:
+      symbolic: ["...input2"]
+
+attributes:
+  []
+
+outputs:
+  - name: output
+    shape_rule_kind: numpy_expr
+    shape_rule: |
+      output.shape = np.broadcast_shapes(input1.shape, input2.shape)
+    dtype_rule_kind: numpy_expr
+    dtype_rule: |
+      output.dtype = input1.dtype
+    layout: ND
+    aliasing: none
+
+shape_constraints:
+  symbols: {}
+  global_constraints:
+    - "rank(input1) <= 8"
+  notes: []
+
+dtype_policy:
+  promotion: same_as_first_input
+  supported_combinations:
+    - {inputs: {input1: bfloat16, input2: bfloat16}, outputs: {output: bfloat16}}
+    - {inputs: {input1: float16, input2: float16}, outputs: {output: float16}}
+    - {inputs: {input1: float32, input2: float32}, outputs: {output: float32}}
+
+
+broadcast:
+  kind: numpy
+
+math_semantics:
+  formula_kind: numpy_expr
+  formula: |
+    output = input1 + input2
+
+  reference_oracle:
+    framework: torch
+    api: torch.add
+    kwargs: {}
+    available_for_dtype: [float16, bfloat16, float32]
+    absent: false
+
+  invariants:
+    - name: commutativity
+      kind: equals_under_swap
+      swap: [input1, input2]
+    - name: identity_zero
+      kind: equals_input_when_other_is_zero
+      identity_input: input1
+      zero_input: input2
+
+
+numerical_stability:
+  required: false
+  techniques: []
+  affects_invariants: false
+
+numerical_tolerance:
+  source: "ops-precision-standard/float_compute_community.md"
+  per_dtype:
+    bfloat16: {rtol: 1.0e-02, atol: 1.0e-02, metric: max_relative}
+    float16: {rtol: 1.0e-03, atol: 1.0e-03, metric: max_relative}
+    float32: {rtol: 1.0e-04, atol: 1.0e-04, metric: max_relative}
+
+boundary_conditions:
+  - case: "shape 完全相同（无广播）"
+    synthesize: {input1.shape: "[2, 3]", input2.shape: "[2, 3]"}
+    machine_check: {kind: matches_oracle}
+  - case: "广播：标量 + tensor"
+    synthesize: {input1.shape: "[]", input2.shape: "[2, 3]"}
+    machine_check: {kind: matches_oracle}
+  - case: "广播：[1, N] + [M, N]"
+    synthesize: {input1.shape: "[1, 4]", input2.shape: "[3, 4]"}
+    machine_check: {kind: matches_oracle}
+  - case: "空 Tensor + 空 Tensor"
+    synthesize: {input1.shape: "[0, 3]", input2.shape: "[0, 3]"}
+    machine_check: {kind: returns_empty}
+  - case: "rank=0 标量输入"
+    synthesize: {input1.shape: "[]", input2.shape: "[]"}
+    machine_check: {kind: matches_oracle}
+  - case: "广播不合法 → 报错"
+    synthesize: {input1.shape: "[2, 3]", input2.shape: "[2, 4]"}
+    machine_check: {kind: raises_error, error_type: shape_mismatch}
+
+extreme_inputs:
+  - case: "x 含 NaN，输出该位置应为 NaN"
+    synthesize:
+      shapes: {input1: "[8]", input2: "[8]"}
+      patterns:
+        - {pattern: inject_nan_one_element, target: input1}
+    machine_check: {kind: nan_propagates, along_axis: -1}
+  - case: "+inf + -inf → NaN"
+    synthesize:
+      shapes: {input1: "[1]", input2: "[1]"}
+      patterns:
+        - {pattern: single_pos_inf, target: input1}
+        - {pattern: single_neg_inf, target: input2}
+    machine_check: {kind: produces_nan, scope: "整张量"}
+  - case: "fp16 上溢边界"
+    synthesize:
+      shapes: {input1: "[1]", input2: "[1]"}
+      patterns:
+        - {pattern: "all_same(60000.0)", target: input1}
+        - {pattern: "all_same(60000.0)", target: input2}
+      dtype: {input1: float16, input2: float16}
+    machine_check: {kind: matches_oracle}
+
+
+determinism:
+  required: true
+  accumulation_order: none
+  partition_constraint: ""
+  bitwise_reproducible: true

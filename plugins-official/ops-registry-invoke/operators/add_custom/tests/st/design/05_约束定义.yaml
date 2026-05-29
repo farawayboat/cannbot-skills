@@ -1,0 +1,67 @@
+# 隐式约束定义 + 算子特定约束
+# 生成时间: 2026-05-28 15:05:12
+
+constraints:
+  - id: "IMPLICIT-SHAPE-input1"
+    type: calculate
+    sources: [input1.dimensions]
+    target: "input1.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成input1.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-input1"
+    type: calculate
+    sources: [input1.dtype]
+    target: "input1.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择input1.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-input2"
+    type: calculate
+    sources: [input2.dimensions]
+    target: "input2.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成input2.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-input2"
+    type: calculate
+    sources: [input2.dtype]
+    target: "input2.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择input2.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-output"
+    type: calculate
+    sources: [output.dimensions]
+    target: "output.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成output.shape"
+    implicit: True
+
+  # ── 算子特定约束（基于 REQUIREMENTS.md + spec.yaml）──
+
+  # C-001: input2.dtype = input1.dtype（两输入 dtype 一致）
+  - id: "C-001-dtype-equal"
+    type: calculate
+    sources: [input1.dtype]
+    target: "input2.dtype"
+    expression: "sources[0]"
+    description: "input2.dtype == input1.dtype，两输入数据类型必须一致"
+    implicit: False
+
+  # C-002: output.dtype = input1.dtype（输出 dtype 与输入相同）
+  - id: "C-002-output-dtype"
+    type: calculate
+    sources: [input1.dtype]
+    target: "output.dtype"
+    expression: "sources[0]"
+    description: "output.dtype == input1.dtype，输出数据类型与输入相同"
+    implicit: False
+
+  # C-003: 输出 shape = broadcast(input1.shape, input2.shape)
+  - id: "C-003-broadcast-shape"
+    type: broadcast_shape
+    sources: [input1.shape, input2.shape]
+    target: "output.shape"
+    description: "output.shape = np.broadcast_shapes(input1.shape, input2.shape)"
+    implicit: False
