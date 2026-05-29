@@ -302,6 +302,115 @@ else:
     → 标准 Safe Softmax 即可（S 小，全量矩阵 fit SRAM）
 ```
 
+## 8. AscendC Kernel 优化实现
+
+上述设计在 Python 层逐 tile 实现时，受限于 Python → NPU 的调度开销和独立的 kernel launch，延迟数据不能反映算法真实优势。**生产级优化需在 AscendC 层面将 QK^T、Online Softmax 更新、PV 乘积全部融合到单个 kernel 内。**
+
+### 8.1 从 Python 层到 AscendC 的关键跨越
+
+| 维度 | Python 层实现 | AscendC Fused Kernel |
+|------|--------------|---------------------|
+| 调度开销 | 16~128 次 Python 循环 + kernel launch | **单次 kernel launch**，零 Python 开销 |
+| Score 计算 | `torch.matmul` 独立调用 | 内联 `Mul` + `ReduceSum`（Vector PIPE） |
+| Softmax | `torch.max`/`torch.exp`/`torch.sum` | `ReduceMax` → `Adds` → `Exp` → `ReduceSum` |
+| P @ V | `torch.matmul` 独立调用 | 内联标量累加（V 为行优先，列访问需 strided） |
+| 并行度 | batch 维度串行 | **Multi-block**：每个 AICore 处理一个或多个 Q row |
+| Causal Skip | Python `if` 判断 | **Block-level `continue`** 跳过整 tile |
+
+### 8.2 AscendC Kernel 架构
+
+```
+每个 AI Core Block 处理一个或多个 Q rows
+├─ Load Q row [D] → UB
+├─ Cast FP16 → FP32, Muls(scale)
+├─ Init: m=-inf, l=0, O_acc=0
+├─ For each S2 tile j:
+│   ├─ Causal check: tileStart > s1Idx ? skip
+│   ├─ MTE2: Load K tile [actualB, D] → UB
+│   ├─ Vector: Cast K→FP32, Mul(q, k_slice), ReduceSum → score[actualB]
+│   ├─ MTE2: Load V tile [actualB, D] → UB
+│   ├─ Causal: mask upper part to -inf (if tile crosses diagonal)
+│   ├─ Vector: ReduceMax(score) → m_local
+│   ├─ Vector: Adds(score, -m_new), Exp → P[actualB]
+│   ├─ Vector: ReduceSum(P) → sum_exp
+│   ├─ Scalar: update m, l, rescale factors
+│   ├─ Vector: Muls(O_acc, rescale_o)
+│   └─ Scalar+Vector: P @ V column-by-column, accumulate to O_acc
+├─ Cast O_acc → FP16
+├─ MTE3: Write O row → GM
+└─ MTE3: Write L = l_final → GM
+```
+
+### 8.3 Vector API 替换映射
+
+```cpp
+// Score: Q @ K^T (原为标量循环)
+Cast(kFloat, kLocal, ..., actualB * D);
+for (b = 0; b < actualB; b++) {
+    Mul(tmp, qFloat, kFloat[b * D], D);       // Vector 逐元素乘
+    ReduceSum(sumBuf, tmp, sumBuf, D);         // Vector 规约求和
+    score.SetValue(b, sumBuf.GetValue(0));
+}
+
+// Softmax: max → exp → sum (原为标量循环)
+ReduceMax(maxBuf, score, maxBuf, actualB);     // Vector 规约求最大
+Adds(tmp, score, -mNew, actualB);              // Vector 逐元素加
+Exp(tmp, tmp, actualB);                        // Vector 指数
+ReduceSum(sumBuf, tmp, sumBuf, actualB);       // Vector 规约求和
+
+// O rescale (原为标量循环)
+Muls(oAcc, oAcc, rescaleO, D);                 // Vector 逐元素乘标量
+```
+
+### 8.4 多核并行策略
+
+- **总 row 数**：`totalRows = batch × num_heads × S1`
+- **Block 分配**：`blockDim = min(totalRows, 8)`（匹配 Ascend 910B 的 8 AICore）
+- **每 Block 工作量**：`rowsPerCore = ceil(totalRows / blockDim)`
+- **Flat index 分解**：`row → (batchIdx, headIdx, s1Idx)`
+
+### 8.5 UB 内存预算（优化后）
+
+| Buffer | 用途 | D=64, tileB=128 | D=128, tileB=128 |
+|--------|------|----------------|-----------------|
+| qBuf | Q row (FP16) | 128 B | 256 B |
+| kBuf/vBuf | K/V tile (FP16) | 2 × 16 KB | 2 × 32 KB |
+| qFloatBuf | Q row (FP32) | 256 B | 512 B |
+| kvFloatBuf | K/V float (时间复用) | 32 KB | 64 KB |
+| scoreBuf/pBuf | Score / Prob (FP32) | 2 × 512 B | 2 × 512 B |
+| oAccBuf | Output accumulator | 256 B | 512 B |
+| tmpBuf/reduceBuf | Vector workspace | 2 × 512 B | 2 × 512 B |
+| **总计** | | **~100 KB** | **~135 KB** |
+
+UB 容量 192 KB，两种配置均安全。K/V float buffer 时间复用节省 32~64 KB。
+
+### 8.6 预期性能
+
+| 指标 | Python 层 Online | AscendC Fused |
+|------|-----------------|---------------|
+| S=512 | 慢于 naive 28x | **预计快 1.2~1.5x** |
+| S=4K | 慢于 naive 1.4x | **预计快 1.5~3x** |
+| S=32K | 慢于 naive 25x | **预计快 2~5x** (causal+skip) |
+| 内存 | O(S) | O(S)（与 Python 层相同） |
+
+> **关键结论**：AscendC kernel 消除了 Python 调度开销，使 Online Softmax 的带宽优势（省去 O(S²) 中间矩阵搬运）真正转化为延迟收益。
+
+### 8.7 文件结构
+
+```
+online_softmax_ascendc/
+├── op_kernel/
+│   ├── online_softmax_tiling.h      # TilingData 结构体
+│   └── online_softmax_kernel.asc    # AscendC kernel（Vector API + multi-block）
+├── op_host/
+│   └── online_softmax.asc           # Host 直调入口 + golden 校验
+├── op_extension/
+│   ├── ops.h                        # PyTorch op 声明
+│   ├── online_softmax_torch.cpp     # torch::Tensor 接口
+│   └── register.cpp                 # TORCH_LIBRARY 注册
+└── CMakeLists.txt                   # 构建配置
+```
+
 ### 7.2 自检清单
 
 - [ ] running m 初始化为 `-inf`，running l 初始化为 `0`
@@ -311,3 +420,6 @@ else:
 - [ ] Last tile 边界处理：有效列数 = `min(B, seqLen - j * B)`
 - [ ] Causal mask 场景：全 masked tile 正确跳过更新
 - [ ] 精度校验通过：与 naive Safe Softmax 对比，误差 < 1e-5（FP32）或 < 1e-3（FP16）
+- [ ] AscendC kernel 使用 Vector API 替代标量循环（`GetValue`/`SetValue` 仅在必要处使用）
+- [ ] Multi-block 并行正确分配 Q rows，无重复/遗漏
+- [ ] UB 内存总量 < 192 KB（Ascend 910B）
