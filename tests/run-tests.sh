@@ -1056,18 +1056,20 @@ body {{
 .dashboard {{
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 1rem 1.5rem;
+  padding: 1rem max(1.5rem, calc((100% - 1200px) / 2));
 }}
 .dashboard h1 {{
   margin: 0 0 0.5rem;
   font-size: 1.25rem;
   letter-spacing: 0.02em;
+  text-align: center;
 }}
 .stats {{
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
   gap: 0.75rem;
   max-width: 600px;
+  margin: 0 auto;
 }}
 .stat {{
   background: var(--bg);
@@ -1107,12 +1109,13 @@ body {{
   margin-top: 0.5rem;
   color: var(--muted);
   font-size: 0.85rem;
+  text-align: center;
 }}
 .toolbar {{
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
+  padding: 0.75rem max(1.5rem, calc((100% - 1200px) / 2));
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   align-items: center;
@@ -1174,6 +1177,7 @@ body {{
 #test-list {{
   padding: 1.5rem 1.5rem 3rem;
   max-width: 1200px;
+  margin: 0 auto;
 }}
 .test-card {{
   background: var(--surface);
@@ -1300,7 +1304,7 @@ body {{
 .empty-tip .icon {{ font-size: 2rem; margin-bottom: 0.5rem; }}
 .fix-guide {{
   max-width: 1200px;
-  margin: 0.75rem 1.5rem 1rem;
+  margin: 0.75rem auto 1rem;
   background: var(--surface);
   border: 1px solid var(--fail);
   border-radius: 8px;
@@ -1430,7 +1434,7 @@ body {{
 .fix-guide .copy-btn.copied {{ background: var(--pass); }}
 .all-pass-banner {{
   max-width: 1200px;
-  margin: 0.75rem 1.5rem 1rem;
+  margin: 0.75rem auto 1rem;
   background: var(--surface);
   border: 1px solid var(--pass);
   border-radius: 8px;
@@ -1489,9 +1493,9 @@ body {{
 # Banner container: show fix-guide when failures exist, show pass banner otherwise
 if int(failed) > 0:
     fix_prompt = """\\
-# PR 提交前 UT Test 自检修复
+# 任务：修复 UT 测试失败
 
-你的 PR 需要确保 `./tests/run-tests.sh --fast` 全部通过。
+`./tests/run-tests.sh --fast` 当前存在失败项，请根据以下指南分析并修复。
 
 ## 快速修复流程
 
