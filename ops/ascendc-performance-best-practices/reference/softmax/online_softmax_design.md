@@ -395,21 +395,6 @@ UB 容量 192 KB，两种配置均安全。K/V float buffer 时间复用节省 3
 
 > **关键结论**：AscendC kernel 消除了 Python 调度开销，使 Online Softmax 的带宽优势（省去 O(S²) 中间矩阵搬运）真正转化为延迟收益。
 
-### 8.7 文件结构
-
-```
-online_softmax_ascendc/
-├── op_kernel/
-│   ├── online_softmax_tiling.h      # TilingData 结构体
-│   └── online_softmax_kernel.asc    # AscendC kernel（Vector API + multi-block）
-├── op_host/
-│   └── online_softmax.asc           # Host 直调入口 + golden 校验
-├── op_extension/
-│   ├── ops.h                        # PyTorch op 声明
-│   ├── online_softmax_torch.cpp     # torch::Tensor 接口
-│   └── register.cpp                 # TORCH_LIBRARY 注册
-└── CMakeLists.txt                   # 构建配置
-```
 
 ### 7.2 自检清单
 
