@@ -1059,17 +1059,31 @@ body {{
   font-size: 1.25rem;
 }}
 .stats {{
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
   gap: 0.75rem;
+  max-width: 600px;
 }}
 .stat {{
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 0.5rem 1rem;
-  min-width: 90px;
   text-align: center;
+  transition: all 0.15s ease;
+}}
+.stat.clickable {{
+  cursor: pointer;
+}}
+.stat.clickable:hover {{
+  background: rgba(88,166,255,0.08);
+  border-color: var(--info);
+  transform: translateY(-1px);
+}}
+.stat.clickable.active {{
+  background: rgba(88,166,255,0.15);
+  border-color: var(--info);
+  box-shadow: 0 0 0 2px rgba(88,166,255,0.2);
 }}
 .stat .count {{
   display: block;
@@ -1093,16 +1107,17 @@ body {{
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  padding: 1rem 1.5rem;
+  padding: 0.75rem 1.5rem;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   position: sticky;
   top: 140px;
   z-index: 9;
+  align-items: center;
 }}
 .toolbar input {{
   flex: 1;
-  min-width: 200px;
+  min-width: 180px;
   padding: 0.4rem 0.75rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1116,9 +1131,43 @@ body {{
   border-radius: 6px;
   color: var(--text);
   cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 0.85rem;
 }}
 .toolbar button:hover {{
   border-color: var(--info);
+}}
+.toolbar button.active {{
+  background: var(--info);
+  border-color: var(--info);
+  color: #fff;
+}}
+.toolbar .nav-btn {{
+  background: rgba(248,81,73,0.1);
+  border-color: var(--fail);
+  color: var(--fail);
+}}
+.toolbar .nav-btn:hover {{
+  background: rgba(248,81,73,0.2);
+}}
+.toolbar .nav-btn:disabled {{
+  opacity: 0.4;
+  cursor: not-allowed;
+}}
+.toolbar .sort-select {{
+  padding: 0.4rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}}
+.toolbar-sep {{
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+  margin: 0 0.25rem;
 }}
 #test-list {{
   padding: 1rem 1.5rem 3rem;
@@ -1130,6 +1179,14 @@ body {{
   border-radius: 8px;
   margin-bottom: 0.75rem;
   overflow: hidden;
+  transition: border-color 0.3s ease;
+}}
+.test-card.highlight {{
+  animation: pulse-border 1.5s ease;
+}}
+@keyframes pulse-border {{
+  0% {{ border-color: var(--info); box-shadow: 0 0 0 3px rgba(88,166,255,0.3); }}
+  100% {{ border-color: var(--border); box-shadow: none; }}
 }}
 .test-card summary {{
   display: flex;
@@ -1166,18 +1223,66 @@ body {{
   color: var(--warn);
   font-size: 0.8rem;
 }}
+.test-card .duration-bar {{
+  width: 60px;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 2px;
+}}
+.test-card .duration-bar-fill {{
+  height: 100%;
+  background: var(--info);
+  border-radius: 2px;
+}}
 .log {{
   margin: 0;
-  padding: 1rem;
+  padding: 0;
   background: var(--bg);
   border-top: 1px solid var(--border);
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 0.82rem;
   line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
   max-height: 600px;
   overflow: auto;
+}}
+.log-line {{
+  display: flex;
+  padding: 0 1rem;
+}}
+.log-line:hover {{
+  background: rgba(88,166,255,0.05);
+}}
+.log-lineno {{
+  width: 40px;
+  text-align: right;
+  padding-right: 0.75rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  user-select: none;
+  flex-shrink: 0;
+}}
+.log-content {{
+  flex: 1;
+  white-space: pre-wrap;
+  word-break: break-word;
+}}
+.log-error {{
+  background: rgba(248,81,73,0.08);
+  border-left: 2px solid var(--fail);
+  padding-left: calc(1rem - 2px);
+}}
+.log-fold {{
+  text-align: center;
+  padding: 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}}
+.log-fold:hover {{
+  color: var(--text);
+  background: rgba(88,166,255,0.05);
 }}
 .a-r {{ color: #f85149; }}
 .a-g {{ color: #3fb950; }}
@@ -1190,6 +1295,7 @@ body {{
   color: var(--muted);
   padding: 3rem;
 }}
+.empty-tip .icon {{ font-size: 2rem; margin-bottom: 0.5rem; }}
 .fix-guide {{
   max-width: 1200px;
   margin: 0 1.5rem 2rem;
@@ -1273,8 +1379,10 @@ body {{
 .fix-guide .copy-btn:hover {{ opacity: 0.85; }}
 .fix-guide .copy-btn.copied {{ background: var(--pass); }}
 @media (max-width: 640px) {{
-  .stats {{ justify-content: center; }}
-  .toolbar {{ top: 180px; }}
+  .stats {{ grid-template-columns: repeat(3, 1fr); max-width: 100%; }}
+  .toolbar {{ top: auto; position: relative; }}
+  .toolbar input {{ width: 100%; flex: none; }}
+  .toolbar-sep {{ display: none; }}
   .fix-guide .do-dont {{ grid-template-columns: 1fr; }}
 }}
 </style>
@@ -1283,38 +1391,71 @@ body {{
 <header class="dashboard">
   <h1>CANNBot-skills UT 测试报告</h1>
   <div class="stats">
-    <div class="stat pass"><span class="count">{passed}</span>通过</div>
-    <div class="stat fail"><span class="count">{failed}</span>失败</div>
-    <div class="stat skip"><span class="count">{skipped}</span>跳过</div>
-    <div class="stat warn"><span class="count">{warnings}</span>警告</div>
+    <div class="stat pass clickable" data-filter="pass" onclick="filter('pass')"><span class="count">{passed}</span>通过</div>
+    <div class="stat fail clickable" data-filter="fail" onclick="filter('fail')"><span class="count">{failed}</span>失败</div>
+    <div class="stat skip clickable" data-filter="skip" onclick="filter('skip')"><span class="count">{skipped}</span>跳过</div>
+    <div class="stat warn clickable" data-filter="warn" onclick="filter('warn')"><span class="count">{warnings}</span>警告</div>
     <div class="stat time"><span class="count">{duration}s</span>耗时</div>
   </div>
   <div class="meta">Platform: {platform} | {timestamp}</div>
 </header>
 <div class="toolbar">
   <input type="text" id="search" placeholder="搜索测试名称..." oninput="doSearch()">
-  <button onclick="filter('all')">全部</button>
-  <button onclick="filter('fail')">仅失败</button>
-  <button onclick="filter('pass')">仅通过</button>
-  <button onclick="filter('skip')">仅跳过</button>
+  <button id="btn-all" onclick="filter('all')">全部</button>
+  <button id="btn-fail" onclick="filter('fail')">仅失败</button>
+  <button id="btn-pass" onclick="filter('pass')">仅通过</button>
+  <button id="btn-skip" onclick="filter('skip')">仅跳过</button>
+  <div class="toolbar-sep"></div>
   <button onclick="expandAll()">展开全部</button>
   <button onclick="collapseAll()">收起全部</button>
+  <div class="toolbar-sep"></div>
+  <select class="sort-select" id="sort-select" onchange="sortTests(this.value)">
+    <option value="default">默认排序</option>
+    <option value="duration-desc">耗时最长</option>
+    <option value="duration-asc">耗时最短</option>
+  </select>
+  <div class="toolbar-sep"></div>
+  <button class="nav-btn" id="nav-prev" onclick="navigateFail(-1)" title="上一个失败 (k)">&#9664; 上一个失败</button>
+  <button class="nav-btn" id="nav-next" onclick="navigateFail(1)" title="下一个失败 (j)">下一个失败 &#9654;</button>
 </div>
 <main id="test-list">
 ''')
 
+max_dur = max(int(t["duration"]) for t in tests) if tests else 1
 for t in tests:
     st_label, st_cls = status_meta.get(t["status"], (t["status"], t["status"]))
-    warn_badge = f'<span class="warn-count">⚠ {t["warnings"]} 警告</span>' if t["warnings"] and int(t["warnings"]) > 0 else ''
+    warn_badge = f'<span class="warn-count">&#9888; {t["warnings"]} 警告</span>' if t["warnings"] and int(t["warnings"]) > 0 else ''
     output_html_text = ansi_to_html(t["output"])
-    html_body.append(f'''  <details class="test-card {st_cls}" data-name="{html_module.escape(t["name"])}" data-status="{st_cls}">
+    dur_pct = min(100, int(int(t["duration"]) / max_dur * 100)) if max_dur > 0 else 0
+    # Build log with line numbers and folding
+    log_lines = output_html_text.split('\n')
+    log_html_parts = []
+    total_lines = len(log_lines)
+    fold_threshold = 30
+    fold_start = 15
+    fold_end = 15
+    for i, line in enumerate(log_lines):
+        lineno = i + 1
+        is_error = '[FAIL]' in line or '[ERROR]' in line
+        error_cls = ' log-error' if is_error else ''
+        if total_lines > fold_threshold and i == fold_start:
+            fold_count = total_lines - fold_start - fold_end
+            log_html_parts.append(f'<div class="log-fold" onclick="toggleFold(this)">... {fold_count} 行已折叠，点击展开 ...</div>')
+            log_html_parts.append(f'<div class="fold-content" style="display:none">')
+        if total_lines > fold_threshold and i == total_lines - fold_end:
+            log_html_parts.append('</div>')
+        log_html_parts.append(f'<div class="log-line{error_cls}"><span class="log-lineno">{lineno}</span><span class="log-content">{line or " "}</span></div>')
+    log_html = '\n'.join(log_html_parts)
+    html_body.append(f'''  <details class="test-card {st_cls}" data-name="{html_module.escape(t["name"])}" data-status="{st_cls}" data-duration="{t["duration"]}">
     <summary>
       <span class="badge {st_cls}">{st_label}</span>
       <span class="name">{html_module.escape(t["name"])}</span>
       {warn_badge}
-      <span class="duration">{t["duration"]}s</span>
+      <span class="duration">{t["duration"]}s<div class="duration-bar"><div class="duration-bar-fill" style="width:{dur_pct}%"></div></div></span>
     </summary>
-    <pre class="log">{output_html_text}</pre>
+    <div class="log">
+{log_html}
+    </div>
   </details>
 ''')
 
@@ -1331,12 +1472,23 @@ if int(failed) > 0:
 
 ## 执行步骤
 
-### 1. 收集失败项
+### 1. 收集失败项并尝试自动修复
 ```bash
 cd <项目根目录>
 ./tests/run-tests.sh --fast
 ```
 记录 [FAIL] 项及其错误信息；超时时可单独运行失败的子脚本。
+
+**部分失败支持一键自动修复：**
+```bash
+./tests/run-tests.sh --fast --auto-fix
+```
+可自动修复的问题包括：
+- 版本号未 bump（plugin.json / marketplace.json）
+- CRLF 换行符（自动转换为 LF）
+
+自动修复后请重新运行 `./tests/run-tests.sh --fast` 确认通过。
+若仍有失败，则进入 Step 2 手动修复。
 
 ### 2. 定位源文件
 根据组件名找到源文件路径，结合错误描述判断修改内容。
@@ -1366,7 +1518,7 @@ cd <项目根目录>
     </summary>
     <div class="guide-body">
       <h3>执行流程</h3>
-      <p><strong>Step 1:</strong> 运行 <code>./tests/run-tests.sh --fast</code> 收集所有 <code>[FAIL]</code> 项。</p>
+      <p><strong>Step 1:</strong> 运行 <code>./tests/run-tests.sh --fast</code> 收集所有 <code>[FAIL]</code> 项。部分失败可先用 <code>./tests/run-tests.sh --fast --auto-fix</code> 一键自动修复（支持版本号 bump 和 CRLF 转换），修复后重跑确认。</p>
       <p><strong>Step 2:</strong> 按失败信息反向定位源文件 — 组件名 → 源文件路径 → 判断修改内容。</p>
       <p><strong>Step 3:</strong> 只修改项目源文件（SKILL.md、AGENT.md、plugin.json、init.sh 等），最小化修复。</p>
       <p><strong>Step 4:</strong> 重新运行 <code>./tests/run-tests.sh --fast</code>，确认 <code>Failed: 0</code>。</p>
@@ -1402,7 +1554,49 @@ cd <项目根目录>
 ''')
 
 html_body.append(f'''<script>
+let currentFailIndex = -1;
+let failCards = [];
+let currentFilter = 'all';
+
+function updateEmptyTip(visible, context) {{
+  const list = document.getElementById('test-list');
+  let tip = list.querySelector('.empty-tip');
+  if (visible === 0) {{
+    if (!tip) {{
+      tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      list.appendChild(tip);
+    }}
+    let msg = '没有匹配的测试';
+    let icon = '&#128269;';
+    if (context === 'fail') {{ msg = '&#127881; 恭喜，没有失败的测试！'; icon = ''; }}
+    else if (context === 'pass') {{ msg = '当前没有通过的测试，请先处理失败项'; icon = '&#128679;'; }}
+    else if (context === 'skip') {{ msg = '当前没有跳过的测试'; icon = '&#9989;'; }}
+    else if (context === 'search') {{ msg = '未找到包含该关键词的测试'; icon = '&#128269;'; }}
+    tip.innerHTML = icon ? '<div class="icon">' + icon + '</div><div>' + msg + '</div>' : '<div>' + msg + '</div>';
+    tip.style.display = '';
+  }} else if (tip) {{
+    tip.style.display = 'none';
+  }}
+}}
+
+function setButtonActive(status) {{
+  document.querySelectorAll('.toolbar button').forEach(b => b.classList.remove('active'));
+  const idMap = {{'all':'btn-all','fail':'btn-fail','pass':'btn-pass','skip':'btn-skip'}};
+  const btn = document.getElementById(idMap[status]);
+  if (btn) btn.classList.add('active');
+}}
+
+function setStatActive(status) {{
+  document.querySelectorAll('.stat.clickable').forEach(s => s.classList.remove('active'));
+  if (status !== 'all' && status !== 'warn') {{
+    const s = document.querySelector('.stat[data-filter="' + status + '"]');
+    if (s) s.classList.add('active');
+  }}
+}}
+
 function filter(status) {{
+  currentFilter = status;
   const cards = document.querySelectorAll('.test-card');
   let visible = 0;
   cards.forEach(c => {{
@@ -1410,20 +1604,12 @@ function filter(status) {{
     c.style.display = show ? '' : 'none';
     if (show) visible++;
   }});
-  const list = document.getElementById('test-list');
-  let tip = list.querySelector('.empty-tip');
-  if (visible === 0) {{
-    if (!tip) {{
-      tip = document.createElement('div');
-      tip.className = 'empty-tip';
-      tip.textContent = '没有匹配的测试';
-      list.appendChild(tip);
-    }}
-    tip.style.display = '';
-  }} else if (tip) {{
-    tip.style.display = 'none';
-  }}
+  setButtonActive(status);
+  setStatActive(status);
+  updateEmptyTip(visible, status);
+  updateNavButtons();
 }}
+
 function doSearch() {{
   const q = document.getElementById('search').value.toLowerCase();
   const cards = document.querySelectorAll('.test-card');
@@ -1433,33 +1619,94 @@ function doSearch() {{
     c.style.display = show ? '' : 'none';
     if (show) visible++;
   }});
-  const list = document.getElementById('test-list');
-  let tip = list.querySelector('.empty-tip');
-  if (visible === 0) {{
-    if (!tip) {{
-      tip = document.createElement('div');
-      tip.className = 'empty-tip';
-      tip.textContent = '没有匹配的测试';
-      list.appendChild(tip);
-    }}
-    tip.style.display = '';
-  }} else if (tip) {{
-    tip.style.display = 'none';
-  }}
+  document.querySelectorAll('.toolbar button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.stat.clickable').forEach(s => s.classList.remove('active'));
+  updateEmptyTip(visible, 'search');
 }}
+
 function expandAll() {{
   document.querySelectorAll('.test-card').forEach(c => c.open = true);
 }}
 function collapseAll() {{
   document.querySelectorAll('.test-card').forEach(c => c.open = false);
 }}
+
+function updateNavButtons() {{
+  failCards = Array.from(document.querySelectorAll('.test-card.fail')).filter(c => c.style.display !== 'none');
+  const prev = document.getElementById('nav-prev');
+  const next = document.getElementById('nav-next');
+  if (prev) prev.disabled = failCards.length === 0;
+  if (next) next.disabled = failCards.length === 0;
+}}
+
+function navigateFail(direction) {{
+  failCards = Array.from(document.querySelectorAll('.test-card.fail')).filter(c => c.style.display !== 'none');
+  if (failCards.length === 0) return;
+  currentFailIndex += direction;
+  if (currentFailIndex < 0) currentFailIndex = failCards.length - 1;
+  if (currentFailIndex >= failCards.length) currentFailIndex = 0;
+  const card = failCards[currentFailIndex];
+  card.open = true;
+  card.scrollIntoView({{behavior: 'smooth', block: 'center'}});
+  card.classList.remove('highlight');
+  void card.offsetWidth; // force reflow
+  card.classList.add('highlight');
+  setTimeout(() => card.classList.remove('highlight'), 1500);
+}}
+
+function sortTests(order) {{
+  const list = document.getElementById('test-list');
+  const cards = Array.from(list.querySelectorAll('.test-card'));
+  if (order === 'duration-desc') {{
+    cards.sort((a, b) => parseInt(b.dataset.duration) - parseInt(a.dataset.duration));
+  }} else if (order === 'duration-asc') {{
+    cards.sort((a, b) => parseInt(a.dataset.duration) - parseInt(b.dataset.duration));
+  }} else {{
+    cards.sort((a, b) => {{
+      const oa = {{'fail':0,'skip':1,'pass':2}}[a.dataset.status] || 3;
+      const ob = {{'fail':0,'skip':1,'pass':2}}[b.dataset.status] || 3;
+      if (oa !== ob) return oa - ob;
+      return a.dataset.name.localeCompare(b.dataset.name);
+    }});
+  }}
+  cards.forEach(c => list.appendChild(c));
+}}
+
+function toggleFold(el) {{
+  const content = el.nextElementSibling;
+  if (content && content.classList.contains('fold-content')) {{
+    const isHidden = content.style.display === 'none';
+    content.style.display = isHidden ? '' : 'none';
+    el.textContent = isHidden ? '... 点击折叠 ...' : '... ' + (content.children.length) + ' 行已折叠，点击展开 ...';
+  }}
+}}
+
 // Auto-expand failed tests on load
 document.querySelectorAll('.test-card.fail').forEach(c => c.open = true);
+
+// Scroll to first fail on load
+setTimeout(() => {{
+  const firstFail = document.querySelector('.test-card.fail');
+  if (firstFail) {{
+    firstFail.scrollIntoView({{behavior: 'smooth', block: 'center'}});
+    firstFail.classList.add('highlight');
+    setTimeout(() => firstFail.classList.remove('highlight'), 1500);
+  }}
+}}, 300);
+
+updateNavButtons();
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {{
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'j' || e.key === 'J') {{ e.preventDefault(); navigateFail(1); }}
+  if (e.key === 'k' || e.key === 'K') {{ e.preventDefault(); navigateFail(-1); }}
+}});
+
 function copyFixPrompt() {{
   const el = document.getElementById('fix-prompt-text');
   const btn = document.getElementById('copy-btn');
   if (!el || !btn) return;
-  // The pre text is HTML-escaped; decode it before copying
   const txt = document.createElement('textarea');
   txt.innerHTML = el.innerHTML;
   navigator.clipboard.writeText(txt.value).then(() => {{
@@ -1467,7 +1714,6 @@ function copyFixPrompt() {{
     btn.classList.add('copied');
     setTimeout(() => {{ btn.textContent = '复制提示词'; btn.classList.remove('copied'); }}, 2000);
   }}).catch(() => {{
-    // Fallback for non-HTTPS contexts
     txt.style.position = 'fixed'; txt.style.left = '-9999px';
     document.body.appendChild(txt);
     txt.select(); document.execCommand('copy');
@@ -1485,6 +1731,7 @@ with open(report_path, "w", encoding="utf-8") as f:
     f.write("\n".join(html_body))
 
 print(f"HTML report written to: {report_path}")
+
 PYEOF
 
     rm -f "$data_file"
