@@ -14,7 +14,8 @@ description: Ascend C 算子性能优化最佳实践库。按算子族组织优�
 |------|---------|---------|------------|
 | MatMul 矩阵乘类 | MatMul, BatchMatMul, MatMul_MXFP4, MatMul_A16W16, MatMul_AllReduce | DAV_3510 | ✅ [性能优化指南](reference/matmul/guide.md) |
 | RadixSort 基数排序类 | TopK, KthValue, Sort, ArgSort, ArgMax/Min | DAV_2201 / DAV_3510 | ✅ [性能优化指南](reference/sort/radix_sort.md) |
-| Reduction 归约类 | ReduceSum, Softmax, LayerNorm, ArgMax | — | 📋 规划中 |
+| Scalar 编码与诊断 | 任意 ScalarBound 算子 | DAV_2201 / DAV_3510 | ✅ [性能优化指南](reference/scalar/guide.md) |
+| Reduction 归约类 | ReduceSum, Softmax, LayerNorm, ArgMax | — | ✅ [性能优化指南](reference/softmax/state_resident_design.md) |
 | Elementwise 逐元素类 | Sin, Cos, Abs, Exp | — | 📋 规划中 |
 | Broadcast 广播类 | Add, Mul, Sub | — | 📋 规划中 |
 | Conversion 数据转换类 | Transpose, Concat, Split | — | 📋 规划中 |
@@ -23,6 +24,13 @@ description: Ascend C 算子性能优化最佳实践库。按算子族组织优�
 | Random 随机类 | RandomUniform, Dropout | — | 📋 规划中 |
 
 > 未收录的算子族返回「该算子族优化知识暂未收录」。各族详细的优化类型、叠加关系、选型决策见该族 `reference/<family>/` 目录。
+
+## 公共优化能力（跨算子族通用）
+
+| 优化类型 | 适用场景 | 文档 |
+|---------|---------|------|
+| **尾块处理（Tail Block）** | 数据量不能被 tile 大小整除的场景 | ✅ [尾块处理指南](reference/common/tail_block.md) |
+
 
 ## 查询方式
 
