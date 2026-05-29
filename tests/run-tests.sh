@@ -1046,10 +1046,14 @@ body {{
   color: var(--text);
   line-height: 1.6;
 }}
-.dashboard {{
+.page-header {{
   position: sticky;
   top: 0;
   z-index: 10;
+  background: var(--bg);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}}
+.dashboard {{
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   padding: 1rem 1.5rem;
@@ -1057,6 +1061,7 @@ body {{
 .dashboard h1 {{
   margin: 0 0 0.5rem;
   font-size: 1.25rem;
+  letter-spacing: 0.02em;
 }}
 .stats {{
   display: grid;
@@ -1110,9 +1115,6 @@ body {{
   padding: 0.75rem 1.5rem;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
-  position: sticky;
-  top: 140px;
-  z-index: 9;
   align-items: center;
 }}
 .toolbar input {{
@@ -1170,7 +1172,7 @@ body {{
   margin: 0 0.25rem;
 }}
 #test-list {{
-  padding: 1rem 1.5rem 3rem;
+  padding: 1.5rem 1.5rem 3rem;
   max-width: 1200px;
 }}
 .test-card {{
@@ -1208,7 +1210,7 @@ body {{
   text-align: center;
 }}
 .badge.pass {{ background: rgba(63,185,80,0.15); color: var(--pass); }}
-.badge.fail {{ background: rgba(248,81,73,0.15); color: var(--fail); }}
+.badge.fail {{ background: rgba(248,81,73,0.15); color: var(--fail); box-shadow: 0 0 6px rgba(248,81,73,0.25); }}
 .badge.skip {{ background: rgba(210,153,34,0.15); color: var(--skip); }}
 .test-card .name {{
   flex: 1;
@@ -1298,21 +1300,69 @@ body {{
 .empty-tip .icon {{ font-size: 2rem; margin-bottom: 0.5rem; }}
 .fix-guide {{
   max-width: 1200px;
-  margin: 0 1.5rem 2rem;
+  margin: 0.75rem 1.5rem 1rem;
   background: var(--surface);
   border: 1px solid var(--fail);
   border-radius: 8px;
   overflow: hidden;
+  position: relative;
+}}
+.fix-guide::before {{
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--fail), #ff7b72);
+  box-shadow: 0 0 12px rgba(248,81,73,0.35);
+}}
+.fix-guide.top-placement {{
+  margin-top: 0;
+  margin-bottom: 0;
+  animation: slideDown 0.4s ease;
+}}
+@keyframes slideDown {{
+  from {{ opacity: 0; transform: translateY(-12px); }}
+  to   {{ opacity: 1; transform: translateY(0); }}
 }}
 .fix-guide summary {{
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
   cursor: pointer;
   list-style: none;
   user-select: none;
   background: rgba(248,81,73,0.08);
+}}
+.fix-guide .fail-count-badge {{
+  background: var(--fail);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 12px;
+  margin-right: 0.3rem;
+}}
+.fix-guide .guide-actions {{
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}}
+.fix-guide .jump-btn {{
+  padding: 0.35rem 0.75rem;
+  background: rgba(248,81,73,0.15);
+  border: 1px solid var(--fail);
+  border-radius: 6px;
+  color: var(--fail);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}}
+.fix-guide .jump-btn:hover {{
+  background: rgba(248,81,73,0.25);
 }}
 .fix-guide summary::-webkit-details-marker {{ display: none; }}
 .fix-guide .guide-title {{
@@ -1378,9 +1428,44 @@ body {{
 }}
 .fix-guide .copy-btn:hover {{ opacity: 0.85; }}
 .fix-guide .copy-btn.copied {{ background: var(--pass); }}
+.all-pass-banner {{
+  max-width: 1200px;
+  margin: 0.75rem 1.5rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--pass);
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  animation: slideDown 0.4s ease;
+}}
+.all-pass-banner::before {{
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--pass), #56d364);
+  box-shadow: 0 0 12px rgba(63,185,80,0.35);
+}}
+.all-pass-banner .banner-body {{
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: rgba(63,185,80,0.08);
+}}
+.all-pass-banner .banner-body .icon {{
+  font-size: 1.25rem;
+}}
+.all-pass-banner .banner-body .text {{
+  flex: 1;
+  font-weight: 700;
+  color: var(--pass);
+}}
 @media (max-width: 640px) {{
   .stats {{ grid-template-columns: repeat(3, 1fr); max-width: 100%; }}
-  .toolbar {{ top: auto; position: relative; }}
+  .toolbar {{ position: relative; }}
   .toolbar input {{ width: 100%; flex: none; }}
   .toolbar-sep {{ display: none; }}
   .fix-guide .do-dont {{ grid-template-columns: 1fr; }}
@@ -1388,6 +1473,7 @@ body {{
 </style>
 </head>
 <body>
+<div class="page-header">
 <header class="dashboard">
   <h1>CANNBot-skills UT 测试报告</h1>
   <div class="stats">
@@ -1398,8 +1484,114 @@ body {{
     <div class="stat time"><span class="count">{duration}s</span>耗时</div>
   </div>
   <div class="meta">Platform: {platform} | {timestamp}</div>
-</header>
-<div class="toolbar">
+</header>''')
+
+# Banner container: show fix-guide when failures exist, show pass banner otherwise
+if int(failed) > 0:
+    fix_prompt = """\\
+# PR 提交前 UT Test 自检修复
+
+你的 PR 需要确保 `./tests/run-tests.sh --fast` 全部通过。
+根据下方失败报告定位根因，修改源文件来消除失败项。
+
+## 执行步骤
+
+### 1. 收集失败项并尝试自动修复
+```bash
+cd <项目根目录>
+./tests/run-tests.sh --fast
+```
+记录 [FAIL] 项及其错误信息；超时时可单独运行失败的子脚本。
+
+**部分失败支持一键自动修复：**
+```bash
+./tests/run-tests.sh --fast --auto-fix
+```
+可自动修复的问题包括：
+- 版本号未 bump（plugin.json / marketplace.json）
+- CRLF 换行符（自动转换为 LF）
+
+自动修复后请重新运行 `./tests/run-tests.sh --fast` 确认通过。
+若仍有失败，则进入 Step 2 手动修复。
+
+### 2. 定位源文件
+根据组件名找到源文件路径，结合错误描述判断修改内容。
+
+### 3. 修改源文件（最小化修复）
+只改项目业务文件，不做无关重构。
+
+### 4. 验证
+```bash
+./tests/run-tests.sh --fast
+```
+确认 `Failed: 0` 且 `STATUS: PASSED`。
+
+## 约束
+- 允许: 修改 SKILL.md / AGENT.md / AGENTS.md / plugin.json / init.sh / 目录结构 / marketplace.json
+- 禁止: 修改 tests/ 目录下任何文件（测试脚本、lib 库、配置）
+- 禁止: 跳过/绕过/禁用任何测试规则
+
+## 分析框架
+1. 测试要求什么？→ 2. 哪个文件没满足？→ 3. 为什么没满足？→ 4. 怎么最小修复？→ 5. 全量重跑验证\\
+"""
+    html_body.append(f'''<div id="banner-container">
+<details class="fix-guide top-placement" id="fix-guide-banner">
+    <summary>
+      <span>&#128736;</span>
+      <span class="fail-count-badge" id="fail-count-badge">{failed} 个测试失败，需要修复</span>
+      <span class="guide-title">UT Test 失败修复指南 — 将此提示词粘贴给 AI 自动修复</span>
+      <div class="guide-actions">
+        <button class="jump-btn" onclick="scrollToFirstFail()" title="跳转到第一个失败测试">&#9660; 跳转第一个失败</button>
+        <button class="copy-btn" onclick="copyFixPrompt()" id="copy-btn">复制提示词</button>
+      </div>
+    </summary>
+    <div class="guide-body">
+      <h3>执行流程</h3>
+      <p><strong>Step 1:</strong> 运行 <code>./tests/run-tests.sh --fast</code> 收集所有 <code>[FAIL]</code> 项。部分失败可先用 <code>./tests/run-tests.sh --fast --auto-fix</code> 一键自动修复（支持版本号 bump 和 CRLF 转换），修复后重跑确认。</p>
+      <p><strong>Step 2:</strong> 按失败信息反向定位源文件 — 组件名 → 源文件路径 → 判断修改内容。</p>
+      <p><strong>Step 3:</strong> 只修改项目源文件（SKILL.md、AGENT.md、plugin.json、init.sh 等），最小化修复。</p>
+      <p><strong>Step 4:</strong> 重新运行 <code>./tests/run-tests.sh --fast</code>，确认 <code>Failed: 0</code>。</p>
+
+      <div class="do-dont">
+        <div class="do">
+          <strong>&#10004; 允许</strong>
+          <ul>
+            <li>修改 SKILL.md / AGENT.md / AGENTS.md</li>
+            <li>修改 plugin.json / 目录结构</li>
+            <li>修改 init.sh / marketplace.json</li>
+            <li>修复失效链接、补充缺失字段</li>
+          </ul>
+        </div>
+        <div class="dont">
+          <strong>&#10008; 禁止</strong>
+          <ul>
+            <li>修改 tests/ 目录下任何文件</li>
+            <li>修改测试脚本逻辑或阈值</li>
+            <li>修改测试 lib 库或 helper</li>
+            <li>跳过/绕过/禁用测试规则</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>分析框架</h3>
+      <p>测试要求什么 → 哪个文件没满足 → 为什么没满足 → 怎么最小修复 → 全量重跑验证</p>
+
+      <h3>&#128203; 可复制提示词（粘贴给 AI 助手）</h3>
+      <pre id="fix-prompt-text">{html_module.escape(fix_prompt)}</pre>
+    </div>
+  </details>
+</div>''')
+else:
+    html_body.append('''<div id="banner-container">
+<div class="all-pass-banner" id="all-pass-banner">
+  <div class="banner-body">
+    <span class="icon">&#127881;</span>
+    <span class="text">全部测试通过！无需修复操作。</span>
+  </div>
+</div>
+</div>''')
+
+html_body.append(f'''<div class="toolbar">
   <input type="text" id="search" placeholder="搜索测试名称..." oninput="doSearch()">
   <button id="btn-all" onclick="filter('all')">全部</button>
   <button id="btn-fail" onclick="filter('fail')">仅失败</button>
@@ -1417,6 +1609,7 @@ body {{
   <div class="toolbar-sep"></div>
   <button class="nav-btn" id="nav-prev" onclick="navigateFail(-1)" title="上一个失败 (k)">&#9664; 上一个失败</button>
   <button class="nav-btn" id="nav-next" onclick="navigateFail(1)" title="下一个失败 (j)">下一个失败 &#9654;</button>
+</div>
 </div>
 <main id="test-list">
 ''')
@@ -1461,98 +1654,6 @@ for t in tests:
 
 html_body.append(f'''</main>
 ''')
-
-# Show fix guide only when there are failures
-if int(failed) > 0:
-    fix_prompt = """\
-# PR 提交前 UT Test 自检修复
-
-你的 PR 需要确保 `./tests/run-tests.sh --fast` 全部通过。
-根据下方失败报告定位根因，修改源文件来消除失败项。
-
-## 执行步骤
-
-### 1. 收集失败项并尝试自动修复
-```bash
-cd <项目根目录>
-./tests/run-tests.sh --fast
-```
-记录 [FAIL] 项及其错误信息；超时时可单独运行失败的子脚本。
-
-**部分失败支持一键自动修复：**
-```bash
-./tests/run-tests.sh --fast --auto-fix
-```
-可自动修复的问题包括：
-- 版本号未 bump（plugin.json / marketplace.json）
-- CRLF 换行符（自动转换为 LF）
-
-自动修复后请重新运行 `./tests/run-tests.sh --fast` 确认通过。
-若仍有失败，则进入 Step 2 手动修复。
-
-### 2. 定位源文件
-根据组件名找到源文件路径，结合错误描述判断修改内容。
-
-### 3. 修改源文件（最小化修复）
-只改项目业务文件，不做无关重构。
-
-### 4. 验证
-```bash
-./tests/run-tests.sh --fast
-```
-确认 `Failed: 0` 且 `STATUS: PASSED`。
-
-## 约束
-- 允许: 修改 SKILL.md / AGENT.md / AGENTS.md / plugin.json / init.sh / 目录结构 / marketplace.json
-- 禁止: 修改 tests/ 目录下任何文件（测试脚本、lib 库、配置）
-- 禁止: 跳过/绕过/禁用任何测试规则
-
-## 分析框架
-1. 测试要求什么？→ 2. 哪个文件没满足？→ 3. 为什么没满足？→ 4. 怎么最小修复？→ 5. 全量重跑验证\
-"""
-    html_body.append(f'''<details class="fix-guide" open>
-    <summary>
-      <span>&#128736;</span>
-      <span class="guide-title">UT Test 失败修复指南 — 将此提示词粘贴给 AI 自动修复</span>
-      <button class="copy-btn" onclick="copyFixPrompt()" id="copy-btn">复制提示词</button>
-    </summary>
-    <div class="guide-body">
-      <h3>执行流程</h3>
-      <p><strong>Step 1:</strong> 运行 <code>./tests/run-tests.sh --fast</code> 收集所有 <code>[FAIL]</code> 项。部分失败可先用 <code>./tests/run-tests.sh --fast --auto-fix</code> 一键自动修复（支持版本号 bump 和 CRLF 转换），修复后重跑确认。</p>
-      <p><strong>Step 2:</strong> 按失败信息反向定位源文件 — 组件名 → 源文件路径 → 判断修改内容。</p>
-      <p><strong>Step 3:</strong> 只修改项目源文件（SKILL.md、AGENT.md、plugin.json、init.sh 等），最小化修复。</p>
-      <p><strong>Step 4:</strong> 重新运行 <code>./tests/run-tests.sh --fast</code>，确认 <code>Failed: 0</code>。</p>
-
-      <div class="do-dont">
-        <div class="do">
-          <strong>&#10004; 允许</strong>
-          <ul>
-            <li>修改 SKILL.md / AGENT.md / AGENTS.md</li>
-            <li>修改 plugin.json / 目录结构</li>
-            <li>修改 init.sh / marketplace.json</li>
-            <li>修复失效链接、补充缺失字段</li>
-          </ul>
-        </div>
-        <div class="dont">
-          <strong>&#10008; 禁止</strong>
-          <ul>
-            <li>修改 tests/ 目录下任何文件</li>
-            <li>修改测试脚本逻辑或阈值</li>
-            <li>修改测试 lib 库或 helper</li>
-            <li>跳过/绕过/禁用测试规则</li>
-          </ul>
-        </div>
-      </div>
-
-      <h3>分析框架</h3>
-      <p>测试要求什么 → 哪个文件没满足 → 为什么没满足 → 怎么最小修复 → 全量重跑验证</p>
-
-      <h3>&#128203; 可复制提示词（粘贴给 AI 助手）</h3>
-      <pre id="fix-prompt-text">{html_module.escape(fix_prompt)}</pre>
-    </div>
-  </details>
-''')
-
 html_body.append(f'''<script>
 let currentFailIndex = -1;
 let failCards = [];
@@ -1722,6 +1823,18 @@ function copyFixPrompt() {{
     btn.classList.add('copied');
     setTimeout(() => {{ btn.textContent = '复制提示词'; btn.classList.remove('copied'); }}, 2000);
   }});
+}}
+
+function scrollToFirstFail() {{
+  const firstFail = document.querySelector('.test-card.fail');
+  if (firstFail) {{
+    firstFail.open = true;
+    firstFail.scrollIntoView({{behavior: 'smooth', block: 'center'}});
+    firstFail.classList.remove('highlight');
+    void firstFail.offsetWidth;
+    firstFail.classList.add('highlight');
+    setTimeout(() => firstFail.classList.remove('highlight'), 1500);
+  }}
 }}
 </script>
 </body>
