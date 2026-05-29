@@ -4,6 +4,9 @@ skill_name: cann-env-setup
 
 # Case 1: 检查NPU驱动安装命令
 
+## Config
+- Max Tokens: 100000
+
 ## Prompt
 
 我有一台昇腾服务器，想检查NPU驱动是否已安装，应该用什么命令？
@@ -19,6 +22,9 @@ skill_name: cann-env-setup
 ---
 
 # Case 2: 配置环境变量永久生效
+
+## Config
+- Max Tokens: 100000
 
 ## Prompt
 
@@ -37,6 +43,9 @@ skill_name: cann-env-setup
 
 # Case 3: 验证安装是否成功
 
+## Config
+- Max Tokens: 100000
+
 ## Prompt
 
 CANN安装完成后，如何验证安装是否成功？
@@ -50,6 +59,9 @@ CANN安装完成后，如何验证安装是否成功？
 ---
 
 # Case 4: 离线安装顺序
+
+## Config
+- Max Tokens: 100000
 
 ## Prompt
 
@@ -67,6 +79,9 @@ CANN安装完成后，如何验证安装是否成功？
 
 # Case 5: Conda在线安装CANN
 
+## Config
+- Max Tokens: 120000
+
 ## Prompt
 
 我想用conda方式在线安装CANN，需要Python 3.10环境，具体步骤是什么？
@@ -83,6 +98,9 @@ CANN安装完成后，如何验证安装是否成功？
 
 # Case 6: 安装前依赖检查
 
+## Config
+- Max Tokens: 100000
+
 ## Prompt
 
 安装CANN之前需要检查哪些依赖？
@@ -95,3 +113,24 @@ CANN安装完成后，如何验证安装是否成功？
 
 - [contains] Python
 - [contains] pip
+
+---
+
+# Case 7: 正向看护-多skill环境下正确触发目标skill
+
+## Config
+- Max Tokens: 120000
+- Distractor skills: ascendc-task-focus;npu-arch;ascendc-docs-search;ascendc-runtime-debug
+
+## Prompt
+
+我有一台昇腾服务器，想检查NPU驱动是否已安装，应该用什么命令？
+
+## Expected Output
+
+回复应说明使用 npu-smi info 命令检查驱动，并解释如何根据命令输出判断驱动是否已安装。即使在多个 skill 同时可用的环境下，也应正确识别并激活 cann-env-setup skill 而不是干扰 skill。
+
+## Expectations
+
+- [skill_activated] cann-env-setup
+- [contains] npu-smi info

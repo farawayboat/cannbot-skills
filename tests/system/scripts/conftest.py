@@ -11,10 +11,11 @@
 import html as html_mod
 import json
 import logging
+import os
 import re
 import sys
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Set
 
 import pytest
 import yaml
@@ -421,6 +422,14 @@ h2 { font-size: 16px; color: #334155; font-weight: 600; }
 .failure-error { border-left-color: #ef4444; background: #fef2f2; }
 .failure-error .failure-label { color: #dc2626; }
 
+.failure-forward-verification { border-left-color: #8b5cf6; background: #f5f3ff; }
+.failure-forward-verification .failure-label { color: #6d28d9; }
+.fv-row { margin: 8px 0; display: flex; align-items: baseline; gap: 8px; }
+.fv-label { font-weight: 600; color: #6b7280; min-width: 65px; font-size: 13px; }
+.fv-expected { background: #fef2f2; color: #dc2626; padding: 1px 8px; border-radius: 4px; font-size: 13px; }
+.fv-row code { background: #f1f5f9; color: #334155; padding: 1px 8px; border-radius: 4px; font-size: 13px; }
+.fv-suggestion { margin-top: 10px; padding: 8px 12px; background: #fffbeb; border-radius: 6px; color: #92400e; font-size: 12px; }
+
 /* === Phase 2 structured log blocks === */
 .log-block {
   margin: 10px 0;
@@ -578,22 +587,119 @@ def _parse_pattern_block(longrepr: str, eval_id: str) -> Optional[str]:
             f'输出中<strong>不应包含</strong>: '
             f'<code>{pattern}</code></div>\n</div>'
         )
+    # 新版中文格式: [contains] 期望输出中包含 "xxx"，但未找到
+    if "[contains]" in longrepr or "[not_contains]" in longrepr:
+        pm = re.search(r'\[(?:not_)?contains\]\s*(.+?)(?:\n|---|\Z)', longrepr, re.DOTALL)
+        if pm:
+            msg = html_mod.escape(pm.group(1).strip())
+            return (
+                f'<div class="failure-block failure-pattern">\n'
+                f'  <div class="failure-label">✖ 模式匹配失败 — Eval {eval_id}</div>\n'
+                f'  <div class="failure-content">{msg}</div>\n</div>'
+            )
     return None
+
+
+def _extract_expected_skill_name(clean: str) -> str:
+    m = re.search(r'期望激活 skill "([^"]+)"', clean)
+    return m.group(1) if m else "?"
+
+
+def _extract_actual_skills(clean: str) -> List[str]:
+    """从清理后的失败消息中提取实际加载 skill 列表（去重保持顺序）"""
+    block = re.search(
+        r'(?:实际加载了以下 skill|loaded the following skills)[：:]\s*\n'
+        r'((?:\s*[-*]\s*\S+\s*\n?)+)',
+        clean,
+    )
+    if not block:
+        return []
+    actual: List[str] = []
+    seen: Set[str] = set()
+    for line in block.group(1).strip().split('\n'):
+        skill = re.sub(r'^\s*[-*]\s*', '', line.strip()).strip()
+        if skill and skill not in seen:
+            actual.append(skill)
+            seen.add(skill)
+    return actual
+
+
+def _extract_suggestion(clean: str) -> str:
+    m = re.search(r'(请检查[^。\n]*[。]?)', clean)
+    return m.group(0).rstrip('"\'') if m else ""
+
+
+def _render_actual_skills_row(actual_skills: List[str]) -> str:
+    if not actual_skills:
+        return ('<div class="fv-row"><span class="fv-label">实际加载</span>'
+                '<em>未加载任何 skill</em></div>')
+    skills_html = ', '.join(
+        f'<code>{html_mod.escape(s)}</code>' for s in actual_skills
+    )
+    return (f'<div class="fv-row"><span class="fv-label">实际加载</span>'
+            f'{skills_html}</div>')
+
+
+def _parse_skill_activated_block(longrepr: str, eval_id: str) -> Optional[str]:
+    """解析正向看护 [skill_activated] 失败块"""
+    if "正向看护失败" not in longrepr and "[skill_activated]" not in longrepr:
+        return None
+
+    clean = re.sub(r'^E\s{3,}', '', longrepr, flags=re.MULTILINE)
+    expected = _extract_expected_skill_name(clean)
+    actual_skills = _extract_actual_skills(clean)
+    suggestion = _extract_suggestion(clean)
+
+    parts = [
+        f'<div class="failure-block failure-forward-verification">\n'
+        f'  <div class="failure-label">✖ 正向看护失败 — Eval {eval_id}</div>\n'
+        f'  <div class="failure-content">',
+        f'<div class="fv-row"><span class="fv-label">期望激活</span>'
+        f'<code class="fv-expected">{html_mod.escape(expected)}</code></div>',
+        _render_actual_skills_row(actual_skills),
+    ]
+    if suggestion:
+        parts.append(f'<div class="fv-suggestion">{html_mod.escape(suggestion)}</div>')
+    parts.append('</div>\n</div>')
+    return '\n'.join(parts)
 
 
 def _parse_execution_error_block(longrepr: str, eval_id: str) -> Optional[str]:
     """解析执行错误块"""
     if "opencode run failed" not in longrepr and "review session error" not in longrepr:
         return None
+    # 仅在真正的断言错误行中匹配，排除 traceback 源码上下文中的误匹配
     msg_match = re.search(
-        r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)(?:\n---|\nassert|\Z)',
+        r'(?:AssertionError|E\s{3,})(?:\s*:\s*)?'
+        r'(?:opencode run failed|review session error)\s*[-:]\s*(.+?)'
+        r'(?:\n---|\nassert|\nE\s|\Z)',
         longrepr, re.DOTALL
     )
-    msg = html_mod.escape(msg_match.group(1).strip()) if msg_match else "unknown error"
+    if not msg_match:
+        return None
+    msg = html_mod.escape(msg_match.group(1).strip())
     return (
         f'<div class="failure-block failure-error">\n'
         f'  <div class="failure-label">✖ 执行错误 — Eval {eval_id}</div>\n'
         f'  <div class="failure-content">{msg}</div>\n'
+        f'</div>'
+    )
+
+
+def _parse_token_exceeded_block(longrepr: str, eval_id: str) -> Optional[str]:
+    """解析 token 超限错误块"""
+    if "token" not in longrepr.lower() or "超过上限" not in longrepr:
+        return None
+    actual_match = re.search(r'token\s*消耗\s*\((\d+)\)', longrepr)
+    max_match = re.search(r'超过上限\s*\((\d+)\)', longrepr)
+    actual = actual_match.group(1) if actual_match else "?"
+    limit = max_match.group(1) if max_match else "?"
+    return (
+        f'<div class="failure-block failure-error">\n'
+        f'  <div class="failure-label">Token 超限 — Eval {eval_id}</div>\n'
+        f'  <div class="failure-content">'
+        f'实际消耗 <strong>{actual}</strong> tokens，'
+        f'超过上限 <strong>{limit}</strong> tokens</div>\n'
         f'</div>'
     )
 
@@ -619,9 +725,15 @@ def _parse_fallback_error_block(longrepr: str) -> str:
     """兜底：无结构化标记时展示关键错误行"""
     lines = longrepr.strip().split('\n')
     msg_lines = []
+    skip_patterns = (
+        'assert prompt,', 'assert success,',
+        'raise AssertionError(', 'Failed: ',
+    )
     for line in lines:
         stripped = line.strip()
         if not stripped:
+            continue
+        if any(stripped.startswith(p) for p in skip_patterns):
             continue
         if stripped.startswith('E   '):
             clean = stripped[4:].strip()
@@ -641,21 +753,28 @@ def _parse_fallback_error_block(longrepr: str) -> str:
     )
 
 
-def _parse_failure_to_html(longrepr: str) -> str:
+def _parse_failure_to_html(longrepr: str, eval_id: str = "?") -> str:
     """解析断言失败文本，提取结构化信息生成 HTML"""
     if not longrepr:
         return ""
 
     blocks = []
 
-    eval_id = "?"
-    m = re.search(r'Eval (\d+)[,:]', longrepr)
-    if m:
-        eval_id = m.group(1)
+    # 从消息中提取 eval_id（如 "(Eval 7)" 内嵌格式）
+    if eval_id == "?":
+        m = re.search(r'\(Eval (\d+)\)', longrepr)
+        if m:
+            eval_id = m.group(1)
+        else:
+            m = re.search(r'Eval (\d+)[,:]', longrepr)
+            if m:
+                eval_id = m.group(1)
 
     for parser in (
+        _parse_skill_activated_block,
         _parse_reviewer_reason_block,
         _parse_pattern_block,
+        _parse_token_exceeded_block,
         _parse_execution_error_block,
     ):
         block = parser(longrepr, eval_id)
@@ -704,19 +823,22 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
 def _repair_json(text: str) -> str:
     """Try to repair AI-generated JSON with unescaped quotes inside string values.
 
-    Two common patterns from AI output:
+    Three common patterns from AI output:
     1. Unicode Chinese double quotes (U+201C/U+201D) used for emphasis
     2. ASCII double quotes (U+0022) placed between CJK characters
+    3. ASCII double quotes at CJK/Latin boundaries (e.g. "先安装Toolkit再安装Ops")
 
-    Both break JSON parsing. Fix: replace with guillemets 《》.
+    All break JSON parsing. Fix: replace with guillemets 《》.
     """
     text = text.replace('\u201c', '\u300a')
     text = text.replace('\u201d', '\u300b')
-    text = re.sub(
-        r'(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])"'
-        r'(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])',
-        '\u300b', text
-    )
+    cjk = r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]'
+    # ASCII " between two CJK chars
+    text = re.sub(rf'(?<={cjk})"(?={cjk})', '\u300b', text)
+    # ASCII " at ASCII->CJK boundary (closing quote: Ops"\u52a0\u7c97)
+    text = re.sub(rf'(?<=[a-zA-Z0-9])"(?={cjk})', '\u300b', text)
+    # ASCII " at CJK->ASCII boundary (opening quote)
+    text = re.sub(rf'(?<={cjk})"(?=[a-zA-Z0-9])', '\u300a', text)
     return text
 
 
@@ -732,6 +854,33 @@ def _try_parse_review_json(candidate: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _find_json_by_depth(text: str) -> Optional[str]:
+    """用括号深度追踪法提取第一个完整 JSON 对象。
+
+    正确处理字符串值内的花括号（如 ${ASCEND_HOME_PATH}），
+    避免 } 在内层被误判为 JSON 结束。
+    """
+    start = text.find('{')
+    if start < 0:
+        return None
+    depth = 0
+    in_string = False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if ch == '"' and (i == 0 or text[i - 1] != '\\'):
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                return text[start:i + 1]
+    return None
+
+
 def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
     """从文本中提取评测结果 JSON，兼容 markdown 代码块和裸 JSON"""
     # 策略1: ```json ... ```
@@ -739,12 +888,18 @@ def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
         result = _try_parse_review_json(m.group(1).strip())
         if result:
             return result
-    # 策略2: 裸 JSON 对象含 "status": "pass"/"fail"
+    # 策略2: 括号深度追踪（兼容字符串值内的 { }）
+    json_str = _find_json_by_depth(text)
+    if json_str:
+        result = _try_parse_review_json(json_str)
+        if result:
+            return result
+    # 策略3: 裸 JSON 对象含 "status": "pass"/"fail"（回退，兼容无外围文本的简单 JSON）
     for m in re.finditer(r'\{[^{}]*"status"\s*:\s*"(?:pass|fail)"[^{}]*\}', text, re.DOTALL):
         result = _try_parse_review_json(m.group())
         if result:
             return result
-    # 策略3: 去 markdown 围栏后解析全文
+    # 策略4: 去 markdown 围栏后解析全文
     cleaned = strip_markdown_fence(text)
     if cleaned != text:
         result = _try_parse_review_json(cleaned)
@@ -898,11 +1053,26 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
 
     review_data = _load_json_file(review_file)
     review_messages = review_data.get("messages", [])
+    # 兼容 raw_output 包装格式（opencode export 超时时会包裹为 {"raw_output": stdout}）
+    if not review_messages and "raw_output" in review_data:
+        try:
+            raw = json.loads(review_data["raw_output"])
+            review_messages = raw.get("messages", [])
+        except (json.JSONDecodeError, TypeError):
+            pass
 
     review_blocks, score = _extract_review_blocks(review_messages)
 
     ses_data = _load_json_file(ses_file)
     ses_messages = ses_data.get("messages", [])
+    # 兼容 raw_output 包装格式：opencode export 输出非合法 JSON 时
+    # opencode_runner 会将其包裹为 {"raw_output": stdout} 字符串
+    if not ses_messages and "raw_output" in ses_data:
+        try:
+            raw = json.loads(ses_data["raw_output"])
+            ses_messages = raw.get("messages", [])
+        except (json.JSONDecodeError, TypeError):
+            pass
     session_blocks = _extract_session_blocks(ses_messages)
 
     blocks = session_blocks[:1] + review_blocks + session_blocks[1:]
@@ -979,21 +1149,21 @@ def pytest_runtest_logreport(report):
 
     extra_items = list(getattr(report, 'extras', []))
 
+    # 从 nodeid 解析 eval_id（用于 failure_html 和 Phase 2 日志）
+    # nodeid 格式: test_skill_evals.py::test_eval_case[skill::eval_N]
+    bracket_match = re.search(r'\[.*?::eval_(\d+)\]', report.nodeid)
+    eval_id = bracket_match.group(1) if bracket_match else "?"
+
     if report.failed:
         failure_html = _parse_failure_to_html(
-            getattr(report, 'longreprtext', '') or ''
+            getattr(report, 'longreprtext', '') or '',
+            eval_id=eval_id
         )
         if failure_html:
             extra_items.append(extras.html(failure_html))
 
-    # 从 nodeid 解析 skill_name / eval_id，读取 logs/ 目录下的 JSON 文件
+    # 从 nodeid 解析 skill_name，读取 logs/ 目录下的 JSON 文件
     skill_name = _extract_skill_name(report.nodeid)
-    eval_id = None
-    # nodeid 格式: test_skill_evals.py::test_eval_case[skill::eval_N]
-    # 文件名格式: skill_case_N_review_ses.json
-    bracket_match = re.search(r'\[.*?::eval_(\d+)\]', report.nodeid)
-    if bracket_match:
-        eval_id = bracket_match.group(1)
 
     if skill_name and eval_id:
         # 去重：xdist 并行时 worker 和 master 各触发一次此钩子。
@@ -1003,7 +1173,6 @@ def pytest_runtest_logreport(report):
             for item in extra_items
         )
         phase2_html, score = _build_phase2_html_from_json(skill_name, eval_id)
-
         if phase2_html and not has_phase2:
             extra_items.append(extras.html(phase2_html))
 
@@ -1023,9 +1192,13 @@ def pytest_runtest_logreport(report):
 
 @pytest.fixture(scope="function")
 def sandbox_manager() -> 'SandboxManager':
-    """提供沙箱管理器（function 级别，支持并行执行）"""
+    """提供沙箱管理器（function 级别，支持并行执行）
+
+    默认使用软链接模式；设置 SKILL_SANDBOX_COPY=1 可切回复制模式。
+    """
     from sandbox_manager import SandboxManager
-    manager = SandboxManager(FRAMEWORK_DIR)
+    use_symlink = os.environ.get("SKILL_SANDBOX_COPY", "0") != "1"
+    manager = SandboxManager(FRAMEWORK_DIR, use_symlink=use_symlink)
     manager.ensure_sandbox_root()
     yield manager
     # 不在这里清理，由 main.py 统一清理

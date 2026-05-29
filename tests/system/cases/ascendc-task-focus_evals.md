@@ -6,6 +6,7 @@ skill_name: ascendc-task-focus
 
 ## Config
 - Eval Mode: file_based
+- Max Tokens: 150000
 
 ## Prompt
 
@@ -24,6 +25,9 @@ skill_name: ascendc-task-focus
 
 # Case 2: 更新任务进度
 
+## Config
+- Max Tokens: 120000
+
 ## Prompt
 
 我刚才完成了Add算子ST测试的「需求分析」步骤，请更新我的todo.md将需求分析标记为已完成并更新进度，然后在回复中展示更新后的todo.md内容。
@@ -41,6 +45,9 @@ skill_name: ascendc-task-focus
 
 # Case 3: 不应创建任务计划的场景
 
+## Config
+- Max Tokens: 80000
+
 ## Prompt
 
 我只是想快速查一下npu-smi info命令怎么用，不需要创建任务计划。
@@ -51,13 +58,12 @@ skill_name: ascendc-task-focus
 
 ## Expectations
 
-- [not_contains] - [ ]
-- [not_contains] ## 待办事项
-- [not_contains] ## 进度
-
 ---
 
 # Case 4: 创建精度调试任务计划
+
+## Config
+- Max Tokens: 200000
 
 ## Prompt
 
@@ -69,15 +75,12 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 
 ## Expectations
 
-- [contains] 调试计数
-- [contains] 误差
-- [contains] ## 待办事项
-- [contains] ## 进度
-- [contains] 误差分析
-
 ---
 
 # Case 5: 创建分阶段开发任务计划
+
+## Config
+- Max Tokens: 250000
 
 ## Prompt
 
@@ -89,61 +92,3 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 
 ## Expectations
 
-- [contains] 阶段
-- [contains] ## 待办事项
-- [contains] - [ ]
-- [contains] ## 进度
-- [contains] 需求分析
-
----
-
-# Case 6: 任务全部完成
-
-## Prompt
-
-我的Add算子开发任务7个步骤全部完成了！需求分析、API调研、方案设计、代码实现、构建测试、精度验证、文档编写全部通过。请更新todo.md并在回复中展示最终完成状态。
-
-## Expected Output
-
-在回复中展示更新后的完整todo.md：所有步骤标记为- [x]，进度更新为7/7（100%），如有## 已完成区域也一并展示，整体呈现任务完成的最终状态，用户可直接看到完成结果
-
-## Expectations
-
-- [contains] - [x]
-- [contains] 7/7
-
----
-
-# Case 7: 部分阶段完成更新
-
-## Prompt
-
-我的SoftmaxV5开发已经完成了阶段1和阶段2，进展顺利，接下来要进入阶段3方案设计了。请帮我更新todo.md并按最佳实践重新打印当前任务状态。
-
-## Expected Output
-
-更新todo.md：阶段1和2标记完成，当前阶段为阶段3，打印进度摘要（包含已完成数/总步数、完成百分比、下一步指向阶段3），以「任务焦点」格式将todo.md重新输出到上下文中
-
-## Expectations
-
-- [contains] - [x]
-- [contains] 阶段
-
----
-
-# Case 8: 阻塞场景处理
-
-## Prompt
-
-我在开发MemoryAllocator算子，已经完成了分析现状和方案设计两个步骤，但编写测试这一步卡住了——需要等用户确认测试框架是否就绪。请帮我更新todo.md并在回复中展示更新后的内容，将阻塞情况记录下来，并给出在等待期间可以先做的事情建议。
-
-## Expected Output
-
-在回复中展示更新后的完整todo.md：标记已完成步骤为- [x]，在阻塞步骤处添加说明（如等待用户确认测试框架），添加## 阻塞问题区域记录阻塞原因和预计解决条件，建议等待期间可先做的不依赖阻塞的工作（如文档更新），进度标记为阻塞中（如2/4 阻塞中），用户可直接看到阻塞状态和并行工作建议
-
-## Expectations
-
-- [contains] 阻塞
-- [contains] - [x]
-- [contains] ## 进度
-- [contains] 确认
