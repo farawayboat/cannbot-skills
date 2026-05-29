@@ -27,7 +27,7 @@ description: 完整自定义算子工程模板。通过提供标准工程结构�
 | ACLNN 接口开发 | `references/add_example/op_api/`（代码注释自表达，见下方说明） |
 | 算子调用示例 | `references/example-guide.md` + `references/add_example/examples/` |
 | 查阅完整代码/手写AscendC | `references/add_example/` |
-| atvoss 算子开发（DAV_3510） | `references/atvoss_add_example/` |
+| 多芯片开发 | `references/npu-arch-adapt.md` |
 
 #### ACLNN 接口开发指南
 
@@ -75,29 +75,6 @@ add_example/
     └── st/             # 系统测试
 ```
 
-### references/atvoss_add_example/
-
-atvoss 框架版 AddExample 算子（Broadcast 模式），仅支持 ascend950：
-
-```
-atvoss_add_example/
-├── README.md                  # 使用说明 + 三模式差异速查表
-├── CMakeLists.txt             # 含 atvoss 编译配置
-├── custom_compile_options.ini # Kernel 编译 include 路径
-├── op_kernel/
-│   ├── add_example_apt.cpp    # Kernel 入口（BroadcastSch）
-│   └── arch35/
-│       ├── add_example_dag.h      # DAG 计算图定义
-│       └── add_example_struct.h   # TilingKey 定义
-├── op_host/arch35/
-│   └── add_example_tiling.cpp # Host Tiling（BroadcastBaseTiling）
-├── op_api/ → add_example      # 软链接（共享）
-├── tests/  → add_example      # 软链接（共享）
-└── examples/ → add_example    # 软链接（共享）
-```
-
-4 个核心文件中标注了 `【atvoss 模式差异】` 注释，说明改为 Elewise 或 Reduction 模式时的修改点。
-
 ### references/basic-guide.md
 
 基础开发指南精要：
@@ -139,6 +116,14 @@ ST 测试开发指南，包含：
 - 精度比对函数
 - 开发流程与完成标准
 
+### references/npu-arch-adapt.md
+
+多芯片开发指南，原则先行 + 适配清单对照：
+- 核心原则（同架构复用、构建系统与代码的分工、适配范围）
+- 适配清单（_def.cpp、CMakeLists、build.sh 等）
+- 编译配置两种模式（列表声明 / 条件分支）
+- 常见陷阱与预防
+
 ## 快速参考
 
 ### 算子开发流程
@@ -163,7 +148,7 @@ ST 测试开发指南，包含：
 | UT测试 | `test_{op}_*.cpp` | `tests/ut/` |
 
 ### 芯片架构映射
-参见skill：`ascendc-npu-arch`
+参见skill：`npu-arch`
 
 ### 核函数参数顺序（固定）
 
@@ -181,4 +166,4 @@ __global__ __aicore__ void {op_name}(
 
 - `ascendc-tiling-design` - Tiling 设计指南
 - `ascendc-api-best-practices` - API使用最佳实践
-- `ascendc-npu-arch` - NPU架构知识
+- `npu-arch` - NPU架构知识

@@ -1,13 +1,13 @@
 {
   "name": "ops-direct-invoke",
   "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
-  "version": "1.1.1",
+  "version": "1.1.12",
   "author": {
     "name": "CANNBot"
   },
   "homepage": "https://gitcode.com/cann/cannbot-skills",
   "repository": "https://gitcode.com/cann/cannbot-skills",
-  "license": "MIT",
+  "license": "CANN-2.0",
   "dependencies": [
     "ops-direct-invoke-skills"
   ],
