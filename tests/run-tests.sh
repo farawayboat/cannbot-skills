@@ -1492,47 +1492,94 @@ if int(failed) > 0:
 # PR 提交前 UT Test 自检修复
 
 你的 PR 需要确保 `./tests/run-tests.sh --fast` 全部通过。
-根据下方失败报告定位根因，修改源文件来消除失败项。
 
-## 执行步骤
+## 快速修复流程
 
-### 1. 收集失败项并尝试自动修复
+### Step 1: 运行测试并尝试自动修复
 ```bash
 cd <项目根目录>
 ./tests/run-tests.sh --fast
 ```
-记录 [FAIL] 项及其错误信息；超时时可单独运行失败的子脚本。
 
 **部分失败支持一键自动修复：**
 ```bash
 ./tests/run-tests.sh --fast --auto-fix
 ```
-可自动修复的问题包括：
+可自动修复：
 - 版本号未 bump（plugin.json / marketplace.json）
 - CRLF 换行符（自动转换为 LF）
 
-自动修复后请重新运行 `./tests/run-tests.sh --fast` 确认通过。
-若仍有失败，则进入 Step 2 手动修复。
+自动修复后请重跑 `./tests/run-tests.sh --fast` 确认通过。
+若仍有失败，进入 Step 2。
 
-### 2. 定位源文件
-根据组件名找到源文件路径，结合错误描述判断修改内容。
+### Step 2: 阅读失败日志定位根因
+每个失败测试的输出格式：
+```
+[FAIL] 规则编号: 错误描述
+    - 涉及文件: 路径
+```
 
-### 3. 修改源文件（最小化修复）
-只改项目业务文件，不做无关重构。
+**定位方法：**
+1. 找到 `[FAIL]` 或 `[ERROR]` 标记的行
+2. 注意前面的规则编号（如 S-STR-06、A-CON-03）
+3. 根据规则编号查下表确定修复方法
+4. 注意文件名和路径提示
 
-### 4. 验证
+### Step 3: 按失败类型修复
+
+| 测试 | 规则 | 常见失败 | 修复方法 |
+|---|---|---|---|
+| **Line Endings** | - | 文件含 CRLF 换行符 | `--auto-fix` 或 `dos2unix <file>` |
+| **Version Care** | - | 改了文件未 bump 版本号 | `--auto-fix` 自动 bump plugin.json |
+| **Skill Structure** | S-STR-01 | YAML Front Matter 格式错误 | 确保 `---` 包裹 metadata |
+| | S-STR-02/03 | name/description 字段缺失 | 补充对应字段 |
+| | S-STR-05 | name 长度超 64 字符 | 缩短 name |
+| | S-STR-06 | name 格式错误 | 使用小写+连字符，如 `my-skill-name` |
+| | S-STR-07 | description 长度超 1024 | 精简描述或移到 references/ |
+| | S-STR-08 | 链接指向不存在的文件 | 修复链接路径或创建目标文件 |
+| **Skill Content** | S-CON-01 | name 与目录名不匹配 | 统一 name 和目录名 |
+| | S-CON-02/03 | description 缺少触发关键词/条件 | 添加 `Use when...` 或 `当...时` 触发条件 |
+| | S-CON-04 | 缺少可操作指令 | 添加代码块或编号步骤 |
+| | S-CON-08 | description 非三段式 | 按 `概述→触发条件→能力范围` 组织 |
+| **Agent Structure** | A-STR-01~09 | 同 Skill Structure 规则 | 修复 AGENT.md 对应字段 |
+| | A-STR-03 | mode 不是 primary/subagent | 修正 mode 字段 |
+| | A-STR-04 | skill 依赖不存在 | 确认 skill 路径正确或移除无效依赖 |
+| **Agent Content** | A-CON-01~09 | 同 Skill Content 规则 | 修复 AGENT.md 对应内容 |
+| **Team Structure** | T-STR-01~08 | YAML/字段/链接问题 | 修复对应 team 的 SKILL.md |
+| | T-STR-03 | mode 不是 primary | 修正为 `mode: primary` |
+| **Team Content** | T-CON-01 | 目录命名格式错误 | 使用小写+连字符命名目录 |
+| | T-CON-03 | description 缺少触发条件 | 同 S-CON-03 |
+
+**关键修复原则：**
+- name 格式: `^[a-z0-9]+(-[a-z0-9]+)*$`（全小写，连字符分隔）
+- description 必须包含触发条件（如 `Use when...` 或 `当...时`）
+- 修改 skill/agent/team 文件后，**必须**同步 bump 对应 plugin.json 版本号
+- 链接必须指向实际存在的文件
+
+### Step 4: 验证
 ```bash
 ./tests/run-tests.sh --fast
 ```
 确认 `Failed: 0` 且 `STATUS: PASSED`。
 
 ## 约束
-- 允许: 修改 SKILL.md / AGENT.md / AGENTS.md / plugin.json / init.sh / 目录结构 / marketplace.json
-- 禁止: 修改 tests/ 目录下任何文件（测试脚本、lib 库、配置）
-- 禁止: 跳过/绕过/禁用任何测试规则
+- **允许修改**: SKILL.md / AGENT.md / AGENTS.md / plugin.json / init.sh / 目录结构 / marketplace.json
+- **禁止修改**: tests/ 目录下任何文件（测试脚本、lib 库、配置）
+- **禁止**: 跳过/绕过/禁用任何测试规则
 
-## 分析框架
-1. 测试要求什么？→ 2. 哪个文件没满足？→ 3. 为什么没满足？→ 4. 怎么最小修复？→ 5. 全量重跑验证\\
+## 修复后检查清单
+修复完成后，在提交前确认：
+- [ ] `./tests/run-tests.sh --fast` 输出 `Failed: 0`
+- [ ] 若修改了 skill/agent/team 内容，plugin.json 版本号已 bump
+- [ ] 若修改了文件路径，所有链接已同步更新
+- [ ] 没有修改 tests/ 目录下的任何文件
+
+## 分析框架（五问法）
+1. **哪个测试失败了？** → 看测试名称和规则编号
+2. **涉及哪个文件？** → 看 `[FAIL]` 后的文件路径提示
+3. **违反了什么规则？** → 对照上表查规则含义
+4. **怎么最小修复？** → 只改必要字段，不重构无关内容
+5. **全量重跑验证了吗？** → 确认 `./tests/run-tests.sh --fast` 全绿\\
 """
     html_body.append(f'''<div id="banner-container">
 <details class="fix-guide top-placement" id="fix-guide-banner">
