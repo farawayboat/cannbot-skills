@@ -74,4 +74,4 @@ bash scripts/check_env.sh
 - **算子运行失败**：优先运行 `check_env.sh` 检查环境配置
 - **确认是否有进程占用 NPU**：使用 `npu-smi info -t usages -i <device_id>` 查看运行中的进程；注意空闲设备仍会有少量 HBM 被驱动占用（正常现象），不应误判为设备被占用
 
-详细排查见 [troubleshooting.md](references/troubleshooting.md)# temp change for version test
+详细排查见 [troubleshooting.md](references/troubleshooting.md)
