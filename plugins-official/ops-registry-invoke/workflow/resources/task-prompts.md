@@ -111,6 +111,23 @@
 - 如有失败用例，状态必须标记为 `❌失败`，禁止标记为 `✅通过`
 - 仅编译通过不等于验证通过，必须实际运行测试
 
+## 黑盒/白盒证据通用要求
+
+黑盒和白盒结果必须由机器可对账证据驱动，不能只依赖 Markdown 摘要或 LOG.md 当前阶段文字。
+
+测试证据要求：
+- 黑盒用例必须按 `ascendc-st-design` 的完整流程和默认目标产出；禁止手写少量用例或只生成 smoke 用例替代。
+- 调试、失败复现或临时运行结果不得覆盖主证据。
+- CP3 前必须按仓库内 `ascendc-whitebox-design` skill 启动白盒子任务；禁止经 `ascendc-ops-tester` 间接转派白盒分析。
+- 白盒产出要求以 `ascendc-whitebox-design` skill 为准；workflow 不重复定义其内部文件、阶段或 schema。
+- 白盒检查 high/full case set。
+- 黑盒和白盒关键结果必须进入证据汇总，并与机器统计一致。
+
+主 Agent 校验命令：
+- 开发期黑盒证据：`python3 workflow/resources/validate_workflow_state.py --stage cp2 --operator-dir operators/{operator_name}`
+- 最终黑盒/白盒证据：`python3 workflow/resources/validate_workflow_state.py --stage cp3 --operator-dir operators/{operator_name}`
+- 命令输出不是 `STATUS: PASSED` 时，必须按校验器列出的差距修复并重跑；最多 2 轮，仍失败则创建阻塞 issue 并停止推进。
+
 ---
 
 ## 1.1 开发准备
@@ -232,7 +249,7 @@ Task 调用参数：
   "prompt": "
 scene: spec-review
 
-执行 spec.yaml 自审任务（自动执行、不触达用户）。
+执行 spec.yaml 自审任务（CP1.5 前置、不触达用户）。
 
 评审方法论、13 条 SPEC-* 条款定义、报告格式、强制规则详见 `ascendc-ops-architect`
 Agent 定义中的场景五。
@@ -244,17 +261,28 @@ Agent 定义中的场景五。
 【输出】
 - 自审报告：operators/{operator_name}/docs/SPEC_REVIEW.md
   - 13 条 SPEC-* 条款逐项 ✓/⚠/❌ + 证据
+  - 必看清单（CP1.5 展示用）：公式数学意图 / tolerance 合理性 / boundary 业务覆盖 / composition 拆分 / oracle 选择
   - 状态字段 = ✅通过 / ❌失败
 - 日志摘要：输出到响应末尾
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
-- 状态=✅ → 自动进入 1.3 ‖ 1.4（同一次响应发起），无需用户确认
+- 状态=✅ → 按门控等级处理：L1-L3 自动放行；L0 人工确认
 - 状态=❌ → 主 Agent 自动回调 architect (scene: spec-generation) 按 SPEC_REVIEW.md 修订 spec.yaml，
-            修订后**重跑 9-stage + 重跑 1.2.5R**；最多重试 2 次
+            修订后重跑 9-stage + 重跑 1.2.5R；最多重试 2 次
+  - 重试后 ✅ → 按状态=✅ 流程
+  - 重试后仍 ❌ → L1-L3 降级人工确认；L0 归档 issue + 汇报用户
 - 禁止把 ❌ 报告直接抛给用户
   "
 }
 ```
+
+**CP1.5 用户响应处理**（主 Agent 流程，非 task 本身）：
+
+| 用户响应 | 主 Agent 动作 |
+|---------|-------------|
+| `yes` | 进入 1.3 ‖ 1.4（同一次响应发起） |
+| `modify: <字段路径>=<新值>` | 调 (scene: spec-generation) 按用户指令改 spec → 重跑 9-stage → 重跑 1.2.5R → 重提 CP1.5 |
+| `abort` | 退回 1.2 修需求 |
 
 ## 1.3 方案设计
 
@@ -278,6 +306,48 @@ scene: design
 - **最易误用 5 字段**（必须直接从 spec.yaml 取值，禁止从 REQUIREMENTS 重新解释）：`dtype_policy.supported_combinations` / `outputs[].shape_rule` / `numerical_tolerance.per_dtype` / `boundary_conditions[]` / `extreme_inputs[]`
 - DESIGN.md 必须包含「spec.yaml 一致性映射」章节，说明 spec-owned 字段在设计中的承接位置
 
+【执行】
+1. 先完成框架选择和候选 API 调研，所有写入 DESIGN.md 的关键 API 必须有可信来源验证；未验证 API 标为“待验证”
+2. 使用 `spec-to-design` skill 生成设计输入包：
+   ```bash
+   SPEC_TO_DESIGN_SKILL_DIR="${SPEC_TO_DESIGN_SKILL_DIR:-}"
+   if [ -z "$SPEC_TO_DESIGN_SKILL_DIR" ]; then
+       for p in .opencode/skills/spec-to-design .claude/skills/spec-to-design; do
+           [ -d "$p" ] && SPEC_TO_DESIGN_SKILL_DIR="$p" && break
+       done
+   fi
+   python3 "$SPEC_TO_DESIGN_SKILL_DIR/scripts/slice_design_inputs.py" \
+       operators/{operator_name}/docs/spec.yaml \
+       "$SPEC_TO_DESIGN_SKILL_DIR/templates/DESIGN.md.templ" \
+       /tmp/spec-to-design-{operator_name} \
+       --requirements operators/{operator_name}/docs/REQUIREMENTS.md \
+       --plan-template "$SPEC_TO_DESIGN_SKILL_DIR/templates/PLAN.md.templ" \
+       --force
+   ```
+3. 按 `/tmp/spec-to-design-{operator_name}/bundles/*.md` 生成中文章节和 `PLAN.md`，并保存到 `/tmp/spec-to-design-{operator_name}/sections/`
+4. 组装并校验：
+   ```bash
+   python3 "$SPEC_TO_DESIGN_SKILL_DIR/scripts/assemble_design.py" \
+       --spec operators/{operator_name}/docs/spec.yaml \
+       --template "$SPEC_TO_DESIGN_SKILL_DIR/templates/DESIGN.md.templ" \
+       --sections /tmp/spec-to-design-{operator_name}/sections \
+       --output operators/{operator_name}/docs/DESIGN.md \
+       --plan-output operators/{operator_name}/docs/PLAN.md \
+       --plan-template "$SPEC_TO_DESIGN_SKILL_DIR/templates/PLAN.md.templ"
+
+   python3 "$SPEC_TO_DESIGN_SKILL_DIR/scripts/validate_design.py" \
+       --spec operators/{operator_name}/docs/spec.yaml \
+       --template "$SPEC_TO_DESIGN_SKILL_DIR/templates/DESIGN.md.templ" \
+       --design operators/{operator_name}/docs/DESIGN.md \
+       --plan operators/{operator_name}/docs/PLAN.md
+
+   python3 "$SPEC_TO_DESIGN_SKILL_DIR/scripts/validate_completeness.py" \
+       --spec operators/{operator_name}/docs/spec.yaml \
+       --template "$SPEC_TO_DESIGN_SKILL_DIR/templates/DESIGN.md.templ" \
+       --design operators/{operator_name}/docs/DESIGN.md \
+       --plan operators/{operator_name}/docs/PLAN.md
+   ```
+
 【输出】
 - 详细设计文档：operators/{operator_name}/docs/DESIGN.md
 - 迭代执行计划：operators/{operator_name}/docs/PLAN.md
@@ -287,11 +357,12 @@ scene: design
 1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
 2. **设计中 dtype 矩阵 / shape 约束 / invariant / boundary case / tolerance 字段值与 spec.yaml 一一对应，并包含 spec.yaml 一致性映射**
 3. 迭代执行计划包含：迭代一穿刺列表、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定规则
-4. 日志摘要已输出
+4. `spec-to-design` 结构与完整性校验通过
+5. 日志摘要已输出
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
 - 状态=✅ → 进入 1.3R 方案评审
-- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **不要继续执行 1.3R**；主 Agent 自动回调 architect (scene: spec-generation) 按冲突报告修订 spec.yaml → 重跑 9-stage → 重跑 1.2.5R → 回到 1.3 重跑；最多重试 2 次
+- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **流程终止**，向用户报告冲突详情。spec 已通过 9-stage 校验 + CP1.5 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，属于流程异常，禁止自动修复
 - 禁止把 ❌ 报告或冲突日志直接抛给用户
   "
 }
@@ -327,9 +398,11 @@ scene: design-review
 - 日志摘要：输出到响应末尾（格式见本文档顶部『Subagent 日志摘要输出要求』）
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
-- 状态=✅ → 若 1.4R 也已通过则进入 CP2 用户确认；否则等待 1.4R 通过后再触发 CP2
-- 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过校验 + 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，属于流程异常，禁止自动修复
-- 状态=❌（其他原因，非冲突）→ 主 Agent 自动回调 architect (scene: design) 按 DESIGN_REVIEW.md 修订 DESIGN.md，修订后重跑 1.3R；最多重试 2 次
+- 状态=✅ → 若 1.4R 也已通过，按门控等级处理 CP2；否则等待 1.4R
+- 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过 9-stage 校验 + CP1.5 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，属于流程异常，禁止自动修复
+- 状态=❌（阻塞性缺陷：设计逻辑错误、架构问题、spec 一致性违规、关键交付物缺失）→ 主 Agent 自动回调 architect (scene: design) 按 DESIGN_REVIEW.md 修订 DESIGN.md，修订后重跑 1.3R；最多重试 2 次
+  - 重试后仍 ❌ → L2-L3 降级人工确认，展示评审摘要并询问用户；L0-L1 归档 issue
+- 建议性问题（⚠，如章节格式/措辞）：评审报告逐条记录，不影响 `状态=` 判定，不计入重试计数
 - 禁止把 ❌ 报告或冲突日志直接抛给用户
   "
 }
@@ -353,9 +426,8 @@ scene: test-design
 - 算子文档：{operator_name}.md
 
 【字段优先级】
-- REQUIREMENTS.md 与 spec.yaml 的字段所有权、冲突处理和测试输出要求按 `ascendc-ops-tester` Agent 定义中的「输入优先级与字段所有权」执行
-- **最易误用 5 字段**（测试必须直接从 spec.yaml 取值）：`dtype_policy.supported_combinations` / `outputs[].shape_rule` / `numerical_tolerance.per_dtype` / `boundary_conditions[]` / `extreme_inputs[]`
-- TEST.md 必须包含「spec.yaml 测试映射」章节，说明 dtype、shape、boundary、extreme、oracle、tolerance、determinism 的测试来源
+- spec.yaml 是测试设计的真值源；REQUIREMENTS.md 与 spec.yaml 的冲突按 `ascendc-ops-tester` 规则处理
+- TEST.md 必须包含「spec.yaml 测试映射」章节，说明测试来源与边界
 
 【输出】
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
@@ -364,20 +436,13 @@ scene: test-design
 
 【验收标准】
 - 测试场景覆盖正常/边界（boundary_conditions / extreme_inputs 覆盖 spec.yaml 中各项）
-- 用例分级完成（L0门槛/L1功能）
+- 用例分级完成（L0门槛/L1功能/L2异常），并按 `ascendc-st-design` 默认目标产出黑盒用例
 - 精度标准已定义（从 spec.yaml 的 numerical_tolerance.per_dtype 读取），并包含 spec.yaml 测试映射
 - 日志摘要已输出
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
 - 状态=✅ → 若 1.3R 也已通过则进入 CP2 用户确认；否则等待 1.3R 通过后再触发 CP2
-- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **不要继续执行下一步**；主 Agent 自动回调 architect (scene: spec-generation) 按冲突报告修订 spec.yaml → 重跑 9-stage → 重跑 1.2.5R → 回到 1.4 重跑；最多重试 2 次
-- 禁止把 ❌ 报告或冲突日志直接抛给用户
-  "
-}
-
-【主 Agent 处理规则】（供调用方参考、非本任务执行项）
-- 状态=✅ → 若 1.3R 也已通过则进入 CP2 用户确认；否则等待 1.3R 通过后再触发 CP2
-- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **流程终止**，向用户报告冲突详情。spec 已通过校验 + 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，属于流程异常，禁止自动修复
+- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **流程终止**，向用户报告冲突详情。spec 已通过 9-stage 校验 + CP1.5 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，属于流程异常，禁止自动修复
 - 禁止把 ❌ 报告或冲突日志直接抛给用户
   "
 }
@@ -407,7 +472,13 @@ scene: test-design-review
 - 测试设计评审报告：operators/{operator_name}/docs/TEST_REVIEW.md
 - 日志摘要：输出到响应末尾
 
-> **注**：失败分支规则（spec-owned 冲突直接终止 vs 其他失败回退修复）见 workflow SKILL.md 1.4R「失败处理」。
+【主 Agent 处理规则】（供调用方参考、非本任务执行项）
+- 状态=✅ → 若 1.3R 也已通过，按门控等级处理 CP2；否则等待 1.3R
+- 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情
+- 状态=❌（阻塞性缺陷：测试用例逻辑错误、覆盖缺口、spec 一致性违规、关键用例缺失）→ 主 Agent 自动回调 tester (scene: test-design) 修订测试方案，重跑 1.4R；最多重试 2 次
+  - 重试后仍 ❌ → L2-L3 降级人工确认，展示评审摘要并询问用户；L0-L1 归档 issue
+- 建议性问题（⚠，如章节格式/措辞）：评审报告逐条记录，不影响 `状态=` 判定，不计入重试计数
+- 禁止把 ❌ 报告或冲突日志直接抛给用户
 
   "
 }
@@ -488,7 +559,7 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 > ⚠️ **强制并行** - 迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
 
-**📌 参数来源**：从 `PLAN.md` 的「迭代三任务」中提取相关任务
+**📌 参数来源**：从 `PLAN.md` 的「迭代三全覆盖目标」中提取相关任务
 
 ```
 Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
@@ -497,7 +568,7 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
   "description": "模板穿刺 {任务名称}",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行模板穿刺任务（验证迭代三任务）。
+执行模板穿刺任务（验证迭代三全覆盖目标）。
 
 【任务信息】
 - Task Name: {task_name}
@@ -588,6 +659,7 @@ UT开发
 
 【输出】
 - UT用例：operators/{operator_name}/tests/ut/
+- UT机器证据
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
@@ -615,7 +687,7 @@ scene: test-development
 - 需求文档（含ACLNN接口定义）：operators/{operator_name}/docs/REQUIREMENTS.md
 - L0 数学契约：operators/{operator_name}/docs/spec.yaml（精度 tolerance / boundary case 真值）
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
-- 测试用例：operators/{operator_name}/tests/st/testcases/（L0_test_cases.csv、L1_test_cases.csv）
+- 测试用例：operators/{operator_name}/tests/st/testcases/（L0/L1/L2 CSV；禁止使用 tests/cases/）
 - 算子目录：operators/{operator_name}/
 
 【输出】
@@ -623,12 +695,16 @@ scene: test-development
   - test_aclnn_${op_name}.cpp
   - CMakeLists.txt
   - run.sh
+  - 黑盒执行清单
+  - 开发期执行结果
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
-- 迭代一：L0标准用例（基础shape + 单dtype）已实现，Mock编译+CPU Golden自测通过
-- 迭代二：多shape用例已添加，Mock编译+CPU Golden自测通过
-- 迭代三：全dtype + 边界 + 广播用例已添加，Mock编译+CPU Golden自测通过（全量）
+- 迭代一：L0 标准用例已实现，Mock 编译+CPU Golden 自测通过，机器证据覆盖当前必需用例
+- 迭代二：L0+L1 用例已实现，Mock 编译+CPU Golden 自测通过，机器证据覆盖累计必需用例
+- 迭代三：L0/L1/L2 全量用例已执行或路由验证，ST/UT 源码、runner 脚本或执行日志保留可追溯执行证据
+- 非 `smoke_only` 的 ST 路由必须在测试源码、runner 或执行日志中保留实现调用证据；仅由脚本机械生成结果、但没有对应执行证据的结果必须判为失败
+- 单 case debug、真实 NPU debug 或失败复现结果不得覆盖开发期主证据
 - 日志摘要已输出
 
 ⚠️ **注意**：本任务只开发 C++ 测试。PyTorch 测试由独立 C 任务一次性完成（L0+L1全量），在最终验收前执行。
@@ -705,7 +781,7 @@ Task 调用参数：
 | 验证项 | 结果 | 详情 |
 |-------|------|------|
 | UT验证 | 通过/失败 | 通过率: X% |
-| ST验证 | 通过/失败 | 通过率: X% |
+| ST验证 | 通过/失败 | 通过率: X%，必需用例缺口: N |
 | 前序回归 | 通过/失败/不适用 | - |
 
 **关键指标**:
@@ -718,7 +794,9 @@ Task 调用参数：
 1. UT验证和ST验证通过（NPU结果与golden数据比对）
 2. 当前迭代用例通过（迭代1/2：增量用例；迭代3：全量）
 3. 前序迭代用例无回归（仅迭代2/3需要）
-4. 日志摘要已输出
+4. 迭代三必须保留可追溯执行证据，并覆盖全部必需用例
+5. 联调过程中的单 case debug 或真实 NPU debug 不得覆盖开发期主证据
+6. 日志摘要已输出
 
 ⚠️ **仅编译通过不等于验证通过，必须实际运行测试并确认通过率 = 100%**
   "
@@ -761,6 +839,7 @@ scene: test-execution
 | 用例覆盖 | 通过/失败 | 覆盖率: X% |
 | ST通过率 | 通过/失败 | 通过率: X% (Y/Z) |
 | 回归测试 | 通过/失败/不适用 | 通过率: X% |
+| 黑盒CSV覆盖 | 通过/失败 | 期望: X, 执行: Y, 路由验证: Z, 缺口: N |
 
 **关键指标**:
 - 总用例数: X
@@ -772,11 +851,33 @@ scene: test-execution
 【验收标准】
 - 迭代一：L0用例覆盖完整，ST通过率 = 100%
 - 迭代二：多shape用例通过，TilingKey分支覆盖达标，累计通过率 = 100%
-- 迭代三：全dtype + 边界 + 广播用例通过，累计通过率 = 100%（无回归）
+- 迭代三：全部必需用例均已执行或路由验证，ST/UT 源码、runner 脚本或执行日志保留可追溯执行证据，累计通过率 = 100%（无回归）
+- 真实 NPU 单 case 调试输出不得覆盖最终主证据
 - 日志摘要已输出
   "
 }
 ```
+
+---
+
+## 白盒测试生成与用例汇合（主 Agent 编排）
+
+本任务由主 Agent 按 `ascendc-whitebox-design` skill 启动白盒子 Agent/子任务完成白盒用例生成，不能通过 `ascendc-ops-tester` 间接转派白盒分析。主 Agent 只负责提供上下文、接收日志摘要和校验结果，白盒生成要求以该 skill 定义的工作流为准。
+
+【输入】
+- 算子目录：operators/{operator_name}/
+- 需求文档、spec.yaml、DESIGN.md、TEST.md
+- 当前实现源码与 UT/ST 证据
+
+【输出】
+- 白盒 skill 定义的交付结果
+- 测试证据汇总
+
+【验收标准】
+- 白盒生成由 `ascendc-whitebox-design` skill 定义的工作流完成
+- 白盒结果已产出并满足该 skill 的交付要求
+- 白盒检查 high/full case set
+- 相关测试证据通过 workflow validator 对账
 
 ---
 
@@ -798,6 +899,7 @@ scene: test-development
 
 【输入】
 - 需求文档（含ACLNN接口定义）：operators/{operator_name}/docs/REQUIREMENTS.md
+- L0 数学契约：operators/{operator_name}/docs/spec.yaml（精度 tolerance / boundary case 真值）
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
 - C++ ST测试工程：operators/{operator_name}/tests/st/（参考 CPU golden 实现）
 - 算子目录：operators/{operator_name}/
