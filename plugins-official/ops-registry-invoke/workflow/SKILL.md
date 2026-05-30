@@ -9,8 +9,28 @@ description: 此技能默认不触发。
 2. **阶段递进** - 骨架→整合→全量，按序迭代，禁止跳阶段
 3. **阶段门控** - 每阶段必须通过验证，方可进入下一阶段
 4. **设计锁定** - 详细设计审批后锁定，变更需审批并更新文档
-5. **测试锁定** - 测试设计审批（1.4R）后锁定，变更需审批并更新文档
+5. **测试锁定** - 测试设计审批后锁定，变更需审批并更新文档
 6. **版本管理** - 独立分支开发，阶段 Checkpoint commit + tag，可追溯可回退
+
+## 门控等级
+
+读取 `AGENTS.md` frontmatter 的 `autonomy_level`（默认/非法→0）。
+
+| 等级 | 自动放行的 CP |
+|:---:|------|
+| `0` | 无 |
+| `1` | CP1.5 |
+| `2` | CP1.5, CP2 |
+| `3` | CP1, CP1.5, CP2 |
+
+每个 CP 三分支：
+- 自动放行：等级够 + 门控 PASS → 输出 `[AUTO_L{N}] {CP} PREVIEW` → 继续
+- 降级确认：等级够但门控重试 2 次仍 FAIL → 输出 `[DEGRADED_L{N}]` → 询问用户
+- 正常确认：等级不够 → 询问用户
+
+降级不改变等级值，后续 CP 继续按原等级走。
+
+> **门控判定**：仅基于**实质性缺陷**（设计逻辑错误、一致性违规、架构问题等），章节格式/措辞优化等问题记录但不阻塞。评审 Subagent 须区分 `❌` 阻塞与 `⚠` 建议，禁止把 ⚠ 类问题判为 ❌。
 
 ## 主 Agent 职责边界
 
@@ -41,6 +61,10 @@ description: 此技能默认不触发。
 - 最多重试 2 次
 - 超过后主 Agent 使用 Write 工具直接创建 issue 文件
 
+**阶段门禁校验规则**：
+- 每个阶段进入下一阶段前，主 Agent 必须执行该阶段要求的校验脚本，并确认输出 `STATUS: PASSED`。
+- 校验失败时按脚本列出的差距补齐证据并重跑；未通过不得声明该阶段完成。
+
 ---
 
 ## 工作流程概览
@@ -51,9 +75,8 @@ description: 此技能默认不触发。
 graph LR
     A[阶段一<br/>需求与设计] -->|⛔CP1确认| B[阶段二<br/>开发]
     B -->|⛔CP2确认| C[阶段三<br/>验收]
-    C --> C1[3.1精度验收]
-    C1 -->|⚪CP3确认| D[3.2性能验收]
-    C1 -->|跳过| E[阶段四<br/>上库]
+    C -->|⚪CP3确认| D[3.2性能验收]
+    C -->|跳过| E[阶段四<br/>上库]
     D -->|⚪CP4确认| E
     E -->|⚪CP5确认| F[✅ 完成]
     
@@ -82,18 +105,28 @@ graph TB
     AS -.->|9-stage FAIL<br/>最多重试 2 次| AS
     AS -->|9-stage PASS| ASR[1.2.5R spec 自审<br/>scene: spec-review<br/>13 条 SPEC-* 条款]
     ASR -.->|状态=❌<br/>最多重试 2 次| AS
-    ASR -->|状态=✅| A3[1.3 方案设计]
-    ASR -->|状态=✅| A4[1.4 测试设计]
+    ASR -->|状态=✅ + 摘要| CP15{⛔ CP1.5<br/>人工 review<br/>自审摘要 + 语义判断}
+    CP15 -->|modify| AS
+    CP15 -->|yes| A3[1.3 方案设计]
+    CP15 -->|yes| A4[1.4 测试设计]
     A3 --> A3R[1.3R 方案评审<br/>scene: design-review]
-    A3R -->|状态=❌| FIXD[回 1.3 修复<br/>最多重试 2 次]
+    A3R -->|状态=❌<br/>spec-owned 冲突| TERM[❌ 流程终止<br/>报告用户]
+    A3R -->|状态=❌<br/>其他原因| FIXD[回 1.3 修复<br/>最多重试 2 次]
     FIXD --> A3R
     A3R -->|状态=✅| CP2{⛔ CP2<br/>用户确认}
-    A4 --> CP2
+    A4 --> A4R[1.4R 测试设计评审<br/>scene: test-design-review]
+    A4R -->|状态=❌<br/>spec-owned 冲突| TERM
+    A4R -->|状态=❌<br/>其他原因| FIXT[回 1.4 修复<br/>最多重试 2 次]
+    FIXT --> A4R
+    A4R -->|状态=✅| CP2
 
+    %% ↑ A3R 与 A4R 均 ✅ 才能到达 CP2（AND 汇合，非 OR）
     style CP1 fill:#ff6b6b
+    style CP15 fill:#ff6b6b
     style CP2 fill:#ff6b6b
     style ASR fill:#ffa94d
     style A3R fill:#ffa94d
+    style A4R fill:#ffa94d
     style AS fill:#ffa94d
 ```
 
@@ -102,19 +135,22 @@ graph TB
 2. **1.2 需求分析**：生成需求分析文档
 3. **⛔ CP1 用户确认**：需求分析摘要确认
 4. **1.2.5 spec 生成**（机器自动 9-stage 校验，FAIL 自动重试 ≤ 2 次）：由 `ascendc-ops-architect` (scene: spec-generation) 生成 `spec.yaml` 并跑 9-stage 校验
-5. **⛔ 1.2.5R spec 自审**（必经、自动、不触达用户）：由 `ascendc-ops-architect` (scene: spec-review) 跑 **13 条 SPEC-\* 条款级评审**——逐项对照 spec ↔ REQUIREMENTS 中**机器可判**的项（芯片 / dtype / 接口 / 错误码 / 性能 / 资源 等），输出 `SPEC_REVIEW.md`；状态=❌ 自动回 1.2.5 修订并重跑，最多重试 2 次。状态=✅ 后直接进入 1.3 + 1.4，**无需人工确认**。详见 [1.2.5R spec 自审](#125r-spec-自审) 章节
-6. **1.3 方案设计 ‖ 1.4 测试设计**：**并行执行**，**两者都以 spec.yaml 作为 dtype/shape/invariant 真值源**，分别生成详细设计文档和测试设计文档+用例表
-7. **⛔ 1.3R 方案评审**（必经、自动、不触达用户）：由 `ascendc-ops-architect` (scene: design-review) 对 DESIGN.md 做条款级评审，输出 `DESIGN_REVIEW.md`；状态=❌ 自动回 1.3 修复并重跑，最多重试 2 次
-8. **⛔ CP2 用户确认**：仅当 1.3R 状态=✅ 且 1.4 完成时才触发
+5. **⛔ 1.2.5R spec 自审**（必经、自动、不触达用户）：由 `ascendc-ops-architect` (scene: spec-review) 跑 **13 条 SPEC-\* 条款级评审**——逐项对照 spec ↔ REQUIREMENTS 中**机器可判**的项（芯片 / dtype / 接口 / 错误码 / 性能 / 资源 等），输出 `SPEC_REVIEW.md` + 用户对照摘要；状态=❌ 自动回 1.2.5 修订并重跑，最多重试 2 次。详见 [1.2.5R spec 自审](#125r-spec-自审) 章节
+6. **⛔ CP1.5 用户确认**：人工审核 1.2.5R 输出的对照摘要——9-stage 只保证机器自洽、SPEC-\* 条款只覆盖机器可判项，**公式数学意图 / tolerance 数值合理性 / boundary case 业务覆盖性必须由人判断**。三种响应：`yes` 进入 1.3 ‖ 1.4；`modify` 触发 1.2.5 修订；`abort` 退回 1.2
+7. **1.3 方案设计 ‖ 1.4 测试设计**：**并行执行**，**两者都以 spec.yaml 作为 dtype/shape/invariant 真值源**，分别生成详细设计文档和测试设计文档+用例表
+8. **⛔ 1.3R 方案评审**（必经、自动、不触达用户）：由 `ascendc-ops-architect` (scene: design-review) 对 DESIGN.md 做条款级评审，输出 `DESIGN_REVIEW.md`；状态=❌ 分两条路径——spec-owned 字段冲突直接流程终止、报告用户，阻塞性缺陷回 1.3 修 DESIGN.md（最多重试 2 次）。建议性问题（⚠）记录但不阻塞
+9. **⛔ 1.4R 测试设计评审**（必经、自动、不触达用户）：由 `ascendc-ops-tester` (scene: test-design-review) 对 TEST.md + 测试用例做条款级评审，输出 `TEST_REVIEW.md`；状态=❌ 分两条路径——spec-owned 字段冲突直接流程终止、报告用户，阻塞性缺陷回 1.4 修 TEST.md（最多重试 2 次）。建议性问题（⚠）记录但不阻塞
+10. **⛔ CP2 用户确认**：仅当 1.3R 状态=✅ 且 1.4R 状态=✅ 时才触发
 
 **⚠️ 强制要求**：
 - 1.2.5 必须在 CP1 通过后立即触发，9-stage 全 PASS（stage 9 SKIP 视为通过）后才能进入 1.2.5R
-- **1.2.5R 必经，状态=✅ 后自动进入 1.3 + 1.4**——无需用户确认
-- 1.3 + 1.4 必须在同一次响应中同时发起；1.3 完成后必须先跑 1.3R 方案评审，评审通过后才能触发 CP2
+- **1.2.5R 必经，状态=✅ 后才能触发 CP1.5**——agent 自审先把机器可判错误拦下来
+- **CP1.5 必须人工确认**——agent 自审无法判断的语义层（公式意图 / tolerance 合理性 / boundary 业务覆盖）必须由人 review
+- 1.3 + 1.4 必须在同一次响应中同时发起；1.3 完成后必须先跑 1.3R 方案评审；1.4 完成后必须先跑 1.4R 测试设计评审；两者均通过后才能触发 CP2
 
 **⚠️ 并行任务日志更新**：1.3 和 1.4 并行执行时，主 Agent 需等待两者完成后，合并两者的【日志摘要】，按 LOG.md 模板结构更新（更新状态表格 + 交付物清单 + 开发记录区追加 2-3 行摘要）。
 
-**说明**：需求分析确认后跑 spec 生成 + 自审两层把关，spec.yaml 9-stage PASS + 1.2.5R PASS 后自动并行触发 1.3 方案设计和 1.4 测试设计——两者都以 spec.yaml 为共同真值源。
+**说明**：需求分析确认后跑 spec 生成 + 自审两层把关，spec.yaml 9-stage PASS + 1.2.5R PASS + 用户 yes 后并行触发 1.3 方案设计和 1.4 测试设计——两者都以 spec.yaml 为共同真值源。1.3 完成后跑 1.3R 方案评审，1.4 完成后跑 1.4R 测试设计评审，两者均通过后触发 CP2。
 
 </details>
 
@@ -195,6 +231,8 @@ graph TB
 
 # 阶段一：需求与设计阶段
 
+> 各 CP 按门控等级走三分支（自动放行/降级确认/正常确认），详见「门控等级」章节。
+
 ## 1.1 开发准备
 
 **进入条件**：用户发起开发请求
@@ -218,7 +256,10 @@ graph TB
 - [ ] 需求分析文档已生成
 - [ ] aclnnAPI 接口文档已生成
 
-**⛔ CP1 用户确认**：向用户展示需求分析摘要，询问 `需求分析已完成，是否批准进入方案设计阶段？`
+**⛔ CP1 确认**：
+- **自动放行**（L3）：REQUIREMENTS.md 存在 + 非空 + 含 `## 功能描述`/`## 支持数据类型`/`## 芯片类型` 三章节 → 输出 `[AUTO_L3] CP1 PREVIEW: structure check ✅ → auto-passed`，继续
+- **降级确认**（L3 但门控 FAIL）：展示摘要 + 缺失清单 → 询问 `需求文档不完整，是否仍继续？`
+- **正常确认**（L0-L2）：向用户展示需求分析摘要，询问 `需求分析已完成，是否批准进入方案设计阶段？`
 
 **CP1 反馈**：用户提出修改意见时，调用 `ascendc-ops-architect` 修订文档并追加修订记录，修订后重新确认。
 
@@ -250,23 +291,40 @@ graph TB
 
 **Subagent**：`ascendc-ops-architect` (scene: spec-review) - [详细调用参数](resources/task-prompts.md#125r-spec-自审)
 
-**说明**：spec.yaml 9-stage PASS 后，agent **自动**做 **13 条 SPEC-\* 条款级评审**——逐项对照 spec ↔ REQUIREMENTS 中**机器可判**的项（dtype、芯片、错误码、性能字段等）。状态=✅ 直接进入 1.3 ‖ 1.4，**无需人工确认**。
+**说明**：在用户人工 review 前，agent 先做 **13 条 SPEC-\* 条款级评审**——逐项对照 spec ↔ REQUIREMENTS 中**机器可判**的项。把明显错误（dtype 漏一个、芯片不匹配、错误码缺漏、性能字段没填）先拦下来，避免拿一份"机器自洽但语义错"的 spec 去骚扰用户。
 
 > 评审条款定义、报告格式、强制规则详见 `ascendc-ops-architect` Agent 定义中的场景五。
 
 **Checklist**：
 - [ ] 自审报告 `SPEC_REVIEW.md` 已生成，含 `**状态**:` 字段
+- [ ] **用户对照摘要**已输出（CP1.5 展示用）：列出 13 条条款逐项 ✓/⚠/❌ + 自审结论 + 给人工的"必看清单"
 
 **失败处理**：
 - 状态=❌失败 → 主 Agent **自动**调用 `ascendc-ops-architect` (scene: spec-generation) 按 SPEC_REVIEW.md 修订 spec.yaml，修订后**重跑 9-stage + 重跑 1.2.5R**
-- **最多重试 2 次**；超过后归档 issue 并汇报用户
-- ⚠️ 自审未通过禁止进入 1.3 ‖ 1.4
+- **最多重试 2 次**；超过后 L1-L3 降级人工确认（展示摘要 + 必看清单），L0 归档 issue 并汇报用户
+- ⚠️ 自审未通过禁止触发 CP1.5（L0）或降级前禁止自动放行（L1-L3）
 
-**Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): spec.yaml 自审通过" && git tag operators/{operator_name}/spec-approved`
+**⛔ CP1.5 确认**：
+- **自动放行**（L1-L3，门控 PASS）：
+  ```
+  [AUTO_L{N}] CP1.5 PREVIEW:
+    SPEC_REVIEW: ✅ (13/13)
+    必看: formula ✓ | tolerance ✓ | boundary ✓
+    → auto-passed, proceeding to 1.3 ‖ 1.4
+  ```
+- **降级确认**（L1-L3 但重试耗尽 ❌）：展示 SPEC_REVIEW 摘要 + 必看清单 → 询问 `spec 自审未通过，请人工判定 yes/modify/abort`
+- **正常确认**（L0）：展示 SPEC_REVIEW 必看清单，询问 `spec.yaml 已通过机器自审，请人工 review 上述必看清单。(yes/modify/abort)`
+
+**CP1.5 三种响应**：
+- `yes` → 进入 1.3 ‖ 1.4
+- `modify: <字段>=<值>` → 主 Agent 调 (scene: spec-generation) 按用户指令修 spec → 重跑 9-stage → 重跑 1.2.5R → 重提 CP1.5
+- `abort` → 退回 1.2 修需求
+
+**Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): spec.yaml 自审通过 + CP1.5 确认" && git tag operators/{operator_name}/spec-approved`
 
 ## 1.3 方案设计
 
-**进入条件**：1.2.5R spec 自审通过（状态=✅，自动进入，无需人工确认）
+**进入条件**：CP1.5 用户确认通过（1.2.5 + 1.2.5R 都通过 + 用户 yes）
 
 **必需前置输入**：REQUIREMENTS.md + spec.yaml
 
@@ -274,7 +332,13 @@ graph TB
 
 **Checklist**：
 - [ ] 详细设计文档已生成
+- [ ] 迭代执行计划 `PLAN.md` 已生成
+- [ ] 已使用 `spec-to-design` 生成/校验 `DESIGN.md` 与 `PLAN.md`
 - [ ] 详细设计文档包含「spec.yaml 一致性映射」，并按 `ascendc-ops-architect` 的字段所有权规则处理 REQUIREMENTS/spec 冲突
+
+**失败处理**：
+- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **流程终止**，向用户报告冲突详情。spec 已通过 9-stage 校验 + CP1.5 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
+- 禁止静默处理冲突
 
 ## 1.3R 方案评审
 
@@ -289,14 +353,15 @@ graph TB
 - [ ] 已检查 `DESIGN-SPEC-1` 和「spec.yaml 一致性映射」章节
 
 **失败处理**：
-- 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过校验 + 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
-- 状态=❌（其他原因，非冲突）→ 主 Agent **自动**调用 `ascendc-ops-architect` 按评审意见修订 DESIGN.md，修订后重跑 1.3R
-- **最多重试 2 次**（仅计「其他原因」路径）；超过后按 [通用检查项 → 拒绝恢复流程](#通用检查项) 归档 issue 并汇报用户
-- ⚠️ 评审未通过禁止触发 CP2，禁止把 ❌ 报告或冲突日志直接抛给用户
+- 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过 9-stage 校验 + CP1.5 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
+- 状态=❌（阻塞性缺陷：设计逻辑错误、架构问题、spec 一致性违规、关键交付物缺失）→ 主 Agent **自动**调用 `ascendc-ops-architect` 按评审意见修订 DESIGN.md，修订后重跑 1.3R
+- **最多重试 2 次**（仅计「阻塞性缺陷」路径）；超过后 L2-L3 降级人工确认（展示评审摘要并询问用户），L0-L1 按 [通用检查项 → 拒绝恢复流程](#通用检查项) 归档 issue 并汇报用户
+- ⚠️ 评审未通过禁止触发 CP2（L0-L1）或降级前禁止自动放行（L2-L3），禁止把 ❌ 报告或冲突日志直接抛给用户
+- 建议性问题（⚠，如章节格式/措辞）：记录在报告中但不影响 `状态=` 判定，不计入重试计数，流程正常推进
 
 ## 1.4 测试设计
 
-**进入条件**：1.2.5R spec 自审通过（与 1.3 并行执行，自动进入，无需人工确认）
+**进入条件**：CP1.5 用户确认通过（与 1.3 并行执行）
 
 **必需前置输入**：REQUIREMENTS.md + spec.yaml
 
@@ -306,9 +371,11 @@ graph TB
 - [ ] 测试设计文档已生成
 - [ ] 测试用例表已生成
 - [ ] 测试设计文档包含「spec.yaml 测试映射」，并按 `ascendc-ops-tester` 的字段所有权规则处理 REQUIREMENTS/spec 冲突
+- [ ] 黑盒用例按 `ascendc-st-design` 完整流程和默认目标产出
+- [ ] 黑盒机器证据满足 workflow validator 校验要求；低覆盖或降级已有用户确认
 
 **失败处理**：
-- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **流程终止**，向用户报告冲突详情。spec 已通过校验 + 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
+- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **流程终止**，向用户报告冲突详情。spec 已通过 9-stage 校验 + CP1.5 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
 - 禁止静默处理冲突
 
 ## 1.4R 测试设计评审
@@ -324,12 +391,21 @@ graph TB
 - [ ] 已检查 `TEST-SPEC-1` 和「spec.yaml 测试映射」章节
 
 **失败处理**：
-- 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过校验 + 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
-- 状态=❌（其他原因，非冲突）→ 主 Agent **自动**调用 `ascendc-ops-tester` (scene: test-design) 按评审意见修订 TEST.md 及测试用例，修订后重跑 1.4R
-- **最多重试 2 次**（仅计「其他原因」路径）；超过后按 [通用检查项 → 拒绝恢复流程](#通用检查项) 归档 issue 并汇报用户
-- ⚠️ 评审未通过禁止触发 CP2，禁止把 ❌ 报告或冲突日志直接抛给用户
+- 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过 9-stage 校验 + CP1.5 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
+- 状态=❌（阻塞性缺陷：测试用例逻辑错误、覆盖缺口、spec 一致性违规、关键用例缺失）→ 主 Agent **自动**调用 `ascendc-ops-tester` (scene: test-design) 按评审意见修订 TEST.md 及测试用例，修订后重跑 1.4R
+- **最多重试 2 次**（仅计「阻塞性缺陷」路径）；超过后 L2-L3 降级人工确认（展示评审摘要并询问用户），L0-L1 按 [通用检查项 → 拒绝恢复流程](#通用检查项) 归档 issue 并汇报用户
+- ⚠️ 评审未通过禁止触发 CP2（L0-L1）或降级前禁止自动放行（L2-L3），禁止把 ❌ 报告或冲突日志直接抛给用户
+- 建议性问题（⚠，如章节格式/措辞）：记录在报告中但不影响 `状态=` 判定，不计入重试计数，流程正常推进
 
-**⛔ CP2 用户确认**：**前置条件**：1.3R 方案评审状态=✅通过 **且** 1.4R 测试设计评审状态=✅通过。向用户展示详细设计 + 方案评审报告 + 测试设计 + 测试设计评审报告 + 迭代执行计划的路径，询问 `详细设计（已通过评审）和测试设计（已通过评审）已完成，是否批准进入开发阶段？`
+**⛔ CP2 确认**：**前置条件**：1.3R 方案评审状态=✅通过 **且** 1.4R 测试设计评审状态=✅通过。
+- **自动放行**（L2-L3，门控 PASS）：
+  ```
+  [AUTO_L{N}] CP2 PREVIEW:
+    DESIGN_REVIEW: ✅ | TEST_REVIEW: ✅
+    → auto-passed, proceeding to 阶段二
+  ```
+- **降级确认**（L2-L3 但重试耗尽 ❌）：展示评审摘要 → 询问 `设计评审未通过，请人工判定是否继续`
+- **正常确认**（L0-L1）：向用户展示详细设计 + 方案评审报告 + 测试设计 + 测试设计评审报告 + 迭代执行计划的路径，询问 `详细设计和测试设计已通过评审，是否批准进入开发阶段？`
 
 **CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订文档并追加修订记录，修订后重新确认。
 
@@ -339,7 +415,7 @@ graph TB
 
 # 阶段二：开发阶段
 
-**进入条件**：CP2 用户确认通过
+**进入条件**：CP2 确认通过
 
 **A1-P 恢复机制**（迭代一、二通用）：
 - 读取 `PLAN.md` 获取当前迭代的穿刺参数
@@ -457,7 +533,7 @@ graph TB
 
 ### 第一波并行启动
 
-**📌 参数来源**：从 `PLAN.md` 的「迭代三任务」中提取
+**📌 参数来源**：从 `PLAN.md` 的「迭代三全覆盖目标」中提取
 
 **⚠️ 强制要求**：A1-Main + A1-P + B 必须在同一次响应中同时发起
 
@@ -466,7 +542,7 @@ graph TB
 | 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
 |------|------|----------|--------------|------|
 | **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#算子迭代) | 总是执行 |
-| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-迭代二) | 总是执行 |
+| **A1-P** | M个Task并行验证迭代三全覆盖目标 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-迭代二) | 总是执行 |
 | **B** | C++多shape用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 总是执行 |
 
 **🚫 禁止**：逐个启动A1-P、只创建目录不启动Task
@@ -548,7 +624,7 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A1-Main** | 整合迭代二穿刺结果 → 全功能实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#算子迭代) |
+| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#新算子开发) |
 | **A1-P** | - | - | - |
 | **B** | C++全量用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) |
 
@@ -602,6 +678,16 @@ graph TB
 
 **说明**：迭代验收使用 **C++ 测试**（快速验证），报告放 `tests/reports/`
 
+**开发期黑盒证据校验**：迭代三验收通过后，进入阶段三前必须执行：
+
+校验器仅使用 Python 标准库，无需安装额外依赖。
+
+```bash
+python3 workflow/resources/validate-workflow-state.py --stage cp2 --operator-dir operators/{operator_name}
+```
+
+输出必须包含 `STATUS: PASSED`。该校验以 validator 定义的开发期测试证据为准；Markdown 摘要或 LOG.md 当前阶段文字不能替代机器证据。校验失败时，只围绕校验器列出的具体差距修复并重跑；最多 2 轮，仍失败则创建阻塞 issue 并停止推进。
+
 **主 Agent 日志更新**：
 - 更新 LOG.md "开发状态"表格中对应任务的状态（⬜ → ✅）+ 填写完成时间
 - 更新"交付物清单"中新增文件的路径和状态
@@ -612,11 +698,35 @@ graph TB
 
 ---
 
+# 阶段二与阶段三之间：黑盒/白盒用例汇合
+
+## W 任务：白盒测试生成与用例汇合
+
+**触发时机**：迭代三验收通过、开发期黑盒证据校验通过后，最终精度验收前
+
+**白盒工作流**：[详细调用参数](resources/task-prompts.md#白盒测试生成与用例汇合主-agent-编排)
+
+**生成方式**：主 Agent 按 `ascendc-whitebox-design` skill 启动白盒子 Agent/子任务；白盒生成要求以该 skill 定义的工作流为准，主 Agent 只提供算子目录、平台和源码/文档/UT/ST 上下文。
+
+**执行验收**：使用白盒 skill 输出的结果进行验收，并通过 workflow validator 对账。
+
+**验收标准**：
+- [ ] 白盒子任务明确使用 `ascendc-whitebox-design` skill 定义的工作流
+- [ ] 白盒结果已产出并满足该 skill 的交付要求
+- [ ] 相关测试证据通过 workflow validator 对账
+
+**主 Agent 日志更新**：
+- 更新 LOG.md "开发状态"表格中白盒任务状态
+
+**Git 操作**：`git add operators/{operator_name}/ && git commit -m "test({operator_name}): 白盒测试生成与用例汇合完成"`
+
+---
+
 # 阶段二与阶段三之间：PyTorch ST 测试开发
 
 ## C 任务：PyTorch ST 测试开发
 
-**触发时机**：迭代三验收通过后，最终精度验收前
+**触发时机**：白盒测试生成与用例汇合完成后，最终精度验收前
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](resources/task-prompts.md#pytorch-st-测试开发独立任务)
 
@@ -645,13 +755,27 @@ graph TB
 
 ## 3.1 最终精度验收
 
-**进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过）+ C 任务（PyTorch ST 测试开发）已完成
+**进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过），且白盒测试生成与用例汇合完成
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](resources/task-prompts.md#31-最终精度验收)
 
 **⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#31-最终精度验收）。**失败处理**：如状态 = `❌失败`，**禁止进入性能验收（即使用户要求继续）**，汇报用户决策（可能存在任务偏差）
 
 **说明**：最终精度验收使用 **PyTorch 测试**（L0+L1批量全面验证），报告放 `docs/`（最终交付物）
+
+**最终黑盒/白盒证据校验**：触发 CP3 前必须执行：
+
+```bash
+python3 workflow/resources/validate-workflow-state.py --stage cp3 --operator-dir operators/{operator_name}
+```
+
+输出必须包含 `STATUS: PASSED`。该校验以 validator 定义的最终测试证据为准；缺失、不一致、执行失败或 Markdown 数字与机器证据不一致时禁止触发 CP3。
+白盒检查 high/full case set。
+
+**CP3 Checklist**：
+- [ ] `docs/precision-report.md` 状态 = ✅通过
+- [ ] 最终测试执行与汇总报告状态 = ✅通过
+- [ ] workflow validator `--stage cp3` 输出 `STATUS: PASSED`
 
 **⚪ CP3 用户确认**：向用户展示验收结果，询问是否继续性能验收
 
@@ -723,6 +847,12 @@ graph TB
 **Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 上库完成" && git tag operators/{operator_name}/done && git checkout main && git merge operators/{operator_name} --no-ff -m "feat({operator_name}): 合并算子开发分支" && git checkout operators/{operator_name}`
 
 ---
+
+### 门控日志
+
+开发日志中记录：
+- `[AUTO_L{N}] {CP} auto-passed — {门控摘要}`
+- `[DEGRADED_L{N}] {CP} degraded to manual — {原因}`
 
 ## 可用资料
 
