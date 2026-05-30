@@ -1,0 +1,25 @@
+{
+  "name": "ops-evo-optimize",
+  "description": "ops仓算子进化优化 Team。通过世界模型驱动的证据积累，对ops-nn/cv/math/transformer仓中的算子进行定向进化优化，覆盖策略检索、worktree并行生成、profiling分析与报告。",
+  "version": "1.0.0",
+  "author": {
+    "name": "CANNBot"
+  },
+  "homepage": "https://gitcode.com/cann/cannbot-skills",
+  "repository": "https://gitcode.com/cann/cannbot-skills",
+  "license": "CANN-2.0",
+  "dependencies": [
+    "ops-evaluation",
+    "ops-profiling",
+    "ops-simulator",
+    "ascendc-performance-best-practices",
+    "evolution-knowledge",
+    "evolution-strategies",
+    "evolution-world-model",
+    "evolution-report"
+  ],
+  "agents": [
+    "./agents/ops-evo.md",
+    "./agents/ops-partial.md"
+  ]
+}
