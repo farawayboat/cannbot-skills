@@ -13,7 +13,7 @@
 
 ### 2. 设备未被识别
 
-**症状**：`npu-smi list` 显示空或设备异常
+**症状**：`npu-smi info -m` 显示空或设备异常
 
 **可能原因**：
 - 硬件未正确连接
@@ -23,7 +23,7 @@
 **排查命令**：
 ```bash
 # 检查设备健康状态
-npu-smi health
+npu-smi info -t health -i <device_id>
 
 # 查看设备详细信息
 npu-smi info
@@ -42,7 +42,7 @@ dmesg | grep -i npu
 npu-smi info -t usages -i <device_id>
 
 # 强制释放（如确认可释放）
-npu-smi release -i 0 -p <pid>
+# 注：进程释放方式请查阅当前版本 npu-smi --help，不同版本命令不同
 ```
 
 ## CANN 环境问题
@@ -118,7 +118,7 @@ export ASCEND_DEVICE_ID=0  # 使用 0 号卡
 
 **查看卡数**：
 ```bash
-npu-smi list | grep -c "Ascend"
+npu-smi info -m | grep -c "Ascend"
 ```
 
 ### 2. 容器环境
