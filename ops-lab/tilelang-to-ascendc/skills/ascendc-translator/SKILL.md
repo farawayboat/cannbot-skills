@@ -119,31 +119,15 @@ argument-hint: >
    ```
 
 2. `编写 model_new_ascendc.py + 编译验证`
-   编写 `{output_dir}/model_new_ascendc.py`，采用**双路径加载**模式：
-   - 优先 `import <op_name>_ext`（whl 安装后自动触发 TORCH_LIBRARY 注册）
-   - 失败回退 `torch.ops.load_library()` 直加载 `kernel/build/<op_name>_ext*.so`
+   编写 `{output_dir}/model_new_ascendc.py`，直接 `import <op_name>`（whl 包的 `__init__.py` 内部调用 `torch.ops.load_library()`，import 即完成注册）：
    - forward() 中调用 `torch.ops.npu.<op_name>(...)`
 
    示例：
    ```python
-   import sys
-   from pathlib import Path
-
    import torch
    import torch.nn as nn
 
-   _KERNEL_BUILD = Path(__file__).resolve().parent / "kernel" / "build"
-   _LIB_PATTERN = str(_KERNEL_BUILD / "<op_name>_ext*")
-
-   try:
-       import <op_name>_ext  # noqa: F401 — whl path
-   except ImportError:
-       # Fallback: direct .so loading
-       if _LIB_PATTERN not in "".join(sys.path):
-           import glob as _glob
-           _libs = _glob.glob(_LIB_PATTERN)
-           if _libs:
-               torch.ops.load_library(_libs[0])
+   import <op_name>  # registers torch.ops.npu.<op_name>
 
    class ModelNew(nn.Module):
        def forward(self, x, ...):

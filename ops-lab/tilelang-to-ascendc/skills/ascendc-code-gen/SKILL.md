@@ -187,10 +187,10 @@ Schema 类型映射:
 
 #### 4.3 `setup.py`
 
-使用 `NpuExtension` (torch_npu 标准) + `cmake build_lib` 模式：
+编译后的 `.so` 使用 `TORCH_LIBRARY` 宏注册算子（无 `PyInit_`），无法通过 `import` 直接加载。需要将 `.so` 包装为 Python package，通过 `__init__.py` 调用 `torch.ops.load_library()`。
 
 ```python
-import os, glob, subprocess
+import os, glob, subprocess, shutil
 from pathlib import Path
 
 import setuptools
@@ -200,10 +200,16 @@ from torch_npu.utils.cpp_extension import NpuExtension
 HERE = Path(__file__).resolve().parent
 BUILD_DIR = HERE / "build"
 
+_PKG_NAME = "<op_name>"           # Python package name (= pip 包名)
+_EXT_NAME = "<op_name>_ext"        # cmake OUTPUT_NAME (历史命名)
+
 
 class BuildExt(build_ext):
     def run(self):
-        so_files = glob.glob(str(BUILD_DIR / "<op_name>_ext*.so"))
+        import shutil
+
+        # 1) cmake + make
+        so_files = glob.glob(str(BUILD_DIR / f"{_EXT_NAME}*.so"))
         if not so_files:
             os.makedirs(BUILD_DIR, exist_ok=True)
             soc_ver = os.environ.get("SOC_VERSION", "Ascend910B2")
@@ -216,48 +222,75 @@ class BuildExt(build_ext):
                 cwd=BUILD_DIR)
             subprocess.check_call(
                 ["make", f"-j{os.cpu_count()}"], cwd=BUILD_DIR)
+            so_files = glob.glob(str(BUILD_DIR / f"{_EXT_NAME}*.so"))
+
+        # 2) build_py 已将 package 骨架复制到 build.build_lib。
+        #    注入真正的 __init__.py 和 _kernel.so。
+        build_cmd = self.distribution.get_command_obj('build')
+        target_pkg = os.path.join(build_cmd.build_lib, _PKG_NAME)
+        os.makedirs(target_pkg, exist_ok=True)
+
+        for f in so_files:
+            basename = os.path.basename(f)
+            inner_name = "_kernel" + basename[len(_EXT_NAME):]
+            shutil.copy2(f, os.path.join(target_pkg, inner_name))
+
+        with open(os.path.join(target_pkg, "__init__.py"), "w") as fh:
+            fh.write(f'''\
+"""
+{_PKG_NAME} — AscendC kernel.
+
+After ``import {_PKG_NAME}`` the operator is registered.
+"""
+import torch as _torch
+import os as _os
+import glob as _glob
+
+_kernel_dir = _os.path.dirname(__file__)
+_libs = _glob.glob(_os.path.join(_kernel_dir, "_kernel*.so"))
+if not _libs:
+    raise ImportError(
+        f"{{{{__name__}}}}: cannot find _kernel*.so inside {{_kernel_dir}}"
+    )
+_torch.ops.load_library(_libs[0])
+''')
 
         self.build_lib = str(BUILD_DIR)
         super().run()
+
+
+# build_py 需要先看到 package 目录
+_PKG_SRC = HERE / _PKG_NAME
+_PKG_SRC.mkdir(parents=True, exist_ok=True)
+(_PKG_SRC / "__init__.py").touch()
 
 
 setuptools.setup(
     name="<op_name>",
     version="0.1.0",
     description="<OperatorName> AscendC kernel",
-    ext_modules=[NpuExtension("<op_name>_ext", sources=[])],
+    packages=[_PKG_NAME],
+    package_data={_PKG_NAME: ["_kernel*.so"]},
+    ext_modules=[NpuExtension(_EXT_NAME, sources=[])],
     cmdclass={"build_ext": BuildExt},
     license="BSD 3-Clause",
     python_requires=">=3.8",
 )
 ```
 
-关键机制：`build_lib` 指向 cmake 输出目录 `build/`，setuptools 直接从 cmake 产物打包 whl；`.so 不存在时自动触发 cmake + make`。
+关键机制：
+- `NpuExtension` 保有 ext_modules → wheel 获得平台特定 tag（`cp311-cp311-linux_x86_64`）
+- cmake 产出的 `.so` 注入到 package 目录内，重命名为 `_kernel.<plat>.so`
+- `__init__.py` 在 import 时自动调用 `torch.ops.load_library()`
+- pip install 后 `import <op_name>` 即完成算子注册
 
 ### 阶段 5: 生成 model_new_ascendc.py
 
-采用**双路径加载**模式：优先 import（whl 安装后自动触发 TORCH_LIBRARY 注册），失败回退 `torch.ops.load_library` 直加载 `.so`：
-
 ```python
-import sys
-from pathlib import Path
-
 import torch
 import torch.nn as nn
 
-_KERNEL_BUILD = Path(__file__).resolve().parent / "kernel" / "build"
-_LIB_PATTERN = str(_KERNEL_BUILD / "<op_name>_ext*")
-
-# 优先 whl import（触发 TORCH_LIBRARY 注册）
-try:
-    import <op_name>_ext  # noqa: F401
-except ImportError:
-    # 兜底：直加载 .so
-    if _LIB_PATTERN not in "".join(sys.path):
-        import glob as _glob
-        _libs = _glob.glob(_LIB_PATTERN)
-        if _libs:
-            torch.ops.load_library(_libs[0])
+import <op_name>  # registers torch.ops.npu.<op_name>
 
 
 class ModelNew(nn.Module):
@@ -266,10 +299,8 @@ class ModelNew(nn.Module):
         ...
 
     def forward(self, x: torch.Tensor):
-        # 预处理: 输入校验 + shape 处理
         assert x.dtype in (torch.float16, torch.float32)
         assert x.is_contiguous()
-        # 调用注册的算子
         return torch.ops.npu.<op_name>(x)
 ```
 

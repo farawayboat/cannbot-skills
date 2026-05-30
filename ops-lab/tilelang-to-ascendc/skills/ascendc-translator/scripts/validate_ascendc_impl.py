@@ -238,10 +238,19 @@ def _detect_importlib_extensions(tree):
 
 
 def _detect_torch_ops_extensions(tree):
-    """检测 torch.ops.load_library 动态注册的扩展。"""
+    """检测 torch.ops.load_library 动态注册和 torch.ops.npu.* 直接调用的扩展。"""
     result = {}
     for node in ast.walk(tree):
         if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
+            # torch.ops.npu.<op>(...) 调用（在 forward 或模块级别）
+            if isinstance(node, ast.Call):
+                resolved = _resolve_call_name(node)
+                if resolved and resolved[0] and resolved[0].startswith("torch.ops.npu."):
+                    result["torch.ops.npu"] = {
+                        "name": "torch.ops.npu", "alias": None,
+                        "line": node.lineno, "is_placeholder": False,
+                        "import_style": "torch_ops_npu_call",
+                    }
             continue
         resolved = _resolve_call_name(node.value)
         if not resolved:
