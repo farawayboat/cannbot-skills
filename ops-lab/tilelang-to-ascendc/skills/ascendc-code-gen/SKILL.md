@@ -328,5 +328,5 @@ class ModelNew(nn.Module):
 
 ### model_new_ascendc.py
 - [ ] 无 torch 计算算子
-- [ ] 双路径加载: `try: import <op>_ext` 优先, `except: torch.ops.load_library` 兜底
+- [ ] `import <op_name>` 直接导入（whl __init__.py 内部自动加载）
 - [ ] 通过 torch.ops.npu.<op>() 调用 kernel

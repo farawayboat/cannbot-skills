@@ -678,7 +678,7 @@ D 类 → 进入 4.5D (D 类精度修复清单, 最多 12 次)
 
 | 子类型 | 含义 | 修复建议 |
 |--------|------|---------|
-| Type1 | 无 AscendC 扩展导入（纯 PyTorch / 未注册 torch.ops.npu.*） | 通过 torch.ops.load_library() 加载 .so，在 forward() 中调用 torch.ops.npu.<op>() |
+| Type1 | 无 AscendC 扩展导入（纯 PyTorch / 未注册 torch.ops.npu.*） | 添加 `import <op_name>`（whl 包的 __init__.py 内部调用 torch.ops.load_library()，import 即完成注册）|
 | Type2 | 有扩展加载但 forward() 未调用 kernel | 在 forward() 中通过 torch.ops.npu.<op_name>(...) 调用 |
 | Type3 | forward() 调用了 kernel 但部分计算仍用 PyTorch | 将 torch.*/F.* 计算移入 AscendC kernel |
 | Type4 | forward() 中存在逐元素 Python for 循环 | 消除 for 循环，使用 AscendC kernel 的向量化/块级操作 |
@@ -687,19 +687,23 @@ D 类 → 进入 4.5D (D 类精度修复清单, 最多 12 次)
 
 每次修改 kernel 代码后，通过 `evaluate_ascendc.sh` 完成编译与验证（内部执行 source CANN → cmake → make → setup.py bdist_wheel → pip install）。
 
-**setup.py 规范**：使用 `NpuExtension` (torch_npu 标准) + `build_lib` 指向 cmake 输出目录，`.so` 不存在时自动触发 cmake + make。
+**setup.py 规范**：编译后的 `.so` 使用 `TORCH_LIBRARY` 宏（无 `PyInit_`），无法被 Python `import` 直接加载。因此需要将 `.so` 包装为 Python package：`setup.py` 创建 `<op_name>/` 目录，包含 `__init__.py`（内部调用 `torch.ops.load_library()` 加载 `_kernel.<plat>.so`）和重命名后的 `_kernel.<plat>.so`。`NpuExtension` 仅用于保留 ext_modules → wheel 获得平台特定 tag。`.so` 不存在时自动触发 cmake + make。
 
-**model_new_ascendc.py 加载规范**：采用双路径模式 —
+**model_new_ascendc.py 加载规范**：直接 `import <op_name>` 即可（whl 包的 `__init__.py` 内部调用 `torch.ops.load_library()`，import 即完成算子注册）。不需要 `try/except` 双路径回退。
 ```python
-try:
-    import <op_name>_ext       # whl 安装后自动注册 torch.ops.npu.<op>
-except ImportError:
-    torch.ops.load_library()  # 兜底：直加载 kernel/build/<op_name>_ext*.so
+import torch
+import torch.nn as nn
+
+import <op_name>  # registers torch.ops.npu.<op_name>
+
+class ModelNew(nn.Module):
+    def forward(self, x, ...):
+        return torch.ops.npu.<op_name>(x, ...)
 ```
 
 **产出**：
 - `{output_dir}/kernel/` — AscendC kernel 完整文件（op_host + op_kernel + ops.h + register.cpp + setup.py）
-- `{output_dir}/model_new_ascendc.py` — AscendC 实现（通过退化检测 + 功能验证，双路径加载，内部调用 torch.ops.npu.<op>()）
+- `{output_dir}/model_new_ascendc.py` — AscendC 实现（通过退化检测 + 功能验证，内部调用 torch.ops.npu.<op>()）
 
 ---
 

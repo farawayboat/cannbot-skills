@@ -609,12 +609,12 @@ def _check_ext_imported(result, tree):
 
     if not ext_names:
         result["checks"]["ascendc_ext_imported"]["error"] = (
-            "未找到任何 AscendC 扩展模块导入（如 torch.ops.load_library 或 import _xxx_ext）"
+            "未找到任何 AscendC 扩展模块导入（如 import <op_name> 或 torch.ops.load_library）"
         )
         result["regression_type"] = 1
         result["suggestion"] = (
             "代码中没有加载 AscendC kernel 扩展。model_new_ascendc.py 必须通过 "
-            "torch.ops.load_library('kernel/build/lib<op>.so') 加载编译好的 AscendC kernel，"
+            "import <op_name> 导入 whl 包（__init__.py 内部调用 torch.ops.load_library()），"
             "并在 forward() 中通过 torch.ops.npu.<op_name>(...) 调用。"
         )
         return None
