@@ -26,21 +26,134 @@ class HalChipInfo(ctypes.Structure):
     ]
 
 
+SOC_TO_NPUARCH = {
+    "Ascend910": 1001,
+    "Ascend310P": 2002,
+    "Ascend310P1": 2002,
+    "Ascend310P3": 2002,
+    "Ascend310P5": 2002,
+    "Ascend310P7": 2002,
+    "Ascend910B": 2201,
+    "Ascend910B1": 2201,
+    "Ascend910B2": 2201,
+    "Ascend910B2C": 2201,
+    "Ascend910B3": 2201,
+    "Ascend910B4": 2201,
+    "Ascend910_93": 2201,
+    "Ascend310B": 3002,
+    "Ascend310B1": 3002,
+    "Ascend310B2": 3002,
+    "Ascend310B3": 3002,
+    "Ascend310B4": 3002,
+    "Ascend950": 3510,
+}
+
+
+def _derive_from_opp_path():
+    """Derive toolkit path from ASCEND_OPP_PATH.
+
+    ASCEND_OPP_PATH is always set by set_env.sh as {toolkit_path}/opp.
+    Stripping /opp gives the toolkit root. This is the most reliable signal
+    because it points to the opp of the *actually used* toolkit.
+    """
+    opp = os.environ.get("ASCEND_OPP_PATH", "")
+    if opp and opp.endswith("/opp"):
+        toolkit = opp[:-4]
+        if os.path.isdir(toolkit) and os.path.isdir(os.path.join(toolkit, "compiler")):
+            return toolkit
+    return None
+
+
 def get_cann_home():
-    """Locate CANN installation directory."""
+    """Locate CANN toolkit installation directory.
+
+    Resolution priority:
+    1. ASCEND_TOOLKIT_HOME — explicit toolkit path (highest priority)
+    2. ASCEND_HOME — set by set_env.sh, typically points to toolkit directly
+    3. ASCEND_OPP_PATH — derive by stripping /opp (very reliable)
+    4. ASCEND_HOME_PATH — may be top-level, needs resolution
+    5. ASCEND_CANN_HOME — alternative explicit path
+
+    ASCEND_HOME_PATH may point to the top-level directory (e.g. /usr/local/Ascend)
+    or directly to the toolkit. This function resolves to the actual toolkit
+    directory containing compiler/, lib64/, etc.
+    """
+    derived = _derive_from_opp_path()
     for var in (
         "ASCEND_TOOLKIT_HOME",
-        "ASCEND_HOME_PATH",
         "ASCEND_HOME",
+    ):
+        path = os.environ.get(var, "")
+        if path and os.path.isdir(path):
+            resolved = _resolve_toolkit_path(path)
+            if resolved:
+                return resolved
+
+    if derived:
+        return derived
+
+    for var in (
+        "ASCEND_HOME_PATH",
         "ASCEND_CANN_HOME",
     ):
         path = os.environ.get(var, "")
         if path and os.path.isdir(path):
-            return path
+            resolved = _resolve_toolkit_path(path)
+            if resolved:
+                return resolved
     raise RuntimeError(
-        "Cannot locate CANN installation. Set one of: "
-        "ASCEND_TOOLKIT_HOME, ASCEND_HOME_PATH, ASCEND_HOME, ASCEND_CANN_HOME"
+        "Cannot locate CANN toolkit installation. Set one of: "
+        "ASCEND_TOOLKIT_HOME, ASCEND_HOME, ASCEND_HOME_PATH, ASCEND_CANN_HOME"
     )
+
+
+def _resolve_toolkit_path(base_path):
+    """Resolve the actual toolkit directory from a potentially top-level path.
+
+    Strategies (in order):
+    1. base_path itself contains compiler/ → it's already the toolkit
+    2. base_path/ascend-toolkit/{version}/ directories → pick latest with compiler/
+    3. base_path/ascend-toolkit/latest symlink → follow (fallback, may point to non-toolkit)
+    4. base_path/cann-{version}/ directories → pick one (last resort)
+    """
+    if os.path.isdir(os.path.join(base_path, "compiler")):
+        return base_path
+
+    toolkit_dir = os.path.join(base_path, "ascend-toolkit")
+    if os.path.isdir(toolkit_dir):
+        candidates = sorted(
+            [
+                d
+                for d in os.listdir(toolkit_dir)
+                if os.path.isdir(os.path.join(toolkit_dir, d))
+                and os.path.isdir(os.path.join(toolkit_dir, d, "compiler"))
+                and not d == "latest"
+            ],
+            reverse=True,
+        )
+        if candidates:
+            return os.path.join(toolkit_dir, candidates[0])
+
+        latest = os.path.join(toolkit_dir, "latest")
+        if os.path.islink(latest):
+            real = os.path.realpath(latest)
+            if os.path.isdir(real) and os.path.isdir(os.path.join(real, "compiler")):
+                return real
+
+    cann_candidates = sorted(
+        [
+            d
+            for d in os.listdir(base_path)
+            if d.startswith("cann-")
+            and os.path.isdir(os.path.join(base_path, d))
+            and os.path.isdir(os.path.join(base_path, d, "compiler"))
+        ],
+        reverse=True,
+    )
+    if cann_candidates:
+        return os.path.join(base_path, cann_candidates[0])
+
+    return None
 
 
 def get_arch_dir():
@@ -78,7 +191,12 @@ def get_chip_name(hal):
 
 
 def read_npu_arch(cann_home, soc_version):
-    """Read NpuArch from the platform_config .ini file."""
+    """Read NpuArch from the platform_config .ini file.
+
+    Falls back to SOC_TO_NPUARCH mapping table when the ini file
+    does not contain an explicit NpuArch field (common in newer
+    CANN versions where ini only has Arch_type).
+    """
     config_dir = os.path.join(
         cann_home, get_arch_dir(), "data", "platform_config"
     )
@@ -106,9 +224,18 @@ def read_npu_arch(cann_home, soc_version):
                 fields[key] = val
 
     npu_arch = fields.get("NpuArch", "")
-    if not npu_arch:
-        raise RuntimeError(f"NpuArch not found in {ini_path}")
-    return npu_arch
+    if npu_arch:
+        return npu_arch
+
+    short_soc = fields.get("Short_SoC_version", "")
+    mapped = SOC_TO_NPUARCH.get(soc_version) or SOC_TO_NPUARCH.get(short_soc)
+    if mapped:
+        return str(mapped)
+
+    raise RuntimeError(
+        f"NpuArch not found in {ini_path} and no mapping for "
+        f"SocVersion '{soc_version}' or Short_SoC_version '{short_soc}'"
+    )
 
 
 def main():
