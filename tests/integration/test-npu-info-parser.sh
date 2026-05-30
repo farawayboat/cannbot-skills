@@ -151,6 +151,15 @@ run_test "_npu_info.py --warnings runs without error" \
     "python3 '$NPU_INFO_PY' --warnings" \
     ""
 
+# -- Test 6b: --discover mode
+run_test "_npu_info.py --discover shows subcommands" \
+    "python3 '$NPU_INFO_PY' --discover" \
+    "(health|temp|power|memory|usages|common)"
+
+run_test "_npu_info.py --discover shows correct count" \
+    "python3 '$NPU_INFO_PY' --discover" \
+    "supports [0-9]+ subcommand"
+
 # -- Test 7: JSON structure validation
 echo "TEST: _npu_info.py JSON schema validation"
 json_output=$(python3 "$NPU_INFO_PY" --json 2>&1)

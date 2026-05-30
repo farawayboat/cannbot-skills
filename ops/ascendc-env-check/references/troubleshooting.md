@@ -13,7 +13,7 @@
 
 ### 2. 设备未被识别
 
-**症状**：`npu-smi list` 显示空或设备异常
+**症状**：`npu-smi info -m` 显示空或设备异常
 
 **可能原因**：
 - 硬件未正确连接
@@ -118,7 +118,7 @@ export ASCEND_DEVICE_ID=0  # 使用 0 号卡
 
 **查看卡数**：
 ```bash
-npu-smi list | grep -c "Ascend"
+npu-smi info -m | grep -c "Ascend"
 ```
 
 ### 2. 容器环境

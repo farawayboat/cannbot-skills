@@ -8,15 +8,21 @@ Design principles (from first principles):
    b. `npu-smi info -m` -> fixed-width mapping (relatively stable)
 3. `npu-smi info` (main table) is UNRELIABLE and must NEVER be parsed
    for critical data. It is used ONLY as last-resort fallback.
-4. All parsing results are validated. Format mismatch -> explicit warning,
+4. Runtime discovery: parse `npu-smi info --help` to discover available
+   subcommands rather than hard-coding them.
+5. Layered fallback: for each data need, try multiple subcommands in order
+   of preference, gracefully degrading when a subcmd is unavailable.
+6. Batch with `common`: `-t common` contains temperature, power, usage
+   rates etc. Cache its output to reduce npu-smi calls per device.
+7. All parsing results are validated. Format mismatch -> explicit warning,
    never silent wrong data.
-5. Every query returns (value, confidence, warnings).
 
 Usage:
     python3 _npu_info.py --list              # list all NPU devices
     python3 _npu_info.py --json              # full info as JSON
     python3 _npu_info.py --health            # health status only
     python3 _npu_info.py --chip-name         # chip names only
+    python3 _npu_info.py --discover          # show available subcommands
 
 Import:
     from _npu_info import NpuInfoCollector
@@ -58,22 +64,98 @@ def _run_cmd(cmd: List[str], timeout: int = 10) -> Tuple[str, int, str]:
         return "", -1, str(e)
 
 
+# ---------------------------------------------------------------------------
+# NpuSmiDiscovery — runtime discovery of available subcommands
+# ---------------------------------------------------------------------------
+
+
+class NpuSmiDiscovery:
+    """Discover available npu-smi info -t subcommands from --help output."""
+
+    def __init__(self):
+        self._available_types: Optional[set] = None
+
+    @property
+    def available_types(self) -> set:
+        if self._available_types is None:
+            self._available_types = self._discover_types()
+        return self._available_types
+
+    def _discover_types(self) -> set:
+        """Parse `npu-smi info --help` to get supported -t types.
+
+        Help format (excerpt):
+            -t type        Show information for type
+                          type: board, flash, memory, usages, sensors, temp, power, volt,
+                                common, health, product, ecc, ip, sys-time, ...
+                                custom-op-secverify-cert.
+
+            Options:
+               -i %d      Card ID
+        """
+        types: set = set()
+        stdout, rc, _ = _run_cmd(["npu-smi", "info", "--help"])
+        if rc != 0 or not stdout:
+            return types
+
+        in_type_list = False
+        for line in stdout.split("\n"):
+            stripped = line.strip()
+            if not stripped:
+                continue
+
+            if "type:" in stripped.lower():
+                in_type_list = True
+                # Types may start on the same line as "type:"
+                prefix = stripped.split("type:", 1)[1]
+                if prefix:
+                    for t in prefix.split(","):
+                        t = t.strip().rstrip(".")
+                        if t and (t.replace("-", "").replace("_", "").isalnum()):
+                            types.add(t)
+                continue
+
+            if in_type_list:
+                # End markers: "Options:" section or empty line after list
+                if stripped == "Options:" or stripped.startswith("-"):
+                    break
+                # Collect comma-separated types
+                for t in stripped.split(","):
+                    t = t.strip().rstrip(".")
+                    if t and (t.replace("-", "").replace("_", "").isalnum()):
+                        types.add(t)
+
+        return types
+
+    def is_available(self, subcmd: str) -> bool:
+        return subcmd in self.available_types
+
+    def get_available_list(self) -> List[str]:
+        return sorted(self.available_types)
+
+
+# ---------------------------------------------------------------------------
+# Key-value parser with flexible matching
+# ---------------------------------------------------------------------------
+
+
 def _parse_kv(output: str, key_pattern: str) -> Optional[str]:
-    """Parse key:value format output with flexible key matching.
+    """Parse key:value format output with prefix matching.
 
     The key in npu-smi output may have units appended, e.g.:
         'NPU Temperature (C)            : 39'
+        'Temperature(C)                 : 39'   # from -t common
         'NPU Real-time Power(W)         : 88.3'
         'HBM Capacity(MB)               : 65536'
         'HBM Usage Rate(%)              : 5'
 
     We match by checking if the output key starts with our pattern.
     """
-    for line in output.strip().split('\n'):
+    for line in output.strip().split("\n"):
         line = line.strip()
-        if ':' not in line:
+        if ":" not in line:
             continue
-        key_part, val_part = line.split(':', 1)
+        key_part, val_part = line.split(":", 1)
         key_part = key_part.strip()
         if key_part.startswith(key_pattern):
             return val_part.strip()
@@ -100,11 +182,11 @@ def _parse_kv_fuzzy(
 def _validate_kv_format(output: str) -> Tuple[bool, List[str]]:
     """Check if output looks like key:value format."""
     warnings: List[str] = []
-    lines = [l for l in output.strip().split('\n') if l.strip()]
+    lines = [l for l in output.strip().split("\n") if l.strip()]
     if not lines:
         return False, ["Empty output"]
 
-    kv_lines = [l for l in lines if ':' in l]
+    kv_lines = [l for l in lines if ":" in l]
     if len(kv_lines) < 2:
         warnings.append(
             f"Output has only {len(kv_lines)} key:value lines. "
@@ -113,7 +195,7 @@ def _validate_kv_format(output: str) -> Tuple[bool, List[str]]:
         return False, warnings
 
     # Check for table markers (|, +, =) which indicate main table format
-    table_markers = sum(1 for l in lines if l.strip().startswith(('|', '+', '=')))
+    table_markers = sum(1 for l in lines if l.strip().startswith(("|", "+", "=")))
     if table_markers > 2:
         warnings.append(
             "Output contains table markers (|,+,-), may be table format "
@@ -125,102 +207,61 @@ def _validate_kv_format(output: str) -> Tuple[bool, List[str]]:
 
 
 # ---------------------------------------------------------------------------
-# Low-level npu-smi queries
+# Layered query strategies
 # ---------------------------------------------------------------------------
 
-
-def query_npu_smi_mapping() -> ParseResult:
-    """Get NPU IDs from `npu-smi info -m` (mapping table).
-
-    Expected format:
-        NPU ID   Chip ID   Chip Logic ID   Chip Name
-        5        0         0               Ascend 910B3
-        5        1         -               Mcu
-    """
-    warnings: List[str] = []
-    stdout, rc, stderr = _run_cmd(["npu-smi", "info", "-m"])
-    if rc != 0:
-        return ParseResult(
-            None, "low", [f"npu-smi info -m failed (rc={rc}): {stderr.strip()}"]
-        )
-
-    lines = [l.rstrip() for l in stdout.split('\n') if l.strip()]
-    if not lines:
-        return ParseResult(None, "low", ["npu-smi info -m returned empty output"])
-
-    header = lines[0]
-    if "NPU ID" not in header:
-        warnings.append(
-            f"Mapping table header missing 'NPU ID'. Header: {header[:80]}"
-        )
-    if "Chip Name" not in header:
-        warnings.append(
-            f"Mapping table header missing 'Chip Name'. Header: {header[:80]}"
-        )
-
-    npu_ids: set = set()
-    for line in lines[1:]:
-        parts = line.split()
-        if len(parts) >= 4:
-            try:
-                npu_id = int(parts[0])
-                npu_ids.add(npu_id)
-            except ValueError:
-                warnings.append(f"Cannot parse NPU ID from: {line[:60]}...")
-        else:
-            warnings.append(f"Mapping line too short ({len(parts)} fields): {line[:60]}...")
-
-    if not npu_ids:
-        return ParseResult(
-            None, "low", warnings + ["No NPU IDs found in mapping table"]
-        )
-
-    confidence = "medium" if warnings else "high"
-    return ParseResult(sorted(npu_ids), confidence, warnings)
+# Ordered list of (subcmd, key_patterns) for each data need.
+# Primary (first) is preferred; later entries are fallbacks.
+QUERY_STRATEGIES: Dict[str, List[Tuple[str, List[str]]]] = {
+    "health": [
+        ("health", ["Health"]),
+    ],
+    "temperature": [
+        ("temp", ["NPU Temperature", "Temperature", "HBM Temperature"]),
+        ("common", ["Temperature", "NPU Temperature", "HBM Temperature"]),
+        ("sensors", ["Temperature", "NPU Temperature"]),
+    ],
+    "power": [
+        ("power", ["NPU Real-time Power", "Power"]),
+        ("common", ["NPU Real-time Power", "Power"]),
+    ],
+    "memory_capacity": [
+        ("memory", ["HBM Capacity"]),
+        ("usages", ["HBM Capacity"]),
+    ],
+    "memory_usage": [
+        ("usages", ["HBM Usage Rate"]),
+        ("common", ["HBM Usage Rate"]),
+    ],
+    "aicore_usage": [
+        ("usages", ["Aicore Usage Rate"]),
+        ("common", ["Aicore Usage Rate"]),
+    ],
+    "aivector_usage": [
+        ("usages", ["Aivector Usage Rate"]),
+        ("common", ["Aivector Usage Rate"]),
+    ],
+    "ctrlcpu_usage": [
+        ("usages", ["Ctrlcpu Usage Rate"]),
+        ("common", ["Ctrlcpu Usage Rate"]),
+    ],
+    "npu_util": [
+        ("usages", ["NPU Utilization"]),
+        ("common", ["NPU Utilization"]),
+    ],
+    "product_name": [
+        ("product", ["Product Name"]),
+        ("board", ["Product Name"]),
+    ],
+}
 
 
-def query_chip_name_from_mapping(npu_id: int) -> ParseResult:
-    """Get chip name for a specific NPU from mapping table.
-
-    Skips MCU chips (Chip Logic ID == "-").
-    """
-    warnings: List[str] = []
-    stdout, rc, stderr = _run_cmd(["npu-smi", "info", "-m"])
-    if rc != 0:
-        return ParseResult(
-            None, "low", [f"npu-smi info -m failed: {stderr.strip()}"]
-        )
-
-    lines = [l.rstrip() for l in stdout.split('\n') if l.strip()]
-    for line in lines[1:]:
-        parts = line.split()
-        if len(parts) >= 4:
-            try:
-                if int(parts[0]) == npu_id:
-                    if parts[2] == "-":
-                        continue
-                    chip_name = " ".join(parts[3:])
-                    return ParseResult(chip_name, "high", warnings)
-            except ValueError:
-                continue
-
-    return ParseResult(
-        None, "low", warnings + [f"No non-MCU chip found for NPU {npu_id}"]
-    )
-
-
-def query_typed_subcommand(
+def _query_typed_subcommand(
     npu_id: int,
     subcmd: str,
     key_patterns: List[str],
 ) -> ParseResult:
-    """Query a typed subcommand and extract value by key patterns.
-
-    Args:
-        npu_id: NPU card ID
-        subcmd: subcommand type (health, temp, power, memory, usages, etc.)
-        key_patterns: ordered list of key patterns to try (primary first)
-    """
+    """Query a typed subcommand and extract value by key patterns."""
     warnings: List[str] = []
     stdout, rc, stderr = _run_cmd(
         ["npu-smi", "info", "-t", subcmd, "-i", str(npu_id)]
@@ -265,8 +306,131 @@ def query_typed_subcommand(
     return ParseResult(val, confidence, warnings)
 
 
+def query_with_strategy(
+    discovery: NpuSmiDiscovery,
+    npu_id: int,
+    data_need: str,
+    raw_output: bool = False,
+) -> ParseResult:
+    """Try multiple subcommands for a data need, with auto-discovery.
+
+    Args:
+        discovery: NpuSmiDiscovery instance
+        npu_id: NPU card ID
+        data_need: key in QUERY_STRATEGIES
+        raw_output: if True, return full raw output of first successful subcmd
+    """
+    warnings: List[str] = []
+    strategies = QUERY_STRATEGIES.get(data_need, [])
+
+    if not strategies:
+        return ParseResult(None, "low", [f"No query strategy defined for '{data_need}'"])
+
+    for subcmd, key_patterns in strategies:
+        if not discovery.is_available(subcmd):
+            warnings.append(f"Subcommand '{subcmd}' not available in this environment")
+            continue
+
+        result = _query_typed_subcommand(npu_id, subcmd, key_patterns)
+        if result.value is not None:
+            if raw_output:
+                # Return the full raw output for caching
+                stdout, rc, _ = _run_cmd(
+                    ["npu-smi", "info", "-t", subcmd, "-i", str(npu_id)]
+                )
+                if rc == 0 and stdout.strip():
+                    return ParseResult(
+                        stdout.strip(),
+                        result.confidence,
+                        warnings + result.warnings,
+                    )
+            return ParseResult(
+                result.value, result.confidence, warnings + result.warnings
+            )
+        warnings.extend(result.warnings)
+
+    return ParseResult(None, "low", warnings)
+
+
 # ---------------------------------------------------------------------------
-# High-level collector
+# Mapping table queries
+# ---------------------------------------------------------------------------
+
+
+def query_npu_smi_mapping() -> ParseResult:
+    """Get NPU IDs from `npu-smi info -m` (mapping table)."""
+    warnings: List[str] = []
+    stdout, rc, stderr = _run_cmd(["npu-smi", "info", "-m"])
+    if rc != 0:
+        return ParseResult(
+            None, "low", [f"npu-smi info -m failed (rc={rc}): {stderr.strip()}"]
+        )
+
+    lines = [l.rstrip() for l in stdout.split("\n") if l.strip()]
+    if not lines:
+        return ParseResult(None, "low", ["npu-smi info -m returned empty output"])
+
+    header = lines[0]
+    if "NPU ID" not in header:
+        warnings.append(
+            f"Mapping table header missing 'NPU ID'. Header: {header[:80]}"
+        )
+
+    npu_ids: set = set()
+    for line in lines[1:]:
+        parts = line.split()
+        if len(parts) >= 4:
+            try:
+                npu_id = int(parts[0])
+                npu_ids.add(npu_id)
+            except ValueError:
+                warnings.append(f"Cannot parse NPU ID from: {line[:60]}...")
+        else:
+            warnings.append(
+                f"Mapping line too short ({len(parts)} fields): {line[:60]}..."
+            )
+
+    if not npu_ids:
+        return ParseResult(
+            None, "low", warnings + ["No NPU IDs found in mapping table"]
+        )
+
+    confidence = "medium" if warnings else "high"
+    return ParseResult(sorted(npu_ids), confidence, warnings)
+
+
+def query_chip_name_from_mapping(npu_id: int) -> ParseResult:
+    """Get chip name for a specific NPU from mapping table.
+
+    Skips MCU chips (Chip Logic ID == "-").
+    """
+    warnings: List[str] = []
+    stdout, rc, stderr = _run_cmd(["npu-smi", "info", "-m"])
+    if rc != 0:
+        return ParseResult(
+            None, "low", [f"npu-smi info -m failed: {stderr.strip()}"]
+        )
+
+    lines = [l.rstrip() for l in stdout.split("\n") if l.strip()]
+    for line in lines[1:]:
+        parts = line.split()
+        if len(parts) >= 4:
+            try:
+                if int(parts[0]) == npu_id:
+                    if parts[2] == "-":
+                        continue
+                    chip_name = " ".join(parts[3:])
+                    return ParseResult(chip_name, "high", warnings)
+            except ValueError:
+                continue
+
+    return ParseResult(
+        None, "low", warnings + [f"No non-MCU chip found for NPU {npu_id}"]
+    )
+
+
+# ---------------------------------------------------------------------------
+# High-level collector with common-cache
 # ---------------------------------------------------------------------------
 
 
@@ -276,6 +440,15 @@ class NpuInfoCollector:
     def __init__(self):
         self.warnings: List[str] = []
         self._npu_ids: Optional[List[int]] = None
+        self._discovery = NpuSmiDiscovery()
+        # Cache: npu_id -> raw output of -t common
+        self._common_cache: Dict[int, str] = {}
+
+    @property
+    def discovery(self) -> NpuSmiDiscovery:
+        return self._discovery
+
+    # -- Discovery ----------------------------------------------------------
 
     def get_npu_ids(self) -> List[int]:
         """Return sorted list of NPU device IDs."""
@@ -296,7 +469,7 @@ class NpuInfoCollector:
         stdout, rc, stderr = _run_cmd(["npu-smi", "info"])
         if rc == 0 and stdout:
             ids = set()
-            for line in stdout.split('\n'):
+            for line in stdout.split("\n"):
                 m = re.search(r'^\|\s*(\d+)\s+\S+.*\|', line)
                 if m:
                     try:
@@ -312,59 +485,128 @@ class NpuInfoCollector:
 
         return []
 
+    def _get_common_cache(self, npu_id: int) -> Optional[str]:
+        """Return cached -t common output, or fetch and cache it."""
+        if npu_id in self._common_cache:
+            return self._common_cache[npu_id]
+
+        if not self._discovery.is_available("common"):
+            return None
+
+        result = _query_typed_subcommand(npu_id, "common", [])
+        if result.value:
+            self._common_cache[npu_id] = result.value
+            return result.value
+        return None
+
+    def _query_from_cache_or_strategy(
+        self, npu_id: int, data_need: str, cache_keys: List[str]
+    ) -> Optional[str]:
+        """Try cache first, then fall back to query_with_strategy."""
+        # 1. Try common cache
+        cached = self._get_common_cache(npu_id)
+        if cached:
+            for key in cache_keys:
+                val = _parse_kv(cached, key)
+                if val is not None:
+                    return val
+
+        # 2. Fall back to layered strategy
+        result = query_with_strategy(self._discovery, npu_id, data_need)
+        self.warnings.extend(result.warnings)
+        return result.value
+
+    # -- Per-device queries -------------------------------------------------
+
     def get_chip_name(self, npu_id: int) -> Optional[str]:
         result = query_chip_name_from_mapping(npu_id)
         self.warnings.extend(result.warnings)
         return result.value
 
     def get_health(self, npu_id: int) -> Optional[str]:
-        result = query_typed_subcommand(npu_id, "health", ["Health"])
+        result = query_with_strategy(self._discovery, npu_id, "health")
         self.warnings.extend(result.warnings)
         return result.value
 
     def get_temperature(self, npu_id: int) -> Optional[str]:
-        result = query_typed_subcommand(
-            npu_id, "temp",
+        val = self._query_from_cache_or_strategy(
+            npu_id, "temperature",
             ["NPU Temperature", "Temperature", "HBM Temperature"]
         )
-        self.warnings.extend(result.warnings)
-        return result.value
+        return val
 
     def get_power(self, npu_id: int) -> Optional[str]:
-        result = query_typed_subcommand(
+        val = self._query_from_cache_or_strategy(
             npu_id, "power",
             ["NPU Real-time Power", "Power"]
         )
-        self.warnings.extend(result.warnings)
-        return result.value
+        return val
 
     def get_memory_info(self, npu_id: int) -> Dict[str, Optional[str]]:
         info: Dict[str, Optional[str]] = {}
 
-        r1 = query_typed_subcommand(npu_id, "memory", ["HBM Capacity"])
-        self.warnings.extend(r1.warnings)
-        info["hbm_capacity_mb"] = r1.value
+        # HBM Capacity is NOT in common cache; always query
+        result = query_with_strategy(self._discovery, npu_id, "memory_capacity")
+        self.warnings.extend(result.warnings)
+        info["hbm_capacity_mb"] = result.value
 
-        r2 = query_typed_subcommand(npu_id, "usages", ["HBM Usage Rate"])
-        self.warnings.extend(r2.warnings)
-        info["hbm_usage_rate"] = r2.value
+        # HBM Usage Rate may be in common cache
+        info["hbm_usage_rate"] = self._query_from_cache_or_strategy(
+            npu_id, "memory_usage", ["HBM Usage Rate"]
+        )
 
         return info
 
     def get_usage_info(self, npu_id: int) -> Dict[str, Optional[str]]:
-        result = query_typed_subcommand(npu_id, "usages", [])
-        self.warnings.extend(result.warnings)
-        raw = result.value or ""
+        """Return usage info: aicore, aivector, hbm_usage, npu_util, ctrlcpu.
 
-        return {
-            "aicore": _parse_kv(raw, "Aicore Usage Rate"),
-            "aivector": _parse_kv(raw, "Aivector Usage Rate"),
-            "hbm_usage": _parse_kv(raw, "HBM Usage Rate"),
-            "npu_util": _parse_kv(raw, "NPU Utilization"),
-            "ctrlcpu": _parse_kv(raw, "Ctrlcpu Usage Rate"),
+        Tries common cache first, then falls back to usages for fields
+        not present in common (e.g., Aivector, NPU Utilization, Ctrlcpu).
+        """
+        cached = self._get_common_cache(npu_id)
+        result = {
+            "aicore": None,
+            "aivector": None,
+            "hbm_usage": None,
+            "npu_util": None,
+            "ctrlcpu": None,
         }
 
+        if cached:
+            result["aicore"] = _parse_kv(cached, "Aicore Usage Rate")
+            result["hbm_usage"] = _parse_kv(cached, "HBM Usage Rate")
+            # aivector, npu_util, ctrlcpu are NOT in common on some devices
+
+        # Fill missing fields from usages subcommand
+        needs_usages = any(v is None for v in result.values())
+        if needs_usages and self._discovery.is_available("usages"):
+            u_result = _query_typed_subcommand(npu_id, "usages", [])
+            self.warnings.extend(u_result.warnings)
+            raw = u_result.value or ""
+            if result["aicore"] is None:
+                result["aicore"] = _parse_kv(raw, "Aicore Usage Rate")
+            if result["aivector"] is None:
+                result["aivector"] = _parse_kv(raw, "Aivector Usage Rate")
+            if result["hbm_usage"] is None:
+                result["hbm_usage"] = _parse_kv(raw, "HBM Usage Rate")
+            if result["npu_util"] is None:
+                result["npu_util"] = _parse_kv(raw, "NPU Utilization")
+            if result["ctrlcpu"] is None:
+                result["ctrlcpu"] = _parse_kv(raw, "Ctrlcpu Usage Rate")
+
+        return result
+
     def get_all_info(self, npu_id: int) -> Dict[str, any]:
+        """Return comprehensive info for one NPU.
+
+        Optimized to minimize npu-smi calls:
+        1. One call to common (cached) for temp, power, usage rates
+        2. One call to health for health status
+        3. One call to memory for HBM capacity
+        """
+        # Prime the common cache
+        self._get_common_cache(npu_id)
+
         return {
             "npu_id": npu_id,
             "chip_name": self.get_chip_name(npu_id),
@@ -391,7 +633,20 @@ def main() -> int:
     parser.add_argument("--health", action="store_true", help="Health only")
     parser.add_argument("--chip-name", action="store_true", help="Chip names")
     parser.add_argument("--warnings", action="store_true", help="Show warnings")
+    parser.add_argument(
+        "--discover",
+        action="store_true",
+        help="Discover and show available npu-smi -t subcommands",
+    )
     args = parser.parse_args()
+
+    if args.discover:
+        discovery = NpuSmiDiscovery()
+        types = discovery.get_available_list()
+        print(f"npu-smi info -t supports {len(types)} subcommand(s):")
+        for t in types:
+            print(f"  - {t}")
+        return 0
 
     collector = NpuInfoCollector()
     npu_ids = collector.get_npu_ids()
