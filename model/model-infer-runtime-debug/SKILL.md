@@ -350,12 +350,14 @@ if "lm_head" in name and loaded_weight.shape[0] < self.lm_head_vocab_size:
 **诊断流程**：
 
 ```bash
-# 1. npu-smi 确认进程数
-npu-smi info | grep "Process id"
+# 1. 确认进程数（不依赖 npu-smi 表格格式）
+pgrep -f "infer.py" | wc -l
+# 或检查具体 rank 进程
+for i in $(seq 0 7); do pgrep -f "infer.py.*rank.*${i}" > /dev/null && echo "rank $i: running"; done
 
 # 2. 逐 rank 检查日志末尾
 for i in $(seq 0 7); do
-    echo "=== Rank $i ===" 
+    echo "=== Rank $i ==="
     tail -5 logs/log_${i}.log
 done
 
@@ -434,14 +436,16 @@ with no_init_weights():
 
 ```bash
 # 1. 杀死残留进程
-ps aux | grep "infer.py" | grep -v grep | awk '{print $2}' | xargs kill -9
+pkill -9 -f "infer.py"
 
 # 2. 等待 NPU 释放
 sleep 3
 
-# 3. 确认 NPU 完全空闲
-npu-smi info | grep "No running"
-# 期望输出 8 行 "No running processes found"
+# 3. 确认 NPU 完全空闲（不依赖 npu-smi 表格格式）
+# 方法 A：检查进程是否还存在
+pgrep -f "infer.py" && echo "仍有残留进程" || echo "已清理"
+# 方法 B：通过 npu-smi info -t usages 确认无利用率
+npu-smi info -t usages -i 0 2>/dev/null | grep "NPU Utilization"
 
 # 4. 重新启动推理
 ```
@@ -464,7 +468,7 @@ npu-smi info | grep "No running"
 
 | 方法 | 命令 | 说明 |
 |------|------|------|
-| **查 NPU 进程** | `npu-smi info \| grep "running process"` | 无进程 = 已结束 |
+| **查 NPU 进程** | `pgrep -f "infer.py" \| wc -l` | 0 = 已结束 |
 | **查非 rank0 日志** | `grep "model run success" logs/*/log_1.log` | Rank 1-7 日志不经 tee，完整写入。**不要只查 rank 0** |
 | **查所有 rank** | `for i in $(seq 0 7); do grep -l "model run success" logs/*/log_${i}.log; done \| wc -l` | 期望输出 = world_size |
 
@@ -480,7 +484,16 @@ grep "model run success" logs/*/log_1.log       # 推理已结束
 ### 一条命令获取全局状态
 
 ```bash
-echo "=== NPU ===" && npu-smi info | grep -E "Process|HBM" | head -5 && \
+# 使用结构化子命令获取 NPU 状态（避免表格解析）
+echo "=== NPU ===" && \
+python3 /path/to/_npu_info.py --json 2>/dev/null | python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+for d in data['devices']:
+    mem = d.get('memory', {})
+    usage = d.get('usage', {})
+    print(f\"NPU {d['npu_id']}: {d.get('chip_name','?')} | Health={d.get('health','?')} | HBM={mem.get('hbm_usage_rate','?')}% | AICore={usage.get('aicore','?')}%\")
+" && \
 echo "=== Log ===" && tail -3 logs/*/log_1.log && \
 echo "=== Done? ===" && grep -c "model run success" logs/*/log_*.log 2>/dev/null
 ```
