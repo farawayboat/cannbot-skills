@@ -120,6 +120,58 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 
 ---
 
+## 知识库使用规范（asc-devkit）
+
+**核心原则：编写代码前必须先查阅 `asc-devkit/docs/` 下的官方文档，禁止凭记忆或猜测 API 签名、编程模型、硬件架构。**
+
+### API 查阅（必须）
+
+编写 AscendC kernel 代码时，所有 AscendC API（DataCopy、Pipe、Reduce、Cast、向量计算、Matmul、Tensor 操作等）的签名、参数、用法必须查阅以下路径：
+
+| 查阅入口 | 内容 |
+|----------|------|
+| `asc-devkit/docs/api/Ascend-C-API列表.md` | **首选入口**，API 分类总览与快速索引 |
+| `asc-devkit/docs/api/SIMD-API/` | SIMD 基础/高阶 API 详细文档 |
+| `asc-devkit/docs/api/SIMT-API/` | SIMT 单指令多线程 API |
+| `asc-devkit/docs/api/c_api/` | 纯 C 接口 API |
+| `asc-devkit/docs/api/AI-CPU-API/` | AI CPU API |
+| `asc-devkit/docs/api/tensor_api/` | Tensor API |
+| `asc-devkit/docs/api/Utils-API/` | 通用工具类 API |
+
+### 编程指南（推荐）
+
+编写 kernel 实现时，参考以下编程指南获取正确的编程模式和最佳实践：
+
+| 查阅入口 | 适用场景 |
+|----------|----------|
+| `asc-devkit/docs/quick_start.md` | 快速了解 Ascend C 编程模型 |
+| `asc-devkit/docs/guide/编程指南/编译与运行/` | 编译配置、cmake 构建、RTC 编译 |
+| `asc-devkit/docs/guide/编程指南/类库API/` | 基础/高阶 API 编程模式、Tiling 头文件、归约计算等 |
+| `asc-devkit/docs/guide/编程指南/高级编程/` | 硬件架构规格、多核并行、流水线优化 |
+| `asc-devkit/docs/guide/算子实践参考/` | 常见算子参考实现（Elementwise/Reduction/Matmul 等） |
+| `asc-devkit/docs/guide/入门教程/` | 入门示例与教程 |
+| `asc-devkit/docs/asc_how_to_choose_api.md` | 如何根据场景选择合适的 API 层级 |
+
+### 示例代码（推荐）
+
+遇到不确定的实现模式时，参考 `asc-devkit/examples/` 下的官方示例代码：
+
+| 查阅入口 | 内容 |
+|----------|------|
+| `asc-devkit/examples/01_simd_cpp_api/` | SIMD C++ API 示例 |
+| `asc-devkit/examples/02_simd_c_api/` | SIMD C API 示例 |
+| `asc-devkit/examples/03_simt_api/` | SIMT API 示例 |
+
+### 查阅流程
+
+```
+1. 先查 Ascend-C-API列表.md 定位需要使用的 API 类别
+2. 进入对应的 API 子目录查看具体签名和使用说明
+3. 遇到编程模式问题 → 查 guide/编程指南/
+4. 遇到算子实现参考 → 查 guide/算子实践参考/
+5. 需要可运行的完整代码 → 查 examples/
+```
+
 ## 关键限制
 
 - 必须将核心计算融合成单个算子实现，不要拆分成多个独立算子。
@@ -491,222 +543,136 @@ elif op_type == "complex":
     迭代上限 3 次
 ```
 
-### 状态变量
+### 迭代执行（线性 Checklist，按顺序逐项执行）
+
+Agent 按照以下 checklist 逐项执行，每完成一项后检查下一步。**禁止跳过任何标记为 🛑 的步骤。**
+
+---
+
+#### 4.1 代码生成
+
+简单算子路径:
+  调用 ascendc-code-gen skill 生成 kernel/ 文件和 model_new_ascendc.py
+  首次: 传入 output_dir，基于 design/design.md 生成
+  重试: 传入 output_dir + 本轮修复建议
+
+复杂算子路径:
+  调用 ascendc-translator skill 生成 kernel/ 文件和 model_new_ascendc.py
+  首次: 传入 output_dir，基于 design/tile_level/ 转译
+  重试: 传入 output_dir + 本轮修复建议
+
+产物 → {output_dir}/kernel/* + {output_dir}/model_new_ascendc.py
+
+---
+
+#### 4.2 AST 退化预检查
 
 ```
-ac_iteration = 0
-max_ac_iterations = 3    # A 类 (编译/运行时错误) 最大迭代次数
-max_pd_iterations = 7    # D 类 Phase 1: ascendc-precision-debug 快速修复最大迭代次数
-max_pt_iterations = 5    # D 类 Phase 2: ascendc-precision-tuning 深度审计最大迭代次数
-pd_iteration = 0         # precision-debug 阶段计数器
-pt_iteration = 0         # ascendc-precision-tuning 阶段计数器
-ac_history_attempts = []
-ac_verifier_error = ""
-ac_conductor_suggestion = ""
+python .claude/skills/ascendc-translator/scripts/validate_ascendc_impl.py \
+    {output_dir}/model_new_ascendc.py
 ```
 
-### 迭代循环
+- 退化 (exit code != 0) → 标记为 A 类错误，跳到 4.5Conductor
+- 通过 (exit code == 0) → 继续 4.3
+
+---
+
+#### 4.3 功能验证
 
 ```
-while ac_iteration < max_ac_iterations:
-
-    ── 4.1 代码生成 ──────────────────────────────────
-
-    简单算子路径:
-      调用 ascendc-code-gen skill 生成 kernel/ 文件和 model_new_ascendc.py
-      首次 (ac_iteration == 0):
-        传入: output_dir
-        基于 design/design.md 生成 op_host + op_kernel + ops.h + register.cpp
-      重试 (ac_iteration > 0):
-        传入: output_dir + ac_verifier_error + ac_conductor_suggestion
-        根据修复建议修改 kernel/
-
-    复杂算子路径:
-      调用 ascendc-translator skill 生成 kernel/ 文件和 model_new_ascendc.py
-      首次 (ac_iteration == 0):
-        传入: output_dir
-        基于 design/tile_level/ 转译为 AscendC kernel
-      重试 (ac_iteration > 0):
-        传入: output_dir + ac_verifier_error + ac_conductor_suggestion
-
-    产物 → {output_dir}/kernel/op_host/<op>.cpp
-           {output_dir}/kernel/op_kernel/<op>.cpp
-           {output_dir}/kernel/ops.h
-           {output_dir}/kernel/register.cpp
-           {output_dir}/kernel/setup.py
-           {output_dir}/model_new_ascendc.py
-
-    ── 4.2 AST 退化预检查 ────────────────────────────
-    执行 validate_ascendc_impl.py 检测 PyTorch 退化
-
-    python .claude/skills/ascendc-translator/scripts/validate_ascendc_impl.py \
-        {output_dir}/model_new_ascendc.py
-
-    退化 (exit code != 0):
-      ac_verifier_error = "A-AscendCFallback-Type{N}: {suggestion}"
-      → 跳到 4.4 Conductor
-
-    通过 (exit code == 0):
-      → 继续 4.3
-
-    ── 4.3 功能验证 ──────────────────────────────────
-    调用 ascendc-translator skill 自带的 evaluate_ascendc.sh
-
-    bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh \
-        {output_dir}
-
-    验证通过:
-      → break，Phase 4 成功，进入 Phase 5
-
-    验证失败:
-      ac_verifier_error = evaluate_ascendc.sh 的错误输出
-      → 跳到 4.4 Conductor
-
-    ── 4.4 Conductor 分析与决策 ──────────────────────
-
-    错误分类:
-      A 类 — 编译/运行时错误 (可修复)
-        触发条件:
-        - AST 退化检测失败 (A-AscendCFallback-Type{1-4})
-        - 编译失败 (cmake/make 报错)
-        - 运行时 crash / segfault / kernel launch 失败
-        - 输出 tensor shape 与参考不一致
-        ⚠️ 注意: MERE/MARE 超标但不满足以上任一条件 → 不是 A 类，是 D 类
-      B 类 — 环境/基础设施错误 (不可修复)
-      C 类 — 重复失败: 同一 A 类子类型连续 ≥ 3 次，或同一 D 类根因连续修复 ≥ 3 次无效
-      D 类 — 精度不匹配: kernel 编译通过、正常执行完成、无 crash、
-        输出 tensor shape 正确，但 MERE/MARE 超标。
-        ⚠️ 即使 max_abs_diff 达到 inf、MERE 为 inf，只要 kernel 执行完成
-          且 shape 正确，仍属 D 类。inf 值本身也是精度审计的取证线索。
-
-    决策:
-      A 类 且 ac_iteration < max_ac_iterations:  # A 类最多 3 次
-        → 生成 ac_conductor_suggestion (基于编译错误信息或退化检测建议)
-        → ac_history_attempts.append(本轮记录)
-        → ac_iteration++
-        → continue
-      B 类 → 终止，任务失败
-      C 类 → 终止，任务失败
-      D 类 — 精度不匹配两阶段修复流程:
-
-        ═══════════════════════════════════════════════════════════════
-        Phase 4-D-1: ascendc-precision-debug 快速修复 (最多 7 次)
-        ═══════════════════════════════════════════════════════════════
-
-        触发条件: D 类错误首次出现，或 pd_iteration > 0 且上一轮 precision-debug 修复后仍为 D 类
-
-        迭代控制:
-          while pd_iteration < max_pd_iterations:  # max_pd_iterations = 7
-
-            → 🛑 必须先调用 Skill 工具 `ascendc-precision-debug`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
-            → 等待 Skill 返回诊断结论和修复建议后，将其作为本轮 ac_conductor_suggestion。
-            → 仅在 ac_conductor_suggestion 已确定后，才允许 Edit/Write 修改 kernel 代码。
-            → 修改完成后，必须重新运行 evaluate_ascendc.sh 验证：
-                bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh {output_dir}
-            → 如果验证通过 → break，Phase 4 成功，进入 Phase 5
-            → 如果验证失败且仍为 D 类 → pd_iteration++，ac_history_attempts.append(本轮记录)，continue
-            → 如果验证失败且变为 A 类 (编译/运行时错误) → 跳到 A 类决策分支
-            → 如果验证失败且变为 B/C 类 → 按对应分类处理
-
-        达到 pd_iteration = max_pd_iterations 且仍未修复:
-          → 不终止！自动进入 Phase 4-D-2 (ascendc-precision-tuning 深度审计)
-
-        ═══════════════════════════════════════════════════════════════
-        Phase 4-D-2: ascendc-precision-tuning 深度审计 (最多 5 次)
-        ═══════════════════════════════════════════════════════════════
-
-        触发条件: ascendc-precision-debug 7 次迭代均未修复 D 类精度问题
-
-        迭代控制:
-          while pt_iteration < max_pt_iterations:  # max_pt_iterations = 5
-
-            → 🛑 必须先调用 Skill 工具 `ascendc-precision-tuning`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
-            → 等待 Skill 返回诊断结论（取证→审计→修复分析）后，将其作为本轮 ac_conductor_suggestion。
-            → 仅在 ac_conductor_suggestion 已确定后，才允许 Edit/Write 修改 kernel 代码。
-            → 修改完成后，必须重新运行 evaluate_ascendc.sh 验证：
-                bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh {output_dir}
-            → 如果验证通过 → break，Phase 4 成功，进入 Phase 5
-            → 如果验证失败且仍为 D 类 → pt_iteration++，ac_history_attempts.append(本轮记录)，continue
-            → 如果验证失败且变为 A 类 (编译/运行时错误) → 跳到 A 类决策分支
-            → 如果验证失败且变为 B/C 类 → 按对应分类处理
-
-        达到 pt_iteration = max_pt_iterations 且仍未修复:
-          → Phase 4 失败，跳到 Phase 7 记录 trace
-
-        总迭代上限: pd_iteration(≤7) + pt_iteration(≤5) = 最多 12 次 D 类修复尝试
-
-达到 A 类上限 (max_ac_iterations=3) → Phase 4 失败，跳到 Phase 7 记录 trace
+bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh {output_dir}
 ```
 
-**精度调试工具** (D 类精度不匹配时由 Conductor 强制阻断并调用，分两阶段)
+- **PASS** → Phase 4 成功，进入 Phase 5
+- **FAIL** → 跳到 4.4 错误分类
 
-Phase 4-D-1 (快速修复，最多 7 次):
-- `ascendc-precision-debug`：Ascend C 算子精度调试技能，提供快速诊断和修复方法。包含快速决策树（输出全为0/随机值/FP16差于FP32/Cast后数据错误）、数据搬运排查（EnQue/DeQue同步、DataCopy 32B对齐）、症状定位。适合常见的同步/对齐/类型转换类精度问题。
-  🛑 **D 类触发时，agent 必须先调用 `Skill` 工具 `ascendc-precision-debug` 进行快速修复，最多 7 次迭代。此步骤不可跳过。**
+---
 
-Phase 4-D-2 (深度审计，最多 5 次，仅在 Phase 4-D-1 7 次迭代均未修复时触发):
-- `ascendc-precision-tuning`：精度调优技能，提供构造式审计方法论（取证→审计→修复分析）、症状-原因速查表、常见陷阱速查、FP32/BF16/FP16 交叉诊断模式。
-  🛑 **Phase 4-D-1 耗尽 7 次迭代仍未修复时，agent 必须切换到 `Skill` 工具 `ascendc-precision-tuning` 进行深度审计，最多 5 次迭代。**
+#### 4.4 错误分类（必须执行）
 
-### D 类两阶段精度修复流程
+根据 evaluate_ascendc.sh 输出判定错误类别：
 
-🛑 **每次 evaluate_ascendc.sh 返回 D 类失败后，禁止盲目修改代码。必须按以下两阶段流程执行。**
+| 类别 | 判定条件 |
+|------|---------|
+| **A 类** | 编译失败 / runtime crash / segfault / kernel launch 失败 / output shape 不一致 / AST 退化检测失败 |
+| **B 类** | 环境/基础设施错误（CANN 未加载、设备不可用等） |
+| **C 类** | 同一 A 类子类型连续 ≥ 5 次 |
+| **D 类** | kernel 编译通过、正常执行完成、shape 正确，但 MERE/MARE 超标（含 max_abs_diff=inf） |
 
-**Phase 4-D-1: ascendc-precision-debug 快速修复（最多 7 次）**
+⚠️ 分类规则: MERE/MARE 超标但不满足 A 类任一条件 → 是 D 类，不是 A 类。
 
-**Step 0 — 调用 Skill**（必须）:
-   调用 Skill 工具 `ascendc-precision-debug`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
-   等待 Skill 返回诊断结论和修复建议后，再继续后续步骤。
+**分类后路由**:
 
-**Step 1 — 固定最小可复现用例**：
-   从精简后的 cases 中选出第一个失败的 case，固定 Shape、Dtype、数值种子
+```
+A 类 → 进入 4.5A (A 类修复迭代, 最多 5 次)
+B 类 → 终止，任务失败
+C 类 → 终止，任务失败
+D 类 → 进入 4.5D (D 类精度修复清单, 最多 12 次)
+```
 
-**Step 2 — 检索 asc-devkit**：
-   搜索类似算子示例和 API 文档
+---
 
-**Step 3 — 走快速决策树**（见 ascendc-precision-debug SKILL.md）：
-   - 输出全为0或随机 → 排查 EnQue/DeQue 同步、DataCopy 32B 对齐
-   - FP32通过但FP16/BF16失败 → 检查 Cast/Pipeline/Buffer
-   - BF16通过但FP16/FP32失败 → 检查 API fallback / 精度阈值
-   - NaN/inf 输出 → 排查未初始化内存、ReinterpretCast aliasing
-   - 代码修改后输出不变 → 清理 build/ 后重试
+#### 4.5A — A 类修复迭代
 
-**Step 4 — 生成修复方案并修改代码**：
-   将诊断结论作为本轮 ac_conductor_suggestion，修改 kernel 代码。
-   修改后必须重新运行 evaluate_ascendc.sh 验证。
+**计数器**: `a_retry`，从 0 开始，每次 A 类修复后 +1，上限 **5 次**（max_a_retries=5）。
 
-**Phase 4-D-2: ascendc-precision-tuning 深度审计（最多 5 次，仅在 Phase 4-D-1 耗尽后触发）**
+```
+[A1] 分析 evaluate_ascendc.sh 的错误输出，确定根因
+[A2] 修改 kernel/ 下的代码
+[A3] 运行 evaluate_ascendc.sh
+[A4] 如果 PASS → Phase 4 成功，进入 Phase 5
+[A5] 如果 FAIL 且仍为 A 类 且 a_retry < 5 → a_retry++，回到 [A1]
+[A6] 如果 FAIL 且变为 D 类 → 跳到 4.5D（D 类计数器从 0 开始，独立于 A 类）
+[A7] 如果 FAIL 且变为 B/C 类 → 按对应分类处理
+[A8] 如果 a_retry 达到 5 次仍 FAIL → Phase 4 失败，跳到 Phase 7
+```
 
-**Step 0 — 调用 Skill**（必须）:
-   调用 Skill 工具 `ascendc-precision-tuning`，传入 output_dir 和当前 evaluate_ascendc.sh 输出的错误信息。
-   等待 Skill 返回诊断结论后，再继续后续步骤。
+**关键约束**: A 类计数器 `a_retry` 与 D 类计数器 `d_retry` **互不干扰**。A 类用完后进入 D 类时，D 类仍有完整 12 次机会。
 
-**Step 1 — 固定最小可复现用例**：
-   从精简后的 cases 中选出第一个失败的 case，固定 Shape、Dtype、数值种子
+---
 
-**Step 2 — 检索 asc-devkit**：
-   搜索类似算子示例和 API 文档
+#### 4.5D — D 类精度修复清单（线性，禁止跳过）
 
-**Step 3 — 走快速诊断**（见 ascendc-precision-tuning SKILL.md 症状-原因速查表）：
-   - 代码修改后输出不变 → 清理 build/ 后重试
-   - FP32通过但FP16/BF16失败 → 诊断模式 A（Cast/Pipeline/Buffer 排查）
-   - BF16通过但FP16/FP32失败 → 诊断模式 B（API fallback / 精度阈值排查）
-   - 输出全为0或随机 → 排查 EnQue/DeQue 同步、DataCopy 32B 对齐
-   - NaN/inf 输出 → 排查未初始化内存、ReinterpretCast aliasing、TBuf/LocalTensor 生命周期
+**计数器**: `d_retry`，从 0 开始，每次 D 类修复后 +1。
 
-**Step 4 — 运行 precision_forensics.py 取证**（必须）:
-   ```bash
-   python3 .claude/skills/ascendc-precision-tuning/scripts/precision_forensics.py \
-       {op_name} --output-path "{output_dir}" --attempt {attempt}
-   ```
+```
+┌─────────────────────────────────────────────────────────────┐
+│  D-1 阶段: ascendc-precision-debug 快速修复 (d_retry=0..6, 最多 7 次)     │
+└─────────────────────────────────────────────────────────────┘
 
-**Step 5 — 构造式审计**（见 ascendc-precision-tuning SKILL.md Sub-step 2.1-2.4）：
-   取证解读 → 计算分解 → kernel 对照 → 根因判断
+  [D1-1] 🛑 调用 Skill "ascendc-precision-debug"，传入 output_dir + evaluate_ascendc.sh 错误输出
+         等待 Skill 返回诊断结论和修复建议。此步骤不可跳过。
+  [D1-2] 🛑 仅在 [D1-1] 返回修复建议后，才允许 Edit/Write 修改 kernel/ 代码
+  [D1-3] 运行 evaluate_ascendc.sh
+  [D1-4] 如果 PASS → Phase 4 成功，进入 Phase 5
+  [D1-5] 如果仍为 D 类 且 d_retry < 6 → d_retry++，回到 [D1-1]
+  [D1-6] 如果变为 A 类 → 跳到 4.5A（A 类计数器独立重置为 0）
+  [D1-7] 如果变为 B/C 类 → 按对应分类处理
+  [D1-8] 如果 d_retry = 7 仍 FAIL → 不终止！进入 D-2 阶段
 
-**Step 6 — 生成修复方案**：
-   将诊断结论作为本轮 ac_conductor_suggestion，基于根因制定修复方案。
-   **仅在此步骤完成后，才允许使用 Edit/Write 修改 kernel 代码。**
-   修改后必须重新运行 evaluate_ascendc.sh 验证。
+┌─────────────────────────────────────────────────────────────┐
+│  D-2 阶段: ascendc-precision-tuning 深度审计 (d_retry=7..11, 最多 5 次)   │
+└─────────────────────────────────────────────────────────────┘
+
+  [D2-1] 🛑 调用 Skill "ascendc-precision-tuning"，传入 output_dir + evaluate_ascendc.sh 错误输出
+         等待 Skill 返回诊断结论（取证→审计→修复分析）。此步骤不可跳过。
+  [D2-2] 🛑 运行 precision_forensics.py 取证：
+         python3 .claude/skills/ascendc-precision-tuning/scripts/precision_forensics.py \
+             {op_name} --output-path "{output_dir}" --attempt {d_retry}
+  [D2-3] 🛑 仅在 [D2-1] 返回修复建议后，才允许 Edit/Write 修改 kernel/ 代码
+  [D2-4] 运行 evaluate_ascendc.sh
+  [D2-5] 如果 PASS → Phase 4 成功，进入 Phase 5
+  [D2-6] 如果仍为 D 类 且 d_retry < 11 → d_retry++，回到 [D2-1]
+  [D2-7] 如果变为 A 类 → 跳到 4.5A
+  [D2-8] 如果 d_retry = 12 仍 FAIL → Phase 4 失败，跳到 Phase 7
+```
+
+**D 类修复总上限**: D-1(7次) + D-2(5次) = **最多 12 次**。
+
+**关键约束**:
+- 🔴 每次 D 类修复的**第一步必须是调用 Skill**（[D1-1] 或 [D2-1]），禁止跳过 Skill 直接修改代码
+- 🔴 `d_retry` 是 D 类专属计数器，与 A 类的 `a_retry` 独立，互不干扰
+- 🔴 D-1 阶段 7 次耗尽后，**自动进入 D-2 阶段**，不需要 Agent 判断"是否该切换"
 
 ### AscendC 退化子类型
 
@@ -815,10 +781,13 @@ except ImportError:
 
 | 约束 | 说明 |
 |------|------|
-| Phase 4 最大迭代 | 3 次，禁止超出 |
+| Phase 4 A 类最大迭代 | 5 次，禁止超出 |
+| Phase 4 D 类最大迭代 | D-1 (precision-debug) 7 次 → D-2 (precision-tuning) 5 次，合计 12 次 |
+| 🛑 D 类修复硬约束 | 每次 D 类修复必须先调用 precision-debug/precision-tuning Skill，禁止跳过 Skill 直接改代码 |
 | 禁止 PyTorch 退化 | model_new_*.py 中禁止 torch.* 计算操作 |
 | 退化检测前置 | 每次生成/修改 model_new_*.py 后，先通过退化检测，再执行功能验证 |
-| A 类连续上限 | 同一退化子类型连续 ≥ 3 次 → 自动终止 |
+| A 类连续上限 | 同一退化子类型连续 ≥ 5 次 → 自动终止 |
+| A/D 计数器独立 | A 类计数器 a_retry 与 D 类计数器 d_retry 互不干扰 |
 | 文件操作范围 | 限制在 `{output_dir}/` 目录内 |
 | kernel 结构 | op_host/ + op_kernel/ 分层，通过 register.cpp 注册到 torch.ops.npu.* |
 | 编译方式 | 独立编译，产出 whl 包 |
