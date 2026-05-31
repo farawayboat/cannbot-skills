@@ -31,6 +31,85 @@ EVALS_CASES_DIR = FRAMEWORK_DIR / "cases"  # 集中式 evals 存放目录
 LOGS_DIR = FRAMEWORK_DIR / "logs"  # opencode session 导出 JSON 存放目录
 SANDBOX_DIR = FRAMEWORK_DIR / "sandboxes"  # 沙箱隔离目录
 
+# ── 评测维度阈值常量 ──────────────────────────────────────────────
+# AI 评审模型在 reason 字段中使用"覆盖度(40/40)"格式报告各维度得分
+DEFAULT_DIMENSION_THRESHOLDS: Dict[str, int] = {
+    "覆盖度": 20,   # max 40
+    "准确性": 15,   # max 30
+    "质量": 10,     # max 20
+    "Token": 5,     # max 10
+}
+
+DIMENSION_MAX_SCORES: Dict[str, int] = {
+    "覆盖度": 40,
+    "准确性": 30,
+    "质量": 20,
+    "Token": 10,
+}
+
+DIMENSION_ORDER: List[str] = ["覆盖度", "准确性", "质量", "Token"]
+
+# 正则：匹配 "覆盖度(40/40)"、"技术准确性(30/30)"、"Token消耗(10/10)"、"Token 消耗(10/10)" 等维度分数
+DIMENSION_SCORE_RE = re.compile(
+    r'(覆盖度|技术准确性|准确性|回复质量|质量|Token(?:\s*消耗)?)\((\d+)/(\d+)\)'
+)
+
+# 维度名归一化映射：AI 可能输出的各种变体，统一映射为标准名
+DIMENSION_NAME_NORMALIZE = {
+    "覆盖度": "覆盖度",
+    "准确性": "准确性",
+    "技术准确性": "准确性",
+    "质量": "质量",
+    "回复质量": "质量",
+    "Token": "Token",
+    "Token消耗": "Token",
+    "Token 消耗": "Token",
+    "token消耗": "Token",
+    "token 消耗": "Token",
+    "token": "Token",
+}
+
+
+def parse_dimension_scores(reason: str) -> Dict[str, int]:
+    """从 AI 评审结果 reason 字段解析各维度得分。
+
+    Input:  "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): ...; 质量(12/20): ...; Token(8/10): ..."
+    Output: {"覆盖度": 40, "准确性": 25, "质量": 12, "Token": 8}
+
+    兼容 AI 输出的维度名变体，如 "Token消耗" → "Token"。
+    """
+    if not reason:
+        return {}
+    scores: Dict[str, int] = {}
+    for m in DIMENSION_SCORE_RE.finditer(reason):
+        raw_name = m.group(1).strip()
+        name = DIMENSION_NAME_NORMALIZE.get(raw_name, raw_name)
+        try:
+            scores[name] = int(m.group(2))
+        except ValueError:
+            continue
+    return scores
+
+
+def validate_dimension_scores(
+    dim_scores: Dict[str, int],
+    thresholds: Dict[str, int],
+    eval_id: str = "",
+) -> Optional[str]:
+    """校验各维度分数是否达到阈值，返回错误信息或 None。"""
+    failures: List[str] = []
+    for dim, threshold in thresholds.items():
+        score = dim_scores.get(dim)
+        if score is None:
+            failures.append(f"{dim}: score not found in reason field")
+        elif score < threshold:
+            max_score = DIMENSION_MAX_SCORES.get(dim, "?")
+            failures.append(f"{dim} ({score}/{max_score}) 低于阈值 ({threshold})")
+    if failures:
+        tag = f"(Eval {eval_id}) " if eval_id else ""
+        return tag + "维度阈值检查不通过: " + "; ".join(failures)
+    return None
+
 
 def load_config() -> Dict[str, Any]:
     if CONFIG_PATH.exists():
@@ -268,6 +347,7 @@ h2 { font-size: 16px; color: #334155; font-weight: 600; }
 .score-mid  { background: #fef3c7; color: #92400e; }
 .score-low  { background: #fee2e2; color: #991b1b; }
 .score-na   { color: #94a3b8; }
+.score-badge[title] { cursor: help; border-bottom: 1px dotted currentColor; }
 
 /* === Table === */
 #results-table {
@@ -552,9 +632,11 @@ def _parse_reviewer_reason_block(longrepr: str, eval_id: str) -> Optional[str]:
     """解析 reviewer reason 失败块"""
     if "expected_output check failed" not in longrepr:
         return None
+    # 在 "AssertionError" 之后搜索 "Reviewer reason"（断言报错消息，非源代码）
+    after_assert = longrepr.split("AssertionError", 1)[-1] if "AssertionError" in longrepr else longrepr
     reason_match = re.search(
-        r'Reviewer reason:\s*(.+?)(?:\n--- AI Response|\nassert\s|\nE\s+|\Z)',
-        longrepr, re.DOTALL
+        r'Reviewer reason:\s*(.+?)(?:\n--- AI Response|\n--- End AI Response|\Z)',
+        after_assert, re.DOTALL
     )
     reason = html_mod.escape(reason_match.group(1).strip()) if reason_match else "unknown"
     return (
@@ -944,7 +1026,7 @@ def _extract_expected_points_block(review_messages: List[Dict]) -> Optional[str]
 
 
 def _extract_review_result_block(part: Dict) -> Optional[tuple]:
-    """从单个 part 中提取评测结果，返回 (block, score) 或 None"""
+    """从单个 part 中提取评测结果，返回 (block, score, dim_scores) 或 None"""
     if part.get("type") != "text":
         return None
     text = get_opencode_text(part)
@@ -958,14 +1040,29 @@ def _extract_review_result_block(part: Dict) -> Optional[tuple]:
     label = "评测通过" if status == "pass" else "评测未通过"
     if score is not None:
         label += f" ({score}/100)"
+    # 解析各维度分数，追加到标签
+    dim_scores = parse_dimension_scores(reason)
+    if dim_scores:
+        dim_parts = []
+        for dim in DIMENSION_ORDER:
+            s = dim_scores.get(dim)
+            max_ = DIMENSION_MAX_SCORES.get(dim, "?")
+            thresh = DEFAULT_DIMENSION_THRESHOLDS.get(dim, 0)
+            if s is not None:
+                passed = s >= thresh
+                mark = "✓" if passed else "✗"
+                dim_parts.append(f"{dim}: {s}/{max_} {mark}")
+        if dim_parts:
+            label += " | " + " | ".join(dim_parts)
     block = _build_log_block(label, reason if reason else status, cls)
-    return block, score
+    return block, score, dim_scores
 
 
 def _extract_review_blocks(review_messages: List[Dict]) -> tuple:
-    """从评测 session 消息中提取预期要点和评测结果，返回 (blocks, score)"""
+    """从评测 session 消息中提取预期要点和评测结果，返回 (blocks, score, dim_scores)"""
     blocks = []
     score = None
+    dim_scores: Dict[str, int] = {}
 
     expected_block = _extract_expected_points_block(review_messages)
     if expected_block:
@@ -976,7 +1073,10 @@ def _extract_review_blocks(review_messages: List[Dict]) -> tuple:
             result = _extract_review_result_block(part)
             if result:
                 blocks.append(result[0])
-                return blocks, result[1]
+                dim_scores = result[2] if len(result) > 2 else {}
+                return blocks, result[1], dim_scores
+
+    return blocks, score, dim_scores
 
     return blocks, score
 
@@ -1037,7 +1137,7 @@ def _extract_session_blocks(ses_messages: List[Dict]) -> List[str]:
 
 def _build_phase2_html_from_json(skill_name: str, eval_id):
     """从 sandboxes 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片。
-    返回 (html: str, score: int | None) 元组。"""
+    返回 (html: str, score: int | None, dim_scores: dict) 元组。"""
     # 新路径：sandboxes/<skill>_eval_<id>/logs/
     sandbox_logs_dir = SANDBOX_DIR / f"{skill_name}_eval_{eval_id}" / "logs"
 
@@ -1049,7 +1149,7 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
         ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
         review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
         if not review_file.exists():
-            return "", None
+            return "", None, {}
 
     review_data = _load_json_file(review_file)
     review_messages = review_data.get("messages", [])
@@ -1061,7 +1161,7 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
         except (json.JSONDecodeError, TypeError):
             pass
 
-    review_blocks, score = _extract_review_blocks(review_messages)
+    review_blocks, score, dim_scores = _extract_review_blocks(review_messages)
 
     ses_data = _load_json_file(ses_file)
     ses_messages = ses_data.get("messages", [])
@@ -1076,7 +1176,7 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
     session_blocks = _extract_session_blocks(ses_messages)
 
     blocks = session_blocks[:1] + review_blocks + session_blocks[1:]
-    return '\n'.join(blocks), score
+    return '\n'.join(blocks), score, dim_scores
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -1119,13 +1219,15 @@ def pytest_html_results_table_row(report, cells):
 
     # 评测得分列 — 插入在描述之后、Test 之前
     score = getattr(report, '_eval_score', None)
+    dim_scores = getattr(report, '_eval_dim_scores', None)
     if score is None:
         # Fallback for xdist: _eval_score is a custom attr not serialized
         # between worker and master, but user_properties IS transported.
         for key, val in getattr(report, 'user_properties', []) or []:
             if key == 'eval_score':
                 score = val
-                break
+            elif key == 'eval_dim_scores':
+                dim_scores = json.loads(val)
     if score is not None:
         if score >= 80:
             score_cls = "score-high"
@@ -1133,7 +1235,24 @@ def pytest_html_results_table_row(report, cells):
             score_cls = "score-mid"
         else:
             score_cls = "score-low"
-        score_html = f'<span class="score-badge {score_cls}">{score}</span>'
+        # 构建 tooltip 展示各维度分数详情
+        tooltip = ""
+        if dim_scores:
+            tooltip_parts = []
+            for dim in DIMENSION_ORDER:
+                s = dim_scores.get(dim)
+                max_ = DIMENSION_MAX_SCORES.get(dim, "?")
+                thresh = DEFAULT_DIMENSION_THRESHOLDS.get(dim, 0)
+                if s is not None:
+                    mark = "✓" if s >= thresh else "✗"
+                    tooltip_parts.append(f"{dim}: {s}/{max_} {mark}")
+            if tooltip_parts:
+                tooltip = " | ".join(tooltip_parts)
+        score_html = (
+            f'<span class="score-badge {score_cls}"'
+            f' title="{html_mod.escape(tooltip)}"'
+            f'>{score}</span>'
+        )
     else:
         score_html = f'<span class="score-badge score-na">&mdash;</span>'
     cells.insert(3, f'<td class="col-score">{score_html}</td>')
@@ -1172,7 +1291,7 @@ def pytest_runtest_logreport(report):
             'log-block' in (item.get('content', '') if isinstance(item, dict) else getattr(item, 'content', ''))
             for item in extra_items
         )
-        phase2_html, score = _build_phase2_html_from_json(skill_name, eval_id)
+        phase2_html, score, dim_scores = _build_phase2_html_from_json(skill_name, eval_id)
         if phase2_html and not has_phase2:
             extra_items.append(extras.html(phase2_html))
 
@@ -1181,6 +1300,8 @@ def pytest_runtest_logreport(report):
             if not hasattr(report, 'user_properties'):
                 report.user_properties = []
             report.user_properties.append(("eval_score", score))
+            if dim_scores:
+                report.user_properties.append(("eval_dim_scores", json.dumps(dim_scores, ensure_ascii=False)))
 
     if extra_items:
         report.extras = extra_items

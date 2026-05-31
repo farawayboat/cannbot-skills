@@ -21,7 +21,9 @@ import pytest
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_md, REPO_ROOT,
     extract_review_json, get_opencode_text, strip_markdown_fence,
-    FRAMEWORK_DIR, SANDBOX_DIR
+    FRAMEWORK_DIR, SANDBOX_DIR, parse_dimension_scores,
+    validate_dimension_scores, DEFAULT_DIMENSION_THRESHOLDS,
+    DIMENSION_ORDER, DIMENSION_MAX_SCORES,
 )
 from opencode_runner import OpencodeRunner
 from sandbox_manager import SandboxManager
@@ -116,6 +118,8 @@ class ValidationContext:
     generated_files: List[str] = field(default_factory=list)
     # 正向看护字段
     skill_name: str = ""
+    # 维度阈值覆盖（可选，None 则使用 conftest 中的默认值）
+    dim_thresholds: Optional[Dict[str, int]] = None
 
 
 @dataclass
@@ -172,25 +176,30 @@ def extract_reasoning(full_output: str) -> str:
 
 
 REVIEW_RUBRIC = """
-## 评分标准（总分 100，≥ 60 为通过）
+## 评分标准（总分 100，总分 ≥ 60 且各维度均不低于最低阈值方为通过）
 
-### 信息覆盖度（0-40 分）
+### 信息覆盖度（0-40 分）— 最低通过阈值：20 分
 - 是否完整覆盖了预期回复中的所有关键要点
 - 每遗漏一个重要要点扣 10-20 分
 
-### 技术准确性（0-30 分）
+### 技术准确性（0-30 分）— 最低通过阈值：15 分
 - 技术信息是否正确，无错误或误导
 - 命令、参数、版本号等信息是否准确
 
-### 回复质量（0-20 分）
+### 回复质量（0-20 分）— 最低通过阈值：10 分
 - 结构清晰、逻辑连贯
 - 表达简洁、直接回应用户问题
 - 无冗余或无关内容
 
-### Token 消耗（0-10 分）
+### Token 消耗（0-10 分）— 最低通过阈值：5 分
 - 回复长度合理，无冗余啰嗦
 - 思考过程中的工具调用是否必要、高效
 - 过多冗余内容或无效工具调用应扣分
+
+## 通过规则
+1. 总分 ≥ 60
+2. **四个维度均不低于各自的最低阈值**
+3. 任一维度不达标，应判定为不通过（status: "fail"）
 
 ## 评审注意事项
 - 不要求逐字匹配，语义覆盖即可
@@ -209,6 +218,7 @@ class ReviewPromptContext:
     eval_mode: str = "text"
     file_list: Optional[List[str]] = None
     sandbox_path: Optional[Path] = None
+    dim_thresholds: Optional[Dict[str, int]] = None
 
 
 def create_review_prompt(ctx: ReviewPromptContext) -> str:
@@ -225,13 +235,24 @@ def create_review_prompt(ctx: ReviewPromptContext) -> str:
 2. 根据文件实际内容，结合预期输出要点，进行评分
 3. 文件的代码质量、结构完整性、正确性和可读性都应作为评分依据
 """
+    # 若有非默认的维度阈值覆盖，注入到 prompt 中告知评审 AI
+    threshold_note = ""
+    if ctx.dim_thresholds:
+        parts = []
+        for dim in DIMENSION_ORDER:
+            if dim in ctx.dim_thresholds:
+                max_ = DIMENSION_MAX_SCORES.get(dim, "?")
+                parts.append(f"- {dim}: >= {ctx.dim_thresholds[dim]}（满分 {max_}）")
+        if parts:
+            threshold_note = "\n### 本用例的维度阈值（覆盖默认值）\n" + "\n".join(parts) + "\n"
+
     if ctx.eval_mode == "file_based" and ctx.file_list:
         header = "你是一个技能测试评审员。请对以下 AI 对话和生成的文件进行评分和评审。"
     else:
         header = "你是一个技能测试评审员。请对以下 AI 对话进行评分和评审。"
     return f"""{header}
 {REVIEW_RUBRIC}
-## 待评审对话
+{threshold_note}## 待评审对话
 
 ### 用户原始问题
 {ctx.original_prompt}
@@ -594,6 +615,7 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
         eval_mode=ctx.eval_mode,
         file_list=ctx.generated_files if ctx.eval_mode == "file_based" else None,
         sandbox_path=ctx.sandbox_path if ctx.eval_mode == "file_based" else None,
+        dim_thresholds=ctx.dim_thresholds,
     ))
 
     logger.debug("--- REVIEW PROMPT ---")
@@ -628,11 +650,21 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
             f"Review output: {json.dumps(result, ensure_ascii=False)}"
         )
 
-    if result.get("status") != "pass":
-        reason = result["reason"]
+    # 程序化校验各维度是否达到阈值（不依赖 AI 评审模型的判题一致性）
+    dim_thresholds = ctx.dim_thresholds or DEFAULT_DIMENSION_THRESHOLDS
+    dim_scores = parse_dimension_scores(result.get("reason", ""))
+    dim_check_msg = validate_dimension_scores(dim_scores, dim_thresholds, ctx.eval_id or "")
+
+    if result.get("status") != "pass" or dim_check_msg is not None:
+        reasons = []
+        if result.get("status") != "pass":
+            reasons.append(result.get("reason", "unknown"))
+        if dim_check_msg:
+            reasons.append(dim_check_msg)
+        full_reason = " | ".join(reasons)
         msg = (
             f"Eval {ctx.eval_id}: expected_output check failed\n"
-            f"Reviewer reason: {reason}\n"
+            f"Reviewer reason: {full_reason}\n"
             f"--- AI Response (by execution session) ---\n"
             f"{ctx.ai_text[:ctx.truncate_len]}\n"
             f"--- End AI Response ---"
@@ -902,6 +934,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
         generated_files=collect_generated_files(sandbox_path,
                                                 original_skill_dir=inputs.skill_dir),
         skill_name=inputs.skill_name,
+        dim_thresholds=inputs.eval_data.get("dim_thresholds"),
     )
     validate_output(ctx)
     logger.info("Session file: %s", session_file)
