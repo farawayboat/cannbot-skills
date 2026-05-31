@@ -469,8 +469,18 @@ def main():
         default=False,
         help="仅重新生成 HTML 报告（从已有沙箱 JSON 文件读取数据，不执行测试）"
     )
+    parser.add_argument(
+        "--eval-model",
+        default=None,
+        help="指定评测模型名称（如 claude-sonnet-4-20250514），"
+             "用于按模型匹配 Max Tokens 预算，默认走 Max Tokens 通用值"
+    )
 
     args = parser.parse_args()
+
+    # 将 --eval-model 写入环境变量，透传给 pytest 子进程
+    if args.eval_model:
+        os.environ["EVAL_MODEL"] = args.eval_model
 
     checker = GateChecker(args.repo_root, args.changed_files, args.eval_id,
                           args.parallel, args.report_only)
