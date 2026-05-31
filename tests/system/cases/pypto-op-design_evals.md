@@ -7,6 +7,8 @@ skill_name: pypto-op-design
 ## Config
 - Eval Mode: file_based
 - Max Tokens: 150000
+- Max Tokens (deepseek-v4-flash): 180000
+- Max Tokens (glm-5): 160000
 
 ## Prompt
 
@@ -43,6 +45,8 @@ skill_name: pypto-op-design
 ## Config
 - Eval Mode: file_based
 - Max Tokens: 200000
+- Max Tokens (deepseek-v4-flash): 240000
+- Max Tokens (glm-5): 220000
 
 ## Prompt
 
@@ -100,6 +104,8 @@ skill_name: pypto-op-design
 
 ## Config
 - Max Tokens: 300000
+- Max Tokens (deepseek-v4-flash): 350000
+- Max Tokens (glm-5): 320000
 - Distractor skills: pypto-op-develop;pypto-api-explore;ascendc-st-design;ascendc-tiling-design
 
 ## Prompt
