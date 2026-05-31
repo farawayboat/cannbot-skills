@@ -31,7 +31,7 @@ VERSION="1.0.0"
 EXCLUDED_SKILL=""
 # Skill whitelist (space-separated list) - references shared ops/.
 # Catlass plugin pulls catlass-op-{design,develop,perf-tune} plus the common
-# Ascend C kernel skills used by architect/developer/reviewer subagents.
+# Ascend C kernel skills used by designer/developer/reviewer subagents.
 INCLUDED_SKILLS="catlass-op-design catlass-op-develop catlass-op-perf-tune ascendc-tiling-design npu-arch ascendc-api-best-practices ops-precision-standard ascendc-docs-search ascendc-env-check ascendc-precision-debug ops-profiling ascendc-runtime-debug ascendc-code-review torch-ascendc-op-extension"
 # Agent whitelist (shell pattern) - uses local agents/
 INCLUDED_AGENT_PATTERN="catlass-op-*"

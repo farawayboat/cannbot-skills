@@ -13,11 +13,11 @@ description: 当需要为 DAV_3510 RegBase 算子确认 API 约束、实现结�
 
 满足以下任一条件时使用该能力：
 
-- Architect 在方案决策中把 RegBase 作为候选路线。
+- Designer 在方案决策中把 RegBase 作为候选路线。
 - 用户、DESIGN.md 或代码明确出现 RegBase / RegTensor / asc_vf_call / __simd_vf__ 等信号。
 - Developer 或 Reviewer 需要确认 RegBase 专属 API、实现结构、陷阱或参考实现。
 
-不要把该能力当成默认算子开发路径的通用替代品。技术路线未决时，由 Architect 完成 SIMD/MemBase 与 RegBase 的方案决策。
+不要把该能力当成默认算子开发路径的通用替代品。技术路线未决时，由 Designer 完成 SIMD/MemBase 与 RegBase 的方案决策。
 
 ## 阅读入口
 

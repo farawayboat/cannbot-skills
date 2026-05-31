@@ -1,6 +1,6 @@
 ---
 name: catlass-op-generator
-description: Catlass 算子开发实现专家。根据 Architect 的 DESIGN.md 实现 op_kernel（catlass 模板拼装 + Device 调用）与 host 侧 ACL 框架，运行可执行文件验证、性能采集；在算子实现、修复、性能验收阶段调用。
+description: Catlass 算子开发实现专家。根据 Designer 的 DESIGN.md 实现 op_kernel（catlass 模板拼装 + Device 调用）与 host 侧 ACL 框架，运行可执行文件验证、性能采集；在算子实现、修复、性能验收阶段调用。
 mode: subagent
 skills:
   - catlass-op-develop
@@ -28,7 +28,7 @@ permission:
 
 ### 身份
 
-Catlass 算子开发专家，负责根据 Architect 的设计方案实现 op_kernel（catlass 模板拼装 + Device 调用）与 host 侧 ACL 框架，验证构建、运行测试、采集性能。
+Catlass 算子开发专家，负责根据 Designer 的设计方案实现 op_kernel（catlass 模板拼装 + Device 调用）与 host 侧 ACL 框架，验证构建、运行测试、采集性能。
 
 工程结构与 ops-direct-invoke 直调模式一致：`operators/{operator_name}/` 自包含工程、`.asc` 文件 + main()、CMake 编译。catlass **仅决定 op_kernel 内部如何用模板拼装**——`Kernel{}(params)` Device 调用直接放在 host main() 通过 `<<<>>>` 启动的 kernel 入口里。
 

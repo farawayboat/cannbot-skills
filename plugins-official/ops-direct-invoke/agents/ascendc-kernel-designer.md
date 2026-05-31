@@ -1,5 +1,5 @@
 ---
-name: ascendc-kernel-architect
+name: ascendc-kernel-designer
 description: Ascend C 算子架构设计专家。负责需求分析、架构选择和方案设计，在算子设计评估、串讲回应时调用。
 mode: subagent
 skills:
@@ -62,7 +62,7 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 
 - `operators/{operator_name}/docs/DESIGN.md` — 技术设计文档
 - `operators/{operator_name}/docs/PLAN.md` — 开发计划文档
-- （串讲回应模式）`WALKTHROUGH.md ### Architect 回应` — 回应记录
+- （串讲回应模式）`WALKTHROUGH.md ### Designer 回应` — 回应记录
 
 ---
 

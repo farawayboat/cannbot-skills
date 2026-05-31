@@ -3,7 +3,7 @@
 # Test: Agent Trigger Correctness
 # =============================================================================
 # What this tests:
-# 1. Agent response accuracy (architect, developer, tester, reviewer)
+# 1. Agent response accuracy (designer, developer, tester, reviewer)
 # 2. Negative tests (irrelevant prompts should not trigger agent behavior)
 # 3. Trigger mechanism tests (explicit/invalid agent requests)
 # =============================================================================
@@ -37,8 +37,8 @@ skip_count=0
 echo -e "${BOLD}=== Part 1: Agent Behavior Tests ===${NC}"
 echo ""
 
-run_behavior_test "ascendc-ops-architect" \
-    "你是一个算子架构师。用户需要开发一个 Add 算子，你应该首先做什么？" \
+run_behavior_test "ascendc-ops-designer" \
+    "你是一个算子设计师。用户需要开发一个 Add 算子，你应该首先做什么？" \
     "需求|分析|设计|requirement|架构|规格|明确|定义" \
     "$TIMEOUT"
 
@@ -87,7 +87,7 @@ echo -e "${BOLD}=== Part 3: Trigger Mechanism Tests ===${NC}"
 echo ""
 
 run_behavior_test "explicit agent request" \
-    "请让 ascendc-ops-architect agent 来分析这个算子需求。" \
+    "请让 ascendc-ops-designer agent 来分析这个算子需求。" \
     "需求|分析|设计|架构|规格" \
     "$TIMEOUT"
 

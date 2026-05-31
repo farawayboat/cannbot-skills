@@ -11,7 +11,7 @@
 ```
 {
   "description": "方案设计",
-  "subagent_type": "ops-direct-invoke:ascendc-kernel-architect",
+  "subagent_type": "ops-direct-invoke:ascendc-kernel-designer",
   "prompt": "
 请为以下算子设计方案：
 - 算子名称：{operator_name}
@@ -95,20 +95,20 @@
 
 【串讲模式约束】
 - 禁止：在串讲模式下编写开发代码
-- 禁止：直接修改 DESIGN.md（修改由 Architect 在回应模式中完成）
+- 禁止：直接修改 DESIGN.md（修改由 Designer 在回应模式中完成）
 - 必须：每个问题标注严重程度
 - 必须：API 可行性问题需附上实际查阅的文档依据
-- 鼓励：对每个问题提出建议方案，帮助 Architect 快速回应
+- 鼓励：对每个问题提出建议方案，帮助 Designer 快速回应
   "
 }
 ```
 
-### 2.5c — Architect 串讲回应
+### 2.5c — Designer 串讲回应
 
 ```
 {
   "description": "串讲回应",
-  "subagent_type": "ops-direct-invoke:ascendc-kernel-architect",
+  "subagent_type": "ops-direct-invoke:ascendc-kernel-designer",
   "prompt": "
 请以「串讲回应模式」回应 Developer 对设计方案的质疑：
 - 算子名称：{operator_name}
@@ -133,13 +133,13 @@
 | 保留原设计 | 原设计正确，给出理由 | 不修改 DESIGN.md，给出文档依据 |
 | 部分修改 | 部分采纳 | 更新 DESIGN.md 中受影响的部分 |
 
-3. 在 WALKTHROUGH.md 中追加「### Architect 回应」子章节
+3. 在 WALKTHROUGH.md 中追加「### Designer 回应」子章节
 4. 返回概要：接受/拒绝/部分修改的问题数量、DESIGN.md 是否有更新
 
 【回应输出格式】
 在 WALKTHROUGH.md 中追加：
 
-### Architect 回应
+### Designer 回应
 
 #### 问题 1：[简述]
 - **回应**：已修改 / 保留原设计 / 部分修改
@@ -176,7 +176,7 @@
 然后开始开发。
 
 【第一步：基于模板搭建工程骨架】
-根据 DESIGN.md §0.5（方案决策）中 Architect 选定的路线加载对应模板 skill：
+根据 DESIGN.md §0.5（方案决策）中 Designer 选定的路线加载对应模板 skill：
 - Matmul/Cube（GEMM/BMM/量化 matmul/matmul+bias，dav-3510 + Blaze 路线）→ 加载 /ascendc-blaze-best-practice，复制 references/matmul_custom/ 工程模板
 - 其他算子（Vector/RegBase/mxfp8 融合等）→ 加载 /ascendc-direct-invoke-template，按场景路由复制 references/add_custom/ 或 references/matmul_fusion_kernel/
 禁止从零创建工程文件。搭建骨架后先编译通过（空 Kernel），再逐步添加算子逻辑。

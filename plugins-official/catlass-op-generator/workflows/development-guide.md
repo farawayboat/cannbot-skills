@@ -9,8 +9,8 @@
 ```
 operators/{operator_name}/
 ├── docs/
-│   ├── DESIGN.md             # Architect 输出（含 catlass 选型）
-│   ├── PLAN.md               # Architect 输出（含 catlass 编译选项）
+│   ├── DESIGN.md             # Designer 输出（含 catlass 选型）
+│   ├── PLAN.md               # Designer 输出（含 catlass 编译选项）
 │   ├── REVIEW.md             # Reviewer 输出
 │   ├── WALKTHROUGH.md        # 设计串讲
 │   ├── environment.json      # 环境检查结果

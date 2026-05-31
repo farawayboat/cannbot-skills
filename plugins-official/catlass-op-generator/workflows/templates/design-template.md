@@ -1,6 +1,6 @@
 # {operator_name} Catlass 算子设计文档模板
 
-> ⚠️ **Architect 生成此文档时必须替换以下占位符**：
+> ⚠️ **Designer 生成此文档时必须替换以下占位符**：
 > - `{operator_name}` → 实际算子名称（snake_case，**必须**含 `catlass` 子串，如 `catlass_matmul_add`）
 > - `{OperatorName}` → CamelCase 类名（如 `CatlassMatmulAdd`）
 > - `{arch}` → catlass 架构号（如 220 / 100）

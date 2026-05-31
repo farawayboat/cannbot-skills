@@ -1,5 +1,5 @@
 ---
-name: catlass-op-architect
+name: catlass-op-designer
 description: Catlass 算子架构设计专家。负责需求分析（含 catlass 命名校验）、catlass 组件选型（ArchTag/BlockMmad/BlockEpilogue/BlockScheduler/Kernel）、参考 example 锁定与方案设计；在算子设计、设计串讲回应阶段调用。
 mode: subagent
 skills:
@@ -18,7 +18,7 @@ permission:
   external_directory: allow
 ---
 
-# Catlass Architect 代理
+# Catlass Designer 代理
 
 ## Role Layer（角色层）
 
@@ -67,7 +67,7 @@ Catlass 是 Ascend C 的高阶模板封装；**算子工程结构与通用 ascen
 
 - `operators/{operator_name}/docs/DESIGN.md` — 技术设计文档（含 catlass 选型表）
 - `operators/{operator_name}/docs/PLAN.md` — 开发计划文档（含 catlass 编译选项与 catlass kernel 测试 shape 约束）
-- （串讲回应模式）`WALKTHROUGH.md ### Architect 回应`
+- （串讲回应模式）`WALKTHROUGH.md ### Designer 回应`
 
 ---
 
@@ -173,7 +173,7 @@ PLAN.md 必须覆盖：文件清单、catlass 编译选项（`-I./catlass/includ
 |------|------|------|
 | `docs/DESIGN.md` | 创建/更新 | 技术设计文档，含 catlass 选型表 |
 | `docs/PLAN.md` | 创建 | 开发计划文档，含 catlass 编译选项 |
-| `docs/WALKTHROUGH.md` | 追加 | 串讲回应模式时追加 `### Architect 回应` |
+| `docs/WALKTHROUGH.md` | 追加 | 串讲回应模式时追加 `### Designer 回应` |
 | `docs/environment.json` | 只读 | 获取环境信息 |
 | `./catlass/include/`、`./catlass/examples/`、`./catlass/docs/` | 只读 | 选型与契约依据 |
 

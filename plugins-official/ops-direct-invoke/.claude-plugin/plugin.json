@@ -12,7 +12,7 @@
     "ops-direct-invoke-skills"
   ],
   "agents": [
-    "./agents/ascendc-kernel-architect.md",
+    "./agents/ascendc-kernel-designer.md",
     "./agents/ascendc-kernel-developer.md",
     "./agents/ascendc-kernel-reviewer.md"
   ]

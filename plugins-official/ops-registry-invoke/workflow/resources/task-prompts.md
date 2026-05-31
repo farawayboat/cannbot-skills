@@ -7,11 +7,11 @@
 | 中断阶段 | Subagent | 恢复说明 |
 |---------|----------|---------|
 | 1.1 开发准备 | `general` | 读取日志继续 |
-| 1.2 需求分析 | `ascendc-ops-architect` | 读取日志继续 |
-| 1.2.5 spec 生成 | `ascendc-ops-architect` (scene: spec-generation) | 读取日志继续 |
-| 1.2.5R spec 自审 | `ascendc-ops-architect` (scene: spec-review) | 读取日志继续（失败时重跑前确认 1.2.5 已按 SPEC_REVIEW 修复） |
-| 1.3 方案设计 | `ascendc-ops-architect` (scene: design) | 读取日志继续 |
-| 1.3R 方案评审 | `ascendc-ops-architect` (scene: design-review) | 读取日志继续（失败时重跑前确认 1.3 已按 DESIGN_REVIEW 修复） |
+| 1.2 需求分析 | `ascendc-ops-designer` | 读取日志继续 |
+| 1.2.5 spec 生成 | `ascendc-ops-designer` (scene: spec-generation) | 读取日志继续 |
+| 1.2.5R spec 自审 | `ascendc-ops-designer` (scene: spec-review) | 读取日志继续（失败时重跑前确认 1.2.5 已按 SPEC_REVIEW 修复） |
+| 1.3 方案设计 | `ascendc-ops-designer` (scene: design) | 读取日志继续 |
+| 1.3R 方案评审 | `ascendc-ops-designer` (scene: design-review) | 读取日志继续（失败时重跑前确认 1.3 已按 DESIGN_REVIEW 修复） |
 | 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
 | 1.4R 测试设计评审 | `ascendc-ops-tester` (scene: test-design-review) | 读取日志继续（失败时重跑前确认 1.4 已按 TEST_REVIEW 修复） |
 | 2-迭代一-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
@@ -147,7 +147,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "需求分析",
-  "subagent_type": "ascendc-ops-architect",
+  "subagent_type": "ascendc-ops-designer",
   "prompt": "
 scene: requirement-analysis
 
@@ -176,7 +176,7 @@ scene: requirement-analysis
 Task 调用参数：
 {
   "description": "L0 数学契约 spec.yaml 生成与 9-stage 校验",
-  "subagent_type": "ascendc-ops-architect",
+  "subagent_type": "ascendc-ops-designer",
   "prompt": "
 scene: spec-generation
 
@@ -207,7 +207,7 @@ scene: spec-generation
 
 【输出】
 - L0 数学契约：operators/{operator_name}/docs/spec.yaml（9-stage 全 PASS）
-- 报告（精确格式见 ascendc-ops-architect 场景二）：包含状态字段、9-stage 结果表、REQUIREMENTS 字段映射核对、问题清单（仅失败时）
+- 报告（精确格式见 ascendc-ops-designer 场景二）：包含状态字段、9-stage 结果表、REQUIREMENTS 字段映射核对、问题清单（仅失败时）
 - 日志摘要：输出到响应末尾
 
 【验收标准】
@@ -228,13 +228,13 @@ scene: spec-generation
 Task 调用参数：
 {
   "description": "spec.yaml 自审（13 条 SPEC-* 条款）",
-  "subagent_type": "ascendc-ops-architect",
+  "subagent_type": "ascendc-ops-designer",
   "prompt": "
 scene: spec-review
 
 执行 spec.yaml 自审任务（自动执行、不触达用户）。
 
-评审方法论、13 条 SPEC-* 条款定义、报告格式、强制规则详见 `ascendc-ops-architect`
+评审方法论、13 条 SPEC-* 条款定义、报告格式、强制规则详见 `ascendc-ops-designer`
 Agent 定义中的场景五。
 
 【输入】
@@ -249,7 +249,7 @@ Agent 定义中的场景五。
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
 - 状态=✅ → 自动进入 1.3 ‖ 1.4（同一次响应发起），无需用户确认
-- 状态=❌ → 主 Agent 自动回调 architect (scene: spec-generation) 按 SPEC_REVIEW.md 修订 spec.yaml，
+- 状态=❌ → 主 Agent 自动回调 designer (scene: spec-generation) 按 SPEC_REVIEW.md 修订 spec.yaml，
             修订后**重跑 9-stage + 重跑 1.2.5R**；最多重试 2 次
 - 禁止把 ❌ 报告直接抛给用户
   "
@@ -262,7 +262,7 @@ Agent 定义中的场景五。
 Task 调用参数：
 {
   "description": "方案设计",
-  "subagent_type": "ascendc-ops-architect",
+  "subagent_type": "ascendc-ops-designer",
   "prompt": "
 scene: design
 
@@ -274,7 +274,7 @@ scene: design
 - 算子目录：operators/{operator_name}/
 
 【字段优先级】
-- REQUIREMENTS.md 与 spec.yaml 的字段所有权、冲突处理和设计输出要求按 `ascendc-ops-architect` Agent 定义中的「输入优先级与字段所有权」执行
+- REQUIREMENTS.md 与 spec.yaml 的字段所有权、冲突处理和设计输出要求按 `ascendc-ops-designer` Agent 定义中的「输入优先级与字段所有权」执行
 - **最易误用 5 字段**（必须直接从 spec.yaml 取值，禁止从 REQUIREMENTS 重新解释）：`dtype_policy.supported_combinations` / `outputs[].shape_rule` / `numerical_tolerance.per_dtype` / `boundary_conditions[]` / `extreme_inputs[]`
 - DESIGN.md 必须包含「spec.yaml 一致性映射」章节，说明 spec-owned 字段在设计中的承接位置
 
@@ -291,7 +291,7 @@ scene: design
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
 - 状态=✅ → 进入 1.3R 方案评审
-- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **不要继续执行 1.3R**；主 Agent 自动回调 architect (scene: spec-generation) 按冲突报告修订 spec.yaml → 重跑 9-stage → 重跑 1.2.5R → 回到 1.3 重跑；最多重试 2 次
+- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **不要继续执行 1.3R**；主 Agent 自动回调 designer (scene: spec-generation) 按冲突报告修订 spec.yaml → 重跑 9-stage → 重跑 1.2.5R → 回到 1.3 重跑；最多重试 2 次
 - 禁止把 ❌ 报告或冲突日志直接抛给用户
   "
 }
@@ -303,13 +303,13 @@ scene: design
 Task 调用参数：
 {
   "description": "方案设计评审",
-  "subagent_type": "ascendc-ops-architect",
+  "subagent_type": "ascendc-ops-designer",
   "prompt": "
 scene: design-review
 
 执行方案设计评审任务（CP2 前置、不触达用户）。
 
-评审方法论、评审维度、报告格式、强制规则详见 `ascendc-ops-architect` Agent 定义中的场景四。
+评审方法论、评审维度、报告格式、强制规则详见 `ascendc-ops-designer` Agent 定义中的场景四。
 
 【输入】
 - 需求文档：operators/{operator_name}/docs/REQUIREMENTS.md
@@ -318,7 +318,7 @@ scene: design-review
 - 迭代执行计划：operators/{operator_name}/docs/PLAN.md
 
 【字段优先级】
-- REQUIREMENTS.md 与 spec.yaml 的字段所有权、冲突处理和评审要求按 `ascendc-ops-architect` Agent 定义中的「输入优先级与字段所有权」执行
+- REQUIREMENTS.md 与 spec.yaml 的字段所有权、冲突处理和评审要求按 `ascendc-ops-designer` Agent 定义中的「输入优先级与字段所有权」执行
 - **最易误用 5 字段**（评审时重点核对）：`dtype_policy.supported_combinations` / `outputs[].shape_rule` / `numerical_tolerance.per_dtype` / `boundary_conditions[]` / `extreme_inputs[]`
 - 必须检查 DESIGN.md 是否包含「spec.yaml 一致性映射」章节
 
@@ -329,7 +329,7 @@ scene: design-review
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
 - 状态=✅ → 若 1.4R 也已通过则进入 CP2 用户确认；否则等待 1.4R 通过后再触发 CP2
 - 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过校验 + 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，属于流程异常，禁止自动修复
-- 状态=❌（其他原因，非冲突）→ 主 Agent 自动回调 architect (scene: design) 按 DESIGN_REVIEW.md 修订 DESIGN.md，修订后重跑 1.3R；最多重试 2 次
+- 状态=❌（其他原因，非冲突）→ 主 Agent 自动回调 designer (scene: design) 按 DESIGN_REVIEW.md 修订 DESIGN.md，修订后重跑 1.3R；最多重试 2 次
 - 禁止把 ❌ 报告或冲突日志直接抛给用户
   "
 }
@@ -370,7 +370,7 @@ scene: test-design
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
 - 状态=✅ → 若 1.3R 也已通过则进入 CP2 用户确认；否则等待 1.3R 通过后再触发 CP2
-- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **不要继续执行下一步**；主 Agent 自动回调 architect (scene: spec-generation) 按冲突报告修订 spec.yaml → 重跑 9-stage → 重跑 1.2.5R → 回到 1.4 重跑；最多重试 2 次
+- 状态=❌（含日志摘要中报告 REQUIREMENTS/spec 冲突）→ **不要继续执行下一步**；主 Agent 自动回调 designer (scene: spec-generation) 按冲突报告修订 spec.yaml → 重跑 9-stage → 重跑 1.2.5R → 回到 1.4 重跑；最多重试 2 次
 - 禁止把 ❌ 报告或冲突日志直接抛给用户
   "
 }

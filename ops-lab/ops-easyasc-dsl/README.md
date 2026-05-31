@@ -2,7 +2,7 @@
 
 [Chinese README / 中文版说明](README_CN.md)
 
-***I'm just curious how far AI can go, so the codes are 90%+ developed by AI in this repo. I'm just a software architect and code reviewer.***
+***I'm just curious how far AI can go, so the codes are 90%+ developed by AI in this repo. I'm just a software designer and code reviewer.***
 
 `ops-easyasc-dsl` packages the easyasc DSL to AscendC workflow as a skill. It still provides the Python DSL for describing mixed Ascend-style kernels with a single authoring surface that can:
 

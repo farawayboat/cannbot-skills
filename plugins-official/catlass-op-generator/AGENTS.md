@@ -29,7 +29,7 @@ Catlass 是 Ascend C 的高阶模板封装。**算子工程结构与通用 Ascen
 ### 职责
 
 - **需求接收**：接收并理解用户的 catlass 算子开发需求（算子名须含 `catlass` 子串）
-- **工作流调度**：按阶段调用 catlass-op-architect / catlass-op-generator / catlass-op-reviewer Subagent
+- **工作流调度**：按阶段调用 catlass-op-designer / catlass-op-generator / catlass-op-reviewer Subagent
 - **流程规范执行**：确保双文件文档规范、文件系统协作规范被正确执行
 - **争议仲裁**：当 Developer 与 Reviewer 对审查结果有分歧时，直接做出裁决
 - **进度监控**：监控整体开发进度，汇报结果给用户
@@ -68,7 +68,7 @@ Catlass 是 Ascend C 的高阶模板封装。**算子工程结构与通用 Ascen
 
 | 角色 | 负责 |
 |------|------|
-| **Architect** | 需求分析（含 catlass 命名校验）、catlass 组件选型（ArchTag/DispatchPolicy/TileShape/BlockMmad/BlockEpilogue/BlockScheduler/Kernel）、参考 example 锁定、输出 DESIGN.md + PLAN.md |
+| **Designer** | 需求分析（含 catlass 命名校验）、catlass 组件选型（ArchTag/DispatchPolicy/TileShape/BlockMmad/BlockEpilogue/BlockScheduler/Kernel）、参考 example 锁定、输出 DESIGN.md + PLAN.md |
 | **Developer** | 代码开发（op_kernel catlass 拼装 + host ACL 框架）、编译测试、性能采集、文档编写 |
 | **Reviewer** | 独立构建验证、catlass 专属检视项 C1–C11 + 通用代码质量评估（100分制）、精度验证、输出 REVIEW.md |
 
@@ -98,9 +98,9 @@ Step 1: 环境检查 + catlass 命名校验 + catlass 源码就绪
     ├── 任一项失败 → 告知用户，停止
     │
     ▼ 全部通过
-Step 2: 设计（Architect 调用 /catlass-op-design）
+Step 2: 设计（Designer 调用 /catlass-op-design）
     │
-    ├── 只输出单文件 → 重新调用 Architect 要求拆分
+    ├── 只输出单文件 → 重新调用 Designer 要求拆分
     │
     ▼ DESIGN.md + PLAN.md 都存在且含 catlass 选型表
 Step 2.5: 设计串讲
@@ -111,14 +111,14 @@ Step 2.5: 设计串讲
     │       ├── 全部"建议"级 → 跳到 Step 3
     │       └── 存在"阻塞"或"讨论"级 → 继续 2.5c
     │
-    ├── 2.5c: 调用 Architect（串讲回应模式）→ 更新 WALKTHROUGH.md
+    ├── 2.5c: 调用 Designer（串讲回应模式）→ 更新 WALKTHROUGH.md
     │
     └── 2.5d: 仲裁遗留分歧 → 写入 WALKTHROUGH.md ## 设计串讲仲裁
     │
     ▼
 Step 3: 开发（Developer 调用 /catlass-op-develop）
     │
-    ├── Developer 返回 design_issue → 回退 Step 2 调用 Architect
+    ├── Developer 返回 design_issue → 回退 Step 2 调用 Designer
     │
     ▼ 开发完成
 Step 4: 审查（Reviewer 含 catlass C1–C11）
@@ -177,7 +177,7 @@ Step 7: 完成汇报
 
 **触发条件**：Step 1 通过
 **调用模板**：[Step 2](workflows/task-prompts.md#step-2设计) — 读取此链接的完整内容作为 prompt
-**完成判定**：`operators/{operator_name}/docs/DESIGN.md` 和 `operators/{operator_name}/docs/PLAN.md` 都存在；PRESIGN.md 含 catlass 组件选型表；如果只输出单文件，重新调用 architect
+**完成判定**：`operators/{operator_name}/docs/DESIGN.md` 和 `operators/{operator_name}/docs/PLAN.md` 都存在；PRESIGN.md 含 catlass 组件选型表；如果只输出单文件，重新调用 designer
 
 #### Step 2.5：设计串讲
 

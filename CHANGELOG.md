@@ -94,7 +94,7 @@
 
 ### 【2026-05-15】
 #### 特性增强 Feature Enhancement
-- 【算子直调】将 RegBase 最佳实践指导集成到 `ops-direct-invoke` 工作流，Architect 负责 SIMD/MemBase vs RegBase 方案决策，Reviewer 承接 RegBase 路线审查。
+- 【算子直调】将 RegBase 最佳实践指导集成到 `ops-direct-invoke` 工作流，Designer 负责 SIMD/MemBase vs RegBase 方案决策，Reviewer 承接 RegBase 路线审查。
 - 【安装部署】init.sh 支持从任意目录执行安装，可通过 `install_path` 参数指定目标项目路径，配置文件统一安装到项目根目录或 `CONFIG_ROOT`。
 
 #### 问题修复 Bug Fix
@@ -243,7 +243,7 @@
 ### 【2026-04-07】
 #### 新特性 New Features
 - 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer Agent支持GitCode PR的代码检视。
-- 【Ascend C】【Kernel 架构】新增 Agent：ascendc-kernel-architect，<<<>>>直调支持多agent协同。
+- 【Ascend C】【Kernel 架构】新增 Agent：ascendc-kernel-designer，<<<>>>直调支持多agent协同。
 - 【Ascend C】【Kernel 架构】新增 Skill：ascendc-direct-invoke-template。
  
 ### 【2026-04-02】

@@ -4,7 +4,7 @@ mode: primary
 skills:
   - ops-registry-invoke-workflow
 agents:
-  - ascendc-ops-architect
+  - ascendc-ops-designer
   - ascendc-ops-developer
   - ascendc-ops-reviewer
   - ascendc-ops-tester

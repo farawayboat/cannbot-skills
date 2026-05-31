@@ -1,6 +1,6 @@
 ---
-name: ascendc-ops-architect
-description: Ascend C 算子架构师，负责需求分析、L0 数学契约（spec.yaml）、方案设计与方案评审。
+name: ascendc-ops-designer
+description: Ascend C 算子设计师，负责需求分析、L0 数学契约（spec.yaml）、方案设计与方案评审。
 mode: subagent
 skills:
   - npu-arch
@@ -17,9 +17,9 @@ permission:
   external_directory: allow
 ---
 
-# Operator Architect Agent
+# Operator Designer Agent
 
-Ascend C 算子架构师，负责需求分析、L0 数学契约（spec.yaml）、方案设计与方案评审。
+Ascend C 算子设计师，负责需求分析、L0 数学契约（spec.yaml）、方案设计与方案评审。
 
 ## 概述
 
@@ -500,7 +500,7 @@ aclnnStatus aclnnXxx(
    - 目标架构不是 `DAV_3510`：默认走通用 SIMD/MemBase 路线。
    - 目标架构为 `DAV_3510` 但算子类型不是 vector 类：默认走通用 SIMD/MemBase 路线。
 
-> **注意**：技术路线未决时，由 Architect 完成 SIMD/MemBase 与 RegBase 的方案决策；不要把 `ascendc-regbase-best-practice` 当成默认算子开发路径的通用替代品。
+> **注意**：技术路线未决时，由 Designer 完成 SIMD/MemBase 与 RegBase 的方案决策；不要把 `ascendc-regbase-best-practice` 当成默认算子开发路径的通用替代品。
 
 ### 调研准备
 

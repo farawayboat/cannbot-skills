@@ -46,7 +46,7 @@ CANNBot 自动按 Step 1–7 调度：
 
 ```
 Step 1: 环境检查 + catlass 命名校验 + catlass 源码就绪
-Step 2: 设计（Architect 加载 /catlass-op-design）
+Step 2: 设计（Designer 加载 /catlass-op-design）
 Step 2.5: 设计串讲
 Step 3: 开发（Developer 加载 /catlass-op-develop）
 Step 4: 审查（Reviewer 含 C1–C11 检视）
@@ -81,7 +81,7 @@ operators/catlass_matmul_gelu/
 
 | Skill | 触发时机 |
 |-------|---------|
-| `catlass-op-design` | **强制：Architect 设计阶段** |
+| `catlass-op-design` | **强制：Designer 设计阶段** |
 | `catlass-op-develop` | **强制：Developer 开发阶段** |
 | `catlass-op-perf-tune` | 性能调优阶段 |
 | `ascendc-tiling-design` | host 侧 Tiling 计算 |

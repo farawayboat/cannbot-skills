@@ -99,7 +99,7 @@ ls .
 
 # OpenCode
 opencode agent list
-# 应看到 ascendc-kernel-architect / ascendc-kernel-developer / ascendc-kernel-reviewer
+# 应看到 ascendc-kernel-designer / ascendc-kernel-developer / ascendc-kernel-reviewer
 
 # Trae
 ls .trae/      # TRAE IDE

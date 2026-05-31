@@ -194,13 +194,13 @@ skills:
 
 | 分类 | Agent 名称 | 核心职责 | 典型场景 |
 |------|-----------|---------|---------|
-| **架构类** | `ascendc-ops-architect` | 需求分析、方案设计、技术选型 | 新算子开发启动时 |
+| **架构类** | `ascendc-ops-designer` | 需求分析、方案设计、技术选型 | 新算子开发启动时 |
 | **检视类** | `ascendc-ops-reviewer` | 代码检视、规范检查 | 开发完成后、上库前 |
 
 ### 参考示例
 
 查看 `plugins-official/` 下各 Team 目录中的 Agent 实现：
-- `ops-direct-invoke/agents/` - 直调开发子 Agent（architect / developer / reviewer）
+- `ops-direct-invoke/agents/` - 直调开发子 Agent（designer / developer / reviewer）
 - `pypto-op-orchestrator/agents/` - PyPTO 开发子 Agent（analyst / developer / perf-tuner）
 - `ops-code-reviewer/agents/` - 代码检视子 Agent
 

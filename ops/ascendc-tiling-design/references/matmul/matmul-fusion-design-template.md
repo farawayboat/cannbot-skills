@@ -236,7 +236,7 @@ stageSize_  = min(usableElems / l1NAlign × l1NAlign, matmulArea)  // 对齐后�
 
 > 详细的 Tiling 设计策略（多核切分、UB 切分、Buffer 规划、分支覆盖）与决策理由
 > 见 `/ascendc-tiling-design` → `references/matmul/patterns.md`。
-> 本节摘录模板要点，Architect 按 `[USER]` / `[MODIFY]` 填写后即构成完整的 DESIGN.md。
+> 本节摘录模板要点，Designer 按 `[USER]` / `[MODIFY]` 填写后即构成完整的 DESIGN.md。
 
 ### 3.1 多核切分
 

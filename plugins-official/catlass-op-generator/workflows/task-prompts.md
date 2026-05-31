@@ -11,7 +11,7 @@
 ```
 {
   "description": "catlass 算子方案设计",
-  "subagent_type": "catlass-op-generator:catlass-op-architect",
+  "subagent_type": "catlass-op-generator:catlass-op-designer",
   "prompt": "
 请为以下 catlass 算子设计方案：
 - 算子名称：{operator_name}（必须含 `catlass` 子串）
@@ -108,20 +108,20 @@
 
 【串讲模式约束】
 - 禁止：在串讲模式下编写开发代码
-- 禁止：直接修改 DESIGN.md（修改由 Architect 在回应模式中完成）
+- 禁止：直接修改 DESIGN.md（修改由 Designer 在回应模式中完成）
 - 必须：每个问题标注严重程度
 - 必须：catlass 选型 / BlockEpilogue 槽位类问题需附 catlass header 行号或 example 路径作为依据
-- 鼓励：对每个问题提出建议方案，帮助 Architect 快速回应
+- 鼓励：对每个问题提出建议方案，帮助 Designer 快速回应
   "
 }
 ```
 
-### 2.5c — Architect 串讲回应
+### 2.5c — Designer 串讲回应
 
 ```
 {
   "description": "catlass 串讲回应",
-  "subagent_type": "catlass-op-generator:catlass-op-architect",
+  "subagent_type": "catlass-op-generator:catlass-op-designer",
   "prompt": "
 请以「串讲回应模式」回应 Developer 对 catlass 设计方案的质疑：
 - 算子名称：{operator_name}
@@ -130,7 +130,7 @@
 请逐一回应质疑，并根据需要更新 DESIGN.md。
 
 【输出】
-- 更新 operators/{operator_name}/docs/WALKTHROUGH.md（追加 ### Architect 回应）
+- 更新 operators/{operator_name}/docs/WALKTHROUGH.md（追加 ### Designer 回应）
 - 如需修改，更新 operators/{operator_name}/docs/DESIGN.md
 
 【验收标准】
@@ -147,11 +147,11 @@
 | 保留原设计 | 原设计正确，给出理由 | 不修改 DESIGN.md，附 catlass / asc-devkit 文档依据 |
 | 部分修改 | 部分采纳 | 更新 DESIGN.md 中受影响的部分 |
 
-3. 在 WALKTHROUGH.md 中追加「### Architect 回应」子章节
+3. 在 WALKTHROUGH.md 中追加「### Designer 回应」子章节
 4. 返回概要：接受/保留/部分修改的问题数量、DESIGN.md 是否有更新
 
 【回应输出格式】
-### Architect 回应
+### Designer 回应
 
 #### 问题 1：[简述]
 - **回应**：已修改 / 保留原设计 / 部分修改

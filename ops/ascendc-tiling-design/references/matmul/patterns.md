@@ -23,7 +23,7 @@ Step 0 — 算子分类：
 
 ---
 
-## Architect 路由（mxfp8 + eltwise 融合场景确定后）
+## Designer 路由（mxfp8 + eltwise 融合场景确定后）
 
 1. 以 `references/matmul/matmul-fusion-design-template.md` 为骨架撰写 DESIGN.md
 2. 按模板 §5 确认清单逐项自检（§5.3 含 [SAMPLE] 重评清单）

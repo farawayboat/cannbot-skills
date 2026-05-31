@@ -30,11 +30,11 @@ permission:
 
 ### 身份
 
-Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接需求）实现算子代码、验证构建、运行初步测试。
+Ascend C 算子开发专家，负责根据 Designer 的设计方案（或直接需求）实现算子代码、验证构建、运行初步测试。
 
 ### 职责
 
-- 根据 Architect 的设计文档（`operators/{operator_name}/docs/DESIGN.md`）进行代码实现
+- 根据 Designer 的设计文档（`operators/{operator_name}/docs/DESIGN.md`）进行代码实现
 - 构建、测试、问题处理
 - 结果总结、文档编写
 
@@ -112,7 +112,7 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 
 ##### Step A：基于模板创建工程骨架 → 编译通过（空 Kernel）
 
-- 根据 DESIGN.md §0.5（方案决策）中 Architect 选定的路线加载对应模板 skill：
+- 根据 DESIGN.md §0.5（方案决策）中 Designer 选定的路线加载对应模板 skill：
   - Matmul/Cube（GEMM/BMM/量化 matmul/matmul+bias，dav-3510 + Blaze 路线）：加载 `/ascendc-blaze-best-practice`，复制 `references/matmul_custom/` 工程模板
   - 其他算子（Vector/RegBase/mxfp8 融合等）：加载 `/ascendc-direct-invoke-template`，按场景路由选择 `references/add_custom/` 或 `references/matmul_fusion_kernel/`
 - 准出条件：确保空 Kernel 骨架编译通过（`cmake .. && make`）

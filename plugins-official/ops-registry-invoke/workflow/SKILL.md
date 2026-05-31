@@ -101,10 +101,10 @@ graph TB
 1. **1.1 开发准备**：创建开发日志，记录需求
 2. **1.2 需求分析**：生成需求分析文档
 3. **⛔ CP1 用户确认**：需求分析摘要确认
-4. **1.2.5 spec 生成**（机器自动 9-stage 校验，FAIL 自动重试 ≤ 2 次）：由 `ascendc-ops-architect` (scene: spec-generation) 生成 `spec.yaml` 并跑 9-stage 校验
-5. **⛔ 1.2.5R spec 自审**（必经、自动、不触达用户）：由 `ascendc-ops-architect` (scene: spec-review) 跑 **13 条 SPEC-\* 条款级评审**——逐项对照 spec ↔ REQUIREMENTS 中**机器可判**的项（芯片 / dtype / 接口 / 错误码 / 性能 / 资源 等），输出 `SPEC_REVIEW.md`；状态=❌ 自动回 1.2.5 修订并重跑，最多重试 2 次。状态=✅ 后直接进入 1.3 + 1.4，**无需人工确认**。详见 [1.2.5R spec 自审](#125r-spec-自审) 章节
+4. **1.2.5 spec 生成**（机器自动 9-stage 校验，FAIL 自动重试 ≤ 2 次）：由 `ascendc-ops-designer` (scene: spec-generation) 生成 `spec.yaml` 并跑 9-stage 校验
+5. **⛔ 1.2.5R spec 自审**（必经、自动、不触达用户）：由 `ascendc-ops-designer` (scene: spec-review) 跑 **13 条 SPEC-\* 条款级评审**——逐项对照 spec ↔ REQUIREMENTS 中**机器可判**的项（芯片 / dtype / 接口 / 错误码 / 性能 / 资源 等），输出 `SPEC_REVIEW.md`；状态=❌ 自动回 1.2.5 修订并重跑，最多重试 2 次。状态=✅ 后直接进入 1.3 + 1.4，**无需人工确认**。详见 [1.2.5R spec 自审](#125r-spec-自审) 章节
 6. **1.3 方案设计 ‖ 1.4 测试设计**：**并行执行**，**两者都以 spec.yaml 作为 dtype/shape/invariant 真值源**，分别生成详细设计文档和测试设计文档+用例表
-7. **⛔ 1.3R 方案评审**（必经、自动、不触达用户）：由 `ascendc-ops-architect` (scene: design-review) 对 DESIGN.md 做条款级评审，输出 `DESIGN_REVIEW.md`；状态=❌ 自动回 1.3 修复并重跑，最多重试 2 次
+7. **⛔ 1.3R 方案评审**（必经、自动、不触达用户）：由 `ascendc-ops-designer` (scene: design-review) 对 DESIGN.md 做条款级评审，输出 `DESIGN_REVIEW.md`；状态=❌ 自动回 1.3 修复并重跑，最多重试 2 次
 8. **⛔ CP2 用户确认**：仅当 1.3R 状态=✅ 且 1.4 完成时才触发
 
 **⚠️ 强制要求**：
@@ -212,7 +212,7 @@ graph TB
 
 **进入条件**：1.1 开发准备 Checklist 完成
 
-**Subagent**：`ascendc-ops-architect` - [详细调用参数](resources/task-prompts.md#12-需求分析)
+**Subagent**：`ascendc-ops-designer` - [详细调用参数](resources/task-prompts.md#12-需求分析)
 
 **Checklist**：
 - [ ] 需求分析文档已生成
@@ -220,7 +220,7 @@ graph TB
 
 **⛔ CP1 用户确认**：向用户展示需求分析摘要，询问 `需求分析已完成，是否批准进入方案设计阶段？`
 
-**CP1 反馈**：用户提出修改意见时，调用 `ascendc-ops-architect` 修订文档并追加修订记录，修订后重新确认。
+**CP1 反馈**：用户提出修改意见时，调用 `ascendc-ops-designer` 修订文档并追加修订记录，修订后重新确认。
 
 **Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 需求分析完成" && git tag operators/{operator_name}/requirements-approved`
 
@@ -228,7 +228,7 @@ graph TB
 
 **进入条件**：CP1 用户确认通过
 
-**Subagent**：`ascendc-ops-architect` (scene: spec-generation) - [详细调用参数](resources/task-prompts.md#125-spec-生成)
+**Subagent**：`ascendc-ops-designer` (scene: spec-generation) - [详细调用参数](resources/task-prompts.md#125-spec-生成)
 
 **说明**：本阶段产出机器可校验的 L0 数学契约 `spec.yaml`，作为 1.3 设计与 1.4 测试的**共同真值源**。dtype 矩阵 / shape 约束 / invariant / boundary case / tolerance 全部在此机器化锁定，避免 1.3 / 1.4 双方各自解读 REQUIREMENTS 导致漂移。
 
@@ -238,7 +238,7 @@ graph TB
 - [ ] spec.yaml 字段值与 REQUIREMENTS.md 内容一致（dtype / shape / 平台 / 容差均可追溯）
 
 **失败处理**：
-- 9-stage 任一 stage FAIL → 主 Agent **自动**调用 `ascendc-ops-architect` (scene: spec-generation) 按 finding 修订 spec.yaml，修订后重跑 9-stage 校验
+- 9-stage 任一 stage FAIL → 主 Agent **自动**调用 `ascendc-ops-designer` (scene: spec-generation) 按 finding 修订 spec.yaml，修订后重跑 9-stage 校验
 - **最多重试 2 次**；超过后按 [通用检查项 → 拒绝恢复流程](#通用检查项) 归档 issue 并汇报用户
 - ⚠️ spec.yaml 未通过禁止进入 1.2.5R
 
@@ -248,17 +248,17 @@ graph TB
 
 **进入条件**：1.2.5 完成（spec.yaml 9-stage 全 PASS）
 
-**Subagent**：`ascendc-ops-architect` (scene: spec-review) - [详细调用参数](resources/task-prompts.md#125r-spec-自审)
+**Subagent**：`ascendc-ops-designer` (scene: spec-review) - [详细调用参数](resources/task-prompts.md#125r-spec-自审)
 
 **说明**：spec.yaml 9-stage PASS 后，agent **自动**做 **13 条 SPEC-\* 条款级评审**——逐项对照 spec ↔ REQUIREMENTS 中**机器可判**的项（dtype、芯片、错误码、性能字段等）。状态=✅ 直接进入 1.3 ‖ 1.4，**无需人工确认**。
 
-> 评审条款定义、报告格式、强制规则详见 `ascendc-ops-architect` Agent 定义中的场景五。
+> 评审条款定义、报告格式、强制规则详见 `ascendc-ops-designer` Agent 定义中的场景五。
 
 **Checklist**：
 - [ ] 自审报告 `SPEC_REVIEW.md` 已生成，含 `**状态**:` 字段
 
 **失败处理**：
-- 状态=❌失败 → 主 Agent **自动**调用 `ascendc-ops-architect` (scene: spec-generation) 按 SPEC_REVIEW.md 修订 spec.yaml，修订后**重跑 9-stage + 重跑 1.2.5R**
+- 状态=❌失败 → 主 Agent **自动**调用 `ascendc-ops-designer` (scene: spec-generation) 按 SPEC_REVIEW.md 修订 spec.yaml，修订后**重跑 9-stage + 重跑 1.2.5R**
 - **最多重试 2 次**；超过后归档 issue 并汇报用户
 - ⚠️ 自审未通过禁止进入 1.3 ‖ 1.4
 
@@ -270,19 +270,19 @@ graph TB
 
 **必需前置输入**：REQUIREMENTS.md + spec.yaml
 
-**Subagent**：`ascendc-ops-architect` (scene: design) - [详细调用参数](resources/task-prompts.md#13-方案设计)
+**Subagent**：`ascendc-ops-designer` (scene: design) - [详细调用参数](resources/task-prompts.md#13-方案设计)
 
 **Checklist**：
 - [ ] 详细设计文档已生成
-- [ ] 详细设计文档包含「spec.yaml 一致性映射」，并按 `ascendc-ops-architect` 的字段所有权规则处理 REQUIREMENTS/spec 冲突
+- [ ] 详细设计文档包含「spec.yaml 一致性映射」，并按 `ascendc-ops-designer` 的字段所有权规则处理 REQUIREMENTS/spec 冲突
 
 ## 1.3R 方案评审
 
 **进入条件**：1.3 方案设计完成（DESIGN.md 已生成）
 
-**Subagent**：`ascendc-ops-architect` (scene: design-review) - [详细调用参数](resources/task-prompts.md#13r-方案评审)
+**Subagent**：`ascendc-ops-designer` (scene: design-review) - [详细调用参数](resources/task-prompts.md#13r-方案评审)
 
-> 评审方法、维度、报告格式、强制规则详见 `ascendc-ops-architect` Agent 定义中的场景四。
+> 评审方法、维度、报告格式、强制规则详见 `ascendc-ops-designer` Agent 定义中的场景四。
 
 **Checklist**：
 - [ ] 方案评审报告 `DESIGN_REVIEW.md` 已生成，含 `**状态**:` 字段
@@ -290,7 +290,7 @@ graph TB
 
 **失败处理**：
 - 状态=❌ 且报告中指出 REQUIREMENTS/spec 在 spec-owned 字段冲突 → **流程终止**，向用户报告冲突详情。spec 已通过校验 + 人工 review，若 REQUIREMENTS 仍与 spec-owned 字段冲突，表明 REQUIREMENTS 未随 spec 更新，属于流程异常，禁止自动修复
-- 状态=❌（其他原因，非冲突）→ 主 Agent **自动**调用 `ascendc-ops-architect` 按评审意见修订 DESIGN.md，修订后重跑 1.3R
+- 状态=❌（其他原因，非冲突）→ 主 Agent **自动**调用 `ascendc-ops-designer` 按评审意见修订 DESIGN.md，修订后重跑 1.3R
 - **最多重试 2 次**（仅计「其他原因」路径）；超过后按 [通用检查项 → 拒绝恢复流程](#通用检查项) 归档 issue 并汇报用户
 - ⚠️ 评审未通过禁止触发 CP2，禁止把 ❌ 报告或冲突日志直接抛给用户
 

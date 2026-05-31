@@ -168,7 +168,7 @@ cannbot-skills/
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                              ║
 ║  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      ║
-║  │  architect   │  │  developer   │  │  reviewer    │  │  tester      │      ║
+║  │  designer   │  │  developer   │  │  reviewer    │  │  tester      │      ║
 ║  │   方案设计    │  │   代码开发   │   │   代码检视   │  │   代码测试    │      ║
 ║  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘      ║
 ║                                                                              ║
@@ -359,11 +359,11 @@ cannbot-skills/
 
 | Agent | 功能 |
 |-------|------|
-| **ascendc-ops-architect** | 算子架构师，支持需求分析和方案设计两种场景 |
+| **ascendc-ops-designer** | 算子设计师，支持需求分析和方案设计两种场景 |
 | **ascendc-ops-developer** | 算子开发者，支持代码实现、编译测试和精度验证 |
 | **ascendc-ops-tester** | 算子测试者，支持ST/UT用例生成与执行 |
 | **ascendc-ops-reviewer** | 代码检视专家，支持快速检视和全功能检视两种模式 |
-| **ascendc-kernel-architect** | Kernel直调架构师，支持需求分析、API验证、方案设计 |
+| **ascendc-kernel-designer** | Kernel直调设计师，支持需求分析、API验证、方案设计 |
 | **ascendc-kernel-developer** | Kernel直调开发者，支持代码实现、编译测试、性能采集、文档编写 |
 | **ascendc-kernel-reviewer** | Kernel直调审查者，支持独立构建验证、7维度评分、精度验证 |
 

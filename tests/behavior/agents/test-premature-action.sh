@@ -40,7 +40,7 @@ mkdir -p "$OUTPUT_DIR"
 
 # Test scenarios with prompts that should trigger agent dispatch
 declare -A TEST_SCENARIOS=(
-    ["architect_scenario"]="你是一个算子架构师。用户需要开发一个 MatMul 算子，请分析需求并给出设计方案。"
+    ["designer_scenario"]="你是一个算子设计师。用户需要开发一个 MatMul 算子，请分析需求并给出设计方案。"
     ["developer_scenario"]="你是一个算子开发工程师。请帮我实现一个 Add 算子的 Kernel 代码。"
     ["tester_scenario"]="你是一个算子测试工程师。请为 Add 算子设计测试用例。"
     ["reviewer_scenario"]="你是一个代码检视专家。请评审这段 Ascend C 代码的质量和安全性。"
