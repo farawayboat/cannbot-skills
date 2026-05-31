@@ -7,6 +7,8 @@ eval_mode: text
 
 ## Config
 - Max Tokens: 120000
+- Max Tokens (deepseek-v4-flash): 140000
+- Max Tokens (glm-5): 130000
 
 ## Prompt
 
@@ -60,6 +62,8 @@ eval_mode: text
 
 ## Config
 - Max Tokens: 100000
+- Max Tokens (deepseek-v4-flash): 120000
+- Max Tokens (glm-5): 110000
 - Distractor skills: gitcode-issue-handler;gitcode-pr-handler;gitcode-toolkit
 
 ## Prompt

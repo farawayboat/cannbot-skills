@@ -765,7 +765,9 @@ def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
     for ds_dir in (distractor_skill_dirs or []):
         sandbox_manager.create_skill_link(sandbox_path, ds_dir)
     logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
+    model = os.environ.get("EVAL_MODEL")
     opencode_runner = OpencodeRunner(
+        model=model,
         keep_session=True,
         verbose=True,
         workdir=str(sandbox_path),
@@ -774,10 +776,35 @@ def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
     return opencode_runner, sandbox_path
 
 
+def _detect_model_from_session(ses_file: str) -> Optional[str]:
+    """从导出的 session JSON 中自动检测实际使用的模型名称"""
+    try:
+        with open(ses_file, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        model_id = data.get("info", {}).get("model", {}).get("id")
+        if model_id:
+            logger.info("[自动检测] 当前 session 使用的模型: %s", model_id)
+        return model_id
+    except (json.JSONDecodeError, IOError, KeyError):
+        return None
+
+
 def _check_token_budget(eval_data: Dict[str, Any], eval_id, opencode_runner,
                         session_name: str) -> None:
     """检查 token 消耗是否超过硬性阈值"""
     max_tokens = eval_data.get("max_tokens")
+
+    # 始终从 session 导出数据自动检测实际使用的模型名称，
+    # 按模型匹配专用的 Max Tokens (<model>)。
+    # 检测到的模型是 opencode 实际使用的模型（如 deepseek-v4-flash-free），
+    # 可能与 --eval-model 传入的名称不同（opencode 可能解析为具体版本）。
+    ses_file = str(opencode_runner.session_dir / f"{session_name}_ses.json")
+    model_name = _detect_model_from_session(ses_file)
+    if model_name:
+        per_model = eval_data.get("max_tokens_by_model", {})
+        if model_name in per_model:
+            max_tokens = per_model[model_name]
+
     if max_tokens is None:
         return
     from session_stats import SessionStats

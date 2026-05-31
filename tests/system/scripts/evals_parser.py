@@ -138,6 +138,20 @@ def _parse_single_case(block: str, case_id: int, case_name: str,
         except ValueError:
             logger.warning("Invalid max_tokens '%s' in case %d, ignoring", max_tokens_str, case_id)
 
+    # 解析 Max Tokens (<model>) 按模型的专用值
+    max_tokens_by_model = {}
+    for key, value in case_config.items():
+        m = re.match(r'^max tokens \(([^)]+)\)$', key)
+        if m:
+            model_name = m.group(1).strip()
+            try:
+                max_tokens_by_model[model_name] = int(value)
+            except ValueError:
+                logger.warning("Invalid max_tokens for model '%s': %s in case %d, ignoring",
+                               model_name, value, case_id)
+    if max_tokens_by_model:
+        eval_case["max_tokens_by_model"] = max_tokens_by_model
+
     distractor_raw = case_config.get("distractor skills", "")
     distractor_skills = [s.strip() for s in distractor_raw.split(";") if s.strip()]
     eval_case["distractor_skills"] = distractor_skills if distractor_skills else []
