@@ -156,6 +156,25 @@ def _parse_single_case(block: str, case_id: int, case_name: str,
     distractor_skills = [s.strip() for s in distractor_raw.split(";") if s.strip()]
     eval_case["distractor_skills"] = distractor_skills if distractor_skills else []
 
+    # 解析维度阈值覆盖（可选，Config 中不配置则使用 conftest.py 中的默认值）
+    dim_thresholds = {}
+    _DIM_THRESHOLD_CONFIG_KEYS = {
+        "覆盖度阈值": "覆盖度",
+        "准确性阈值": "准确性",
+        "质量阈值": "质量",
+        "token阈值": "Token",
+    }
+    for config_key, dim_name in _DIM_THRESHOLD_CONFIG_KEYS.items():
+        val = case_config.get(config_key)
+        if val is not None:
+            try:
+                dim_thresholds[dim_name] = int(val)
+            except ValueError:
+                logger.warning("Invalid dimension threshold '%s=%s' in case %d, ignoring",
+                               config_key, val, case_id)
+    if dim_thresholds:
+        eval_case["dim_thresholds"] = dim_thresholds
+
     eval_case["prompt"] = sections.get("prompt", "")
     eval_case["expected_output"] = sections.get("expected output", "")
     eval_case["expectations"] = _parse_expectations(sections.get("expectations", ""))
