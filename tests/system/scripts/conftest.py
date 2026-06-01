@@ -32,7 +32,7 @@ LOGS_DIR = FRAMEWORK_DIR / "logs"  # opencode session 导出 JSON 存放目录
 SANDBOX_DIR = FRAMEWORK_DIR / "sandboxes"  # 沙箱隔离目录
 
 # ── 评测维度阈值常量 ──────────────────────────────────────────────
-# AI 评审模型在 reason 字段中使用"覆盖度(40/40)"格式报告各维度得分
+# AI 评审模型在 dimensions 字段中以结构化格式报告各维度得分
 DEFAULT_DIMENSION_THRESHOLDS: Dict[str, int] = {
     "覆盖度": 20,   # max 40
     "准确性": 15,   # max 30
@@ -48,11 +48,6 @@ DIMENSION_MAX_SCORES: Dict[str, int] = {
 }
 
 DIMENSION_ORDER: List[str] = ["覆盖度", "准确性", "质量", "Token"]
-
-# 正则：匹配 "覆盖度(40/40)"、"技术准确性(30/30)"、"Token消耗(10/10)"、"Token 消耗(10/10)" 等维度分数
-DIMENSION_SCORE_RE = re.compile(
-    r'(覆盖度|技术准确性|准确性|回复质量|质量|Token(?:\s*消耗)?)\((\d+)/(\d+)\)'
-)
 
 # 维度名归一化映射：AI 可能输出的各种变体，统一映射为标准名
 DIMENSION_NAME_NORMALIZE = {
@@ -70,24 +65,22 @@ DIMENSION_NAME_NORMALIZE = {
 }
 
 
-def parse_dimension_scores(reason: str) -> Dict[str, int]:
-    """从 AI 评审结果 reason 字段解析各维度得分。
+def parse_dimension_scores(dimensions: Optional[Dict] = None) -> Dict[str, int]:
+    """从 AI 评审结果 dimensions 字段解析各维度得分。
 
-    Input:  "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): ...; 质量(12/20): ...; Token(8/10): ..."
-    Output: {"覆盖度": 40, "准确性": 25, "质量": 12, "Token": 8}
-
-    兼容 AI 输出的维度名变体，如 "Token消耗" → "Token"。
+    Input: {"覆盖度": {"score": 38, "max": 40}, "准确性": {"score": 27, "max": 30}, ...}
+    Output: {"覆盖度": 38, "准确性": 27, "质量": 15, "Token": 8}
     """
-    if not reason:
+    if not dimensions:
         return {}
     scores: Dict[str, int] = {}
-    for m in DIMENSION_SCORE_RE.finditer(reason):
-        raw_name = m.group(1).strip()
-        name = DIMENSION_NAME_NORMALIZE.get(raw_name, raw_name)
-        try:
-            scores[name] = int(m.group(2))
-        except ValueError:
-            continue
+    for dim_name, dim_data in dimensions.items():
+        normalized = DIMENSION_NAME_NORMALIZE.get(dim_name, dim_name)
+        if isinstance(dim_data, dict) and "score" in dim_data:
+            try:
+                scores[normalized] = int(dim_data["score"])
+            except (ValueError, TypeError):
+                continue
     return scores
 
 
@@ -188,7 +181,7 @@ def pytest_configure(config):
 
 
 def pytest_addoption(parser):
-    parser.addoption("--skill", action="store", default=None, help="Run evals for specific skill")
+    parser.addoption("--skill", action="append", default=None, help="Run evals for specific skill(s)")
     parser.addoption("--eval-id", action="store", default=None, help="Run specific eval by ID")
 
 
@@ -1184,7 +1177,7 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
 # ═══════════════════════════════════════════════════════════════
 
 def pytest_html_report_title(report):
-    report.title = "Skill Test Report"
+    report.title = "Skills Test Report"
 
 
 def pytest_html_results_summary(prefix, summary, postfix, session):

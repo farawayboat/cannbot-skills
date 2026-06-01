@@ -40,7 +40,7 @@
 
 | 文件 | 说明 |
 |------|------|
-| `results/<skill>_evals_validation.html` | 每个受影响 skill 的 Phase 2 语义评测 HTML 报告（含评分和交互详情） |
+| `results/evals_validation.html` | **统一** Phase 2 语义评测 HTML 报告（所有 skill 合并为一份，含评分和交互详情，每行标注 skill 归属） |
 | `logs/test_results_<timestamp>.zip` | logs/ 与 results/ 目录的归档压缩包，供流水线下载 |
 
 ### HTML 报告结构
