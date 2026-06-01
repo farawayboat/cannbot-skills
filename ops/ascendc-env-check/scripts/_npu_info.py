@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# -----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# -----------------------------------------------------------------------------------------------------------
 """Unified, robust NPU device information parser.
 
 Design principles (from first principles):
@@ -33,11 +42,14 @@ Import:
 
 import argparse
 import json
+import logging
 import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
@@ -81,7 +93,15 @@ class NpuSmiDiscovery:
             self._available_types = self._discover_types()
         return self._available_types
 
-    def _discover_types(self) -> set:
+
+    def is_available(self, subcmd: str) -> bool:
+        return subcmd in self.available_types
+
+    def get_available_list(self) -> List[str]:
+        return sorted(self.available_types)
+
+    @staticmethod
+    def _discover_types() -> set:
         """Parse `npu-smi info --help` to get supported -t types.
 
         Help format (excerpt):
@@ -126,13 +146,6 @@ class NpuSmiDiscovery:
                         types.add(t)
 
         return types
-
-    def is_available(self, subcmd: str) -> bool:
-        return subcmd in self.available_types
-
-    def get_available_list(self) -> List[str]:
-        return sorted(self.available_types)
-
 
 # ---------------------------------------------------------------------------
 # Key-value parser with flexible matching
@@ -485,38 +498,6 @@ class NpuInfoCollector:
 
         return []
 
-    def _get_common_cache(self, npu_id: int) -> Optional[str]:
-        """Return cached -t common output, or fetch and cache it."""
-        if npu_id in self._common_cache:
-            return self._common_cache[npu_id]
-
-        if not self._discovery.is_available("common"):
-            return None
-
-        result = _query_typed_subcommand(npu_id, "common", [])
-        if result.value:
-            self._common_cache[npu_id] = result.value
-            return result.value
-        return None
-
-    def _query_from_cache_or_strategy(
-        self, npu_id: int, data_need: str, cache_keys: List[str]
-    ) -> Optional[str]:
-        """Try cache first, then fall back to query_with_strategy."""
-        # 1. Try common cache
-        cached = self._get_common_cache(npu_id)
-        if cached:
-            for key in cache_keys:
-                val = _parse_kv(cached, key)
-                if val is not None:
-                    return val
-
-        # 2. Fall back to layered strategy
-        result = query_with_strategy(self._discovery, npu_id, data_need)
-        self.warnings.extend(result.warnings)
-        return result.value
-
-    # -- Per-device queries -------------------------------------------------
 
     def get_chip_name(self, npu_id: int) -> Optional[str]:
         result = query_chip_name_from_mapping(npu_id)
@@ -620,10 +601,106 @@ class NpuInfoCollector:
     def get_all_warnings(self) -> List[str]:
         return self.warnings.copy()
 
+    def _get_common_cache(self, npu_id: int) -> Optional[str]:
+        """Return cached -t common output, or fetch and cache it."""
+        if npu_id in self._common_cache:
+            return self._common_cache[npu_id]
+
+        if not self._discovery.is_available("common"):
+            return None
+
+        result = _query_typed_subcommand(npu_id, "common", [])
+        if result.value:
+            self._common_cache[npu_id] = result.value
+            return result.value
+        return None
+
+    def _query_from_cache_or_strategy(
+        self, npu_id: int, data_need: str, cache_keys: List[str]
+    ) -> Optional[str]:
+        """Try cache first, then fall back to query_with_strategy."""
+        # 1. Try common cache
+        cached = self._get_common_cache(npu_id)
+        if cached:
+            for key in cache_keys:
+                val = _parse_kv(cached, key)
+                if val is not None:
+                    return val
+
+        # 2. Fall back to layered strategy
+        result = query_with_strategy(self._discovery, npu_id, data_need)
+        self.warnings.extend(result.warnings)
+        return result.value
+
+    # -- Per-device queries -------------------------------------------------
 
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+
+
+def _output_discover(discovery: NpuSmiDiscovery) -> int:
+    types = discovery.get_available_list()
+    _LOGGER.info("npu-smi info -t supports %d subcommand(s):", len(types))
+    for t in types:
+        _LOGGER.info("  - %s", t)
+    return 0
+
+
+def _output_list(npu_ids: List[int]) -> int:
+    _LOGGER.info("%s", " ".join(str(i) for i in npu_ids))
+    return 0
+
+
+def _output_chip_names(collector: NpuInfoCollector, npu_ids: List[int]) -> int:
+    for npu_id in npu_ids:
+        name = collector.get_chip_name(npu_id)
+        _LOGGER.info("NPU %d: %s", npu_id, name or "unknown")
+    return 0
+
+
+def _output_health(collector: NpuInfoCollector, npu_ids: List[int]) -> int:
+    for npu_id in npu_ids:
+        health = collector.get_health(npu_id)
+        _LOGGER.info("NPU %d: %s", npu_id, health or "unknown")
+    return 0
+
+
+def _output_json(collector: NpuInfoCollector, npu_ids: List[int]) -> int:
+    data = {
+        "npu_count": len(npu_ids),
+        "devices": [collector.get_all_info(i) for i in npu_ids],
+        "warnings": collector.get_all_warnings(),
+    }
+    _LOGGER.info("%s", json.dumps(data, indent=2, ensure_ascii=False))
+    return 0
+
+
+def _output_warnings(collector: NpuInfoCollector) -> int:
+    for w in collector.get_all_warnings():
+        _LOGGER.info("WARN: %s", w)
+    return 0
+
+
+def _output_summary(collector: NpuInfoCollector, npu_ids: List[int]) -> int:
+    _LOGGER.info("Detected %d NPU device(s)", len(npu_ids))
+    for npu_id in npu_ids:
+        info = collector.get_all_info(npu_id)
+        chip = info.get("chip_name") or "unknown"
+        health = info.get("health") or "unknown"
+        temp = info.get("temperature") or "?"
+        power = info.get("power") or "?"
+        _LOGGER.info(
+            "  NPU %d: %s | Health=%s | Temp=%sC | Power=%sW",
+            npu_id, chip, health, temp, power,
+        )
+    warnings = collector.get_all_warnings()
+    if warnings:
+        _LOGGER.info("")
+        _LOGGER.info("WARNINGS (%d):", len(warnings))
+        for w in warnings:
+            _LOGGER.info("  ! %s", w)
+    return 0
 
 
 def main() -> int:
@@ -641,70 +718,30 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.discover:
-        discovery = NpuSmiDiscovery()
-        types = discovery.get_available_list()
-        print(f"npu-smi info -t supports {len(types)} subcommand(s):")
-        for t in types:
-            print(f"  - {t}")
-        return 0
+        return _output_discover(NpuSmiDiscovery())
 
     collector = NpuInfoCollector()
     npu_ids = collector.get_npu_ids()
 
     if not npu_ids:
-        print("ERROR: No NPU devices detected", file=sys.stderr)
+        _LOGGER.error("ERROR: No NPU devices detected")
         for w in collector.get_all_warnings():
-            print(f"WARN: {w}", file=sys.stderr)
+            _LOGGER.error("WARN: %s", w)
         return 1
 
     if args.list:
-        print(" ".join(str(i) for i in npu_ids))
-        return 0
-
+        return _output_list(npu_ids)
     if args.chip_name:
-        for npu_id in npu_ids:
-            name = collector.get_chip_name(npu_id)
-            print(f"NPU {npu_id}: {name or 'unknown'}")
-        return 0
-
+        return _output_chip_names(collector, npu_ids)
     if args.health:
-        for npu_id in npu_ids:
-            health = collector.get_health(npu_id)
-            print(f"NPU {npu_id}: {health or 'unknown'}")
-        return 0
-
+        return _output_health(collector, npu_ids)
     if args.json:
-        data = {
-            "npu_count": len(npu_ids),
-            "devices": [collector.get_all_info(i) for i in npu_ids],
-            "warnings": collector.get_all_warnings(),
-        }
-        print(json.dumps(data, indent=2, ensure_ascii=False))
-        return 0
-
+        return _output_json(collector, npu_ids)
     if args.warnings:
-        for w in collector.get_all_warnings():
-            print(f"WARN: {w}")
-        return 0
-
-    # Default: summary
-    print(f"Detected {len(npu_ids)} NPU device(s)")
-    for npu_id in npu_ids:
-        info = collector.get_all_info(npu_id)
-        chip = info.get("chip_name") or "unknown"
-        health = info.get("health") or "unknown"
-        temp = info.get("temperature") or "?"
-        power = info.get("power") or "?"
-        print(f"  NPU {npu_id}: {chip} | Health={health} | Temp={temp}C | Power={power}W")
-
-    warnings = collector.get_all_warnings()
-    if warnings:
-        print(f"\nWARNINGS ({len(warnings)}):")
-        for w in warnings:
-            print(f"  ! {w}")
-
-    return 0
+        return _output_warnings(collector)
+    return _output_summary(collector, npu_ids)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     sys.exit(main())

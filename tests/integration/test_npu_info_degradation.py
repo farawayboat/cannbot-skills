@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# -----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# -----------------------------------------------------------------------------------------------------------
 """Degradation path tests for _npu_info.py.
 
 Validates that _npu_info.py gracefully handles:
@@ -97,6 +106,62 @@ class TestNpuSmiDiscovery(unittest.TestCase):
 class TestQueryWithStrategy(unittest.TestCase):
     """Test query_with_strategy fallback paths."""
 
+
+    def test_primary_subcmd_works(self):
+        """When primary subcommand (temp) is available, use it."""
+        mock = self._make_mock(temp_ok=True, common_ok=True, usages_ok=True)
+        with patch.object(npu_module, "_run_cmd", side_effect=mock):
+            with patch.object(NpuSmiDiscovery, "_discover_types", return_value={"temp", "common", "usages", "health"}):
+                d = NpuSmiDiscovery()
+                result = query_with_strategy(d, 5, "temperature")
+            self.assertIsNotNone(result.value)
+            self.assertIn("42", result.value)
+            # Should not have warnings about missing subcommands
+            self.assertTrue(
+                all("not available" not in w for w in result.warnings),
+                f"Unexpected warnings: {result.warnings}"
+            )
+
+    def test_fallback_to_common(self):
+        """When temp is unavailable, fall back to common."""
+        mock = self._make_mock(temp_ok=False, common_ok=True, usages_ok=True)
+        with patch.object(npu_module, "_run_cmd", side_effect=mock):
+            with patch.object(NpuSmiDiscovery, "_discover_types", return_value={"common", "usages", "health"}):
+                d = NpuSmiDiscovery()
+                result = query_with_strategy(d, 5, "temperature")
+            self.assertIsNotNone(result.value)
+            self.assertIn("42", result.value)
+            # Should have a warning about temp not being available
+            self.assertTrue(
+                any("temp" in w.lower() for w in result.warnings),
+                f"Expected temp-unavailable warning, got: {result.warnings}"
+            )
+
+    def test_all_subcmds_unavailable(self):
+        """When no subcommands are available, return None with warnings."""
+        mock = self._make_mock(temp_ok=False, common_ok=False, usages_ok=False)
+        with patch.object(npu_module, "_run_cmd", side_effect=mock):
+            with patch.object(NpuSmiDiscovery, "_discover_types", return_value=set()):
+                d = NpuSmiDiscovery()
+                result = query_with_strategy(d, 5, "temperature")
+            self.assertIsNone(result.value)
+            self.assertEqual(result.confidence, "low")
+            self.assertTrue(len(result.warnings) > 0)
+
+    def test_device_not_support_message(self):
+        """Handle 'does not support' gracefully."""
+        def mock(cmd_list):
+            return ("", 1, "This device does not support querying temp info")
+
+        with patch.object(npu_module, "_run_cmd", side_effect=mock):
+            with patch.object(NpuSmiDiscovery, "_discover_types", return_value={"temp"}):
+                d = NpuSmiDiscovery()
+                result = query_with_strategy(d, 5, "temperature")
+            self.assertIsNone(result.value)
+            self.assertTrue(
+                any("does not support" in w.lower() for w in result.warnings)
+            )
+
     def _make_mock(self, temp_ok=True, common_ok=True, usages_ok=True):
         """Build a mock where specific subcommands succeed or fail."""
         responses = {}
@@ -110,63 +175,6 @@ class TestQueryWithStrategy(unittest.TestCase):
                     "", 1, f"Error: device does not support {subcmd}"
                 )
         return make_run_cmd_mock(responses)
-
-    def test_primary_subcmd_works(self):
-        """When primary subcommand (temp) is available, use it."""
-        mock = self._make_mock(temp_ok=True, common_ok=True, usages_ok=True)
-        with patch.object(npu_module, "_run_cmd", side_effect=mock):
-            d = NpuSmiDiscovery()
-            # Force discovery to parse our mock help
-            d._available_types = {"temp", "common", "usages", "health"}
-            result = query_with_strategy(d, 5, "temperature")
-            self.assertIsNotNone(result.value)
-            self.assertIn("42", result.value)
-            # Should not have warnings about missing subcommands
-            self.assertTrue(
-                all("not available" not in w for w in result.warnings),
-                f"Unexpected warnings: {result.warnings}"
-            )
-
-    def test_fallback_to_common(self):
-        """When temp is unavailable, fall back to common."""
-        mock = self._make_mock(temp_ok=False, common_ok=True, usages_ok=True)
-        with patch.object(npu_module, "_run_cmd", side_effect=mock):
-            d = NpuSmiDiscovery()
-            d._available_types = {"common", "usages", "health"}
-            result = query_with_strategy(d, 5, "temperature")
-            self.assertIsNotNone(result.value)
-            self.assertIn("42", result.value)
-            # Should have a warning about temp not being available
-            self.assertTrue(
-                any("temp" in w.lower() for w in result.warnings),
-                f"Expected temp-unavailable warning, got: {result.warnings}"
-            )
-
-    def test_all_subcmds_unavailable(self):
-        """When no subcommands are available, return None with warnings."""
-        mock = self._make_mock(temp_ok=False, common_ok=False, usages_ok=False)
-        with patch.object(npu_module, "_run_cmd", side_effect=mock):
-            d = NpuSmiDiscovery()
-            d._available_types = set()  # nothing available
-            result = query_with_strategy(d, 5, "temperature")
-            self.assertIsNone(result.value)
-            self.assertEqual(result.confidence, "low")
-            self.assertTrue(len(result.warnings) > 0)
-
-    def test_device_not_support_message(self):
-        """Handle 'does not support' gracefully."""
-        def mock(cmd_list):
-            return ("", 1, "This device does not support querying temp info")
-
-        with patch.object(npu_module, "_run_cmd", side_effect=mock):
-            d = NpuSmiDiscovery()
-            d._available_types = {"temp"}
-            result = query_with_strategy(d, 5, "temperature")
-            self.assertIsNone(result.value)
-            self.assertTrue(
-                any("does not support" in w.lower() for w in result.warnings)
-            )
-
 
 class TestMappingTableFallback(unittest.TestCase):
     """Test query_npu_smi_mapping and get_npu_ids fallback."""
@@ -222,9 +230,8 @@ class TestNpuInfoCollectorDegradation(unittest.TestCase):
             return ("", 1, "not supported")
 
         with patch.object(npu_module, "_run_cmd", side_effect=mock):
-            collector = NpuInfoCollector()
-            # Force discovery to see only 'health'
-            collector._discovery._available_types = {"health"}
+            with patch.object(NpuSmiDiscovery, "_discover_types", return_value={"health"}):
+                collector = NpuInfoCollector()
 
             # health should work
             health = collector.get_health(5)

@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# -----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# -----------------------------------------------------------------------------------------------------------
 """Query the NPU architecture (dav-*) of the current environment via libascend_hal.so.
 
 Usage:
@@ -11,9 +20,12 @@ Requires:
 """
 
 import ctypes
+import logging
 import os
 import platform
 import sys
+
+_LOGGER = logging.getLogger(__name__)
 
 MAX_CHIP_NAME = 32
 
@@ -121,16 +133,14 @@ def _resolve_toolkit_path(base_path):
 
     toolkit_dir = os.path.join(base_path, "ascend-toolkit")
     if os.path.isdir(toolkit_dir):
-        candidates = sorted(
-            [
-                d
-                for d in os.listdir(toolkit_dir)
-                if os.path.isdir(os.path.join(toolkit_dir, d))
-                and os.path.isdir(os.path.join(toolkit_dir, d, "compiler"))
-                and not d == "latest"
-            ],
-            reverse=True,
-        )
+        candidates = []
+        for d in os.listdir(toolkit_dir):
+            if d == "latest":
+                continue
+            dpath = os.path.join(toolkit_dir, d)
+            if os.path.isdir(dpath) and os.path.isdir(os.path.join(dpath, "compiler")):
+                candidates.append(d)
+        candidates.sort(reverse=True)
         if candidates:
             return os.path.join(toolkit_dir, candidates[0])
 
@@ -140,16 +150,14 @@ def _resolve_toolkit_path(base_path):
             if os.path.isdir(real) and os.path.isdir(os.path.join(real, "compiler")):
                 return real
 
-    cann_candidates = sorted(
-        [
-            d
-            for d in os.listdir(base_path)
-            if d.startswith("cann-")
-            and os.path.isdir(os.path.join(base_path, d))
-            and os.path.isdir(os.path.join(base_path, d, "compiler"))
-        ],
-        reverse=True,
-    )
+    cann_candidates = []
+    for d in os.listdir(base_path):
+        if not d.startswith("cann-"):
+            continue
+        dpath = os.path.join(base_path, d)
+        if os.path.isdir(dpath) and os.path.isdir(os.path.join(dpath, "compiler")):
+            cann_candidates.append(d)
+    cann_candidates.sort(reverse=True)
     if cann_candidates:
         return os.path.join(base_path, cann_candidates[0])
 
@@ -238,7 +246,13 @@ def read_npu_arch(cann_home, soc_version):
     )
 
 
-def main():
+def _format_output(npu_arch: str, raw_mode: bool) -> str:
+    if raw_mode:
+        return npu_arch
+    return f"dav-{npu_arch}"
+
+
+def main() -> int:
     raw_mode = "--raw" in sys.argv
 
     try:
@@ -246,15 +260,13 @@ def main():
         hal = load_hal(cann_home)
         soc_version = get_chip_name(hal)
         npu_arch = read_npu_arch(cann_home, soc_version)
-
-        if raw_mode:
-            print(npu_arch)
-        else:
-            print(f"dav-{npu_arch}")
+        _LOGGER.info(_format_output(npu_arch, raw_mode))
     except RuntimeError as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        _LOGGER.error("Error: %s", e)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    sys.exit(main())

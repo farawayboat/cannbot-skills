@@ -137,6 +137,22 @@ def _run_cmd(cmd_list):
         return ""
 
 
+def _parse_mapping_line(line: str, npu_ids: set, chip_name: str) -> str:
+    """Parse a single line from npu-smi info -m mapping table."""
+    parts = line.split()
+    if len(parts) < 4:
+        return chip_name
+    try:
+        npu_id = int(parts[0])
+        npu_ids.add(npu_id)
+        # First non-MCU chip gives us the model name
+        if chip_name == "unknown" and parts[2] != "-":
+            chip_name = " ".join(parts[3:])
+    except ValueError:
+        pass
+    return chip_name
+
+
 def get_npu_info():
     """Get NPU model and card count via npu-smi.
 
@@ -156,16 +172,7 @@ def get_npu_info():
     npu_ids = set()
     chip_name = "unknown"
     for line in lines[1:]:
-        parts = line.split()
-        if len(parts) >= 4:
-            try:
-                npu_id = int(parts[0])
-                npu_ids.add(npu_id)
-                # First non-MCU chip gives us the model name
-                if chip_name == "unknown" and parts[2] != "-":
-                    chip_name = " ".join(parts[3:])
-            except ValueError:
-                continue
+        chip_name = _parse_mapping_line(line, npu_ids, chip_name)
 
     if not npu_ids:
         logger.warning("No NPU devices found in mapping table")
