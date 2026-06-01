@@ -176,6 +176,7 @@ class TestQueryWithStrategy(unittest.TestCase):
                 )
         return make_run_cmd_mock(responses)
 
+
 class TestMappingTableFallback(unittest.TestCase):
     """Test query_npu_smi_mapping and get_npu_ids fallback."""
 

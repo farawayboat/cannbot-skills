@@ -88,6 +88,23 @@ npu-smi info
 
 > ⚠️ **警告**：此表格格式在不同驱动版本下可能变化，**禁止在脚本中通过 awk/regex 解析此格式**。
 
+## 脚本自动化
+
+在脚本中自动获取 NPU 信息时，推荐编写 **Python 脚本** 调用结构化子命令，避免硬编码命令列表：
+
+```python
+# 获取完整设备信息（JSON 格式）
+python3 scripts/_npu_info.py --json
+
+# 列出所有设备 ID
+python3 scripts/_npu_info.py --list
+
+# 查看设备健康状态
+python3 scripts/_npu_info.py --health
+```
+
+脚本内部通过 `npu-smi info --help` **动态发现** 当前环境支持的子命令，优先使用 `npu-smi info -t common` 批量获取数据，比逐个调用 `-t` 子命令更高效。
+
 ## 设备 ID 映射
 
 - 设备 ID 从 `npu-smi info -m` 第一列获取，**不一定是 0**

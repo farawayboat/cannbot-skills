@@ -81,24 +81,26 @@ def _run_cmd(cmd: List[str], timeout: int = 10) -> Tuple[str, int, str]:
 # ---------------------------------------------------------------------------
 
 
+def _is_valid_type_name(t: str) -> bool:
+    """Check if a string looks like a valid npu-smi info -t type name."""
+    return t and (t.replace("-", "").replace("_", "").isalnum())
+
+
+def _extract_types_from_text(text: str) -> List[str]:
+    """Extract valid type names from a comma-separated text fragment."""
+    types: List[str] = []
+    for t in text.split(","):
+        t = t.strip().rstrip(".")
+        if _is_valid_type_name(t):
+            types.append(t)
+    return types
+
+
 class NpuSmiDiscovery:
     """Discover available npu-smi info -t subcommands from --help output."""
 
     def __init__(self):
         self._available_types: Optional[set] = None
-
-    @property
-    def available_types(self) -> set:
-        if self._available_types is None:
-            self._available_types = self._discover_types()
-        return self._available_types
-
-
-    def is_available(self, subcmd: str) -> bool:
-        return subcmd in self.available_types
-
-    def get_available_list(self) -> List[str]:
-        return sorted(self.available_types)
 
     @staticmethod
     def _discover_types() -> set:
@@ -126,26 +128,28 @@ class NpuSmiDiscovery:
 
             if "type:" in stripped.lower():
                 in_type_list = True
-                # Types may start on the same line as "type:"
                 prefix = stripped.split("type:", 1)[1]
-                if prefix:
-                    for t in prefix.split(","):
-                        t = t.strip().rstrip(".")
-                        if t and (t.replace("-", "").replace("_", "").isalnum()):
-                            types.add(t)
+                types.update(_extract_types_from_text(prefix))
                 continue
 
             if in_type_list:
-                # End markers: "Options:" section or empty line after list
                 if stripped == "Options:" or stripped.startswith("-"):
                     break
-                # Collect comma-separated types
-                for t in stripped.split(","):
-                    t = t.strip().rstrip(".")
-                    if t and (t.replace("-", "").replace("_", "").isalnum()):
-                        types.add(t)
+                types.update(_extract_types_from_text(stripped))
 
         return types
+
+    @property
+    def available_types(self) -> set:
+        if self._available_types is None:
+            self._available_types = self._discover_types()
+        return self._available_types
+
+    def is_available(self, subcmd: str) -> bool:
+        return subcmd in self.available_types
+
+    def get_available_list(self) -> List[str]:
+        return sorted(self.available_types)
 
 # ---------------------------------------------------------------------------
 # Key-value parser with flexible matching
@@ -319,6 +323,33 @@ def _query_typed_subcommand(
     return ParseResult(val, confidence, warnings)
 
 
+def _query_raw_output(npu_id: int, subcmd: str) -> Optional[str]:
+    """Fetch raw output of a typed subcommand for caching."""
+    stdout, rc, _ = _run_cmd(
+        ["npu-smi", "info", "-t", subcmd, "-i", str(npu_id)]
+    )
+    if rc == 0 and stdout.strip():
+        return stdout.strip()
+    return None
+
+
+def _build_strategy_result(
+    result: ParseResult,
+    raw_output: bool,
+    npu_id: int,
+    subcmd: str,
+    warnings: List[str],
+) -> ParseResult:
+    """Build final ParseResult, optionally fetching raw output."""
+    if raw_output:
+        raw = _query_raw_output(npu_id, subcmd)
+        if raw:
+            return ParseResult(raw, result.confidence, warnings + result.warnings)
+    return ParseResult(
+        result.value, result.confidence, warnings + result.warnings
+    )
+
+
 def query_with_strategy(
     discovery: NpuSmiDiscovery,
     npu_id: int,
@@ -346,19 +377,8 @@ def query_with_strategy(
 
         result = _query_typed_subcommand(npu_id, subcmd, key_patterns)
         if result.value is not None:
-            if raw_output:
-                # Return the full raw output for caching
-                stdout, rc, _ = _run_cmd(
-                    ["npu-smi", "info", "-t", subcmd, "-i", str(npu_id)]
-                )
-                if rc == 0 and stdout.strip():
-                    return ParseResult(
-                        stdout.strip(),
-                        result.confidence,
-                        warnings + result.warnings,
-                    )
-            return ParseResult(
-                result.value, result.confidence, warnings + result.warnings
+            return _build_strategy_result(
+                result, raw_output, npu_id, subcmd, warnings
             )
         warnings.extend(result.warnings)
 
@@ -412,6 +432,21 @@ def query_npu_smi_mapping() -> ParseResult:
     return ParseResult(sorted(npu_ids), confidence, warnings)
 
 
+def _parse_chip_name_from_line(line: str, target_npu_id: int) -> Optional[str]:
+    """Parse a single mapping line and return chip name if it matches target."""
+    parts = line.split()
+    if len(parts) < 4:
+        return None
+    try:
+        if int(parts[0]) != target_npu_id:
+            return None
+        if parts[2] == "-":
+            return None
+        return " ".join(parts[3:])
+    except ValueError:
+        return None
+
+
 def query_chip_name_from_mapping(npu_id: int) -> ParseResult:
     """Get chip name for a specific NPU from mapping table.
 
@@ -426,16 +461,9 @@ def query_chip_name_from_mapping(npu_id: int) -> ParseResult:
 
     lines = [l.rstrip() for l in stdout.split("\n") if l.strip()]
     for line in lines[1:]:
-        parts = line.split()
-        if len(parts) >= 4:
-            try:
-                if int(parts[0]) == npu_id:
-                    if parts[2] == "-":
-                        continue
-                    chip_name = " ".join(parts[3:])
-                    return ParseResult(chip_name, "high", warnings)
-            except ValueError:
-                continue
+        chip_name = _parse_chip_name_from_line(line, npu_id)
+        if chip_name:
+            return ParseResult(chip_name, "high", warnings)
 
     return ParseResult(
         None, "low", warnings + [f"No non-MCU chip found for NPU {npu_id}"]
@@ -445,6 +473,20 @@ def query_chip_name_from_mapping(npu_id: int) -> ParseResult:
 # ---------------------------------------------------------------------------
 # High-level collector with common-cache
 # ---------------------------------------------------------------------------
+
+
+def _parse_table_npu_ids(stdout: str) -> List[int]:
+    """Parse NPU IDs from npu-smi info main table output."""
+    ids = set()
+    for line in stdout.split("\n"):
+        m = re.search(r'^\|\s*(\d+)\s+\S+.*\|', line)
+        if not m:
+            continue
+        try:
+            ids.add(int(m.group(1)))
+        except ValueError:
+            pass
+    return sorted(ids)
 
 
 class NpuInfoCollector:
@@ -481,16 +523,9 @@ class NpuInfoCollector:
         )
         stdout, rc, stderr = _run_cmd(["npu-smi", "info"])
         if rc == 0 and stdout:
-            ids = set()
-            for line in stdout.split("\n"):
-                m = re.search(r'^\|\s*(\d+)\s+\S+.*\|', line)
-                if m:
-                    try:
-                        ids.add(int(m.group(1)))
-                    except ValueError:
-                        pass
+            ids = _parse_table_npu_ids(stdout)
             if ids:
-                self._npu_ids = sorted(ids)
+                self._npu_ids = ids
                 self.warnings.append(
                     "WARNING: NPU IDs from unreliable table format"
                 )

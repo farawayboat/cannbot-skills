@@ -88,6 +88,8 @@ python3 scripts/get_npu_arch.py --raw
 | `scripts/check_env.sh` | CANN 环境配置检查 |
 | `scripts/get_npu_arch.py` | 运行时检测当前设备 NPU 架构 |
 
+也可直接调用 `_npu_info.py` Python 脚本获取结构化数据，支持 `--json`（完整 JSON 输出）、`--list`（设备 ID 列表）、`--health`（健康状态）等参数。
+
 ## 常见问题
 
 - **NPU 不可见**：检查 `npu-smi info -m` 是否能识别设备
