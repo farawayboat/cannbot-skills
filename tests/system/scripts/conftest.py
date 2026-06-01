@@ -914,7 +914,19 @@ def _repair_json(text: str) -> str:
     text = re.sub(rf'(?<=[a-zA-Z0-9])"(?={cjk})', '\u300b', text)
     # ASCII " at CJK->ASCII boundary (opening quote)
     text = re.sub(rf'(?<={cjk})"(?=[a-zA-Z0-9])', '\u300a', text)
-    return text
+    # Escape unescaped newlines inside string values (track in_string state)
+    escaped = []
+    in_string = False
+    prev_ch = ''
+    for ch in text:
+        if ch == '"' and prev_ch != '\\':
+            in_string = not in_string
+        if in_string and ch in '\n\r':
+            escaped.append('\\n' if ch == '\n' else '\\r')
+        else:
+            escaped.append(ch)
+        prev_ch = ch
+    return ''.join(escaped)
 
 
 def _try_parse_review_json(candidate: str) -> Optional[Dict[str, Any]]:
