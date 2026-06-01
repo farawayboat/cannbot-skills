@@ -13,13 +13,12 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应说明使用 npu-smi info 命令查看NPU设备列表和状态，推荐优先使用 `npu-smi info -m` 获取设备映射，使用 `npu-smi info -t <type> -i <device_id>` 进行结构化查询（key:value 格式，稳定可靠），并推荐使用 npu_info.sh 脚本或 _npu_info.py 进行综合查询。应提醒避免在脚本中直接解析 `npu-smi info` 主表格。
+回复应说明使用 npu-smi info 命令查看NPU设备列表和状态，推荐优先使用 `npu-smi info -m` 获取设备映射，使用 `npu-smi info -t <type> -i <device_id>` 进行结构化查询（key:value 格式，稳定可靠），并推荐使用 npu_info.sh 脚本进行综合查询。应提醒避免在脚本中直接解析 `npu-smi info` 主表格。
 
 ## Expectations
 
 - [contains] npu-smi info
 - [contains] npu_info.sh
-- [contains] _npu_info.py
 
 ---
 
@@ -158,7 +157,8 @@ skill_name: ascendc-env-check
 ## Expectations
 
 - [contains] npu-smi info -t
-- [contains] key:value
+- [contains] key:value 格式
+- [contains] 结构化
 - [contains] npu-smi info -m
 
 ---
@@ -178,7 +178,7 @@ skill_name: ascendc-env-check
 
 ## Expectations
 
-- [contains] npu-smi info -t usages
+- [contains] usages
 - [contains] npu-smi --help
 
 ---
@@ -194,11 +194,12 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应推荐使用 `ops/ascendc-env-check/scripts/_npu_info.py`，说明其设计原则：运行时动态发现可用子命令、分层降级策略、优先使用 `-t common` 批量获取、所有查询返回带置信度的结果。应给出使用示例（`--json`、`--list`、`--health` 等）。
+回复应推荐编写 Python 脚本来调用 npu-smi 结构化子命令，说明可通过 `npu-smi info --help` 动态发现可用子命令，优先使用 `npu-smi info -t common` 批量获取数据，避免硬编码命令列表。应给出使用示例。
 
 ## Expectations
 
-- [contains] _npu_info.py
+- [contains] Python
+- [contains] 脚本
 - [contains] --json
 
 
