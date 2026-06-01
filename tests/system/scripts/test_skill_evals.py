@@ -708,14 +708,14 @@ def pytest_generate_tests(metafunc):
     if "eval_case" not in metafunc.fixturenames:
         return
 
-    skill_name = metafunc.config.getoption("--skill", None)
+    skill_names = metafunc.config.getoption("--skill", None)
     eval_id = metafunc.config.getoption("--eval-id", None)
 
     test_cases: List[Dict[str, Any]] = []
     ids: List[str] = []
 
     for skill in get_skills_with_evals():
-        if skill_name and skill != skill_name:
+        if skill_names and skill not in skill_names:
             continue
         evals_data = load_evals_md(skill)
         if not evals_data:
