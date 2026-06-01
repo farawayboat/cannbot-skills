@@ -445,7 +445,7 @@ sleep 3
 # 方法 A：检查进程是否还存在
 pgrep -f "infer.py" && echo "仍有残留进程" || echo "已清理"
 # 方法 B：通过 npu-smi info -t usages 确认无利用率
-npu-smi info -t usages -i 0 2>/dev/null | grep "NPU Utilization"
+npu-smi info -t usages -i <device_id> 2>/dev/null | grep "NPU Utilization"
 
 # 4. 重新启动推理
 ```

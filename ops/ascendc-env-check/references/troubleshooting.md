@@ -23,7 +23,7 @@
 **排查命令**：
 ```bash
 # 检查设备健康状态
-npu-smi health
+npu-smi info -t health -i <device_id>
 
 # 查看设备详细信息
 npu-smi info
@@ -42,7 +42,7 @@ dmesg | grep -i npu
 npu-smi info -t usages -i <device_id>
 
 # 强制释放（如确认可释放）
-npu-smi release -i 0 -p <pid>
+# 注：进程释放方式请查阅当前版本 npu-smi --help，不同版本命令不同
 ```
 
 ## CANN 环境问题

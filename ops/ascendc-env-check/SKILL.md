@@ -31,7 +31,7 @@ description: Ascend C 算子开发环境检查技能。用于：(1) 通过 npu-s
 npu-smi info
 
 # 监控设备资源
-npu-smi top
+npu-smi info -t usages -i <device_id>
 ```
 
 ### 脚本工具
