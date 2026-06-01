@@ -303,12 +303,29 @@ if [ "$TOOL" = "opencode" ]; then
         ln -sfn "$(realpath "$agent_entry")" "$CANNBOT_DIR/agents/$name"
         agent_count=$((agent_count + 1))
     done
-    step1_summary="${step1_summary}agents(${agent_count})"
+    step1_summary="${step1_summary}agents(${agent_count}) "
+
+    # OpenCode: per-item symlinks for hooks (from local hooks/)
+    mkdir -p "$CANNBOT_DIR/hooks"
+    for hook_entry in "$PLUGIN_ROOT/hooks"/*; do
+        [ -e "$hook_entry" ] || continue
+        name=$(basename "$hook_entry")
+        target="$CANNBOT_DIR/hooks/$name"
+        [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
+    done
+    hook_count=0
+    for hook_entry in "$PLUGIN_ROOT/hooks"/*; do
+        [ -e "$hook_entry" ] || continue
+        name=$(basename "$hook_entry")
+        ln -sfn "$(realpath "$hook_entry")" "$CANNBOT_DIR/hooks/$name"
+        hook_count=$((hook_count + 1))
+    done
+    step1_summary="${step1_summary}hooks(${hook_count})"
     ok "Linked: $step1_summary"
 else
     # Trae/Claude: create directories
-    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
-    ok "Prepared: skills/, agents/"
+    mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents" "$CONFIG_ROOT/hooks"
+    ok "Prepared: skills/, agents/, hooks/"
 fi
 [ -n "$step1_warns" ] && echo -e "$step1_warns"
 echo ""
@@ -432,6 +449,31 @@ else
     done
 
     ok "Agents: $agent_link_count discovery symlinks"
+
+    # Trae/Claude: create per-hook discovery symlinks (from local hooks/)
+    HOOK_DISCOVERY="$CONFIG_ROOT/hooks"
+
+    for hook_entry in "$PLUGIN_ROOT/hooks"/*; do
+        [ -e "$hook_entry" ] || continue
+        name=$(basename "$hook_entry")
+        target="$HOOK_DISCOVERY/$name"
+        [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
+    done
+
+    hook_link_count=0
+    for hook_entry in "$PLUGIN_ROOT/hooks"/*; do
+        [ -e "$hook_entry" ] || continue
+        name=$(basename "$hook_entry")
+        target="$HOOK_DISCOVERY/$name"
+        ln -sfn "$(realpath "$hook_entry")" "$target"
+        hook_link_count=$((hook_link_count + 1))
+    done
+
+    for link in "$HOOK_DISCOVERY"/*; do
+        [ -L "$link" ] && [ ! -e "$link" ] && rm "$link"
+    done
+
+    ok "Hooks: $hook_link_count discovery symlinks"
 fi
 echo ""
 
@@ -465,7 +507,7 @@ step "[5/5] Running health check..."
 health_ok=true
 health_errors=""
 
-for sub in skills agents; do
+for sub in skills agents hooks; do
   target="$CANNBOT_DIR/$sub"
   if [ -d "$target" ]; then
     count=$(ls -d "$target"/* 2>/dev/null | wc -l)
@@ -514,6 +556,13 @@ if [ -d "$CANNBOT_DIR/agents" ]; then
   done | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
 fi
 
+HOOKS_JSON="[]"
+if [ -d "$CANNBOT_DIR/hooks" ]; then
+  HOOKS_JSON=$(ls -d "$CANNBOT_DIR/hooks"/* 2>/dev/null | while read d; do
+    basename "$d"
+  done | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
+fi
+
 cat > "$MANIFEST" << MANIFEST_EOF
 {
   "brand": "CANNBot",
@@ -523,6 +572,7 @@ cat > "$MANIFEST" << MANIFEST_EOF
   "tool": "$TOOL",
   "installed_skills": $SKILLS_JSON,
   "installed_agents": $AGENTS_JSON,
+  "installed_hooks": $HOOKS_JSON,
   "brand_dir": "$CONFIG_ROOT",
   "install_time": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
