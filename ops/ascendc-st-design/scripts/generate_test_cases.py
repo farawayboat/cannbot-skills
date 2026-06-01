@@ -1740,9 +1740,9 @@ def generate_error_cases(param_def: Dict, factors: Dict, constraints_def: Dict,
         param_def, supported_info['dtypes'], constraint_info, aclnn_name, verbose
     )
     dim_error_cases = generate_dimension_error_cases(param_def, max_dimensions, aclnn_name, verbose)
-    format_error_cases, config = generate_format_error_cases(param_def, unsupported_formats, aclnn_name, verbose)
+    format_error_cases, format_config = generate_format_error_cases(param_def, unsupported_formats, aclnn_name, verbose)
     shape_error_cases = generate_shape_mismatch_cases(param_def, constraint_info, aclnn_name, verbose)
-    empty_tensor_cases = generate_empty_tensor_cases(param_def, aclnn_name, verbose, config)
+    empty_tensor_cases = generate_empty_tensor_cases(param_def, aclnn_name, verbose, format_config)
     attr_error_cases = generate_attr_error_cases(param_def, supported_info['dtypes'], aclnn_name, verbose)
 
     error_cases.extend(dtype_error_cases)
@@ -2164,11 +2164,11 @@ def generate_format_error_cases(param_def: Dict, unsupported_formats: List[str],
     """
     cases = []
     if not unsupported_formats:
-        return cases
+        return cases, None
 
     tensor_params = _get_tensor_input_params(param_def)
     if not tensor_params:
-        return cases
+        return cases, None
 
     supported_dtype = _get_supported_tensor_dtype(param_def)
     format_name = unsupported_formats[0]
@@ -2254,13 +2254,15 @@ def generate_shape_mismatch_cases(param_def: Dict, constraint_info: Dict,
     return cases
 
 
-def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str, 
-                                 verbose: bool, config: Dict) -> List[Dict]:
+def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str,
+                                 verbose: bool, format_config) -> List[Dict]:
     """
     生成空张量异常用例（只生成一条）
     """
     cases = []
-    # 【替换重复代码】复用通用函数，重复代码彻底消除
+    if format_config is None:
+        return cases
+
     tensor_params = _get_input_tensor_params(param_def)
 
     if len(tensor_params) < 2:
@@ -2269,7 +2271,16 @@ def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str,
     supported_dtype = _get_supported_tensor_dtype(param_def)
     p0, p1 = tensor_params[0], tensor_params[1]
 
-    # 通用函数创建用例
+    config = ErrorCaseConfig(
+        param_def=param_def,
+        aclnn_name=aclnn_name,
+        param_name=p0,
+        supported_dtype=supported_dtype,
+        error_type="empty_tensor",
+        error_param=f"{p0},{p1}",
+        case_name=f"{aclnn_name}_{supported_dtype}_empty_tensor_exception",
+        shape_values={p0: [], p1: generate_random_shape(3)}
+    )
     case = _create_and_fill_error_case(config)
 
     cases.append(case)
