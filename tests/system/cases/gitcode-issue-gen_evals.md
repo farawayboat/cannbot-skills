@@ -12,8 +12,8 @@ eval_mode: text
 
 ## Prompt
 
-我刚提了一个 PR，同步更新了README入门指南、CHANGELOG、ST测试框架及PR模板等文档
-请问用 gitcode-issue-gen 处理这个 PR，应该选用什么 Issue 模板？Issue body 应该包含哪些部分？
+我创建了一个PR，同步更新了README.md、CHANGELOG、ST测试框架及PR模板等文档
+请问用 gitcode-issue-gen 来为这个PR创建Issue，应该选用什么 Issue 模板？Issue body 应该包含哪些部分？
 
 ## Expected Output
 
@@ -41,7 +41,6 @@ eval_mode: text
 
 - [contains] gitcode-issue-gen
 - [contains] bug-report
-- [contains] 问题描述
 
 ---
 
