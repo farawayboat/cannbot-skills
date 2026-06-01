@@ -11,6 +11,7 @@
 import json
 import logging
 import os
+import shutil
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,8 +21,8 @@ import pytest
 
 from conftest import (
     get_skill_path, get_skills_with_evals, load_evals_md, REPO_ROOT,
-    extract_review_json, get_opencode_text, strip_markdown_fence,
-    FRAMEWORK_DIR, SANDBOX_DIR, parse_dimension_scores,
+    get_opencode_text, FRAMEWORK_DIR, SANDBOX_DIR,
+    parse_dimension_scores, parse_review_md,
     validate_dimension_scores, DEFAULT_DIMENSION_THRESHOLDS,
     DIMENSION_ORDER, DIMENSION_MAX_SCORES,
 )
@@ -222,7 +223,10 @@ class ReviewPromptContext:
 
 
 def create_review_prompt(ctx: ReviewPromptContext) -> str:
-    """构造评测 session 的完整 prompt（评分机制 + 动态数据）"""
+    """构造评测 session 的完整 prompt（评分标准 + 动态数据 + 模板填写指引）。
+
+    评审 Agent 不再输出 JSON，而是读取并填写沙箱中的 review-template.md 文件。
+    """
     file_section = ""
     if ctx.eval_mode == "file_based" and ctx.file_list:
         file_paths = "\n".join(f"- {f}" for f in ctx.file_list)
@@ -266,57 +270,16 @@ def create_review_prompt(ctx: ReviewPromptContext) -> str:
 ### 预期回复应覆盖的要点
 {ctx.expected_output}
 {file_section}
-请以 JSON 格式回复（只输出 JSON，不要其他内容）。
-必须按以下模板输出，dimensions 中的 key 使用规范化维度名（覆盖度、准确性、质量、Token），每个维度必须包含 score（实际得分）和 max（满分）字段：
-
-{{"status": "pass", "score": 85, "reason": "自由文本评审意见，详细说明每个维度的得分理由",
-  "dimensions": {{
-    "覆盖度": {{"score": 38, "max": 40}},
-    "准确性": {{"score": 27, "max": 30}},
-    "质量": {{"score": 15, "max": 20}},
-    "Token": {{"score": 8, "max": 10}}
-  }}}}
-或
-{{"status": "fail", "score": 35, "reason": "自由文本评审意见，详细说明扣分原因",
-  "dimensions": {{
-    "覆盖度": {{"score": 10, "max": 40}},
-    "准确性": {{"score": 10, "max": 30}},
-    "质量": {{"score": 10, "max": 20}},
-    "Token": {{"score": 5, "max": 10}}
-  }}}}"""
-
-
-def _extract_text_from_line(line: str) -> str:
-    """从单行 JSON 中提取文本"""
-    data = _parse_json_line(line)
-    if not data:
-        return ""
-    return get_opencode_text(data) or ""
-
-
-def parse_check_response(lines: List[str]) -> Dict[str, Any]:
-    """从评测 session 的输出行中提取 status/reason，兼容 markdown 代码块包裹"""
-    # 第一轮：按原有方式逐行解析
-    for line in reversed(lines):
-        text = _extract_text_from_line(line)
-        if text and ("pass" in text or "fail" in text):
-            result = extract_review_json(text)
-            if result:
-                return result
-
-    # 第二轮：汇总所有文本行后整体搜索 JSON
-    all_text = ""
-    for line in reversed(lines):
-        text = _extract_text_from_line(line)
-        if text:
-            all_text = text + "\n" + all_text
-
-    if all_text:
-        result = extract_review_json(all_text)
-        if result:
-            return result
-
-    return {"status": "error", "reason": "无法从评测 session 输出中解析判定结果"}
+## 评审操作步骤
+1. 使用 Read 工具读取当前目录下的 review-template.md 文件
+2. 根据上述评分标准进行全面评审
+3. 使用 Write 工具将评审结果写入 review-template.md，替换所有方括号占位符：
+   - [PASS/FAIL] 替换为实际判定结果（PASS 或 FAIL）
+   - [0-100] 替换为实际总分（0-100 的整数）
+   - 表格中 [0-40]、[0-30]、[0-20]、[0-10] 替换为各维度实际得分（整数）
+   - 表格中 [YES/NO] 替换为各维度是否通过（得分 >= 阈值则为 YES，否则为 NO）
+   - [detailed review text here] 替换为详细评审意见，逐一说明每个维度的得分理由和扣分依据
+4. 只替换方括号占位符及其内容，不要修改模板的其他结构（标题、表格、分隔线、HTML注释）"""
 
 
 def _run_review_session(
@@ -572,54 +535,32 @@ def validate_output(ctx: ValidationContext) -> None:
             _validate_expectation(exp_ctx)
 
 
-def _try_extract_review_result(text: str) -> Optional[Dict[str, Any]]:
-    """尝试从文本中提取评审结果，兼容 opencode 双编码 JSON"""
-    result = extract_review_json(text)
-    if result:
-        return result
-    unescaped = text.replace('\\"', '"')
-    if unescaped != text:
-        return extract_review_json(unescaped)
-    return None
-
-
-def _parse_review_from_export(export_data: dict) -> Dict[str, Any]:
-    """从导出的 review session 数据中解析评审结果"""
-    messages = export_data.get("messages", [])
-    for msg in reversed(messages):
-        for part in msg.get("parts", []):
-            if part.get("type") != "text":
-                continue
-            text = part.get("text", "")
-            if not text or not ("pass" in text.lower() or "fail" in text.lower()):
-                continue
-            result = _try_extract_review_result(text)
-            if result:
-                return result
-
-    all_text = ""
-    for msg in reversed(messages):
-        for part in msg.get("parts", []):
-            if part.get("type") != "text":
-                continue
-            t = part.get("text", "")
-            if t:
-                all_text = t + "\n" + all_text
-    if all_text:
-        result = extract_review_json(all_text)
-        if result:
-            return result
-
-    return {"status": "error", "reason": "无法从导出文件中解析判定结果"}
-
-
 def _validate_expected_output(ctx: ValidationContext) -> None:
-    """验证 AI 回复是否符合预期输出"""
+    """验证 AI 回复是否符合预期输出（基于 MD 模板评审）。
+
+    流程:
+    1. 提取 AI 思考过程
+    2. 将 review-template.md 复制到沙箱根目录
+    3. 构建评审 prompt（含模板填写指引）
+    4. 运行评审 session（Agent 读取模板 → 填写模板）
+    5. 从沙箱读取填写后的 review-template.md
+    6. parse_review_md() 解析 → parse_dimension_scores() + validate_dimension_scores() 校验
+    """
     reasoning = extract_reasoning(ctx.full_output)
 
     logger.debug("--- AI REASONING ---")
     logger.debug(reasoning[:2000] if reasoning else "(无思考过程)")
     logger.debug("--- END AI REASONING ---")
+
+    # 将评审模板复制到沙箱目录供评审 Agent 填写
+    template_src = FRAMEWORK_DIR / "config" / "review-template.md"
+    template_dst = ctx.sandbox_path / "review-template.md" if ctx.sandbox_path else None
+
+    if template_src.exists() and template_dst:
+        shutil.copy2(template_src, template_dst)
+        logger.debug("[TEMPLATE] Copied review template to %s", template_dst)
+    else:
+        logger.warning("[TEMPLATE] review-template.md not found at %s", template_src)
 
     review_prompt = create_review_prompt(ReviewPromptContext(
         original_prompt=ctx.original_prompt,
@@ -642,19 +583,15 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
 
     assert not review_error, f"Eval {ctx.eval_id}: review session error - {review_error}"
 
-    export_file = str(ctx.opencode_runner.session_dir / f"{ctx.session_name}_review_ses.json")
-    export_result = ctx.opencode_runner.export_session_data(output_file=export_file)
-
-    # 优先从导出数据解析（更稳定），流式行作为回退
-    review_data = export_result.get("data") if export_result.get("success") else None
-    if review_data:
-        result = _parse_review_from_export(review_data)
+    # 从沙箱读取评审 Agent 填写后的 MD 模板
+    if template_dst and template_dst.exists():
+        try:
+            review_content = template_dst.read_text(encoding="utf-8")
+            result = parse_review_md(review_content)
+        except (IOError, OSError) as e:
+            result = {"status": "error", "reason": f"读取模板文件失败: {e}"}
     else:
-        result = {"status": "error", "reason": "export_session_data 失败"}
-
-    if result.get("status") == "error":
-        logger.info("[REVIEW] export parse failed, falling back to streaming parse")
-        result = parse_check_response(review_lines)
+        result = {"status": "error", "reason": "评审后沙箱中未找到 review-template.md"}
 
     logger.info("[REVIEW RESULT] %s", json.dumps(result, ensure_ascii=False))
 
