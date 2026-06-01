@@ -168,5 +168,3 @@ GitCode API、Token、HTTP 状态码错误处理统一详见：
 
 - [references/issue-templates.md](references/issue-templates.md) — Feature Request / Bug Report Issue 模板
 - [gitcode-toolkit/references/gitcode-api.md](../gitcode-toolkit/references/gitcode-api.md) — GitCode PR / Issue API 详细文档
-
----
