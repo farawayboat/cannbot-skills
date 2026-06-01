@@ -652,7 +652,7 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
 
     # 程序化校验各维度是否达到阈值（不依赖 AI 评审模型的判题一致性）
     dim_thresholds = ctx.dim_thresholds or DEFAULT_DIMENSION_THRESHOLDS
-    dim_scores = parse_dimension_scores(result.get("reason", ""))
+    dim_scores = parse_dimension_scores(result.get("dimensions"))
     dim_check_msg = validate_dimension_scores(dim_scores, dim_thresholds, ctx.eval_id or "")
 
     if result.get("status") != "pass" or dim_check_msg is not None:
