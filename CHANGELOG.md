@@ -1,4 +1,8 @@
 ## 🔥 更新日志
+### 【2026-06-01】
+#### 新特性 New Features
+- 【Skill 治理】新增 `skill-creator` Skill，用于按领域、算子开发范式和任务场景创建或优化 CANNBot Skill，并联动 `cannbot-skill-reviewer` 完成入库质量检查。
+
 ### 【2026-05-28】
 #### 新特性 New Features
 - 【Skill 治理】新增 `cannbot-skill-reviewer` Skill，用于审查新增或修改的 `SKILL.md` 是否符合 CANNBot 入库要求，输出成文法门禁、判例法九维评分、阻塞项和整改建议。

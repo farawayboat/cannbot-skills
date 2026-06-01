@@ -79,6 +79,24 @@
 
 ## Skill 治理工具
 
+### skill-creator
+
+按 CANNBot 仓库规范创建或优化新的 Skill。它会先判断 skill 类型、领域目录和算子开发范式，再生成差异化的 `SKILL.md` / `references/` / `scripts/` / `assets/` 结构，并提示运行 `cannbot-skill-reviewer` 做入库检查。
+
+**使用示例：**
+
+```
+/skill-creator 请根据这个需求创建一个新的算子调试 skill：
+当用户遇到 Ascend C 算子运行时错误时，读取日志、定位阶段、给出最小复现和修复建议。
+目标放在 ops/，需要能和现有 runtime/precision debug skill 区分开。
+```
+
+**使用建议：**
+
+- 先给出真实场景、目标用户、预期产物和已有参考资料；不要只说“帮我做一个模板”。
+- 算子类 skill 会按 Ascend C、Registry Invoke、PyPTO、Triton、TileLang、Catlass、测试、调试、性能等 profile 做差异化设计。
+- 创建完成后运行 `python infra/cannbot-skill-reviewer/scripts/review_skill.py <skill-dir>` 复核。
+
 ### cannbot-skill-reviewer
 
 审查新增或修改的 `SKILL.md` 是否符合 CANNBot 入库要求，输出结构门禁、九维评分、阻塞问题和整改建议。
