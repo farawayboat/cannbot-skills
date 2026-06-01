@@ -104,6 +104,87 @@ def validate_dimension_scores(
     return None
 
 
+def parse_review_md(content: str) -> Dict[str, Any]:
+    """从填写完成的评审模板 MD 文档中提取结构化评审结果。
+
+    解析 review-template.md 被评审 Agent 填写后的内容，
+    提取 Status、Total Score、各维度得分和 Review Comments。
+    返回与旧 JSON 格式兼容的 dict，可直接传给 parse_dimension_scores()
+    和 validate_dimension_scores() 进行程序化阈值校验。
+
+    Args:
+        content: 评审 Agent 填写后的 MD 模板全文。
+
+    Returns:
+        {
+            "status": "pass" | "fail" | "error",
+            "score": 85,
+            "dimensions": {
+                "覆盖度": {"score": 38, "max": 40},
+                "准确性": {"score": 27, "max": 30},
+                "质量": {"score": 15, "max": 20},
+                "Token": {"score": 8, "max": 10},
+            },
+            "reason": "详细评审意见文本...",
+        }
+    """
+    def _find(pattern, text, default=None, flags=0):
+        m = re.search(pattern, text, flags)
+        return m.group(1).strip() if m else default
+
+    # 1. 提取 Status
+    status_raw = _find(r'-\s*Status:\s*(PASS|FAIL)', content, flags=re.IGNORECASE)
+    status = status_raw.lower() if status_raw else "fail"
+
+    # 2. 提取 Total Score
+    score_raw = _find(r'-\s*Total\s*Score:\s*(\d+)', content, flags=re.IGNORECASE)
+    try:
+        score = int(score_raw) if score_raw else 0
+    except (ValueError, TypeError):
+        score = 0
+
+    # 3. 提取维度表格：匹配 | 维度名 | 得分 | 满分 | 阈值 | YES/NO |
+    dimensions = {}
+    _dim_table_re = re.compile(
+        r'\|\s*(覆盖度|准确性|质量|Token)\s*\|'
+        r'\s*(\d+)\s*\|'
+        r'\s*(\d+)\s*\|'
+        r'\s*\d+\s*\|'
+        r'\s*(YES|NO)\s*\|'
+    )
+    for row_match in _dim_table_re.finditer(content):
+        dim_name = row_match.group(1)
+        dim_score = int(row_match.group(2))
+        dim_max = int(row_match.group(3))
+        dimensions[dim_name] = {"score": dim_score, "max": dim_max}
+
+    # 补全缺失维度
+    for dim in DIMENSION_ORDER:
+        if dim not in dimensions:
+            dimensions[dim] = {"score": 0, "max": DIMENSION_MAX_SCORES.get(dim, 0)}
+
+    # 4. 提取 Review Comments（从 "## Review Comments" 到下一个 "## " 或 EOF）
+    reason = _find(r'## Review Comments\s*\n+(.*?)(?=\n## |\Z)', content, "", re.DOTALL)
+    reason = (reason or "").strip()
+    if not reason:
+        # Fallback: 无 lookahead 兼容
+        m = re.search(r'## Review Comments\s*\n+(.*)', content, re.DOTALL)
+        if m:
+            reason = m.group(1).strip()
+
+    # 5. 容错：若占位符完全未被填充，视为解析失败
+    if score == 0 and status == "fail" and not reason:
+        status = "error"
+        reason = "无法从模板文件中解析评审结果（占位符可能未被填充）"
+
+    return {
+        "status": status,
+        "score": score,
+        "dimensions": dimensions,
+        "reason": reason or "(no review comments found)",
+    }
+
+
 def load_config() -> Dict[str, Any]:
     if CONFIG_PATH.exists():
         with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
@@ -867,16 +948,6 @@ def _parse_failure_to_html(longrepr: str, eval_id: str = "?") -> str:
     return '\n'.join(blocks)
 
 
-def strip_markdown_fence(text: str) -> str:
-    """去除 markdown 代码块包裹 ```json ... ```"""
-    cleaned = text.strip()
-    if cleaned.startswith("```"):
-        cleaned = cleaned.split("\n", 1)[-1] if "\n" in cleaned else cleaned[3:]
-        if cleaned.endswith("```"):
-            cleaned = cleaned[:-3].strip()
-    return cleaned
-
-
 def get_opencode_text(data: Dict[str, Any]) -> str:
     """从 opencode JSON 事件中提取文本内容"""
     return data.get("part", {}).get("text", "") or data.get("text", "")
@@ -892,111 +963,6 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
         f'  <div class="log-block-content {content_cls}">{safe_content}</div>\n'
         f'</div>'
     )
-
-
-
-def _repair_json(text: str) -> str:
-    """Try to repair AI-generated JSON with unescaped quotes inside string values.
-
-    Three common patterns from AI output:
-    1. Unicode Chinese double quotes (U+201C/U+201D) used for emphasis
-    2. ASCII double quotes (U+0022) placed between CJK characters
-    3. ASCII double quotes at CJK/Latin boundaries (e.g. "先安装Toolkit再安装Ops")
-
-    All break JSON parsing. Fix: replace with guillemets 《》.
-    """
-    text = text.replace('\u201c', '\u300a')
-    text = text.replace('\u201d', '\u300b')
-    cjk = r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]'
-    # ASCII " between two CJK chars
-    text = re.sub(rf'(?<={cjk})"(?={cjk})', '\u300b', text)
-    # ASCII " at ASCII->CJK boundary (closing quote: Ops"\u52a0\u7c97)
-    text = re.sub(rf'(?<=[a-zA-Z0-9])"(?={cjk})', '\u300b', text)
-    # ASCII " at CJK->ASCII boundary (opening quote)
-    text = re.sub(rf'(?<={cjk})"(?=[a-zA-Z0-9])', '\u300a', text)
-    # Escape unescaped newlines inside string values (track in_string state)
-    escaped = []
-    in_string = False
-    prev_ch = ''
-    for ch in text:
-        if ch == '"' and prev_ch != '\\':
-            in_string = not in_string
-        if in_string and ch in '\n\r':
-            escaped.append('\\n' if ch == '\n' else '\\r')
-        else:
-            escaped.append(ch)
-        prev_ch = ch
-    return ''.join(escaped)
-
-
-def _try_parse_review_json(candidate: str) -> Optional[Dict[str, Any]]:
-    """Try to parse a candidate string as a review JSON. Falls back to repair on failure."""
-    for attempt in (candidate, _repair_json(candidate)):
-        try:
-            result = json.loads(attempt)
-            if result.get("status") in ("pass", "fail"):
-                return result
-        except (json.JSONDecodeError, KeyError, TypeError):
-            continue
-    return None
-
-
-def _find_json_by_depth(text: str) -> Optional[str]:
-    """用括号深度追踪法提取第一个完整 JSON 对象。
-
-    正确处理字符串值内的花括号（如 ${ASCEND_HOME_PATH}），
-    避免 } 在内层被误判为 JSON 结束。
-    """
-    start = text.find('{')
-    if start < 0:
-        return None
-    depth = 0
-    in_string = False
-    for i in range(start, len(text)):
-        ch = text[i]
-        if ch == '"' and (i == 0 or text[i - 1] != '\\'):
-            in_string = not in_string
-            continue
-        if in_string:
-            continue
-        if ch == '{':
-            depth += 1
-        elif ch == '}':
-            depth -= 1
-            if depth == 0:
-                return text[start:i + 1]
-    return None
-
-
-def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
-    """从文本中提取评测结果 JSON，兼容 markdown 代码块和裸 JSON"""
-    # 策略1: ```json ... ```
-    for m in re.finditer(r'```(?:json)?\s*\n?(.*?)\n?```', text, re.DOTALL):
-        result = _try_parse_review_json(m.group(1).strip())
-        if result:
-            return result
-    # 策略2: 括号深度追踪（兼容字符串值内的 { }）
-    json_str = _find_json_by_depth(text)
-    if json_str:
-        result = _try_parse_review_json(json_str)
-        if result:
-            return result
-    # 策略3: 裸 JSON 对象含 "status": "pass"/"fail"（回退，兼容无外围文本的简单 JSON）
-    for m in re.finditer(r'\{[^{}]*"status"\s*:\s*"(?:pass|fail)"[^{}]*\}', text, re.DOTALL):
-        result = _try_parse_review_json(m.group())
-        if result:
-            return result
-    # 策略4: 去 markdown 围栏后解析全文
-    cleaned = strip_markdown_fence(text)
-    if cleaned != text:
-        result = _try_parse_review_json(cleaned)
-        if result:
-            return result
-    # 策略5: 反转义 \" → " 后重试（兼容 opencode 双编码 JSON，如 {\"status\": \"pass\"}）
-    unescaped = text.replace('\\"', '"')
-    if unescaped != text:
-        return extract_review_json(unescaped)
-    return None
 
 
 def _get_text_from_parts(parts: List[Dict]) -> str:
@@ -1017,77 +983,6 @@ def _load_json_file(file_path: Path) -> Dict[str, Any]:
             return json.load(f)
     except (json.JSONDecodeError, IOError):
         return {}
-
-
-def _extract_expected_points_block(review_messages: List[Dict]) -> Optional[str]:
-    """从评测消息中提取预期要点块"""
-    if not review_messages:
-        return None
-    user_parts = review_messages[0].get("parts", [])
-    review_prompt_text = _get_text_from_parts(user_parts)
-    m = re.search(
-        r'###\s+预期回复应覆盖的要点\s*\n(.*?)(?:\n###|\Z)',
-        review_prompt_text, re.DOTALL
-    )
-    if m and m.group(1).strip():
-        return _build_log_block("预期要点", m.group(1), "log-expected-output")
-    return None
-
-
-def _extract_review_result_block(part: Dict) -> Optional[tuple]:
-    """从单个 part 中提取评测结果，返回 (block, score, dim_scores) 或 None"""
-    if part.get("type") != "text":
-        return None
-    text = get_opencode_text(part)
-    result = extract_review_json(text)
-    if not result:
-        return None
-    status = result.get("status", "fail")
-    score = result.get("score")
-    reason = result.get("reason", "")
-    cls = "log-review-pass" if status == "pass" else "log-review-fail"
-    label = "评测通过" if status == "pass" else "评测未通过"
-    if score is not None:
-        label += f" ({score}/100)"
-    # 解析各维度分数，追加到标签
-    dim_scores = parse_dimension_scores(result.get("dimensions"))
-    if dim_scores:
-        dim_parts = []
-        for dim in DIMENSION_ORDER:
-            s = dim_scores.get(dim)
-            max_ = DIMENSION_MAX_SCORES.get(dim, "?")
-            thresh = DEFAULT_DIMENSION_THRESHOLDS.get(dim, 0)
-            if s is not None:
-                passed = s >= thresh
-                mark = "✓" if passed else "✗"
-                dim_parts.append(f"{dim}: {s}/{max_} {mark}")
-        if dim_parts:
-            label += " | " + " | ".join(dim_parts)
-    block = _build_log_block(label, reason if reason else status, cls)
-    return block, score, dim_scores
-
-
-def _extract_review_blocks(review_messages: List[Dict]) -> tuple:
-    """从评测 session 消息中提取预期要点和评测结果，返回 (blocks, score, dim_scores)"""
-    blocks = []
-    score = None
-    dim_scores: Dict[str, int] = {}
-
-    expected_block = _extract_expected_points_block(review_messages)
-    if expected_block:
-        blocks.append(expected_block)
-
-    for msg in review_messages[1:]:
-        for part in msg.get("parts", []):
-            result = _extract_review_result_block(part)
-            if result:
-                blocks.append(result[0])
-                dim_scores = result[2] if len(result) > 2 else {}
-                return blocks, result[1], dim_scores
-
-    return blocks, score, dim_scores
-
-    return blocks, score
 
 
 def _extract_prompt_block(ses_messages: List[Dict]) -> Optional[str]:
@@ -1143,39 +1038,65 @@ def _extract_session_blocks(ses_messages: List[Dict]) -> List[str]:
 
     return blocks
 
+def _build_phase2_html_from_md(skill_name: str, eval_id):
+    """从 sandbox 目录下的 review-template.md 解析评测结果，生成 HTML 卡片。
 
-def _build_phase2_html_from_json(skill_name: str, eval_id):
-    """从 sandboxes 目录下的 JSON 文件解析测试交互信息，生成 HTML 卡片。
-    返回 (html: str, score: int | None, dim_scores: dict) 元组。"""
-    # 新路径：sandboxes/<skill>_eval_<id>/logs/
-    sandbox_logs_dir = SANDBOX_DIR / f"{skill_name}_eval_{eval_id}" / "logs"
+    直接读取评审 Agent 填写后的 MD 模板文件解析评审结果。
 
-    ses_file = sandbox_logs_dir / f"{skill_name}_case_{eval_id}_ses.json"
-    review_file = sandbox_logs_dir / f"{skill_name}_case_{eval_id}_review_ses.json"
+    Args:
+        skill_name: skill 名称。
+        eval_id: 评测用例 ID。
 
-    # 回退：尝试从旧的 LOGS_DIR 读取（兼容旧数据）
-    if not review_file.exists():
-        ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
-        review_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_review_ses.json"
-        if not review_file.exists():
-            return "", None, {}
+    Returns:
+        (html: str, score: int | None, dim_scores: dict) 元组。
+    """
+    sandbox_dir = SANDBOX_DIR / f"{skill_name}_eval_{eval_id}"
 
-    review_data = _load_json_file(review_file)
-    review_messages = review_data.get("messages", [])
-    # 兼容 raw_output 包装格式（opencode export 超时时会包裹为 {"raw_output": stdout}）
-    if not review_messages and "raw_output" in review_data:
+    # ── 读取填写后的 review-template.md ──
+    template_path = sandbox_dir / "review-template.md"
+    review_html = ""
+    score = None
+    dim_scores: Dict[str, int] = {}
+
+    if template_path.exists():
         try:
-            raw = json.loads(review_data["raw_output"])
-            review_messages = raw.get("messages", [])
-        except (json.JSONDecodeError, TypeError):
-            pass
+            review_content = template_path.read_text(encoding="utf-8")
+            result = parse_review_md(review_content)
+            status = result.get("status", "fail")
+            score = result.get("score")
+            reason = result.get("reason", "")
+            dim_scores = parse_dimension_scores(result.get("dimensions"))
 
-    review_blocks, score, dim_scores = _extract_review_blocks(review_messages)
+            # 构建评审结果 HTML 卡片
+            cls = "log-review-pass" if status == "pass" else "log-review-fail"
+            label = "评测通过" if status == "pass" else "评测未通过"
+            if score is not None:
+                label += f" ({score}/100)"
+            # 追加维度分数详情
+            if dim_scores:
+                dim_parts = []
+                for dim in DIMENSION_ORDER:
+                    s = dim_scores.get(dim)
+                    max_ = DIMENSION_MAX_SCORES.get(dim, "?")
+                    thresh = DEFAULT_DIMENSION_THRESHOLDS.get(dim, 0)
+                    if s is not None:
+                        passed = s >= thresh
+                        mark = "✓" if passed else "✗"
+                        dim_parts.append(f"{dim}: {s}/{max_} {mark}")
+                if dim_parts:
+                    label += " | " + " | ".join(dim_parts)
+            review_html = _build_log_block(label, reason if reason else status, cls)
+        except (IOError, OSError):
+            logger.warning("Failed to read review template from %s", template_path)
+
+    # ── 读取执行 session JSON（用于 Prompt、思考过程、回复展示）──
+    ses_file = sandbox_dir / "logs" / f"{skill_name}_case_{eval_id}_ses.json"
+    # 回退到旧路径
+    if not ses_file.exists():
+        ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
 
     ses_data = _load_json_file(ses_file)
     ses_messages = ses_data.get("messages", [])
-    # 兼容 raw_output 包装格式：opencode export 输出非合法 JSON 时
-    # opencode_runner 会将其包裹为 {"raw_output": stdout} 字符串
     if not ses_messages and "raw_output" in ses_data:
         try:
             raw = json.loads(ses_data["raw_output"])
@@ -1184,7 +1105,27 @@ def _build_phase2_html_from_json(skill_name: str, eval_id):
             pass
     session_blocks = _extract_session_blocks(ses_messages)
 
-    blocks = session_blocks[:1] + review_blocks + session_blocks[1:]
+    # ── 从执行 session 提取预期要点用于展示 ──
+    expected_block = None
+    if ses_messages:
+        user_parts = ses_messages[0].get("parts", [])
+        prompt_text = _get_text_from_parts(user_parts)
+        m = re.search(
+            r'###\s+预期回复应覆盖的要点\s*\n(.*?)(?:\n###|\Z)',
+            prompt_text, re.DOTALL
+        )
+        if m and m.group(1).strip():
+            expected_block = _build_log_block("预期要点", m.group(1), "log-expected-output")
+
+    # ── 组装 HTML 卡片 ──
+    blocks = session_blocks[:1]  # Prompt 卡片
+    if expected_block:
+        blocks.append(expected_block)
+    if review_html:
+        blocks.append(review_html)
+    if len(session_blocks) > 1:
+        blocks.extend(session_blocks[1:])  # 思考过程 + 回复卡片
+
     return '\n'.join(blocks), score, dim_scores
 
 
@@ -1300,7 +1241,7 @@ def pytest_runtest_logreport(report):
             'log-block' in (item.get('content', '') if isinstance(item, dict) else getattr(item, 'content', ''))
             for item in extra_items
         )
-        phase2_html, score, dim_scores = _build_phase2_html_from_json(skill_name, eval_id)
+        phase2_html, score, dim_scores = _build_phase2_html_from_md(skill_name, eval_id)
         if phase2_html and not has_phase2:
             extra_items.append(extras.html(phase2_html))
 
