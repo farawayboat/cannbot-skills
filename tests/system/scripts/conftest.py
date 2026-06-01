@@ -1034,7 +1034,7 @@ def _extract_review_result_block(part: Dict) -> Optional[tuple]:
     if score is not None:
         label += f" ({score}/100)"
     # 解析各维度分数，追加到标签
-    dim_scores = parse_dimension_scores(reason)
+    dim_scores = parse_dimension_scores(result.get("dimensions"))
     if dim_scores:
         dim_parts = []
         for dim in DIMENSION_ORDER:
