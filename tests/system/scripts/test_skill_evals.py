@@ -540,32 +540,72 @@ def validate_output(ctx: ValidationContext) -> None:
             _validate_expectation(exp_ctx)
 
 
+def _copy_review_template(sandbox_path: Optional[Path]) -> Optional[Path]:
+    """将 review-template.md 复制到沙箱目录，返回目标路径或 None。"""
+    template_src = FRAMEWORK_DIR / "config" / "review-template.md"
+    template_dst = sandbox_path / "review-template.md" if sandbox_path else None
+
+    if template_src.exists() and template_dst:
+        shutil.copy2(template_src, template_dst)
+        logger.debug("[TEMPLATE] Copied review template to %s", template_dst)
+        return template_dst
+    logger.warning("[TEMPLATE] review-template.md not found at %s", template_src)
+    return None
+
+
+def _read_review_result(template_dst: Optional[Path]) -> Dict[str, Any]:
+    """从沙箱读取填写后的 review-template.md 并解析评审结果。"""
+    if template_dst and template_dst.exists():
+        try:
+            review_content = template_dst.read_text(encoding="utf-8")
+            return parse_review_md(review_content)
+        except (IOError, OSError) as e:
+            return {"status": "error", "reason": f"读取模板文件失败: {e}"}
+    return {"status": "error", "reason": "评审后沙箱中未找到 review-template.md"}
+
+
+def _assert_review_passed(result: Dict[str, Any], ctx: ValidationContext) -> None:
+    """校验评审结果：检查 reason 存在性、维度阈值和 pass/fail 状态。"""
+    if not result.get("reason"):
+        assert False, (
+            f"Eval {ctx.eval_id}: review result missing reason | "
+            f"Review output: {json.dumps(result, ensure_ascii=False)}"
+        )
+
+    dim_thresholds = ctx.dim_thresholds or DEFAULT_DIMENSION_THRESHOLDS
+    dim_scores = parse_dimension_scores(result.get("dimensions"))
+    dim_check_msg = validate_dimension_scores(dim_scores, dim_thresholds, ctx.eval_id or "")
+
+    if result.get("status") == "pass" and dim_check_msg is None:
+        return
+    reasons = [result.get("reason", "unknown")] if result.get("status") != "pass" else []
+    if dim_check_msg:
+        reasons.append(dim_check_msg)
+    full_reason = " | ".join(reasons)
+    msg = (
+        f"Eval {ctx.eval_id}: expected_output check failed\n"
+        f"Reviewer reason: {full_reason}\n"
+        f"--- AI Response (by execution session) ---\n"
+        f"{ctx.ai_text[:ctx.truncate_len]}\n"
+        f"--- End AI Response ---"
+    )
+    assert False, msg
+
+
 def _validate_expected_output(ctx: ValidationContext) -> None:
     """验证 AI 回复是否符合预期输出（基于 MD 模板评审）。
 
     流程:
     1. 提取 AI 思考过程
-    2. 将 review-template.md 复制到沙箱根目录
-    3. 构建评审 prompt（含模板填写指引）
-    4. 运行评审 session（Agent 读取模板 → 填写模板）
-    5. 从沙箱读取填写后的 review-template.md
-    6. parse_review_md() 解析 → parse_dimension_scores() + validate_dimension_scores() 校验
+    2. 复制模板到沙箱 → 构建评审 prompt → 运行评审 session
+    3. 读取填写后的 MD 模板 → parse_review_md() → 程序化阈值校验
     """
     reasoning = extract_reasoning(ctx.full_output)
-
     logger.debug("--- AI REASONING ---")
     logger.debug(reasoning[:2000] if reasoning else "(无思考过程)")
     logger.debug("--- END AI REASONING ---")
 
-    # 将评审模板复制到沙箱目录供评审 Agent 填写
-    template_src = FRAMEWORK_DIR / "config" / "review-template.md"
-    template_dst = ctx.sandbox_path / "review-template.md" if ctx.sandbox_path else None
-
-    if template_src.exists() and template_dst:
-        shutil.copy2(template_src, template_dst)
-        logger.debug("[TEMPLATE] Copied review template to %s", template_dst)
-    else:
-        logger.warning("[TEMPLATE] review-template.md not found at %s", template_src)
+    template_dst = _copy_review_template(ctx.sandbox_path)
 
     review_prompt = create_review_prompt(ReviewPromptContext(
         original_prompt=ctx.original_prompt,
@@ -585,47 +625,11 @@ def _validate_expected_output(ctx: ValidationContext) -> None:
     review_lines, review_error = _run_review_session(
         ctx.opencode_runner, review_prompt, ctx.session_name
     )
-
     assert not review_error, f"Eval {ctx.eval_id}: review session error - {review_error}"
 
-    # 从沙箱读取评审 Agent 填写后的 MD 模板
-    if template_dst and template_dst.exists():
-        try:
-            review_content = template_dst.read_text(encoding="utf-8")
-            result = parse_review_md(review_content)
-        except (IOError, OSError) as e:
-            result = {"status": "error", "reason": f"读取模板文件失败: {e}"}
-    else:
-        result = {"status": "error", "reason": "评审后沙箱中未找到 review-template.md"}
-
+    result = _read_review_result(template_dst)
     logger.info("[REVIEW RESULT] %s", json.dumps(result, ensure_ascii=False))
-
-    if not result.get("reason"):
-        assert False, (
-            f"Eval {ctx.eval_id}: review result missing reason | "
-            f"Review output: {json.dumps(result, ensure_ascii=False)}"
-        )
-
-    # 程序化校验各维度是否达到阈值（不依赖 AI 评审模型的判题一致性）
-    dim_thresholds = ctx.dim_thresholds or DEFAULT_DIMENSION_THRESHOLDS
-    dim_scores = parse_dimension_scores(result.get("dimensions"))
-    dim_check_msg = validate_dimension_scores(dim_scores, dim_thresholds, ctx.eval_id or "")
-
-    if result.get("status") != "pass" or dim_check_msg is not None:
-        reasons = []
-        if result.get("status") != "pass":
-            reasons.append(result.get("reason", "unknown"))
-        if dim_check_msg:
-            reasons.append(dim_check_msg)
-        full_reason = " | ".join(reasons)
-        msg = (
-            f"Eval {ctx.eval_id}: expected_output check failed\n"
-            f"Reviewer reason: {full_reason}\n"
-            f"--- AI Response (by execution session) ---\n"
-            f"{ctx.ai_text[:ctx.truncate_len]}\n"
-            f"--- End AI Response ---"
-        )
-        assert False, msg
+    _assert_review_passed(result, ctx)
 
 
 def _resolve_distractor_dirs(distractor_names: List[str], skill: str,

@@ -965,6 +965,54 @@ def _build_log_block(label: str, content: str, css_class: str, is_code: bool = F
     )
 
 
+def _format_dimension_label(dim_scores: Dict[str, int]) -> str:
+    """构建维度分数展示标签字符串。
+
+    格式: " | 覆盖度: 38/40 ✓ | 准确性: 27/30 ✓ | 质量: 15/20 ✓ | Token: 8/10 ✓"
+    """
+    if not dim_scores:
+        return ""
+    dim_parts = []
+    for dim in DIMENSION_ORDER:
+        s = dim_scores.get(dim)
+        max_ = DIMENSION_MAX_SCORES.get(dim, "?")
+        thresh = DEFAULT_DIMENSION_THRESHOLDS.get(dim, 0)
+        if s is not None:
+            mark = "✓" if s >= thresh else "✗"
+            dim_parts.append(f"{dim}: {s}/{max_} {mark}")
+    return " | " + " | ".join(dim_parts) if dim_parts else ""
+
+
+def _build_review_html_from_template(template_path: Path) -> tuple:
+    """读取并解析 review-template.md，构建评审结果 HTML 卡片。
+
+    Returns:
+        (review_html: str, score: int | None, dim_scores: dict) 元组。
+    """
+    if not template_path.exists():
+        return "", None, {}
+    try:
+        review_content = template_path.read_text(encoding="utf-8")
+        result = parse_review_md(review_content)
+    except (IOError, OSError):
+        logger.warning("Failed to read review template from %s", template_path)
+        return "", None, {}
+
+    status = result.get("status", "fail")
+    score = result.get("score")
+    reason = result.get("reason", "")
+    dim_scores = parse_dimension_scores(result.get("dimensions"))
+
+    cls = "log-review-pass" if status == "pass" else "log-review-fail"
+    label = "评测通过" if status == "pass" else "评测未通过"
+    if score is not None:
+        label += f" ({score}/100)"
+    label += _format_dimension_label(dim_scores)
+
+    review_html = _build_log_block(label, reason if reason else status, cls)
+    return review_html, score, dim_scores
+
+
 def _get_text_from_parts(parts: List[Dict]) -> str:
     """从 opencode message parts 中提取所有文本内容"""
     texts = []
@@ -1038,6 +1086,7 @@ def _extract_session_blocks(ses_messages: List[Dict]) -> List[str]:
 
     return blocks
 
+
 def _build_phase2_html_from_md(skill_name: str, eval_id):
     """从 sandbox 目录下的 review-template.md 解析评测结果，生成 HTML 卡片。
 
@@ -1052,46 +1101,12 @@ def _build_phase2_html_from_md(skill_name: str, eval_id):
     """
     sandbox_dir = SANDBOX_DIR / f"{skill_name}_eval_{eval_id}"
 
-    # ── 读取填写后的 review-template.md ──
+    # ── 读取填写后的 review-template.md 并构建评审卡片 ──
     template_path = sandbox_dir / "review-template.md"
-    review_html = ""
-    score = None
-    dim_scores: Dict[str, int] = {}
-
-    if template_path.exists():
-        try:
-            review_content = template_path.read_text(encoding="utf-8")
-            result = parse_review_md(review_content)
-            status = result.get("status", "fail")
-            score = result.get("score")
-            reason = result.get("reason", "")
-            dim_scores = parse_dimension_scores(result.get("dimensions"))
-
-            # 构建评审结果 HTML 卡片
-            cls = "log-review-pass" if status == "pass" else "log-review-fail"
-            label = "评测通过" if status == "pass" else "评测未通过"
-            if score is not None:
-                label += f" ({score}/100)"
-            # 追加维度分数详情
-            if dim_scores:
-                dim_parts = []
-                for dim in DIMENSION_ORDER:
-                    s = dim_scores.get(dim)
-                    max_ = DIMENSION_MAX_SCORES.get(dim, "?")
-                    thresh = DEFAULT_DIMENSION_THRESHOLDS.get(dim, 0)
-                    if s is not None:
-                        passed = s >= thresh
-                        mark = "✓" if passed else "✗"
-                        dim_parts.append(f"{dim}: {s}/{max_} {mark}")
-                if dim_parts:
-                    label += " | " + " | ".join(dim_parts)
-            review_html = _build_log_block(label, reason if reason else status, cls)
-        except (IOError, OSError):
-            logger.warning("Failed to read review template from %s", template_path)
+    review_html, score, dim_scores = _build_review_html_from_template(template_path)
 
     # ── 读取执行 session JSON（用于 Prompt、思考过程、回复展示）──
     ses_file = sandbox_dir / "logs" / f"{skill_name}_case_{eval_id}_ses.json"
-    # 回退到旧路径
     if not ses_file.exists():
         ses_file = LOGS_DIR / f"{skill_name}_case_{eval_id}_ses.json"
 
@@ -1118,13 +1133,13 @@ def _build_phase2_html_from_md(skill_name: str, eval_id):
             expected_block = _build_log_block("预期要点", m.group(1), "log-expected-output")
 
     # ── 组装 HTML 卡片 ──
-    blocks = session_blocks[:1]  # Prompt 卡片
+    blocks = session_blocks[:1]
     if expected_block:
         blocks.append(expected_block)
     if review_html:
         blocks.append(review_html)
     if len(session_blocks) > 1:
-        blocks.extend(session_blocks[1:])  # 思考过程 + 回复卡片
+        blocks.extend(session_blocks[1:])
 
     return '\n'.join(blocks), score, dim_scores
 
@@ -1186,18 +1201,7 @@ def pytest_html_results_table_row(report, cells):
         else:
             score_cls = "score-low"
         # 构建 tooltip 展示各维度分数详情
-        tooltip = ""
-        if dim_scores:
-            tooltip_parts = []
-            for dim in DIMENSION_ORDER:
-                s = dim_scores.get(dim)
-                max_ = DIMENSION_MAX_SCORES.get(dim, "?")
-                thresh = DEFAULT_DIMENSION_THRESHOLDS.get(dim, 0)
-                if s is not None:
-                    mark = "✓" if s >= thresh else "✗"
-                    tooltip_parts.append(f"{dim}: {s}/{max_} {mark}")
-            if tooltip_parts:
-                tooltip = " | ".join(tooltip_parts)
+        tooltip = _format_dimension_label(dim_scores).lstrip(" | ")
         score_html = (
             f'<span class="score-badge {score_cls}"'
             f' title="{html_mod.escape(tooltip)}"'
@@ -1247,6 +1251,7 @@ def pytest_runtest_logreport(report):
 
         if score is not None and getattr(report, '_eval_score', None) is None:
             setattr(report, '_eval_score', score)
+            setattr(report, '_eval_dim_scores', dim_scores)
             if not hasattr(report, 'user_properties'):
                 report.user_properties = []
             report.user_properties.append(("eval_score", score))
