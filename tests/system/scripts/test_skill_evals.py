@@ -266,10 +266,24 @@ def create_review_prompt(ctx: ReviewPromptContext) -> str:
 ### 预期回复应覆盖的要点
 {ctx.expected_output}
 {file_section}
-请以 JSON 格式回复（只输出 JSON，不要其他内容）。重要：JSON 字符串值内如需使用双引号，必须用反斜杠转义（例如 \"示例\"），以免 JSON 解析失败。
-{{"status": "pass", "score": 85, "reason": "覆盖度(40/40): 完整覆盖预期要点; 准确性(25/30): ...; 质量(12/20): 回复简洁; Token(8/10): 无冗余"}}
+请以 JSON 格式回复（只输出 JSON，不要其他内容）。
+必须按以下模板输出，dimensions 中的 key 使用规范化维度名（覆盖度、准确性、质量、Token），每个维度必须包含 score（实际得分）和 max（满分）字段：
+
+{{"status": "pass", "score": 85, "reason": "自由文本评审意见，详细说明每个维度的得分理由",
+  "dimensions": {{
+    "覆盖度": {{"score": 38, "max": 40}},
+    "准确性": {{"score": 27, "max": 30}},
+    "质量": {{"score": 15, "max": 20}},
+    "Token": {{"score": 8, "max": 10}}
+  }}}}
 或
-{{"status": "fail", "score": 35, "reason": "覆盖度(10/40): 遗漏要点...; 准确性(10/30): ...; 质量(10/20): ...; Token(5/10): ..."}}"""
+{{"status": "fail", "score": 35, "reason": "自由文本评审意见，详细说明扣分原因",
+  "dimensions": {{
+    "覆盖度": {{"score": 10, "max": 40}},
+    "准确性": {{"score": 10, "max": 30}},
+    "质量": {{"score": 10, "max": 20}},
+    "Token": {{"score": 5, "max": 10}}
+  }}}}"""
 
 
 def _extract_text_from_line(line: str) -> str:
