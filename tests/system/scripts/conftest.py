@@ -980,6 +980,10 @@ def extract_review_json(text: str) -> Optional[Dict[str, Any]]:
         result = _try_parse_review_json(cleaned)
         if result:
             return result
+    # 策略5: 反转义 \" → " 后重试（兼容 opencode 双编码 JSON，如 {\"status\": \"pass\"}）
+    unescaped = text.replace('\\"', '"')
+    if unescaped != text:
+        return extract_review_json(unescaped)
     return None
 
 
