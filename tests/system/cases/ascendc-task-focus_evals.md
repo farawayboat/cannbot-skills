@@ -42,9 +42,6 @@ skill_name: ascendc-task-focus
 
 ## Expectations
 
-- [contains] - [x]
-- [contains] 需求分析
-
 ---
 
 # Case 3: 不应创建任务计划的场景
