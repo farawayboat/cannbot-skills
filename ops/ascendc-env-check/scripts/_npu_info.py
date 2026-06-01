@@ -102,6 +102,18 @@ class NpuSmiDiscovery:
     def __init__(self):
         self._available_types: Optional[set] = None
 
+    @property
+    def available_types(self) -> set:
+        if self._available_types is None:
+            self._available_types = self._discover_types()
+        return self._available_types
+
+    def is_available(self, subcmd: str) -> bool:
+        return subcmd in self.available_types
+
+    def get_available_list(self) -> List[str]:
+        return sorted(self.available_types)
+
     @staticmethod
     def _discover_types() -> set:
         """Parse `npu-smi info --help` to get supported -t types.
@@ -138,18 +150,6 @@ class NpuSmiDiscovery:
                 types.update(_extract_types_from_text(stripped))
 
         return types
-
-    @property
-    def available_types(self) -> set:
-        if self._available_types is None:
-            self._available_types = self._discover_types()
-        return self._available_types
-
-    def is_available(self, subcmd: str) -> bool:
-        return subcmd in self.available_types
-
-    def get_available_list(self) -> List[str]:
-        return sorted(self.available_types)
 
 # ---------------------------------------------------------------------------
 # Key-value parser with flexible matching
