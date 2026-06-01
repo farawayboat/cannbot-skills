@@ -1,11 +1,31 @@
 ---
-name: ascendc-simt-programming-best-practices
-description: AscendC SIMT 编程最佳实践。提供 SIMT 算子开发的实践经验总结：VF函数声明与调用、线程排布模式、索引计算API、数据搬入搬出、计算指令映射、多核同步、核内共享内存、TensorList处理。这些内容基于实际算子开发经验提炼，asc-devkit 中不包含。触发：开发SIMT算子kernel代码、设计SIMT编程模式、查询SIMT线程排布或VF调用方式时。
+name: ascendc-simt-best-practices
+description: "AscendC SIMT 最佳实践与 API 导航。提供 SIMT 算子开发的实践经验总结和专有 API 分类索引：VF函数声明与调用、线程排布模式、索引计算API、数据搬入搬出、计算指令映射、多核同步、核内共享内存、TensorList处理、调测接口、内置宏等。触发：开发SIMT算子kernel代码、设计SIMT编程模式、查询SIMT API分类或线程排布时。"
 ---
 
-# AscendC SIMT 编程最佳实践
+# AscendC SIMT 最佳实践
 
-> 本 skill 提供基于实际算子开发经验提炼的 SIMT 编程范式总结，这些内容在 `asc-devkit` 中不包含。SIMT 基础概念（核函数、线程架构、内存层级）请参考 `asc-devkit/docs/guide/编程指南/编程模型/AI-Core-SIMT编程/`，通过 `ascendc-docs-search` skill 查阅。
+> 本 skill 提供基于实际算子开发经验提炼的 SIMT 编程范式总结，以及 SIMT 专有 API 的分类索引和速查。SIMT 基础概念（核函数、线程架构、内存层级）请参考 `asc-devkit/docs/guide/编程指南/编程模型/AI-Core-SIMT编程/`，通过 `ascendc-docs-search` skill 查阅。
+
+---
+
+## API 分类索引表
+
+| 类别 | asc-devkit 目录 | 功能概述 | 头文件 |
+|------|-----------------|----------|--------|
+| 总览与核函数 | `SIMT-API/概述.md` | VF启动机制、头文件、混合编程辅助函数 | common_functions.h |
+| 同步与内存栅栏 | `SIMT-API/同步与内存栅栏/` | asc_syncthreads/asc_threadfence/asc_threadfence_block | device_sync_functions.h |
+| 数学函数 | `SIMT-API/数学函数/` | 三角/指数/对数/幂/误差/特殊/基础算术/整数工具 | math_functions.h |
+| 原子操作 | `SIMT-API/原子操作/` | add/sub/exch/max/min/inc/dec/cas/and/or/xor | device_atomic_functions.h |
+| Warp函数 | `SIMT-API/Warp函数/` | all/any/ballot/activemask/shfl/shfl_up/down/xor/reduce | device_warp_functions.h |
+| 地址空间谓词 | `SIMT-API/地址空间谓词函数/` | __isGlobal/__isShared/__isConstant/__isLocal | asc_simt.h |
+| 地址空间转换 | `SIMT-API/地址空间转换函数/` | __cast_to_xxx 地址空间转换 | asc_simt.h |
+| 访存函数 | `SIMT-API/访存函数/` | asc_ldcg/asc_ldca/asc_stcg/asc_stwt | device_functions.h |
+| 协作组 | `SIMT-API/协作组/` | 协作组编程模型 | asc_simt.h |
+| SIMT编程简介 | `SIMT-API/SIMT编程简介/` | SIMT编程概念和入门 | asc_simt.h |
+| 混合编程简介 | `SIMT-API/SIMD与SIMT混合编程简介/` | SIMD/SIMT混合编程指导 | asc_simt.h |
+
+> **查阅完整 API 文档**：使用 `ascendc-docs-search` skill，输入 API 名称即可获取 `asc-devkit/docs/api/SIMT-API/` 下的官方文档。
 
 ---
 
@@ -63,6 +83,8 @@ for (uint64_t i = AscendC::Simt::GetBlockIdx() * AscendC::Simt::GetThreadNum() +
 
 `references/` 按需加载：
 
+**编程最佳实践：**
+
 - **vf-declaration.md** -- VF 函数声明规范：`__simt_vf__` 标记、LAUNCH_BOUND 约束、参数类型支持表
 - **vf-call.md** -- VF_CALL 启动语法与完整示例：Add 算子模板、GM_ADDR 直接转换 vs GlobalTensor 中转
 - **thread-stride-pattern.md** -- 线程排布统一 for 循环模式：索引计算分解、Select 算子示例
@@ -72,3 +94,13 @@ for (uint64_t i = AscendC::Simt::GetBlockIdx() * AscendC::Simt::GetThreadNum() +
 - **multi-core-sync.md** -- 多核同步机制：workspace 交换、SyncAll、SetScheduleMode(1)、VF_CALL 间同步限制
 - **intra-core-shared.md** -- 核内共享内存：TBuf 申请、__ubuf__ 指针传递、原子操作注意事项
 - **tensorlist-handling.md** -- TensorList 动态输入处理：ListTensorDesc 内存布局、Host/Device 侧解析、VF 内解析 vs 外部解析选择建议
+
+**API 导航与速查：**
+
+- **overview.md** -- SIMT API 总览：VF启动机制、头文件映射、核函数定义、混合编程辅助函数速查
+- **debug-api.md** -- 调测接口速查：printf/assert/__trap 使用要点
+- **macro-api.md** -- 内置宏速查：特殊值(INF/NAN/MAX/MIN)、数学常数(pi/e/ln2等)
+
+**完整 API 文档：**
+
+- **asc-devkit** -- 通过 `ascendc-docs-search` skill 查阅 `asc-devkit/docs/api/SIMT-API/`
