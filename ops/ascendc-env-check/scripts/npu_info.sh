@@ -116,8 +116,8 @@ for w in data.get('warnings', []):
         fi
     else
         echo -e "${YELLOW}⚠ _npu_info.py 不存在，回退到直接调用${NC}"
-        # 极简 fallback：只用 npu-smi info -m 列出设备
-        npu-smi info -m 2>/dev/null | tail -n +2 | awk '{print "  NPU " $1 ": " $4}'
+        # 极简 fallback：只用 npu-smi info -m 列出设备（不做列解析）
+        npu-smi info -m 2>/dev/null || echo "  (无法获取设备列表)"
     fi
 else
     echo -e "${BLUE}[2/4] 设备列表（asys）...${NC}"
@@ -151,9 +151,28 @@ echo ""
 
 # [4/4] 进程信息
 echo -e "${BLUE}[4/4] 进程信息...${NC}"
-if [ "$USE_ASYS" = false ]; then
-    # 进程信息只能通过 npu-smi info 主表格获取（无结构化替代）
-    # 这里只做简单的有无进程判断
+if [ "$USE_ASYS" = false ] && [ -f "$SCRIPT_DIR/_npu_info.py" ]; then
+    # 优先使用结构化数据判断是否有活跃进程
+    echo "$JSON_OUTPUT" | python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+has_process = False
+for dev in data['devices']:
+    usage = dev.get('usage', {})
+    # 判断是否有活跃计算：AICore、NPU Utilization、HBM 使用率任一 > 阈值
+    aicore = int(usage.get('aicore') or 0)
+    npu_util = int(usage.get('npu_util') or 0)
+    hbm = int(usage.get('hbm_usage') or 0)
+    if aicore > 1 or npu_util > 1 or hbm > 10:
+        has_process = True
+        print(f\"  NPU {dev['npu_id']}: 有活跃进程 (AICore={aicore}%, NPU={npu_util}%, HBM={hbm}%)\")
+    else:
+        print(f\"  NPU {dev['npu_id']}: 无活跃进程\")
+if not has_process:
+    print('  (所有 NPU 空闲)')
+"
+elif [ "$USE_ASYS" = false ]; then
+    # Fallback：简单检测 npu-smi info 输出中的关键词（非列解析）
     npu-smi info 2>/dev/null | grep -q "No running" && \
         echo "  无运行中的进程" || \
         echo "  有进程运行（详见 npu-smi info）"

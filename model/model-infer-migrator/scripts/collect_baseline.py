@@ -203,8 +203,10 @@ def get_python_package_version(pkg_name):
 
 def collect_environment():
     """Collect environment information."""
+    chip_name, npu_count = get_npu_info()
     return {
-        "npu_model": _run_cmd(["npu-smi", "info"]),
+        "npu_model": chip_name,
+        "npu_count": npu_count,
         "cann_version": get_cann_version(),
         "torch_version": get_python_package_version("torch"),
         "torch_npu_version": get_python_package_version("torch_npu"),
