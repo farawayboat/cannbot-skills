@@ -327,10 +327,15 @@ def _check_contains_pattern(
 def _check_not_contains_pattern(
         full_output: str, ai_text: str, pattern: str,
         eval_id: Optional[str], truncate_len: int) -> None:
-    """检查输出不应包含指定模式"""
-    if pattern in full_output:
+    """检查 AI 最终回复不应包含指定模式。
+
+    只检查 ai_text（AI 对用户的最终回复），不检查 full_output。
+    full_output 中包含 skill 加载时的参考文档内容（如 references/quick_ref.md），
+    这些文档中的术语不应被视为 AI 的回复内容。
+    """
+    if pattern in ai_text:
         pytest.fail(
-            f"[not_contains] 期望输出中不包含 \"{pattern}\"，但实际出现了。\n"
+            f"[not_contains] 期望 AI 回复中不包含 \"{pattern}\"，但实际出现了。\n"
             f"--- AI 回复 ---\n"
             f"{ai_text[:truncate_len]}\n"
             f"--- 结束 ---"
