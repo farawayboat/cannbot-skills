@@ -1,4 +1,8 @@
 ## 🔥 更新日志
+### 【2026-06-01】
+#### 新特性 New Features
+- 【Skill 治理】新增 `skill-creator` Skill，用于按领域、算子开发范式和任务场景创建或优化 CANNBot Skill，并联动 `cannbot-skill-reviewer` 完成入库质量检查。
+
 ### 【2026-05-29】
 - 【代码检视】新增大型 PR 检视（>10 文件自动切换，按文件组并行，负载感知波次）和快速检视（零子 Agent，定向问题 inline 输出）两种工作流，配套 7 个 step 文件。方法论增强：负向证据分值降低防 AI 偷懒、SEC-11.3 新增逐位类型交叉验证检视方法。子 Agent 改为 Grep 定位 + Read offset/limit 按需读取条例章节，不再整篇加载。`check_bounds.py` 新增能力边界提示与手动推演指引。四仓历史数值安全数据集（33 例）。
 

@@ -122,7 +122,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 
 ### 创建流程
 
-使用 `skill-creator` 技能创建和优化技能：
+使用 `skill-creator` 技能创建和优化技能。该技能位于 `infra/skill-creator`，会先判断领域、场景和算子开发范式，再生成差异化的 skill 结构：
 
 ```
 直接调用 skill-creator 技能即可，它会自动处理：
@@ -130,10 +130,10 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 - SKILL.md 编写
 - 测试和评测
 - 迭代优化
-- 打包发布
+- PR 准备和发布说明
 ```
 
-详细流程请参考 `skill-creator` 技能
+详细流程请参考 `infra/skill-creator` 技能。
 
 ### SKILL.md 结构
 
