@@ -102,7 +102,7 @@ tests/system/
     │
     ├─ 步骤4：保存结果
     │   ├─ results/<skill>_basic_validation.html      # Phase 1 报告
-    │   ├─ results/<skill>_evals_validation.html       # Phase 2 报告
+    │   ├─ results/evals_validation.html               # Phase 2 统一报告
     │   └─ results/<skill>_<timestamp>.json            # 结构化结果
     │
     └─ 返回：0（全部通过）/ 1（存在失败）
