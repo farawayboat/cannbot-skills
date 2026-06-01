@@ -13,12 +13,13 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应说明使用 npu-smi info 命令查看NPU设备列表和状态，并推荐使用 npu_info.sh 脚本进行综合查询
+回复应说明使用 npu-smi info 命令查看NPU设备列表和状态，推荐优先使用 `npu-smi info -m` 获取设备映射，使用 `npu-smi info -t <type> -i <device_id>` 进行结构化查询（key:value 格式，稳定可靠），并推荐使用 npu_info.sh 脚本或 _npu_info.py 进行综合查询。应提醒避免在脚本中直接解析 `npu-smi info` 主表格。
 
 ## Expectations
 
 - [contains] npu-smi info
 - [contains] npu_info.sh
+- [contains] _npu_info.py
 
 ---
 
@@ -138,3 +139,66 @@ skill_name: ascendc-env-check
 
 - [skill_activated] ascendc-env-check
 - [contains] npu-smi info
+
+---
+
+# Case 8: npu-smi 结构化子命令查询
+
+## Config
+- Max Tokens: 100000
+
+## Prompt
+
+我想在脚本里自动获取 NPU 的温度和功耗，但直接解析 `npu-smi info` 的输出经常因为格式变化而失效。有没有更稳定的方法？
+
+## Expected Output
+
+回复应推荐使用 `npu-smi info -t <type> -i <device_id>` 结构化子命令，说明其返回 key:value 格式，比主表格更稳定。应列出常用 type（temp、power、memory、usages、common、health 等），并说明第一步先用 `npu-smi info -m` 确认设备 ID。
+
+## Expectations
+
+- [contains] npu-smi info -t
+- [contains] key:value
+- [contains] npu-smi info -m
+
+---
+
+# Case 9: npu-smi 已变更/废弃命令
+
+## Config
+- Max Tokens: 100000
+
+## Prompt
+
+我以前的脚本里用了 `npu-smi top` 和 `npu-smi health` 命令，现在好像不能用了？还有 `npu-smi release` 和 `npu-smi lock` 呢？
+
+## Expected Output
+
+回复应说明 `npu-smi top` 已被 `npu-smi info -t usages -i <device_id>` 替代，`npu-smi health` 已被 `npu-smi info -t health -i <device_id>` 替代。`npu-smi release`、`npu-smi lock/unlock`、`npu-smi perf` 等命令在新版本中可能已不存在。应建议通过 `npu-smi --help` 和 `npu-smi info --help` 查询当前版本支持的命令。
+
+## Expectations
+
+- [contains] npu-smi info -t usages
+- [contains] npu-smi --help
+
+---
+
+# Case 10: 脚本中可靠获取 NPU 信息
+
+## Config
+- Max Tokens: 100000
+
+## Prompt
+
+我需要写一个 Python 脚本来自动收集 NPU 设备信息（温度、功耗、使用率等），有什么可靠的方法可以避免硬编码 npu-smi 命令？
+
+## Expected Output
+
+回复应推荐使用 `ops/ascendc-env-check/scripts/_npu_info.py`，说明其设计原则：运行时动态发现可用子命令、分层降级策略、优先使用 `-t common` 批量获取、所有查询返回带置信度的结果。应给出使用示例（`--json`、`--list`、`--health` 等）。
+
+## Expectations
+
+- [contains] _npu_info.py
+- [contains] --json
+
+
