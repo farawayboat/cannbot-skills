@@ -12,9 +12,35 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-# Get project root directory
+# Get script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../../../.." && pwd)"
+
+# Locate the TileLang-Ascend repository root (the environment being checked).
+# The skill may be installed OUTSIDE the repo (e.g. symlinked under
+# .opencode/skills/ or .claude/skills/), so we must NOT assume a fixed
+# directory depth. Resolution order:
+#   1) $TILELANG_DIR  (exported by the plugin SessionStart hook)
+#   2) walk up from the current working directory looking for install_ascend.sh
+#   3) a ./tilelang-ascend subdirectory under the current / ancestor dirs
+find_project_root() {
+    if [ -n "${TILELANG_DIR:-}" ] && [ -f "$TILELANG_DIR/install_ascend.sh" ]; then
+        echo "$TILELANG_DIR"; return 0
+    fi
+    local d="$PWD"
+    while :; do
+        [ -f "$d/install_ascend.sh" ] && { echo "$d"; return 0; }
+        [ -f "$d/tilelang-ascend/install_ascend.sh" ] && { echo "$d/tilelang-ascend"; return 0; }
+        [ "$d" = "/" ] && break
+        d="$(dirname "$d")"
+    done
+    return 1
+}
+
+if ! PROJECT_ROOT="$(find_project_root)"; then
+    echo "✗ 未找到 TileLang-Ascend 仓库（目录内缺少 install_ascend.sh）。"
+    echo "  请在 tilelang-ascend 仓库目录内运行，或先 clone 该仓库，或设置 TILELANG_DIR 环境变量。"
+    exit 1
+fi
 
 # Enter project root directory
 cd "$PROJECT_ROOT"

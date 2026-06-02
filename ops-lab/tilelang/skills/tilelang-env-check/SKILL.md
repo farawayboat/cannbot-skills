@@ -21,6 +21,14 @@ description: TileLang-Ascend 环境检查与配置验证技能。检查代码仓
 
 **前置检查说明**：步骤 0-1 为前置检查，**只检查不修复**，检查完成后统一告知用户结果，然后继续后续检查流程。
 
+## 运行前提与脚本位置 ⚠️
+
+> 执行任何检查脚本前，先读懂这两点，否则会出现 "No such file or directory"。
+
+1. **检查对象是 TileLang-Ascend 仓库**（含 `install_ascend.sh` / `3rdparty/` / `build/` / `set_env.sh` 的那个仓），不是本插件仓。运行前确保该仓已 clone；`check_env.sh` 会按 `$TILELANG_DIR` → 从当前目录向上查找 `install_ascend.sh` → `./tilelang-ascend` 子目录 的顺序自动定位它。若都找不到会明确报错提示先 clone 或设 `TILELANG_DIR`。
+
+2. **本 skill 自带的脚本位于「本 skill 安装目录」内**，不是当前工作目录。调用时**必须用脚本的绝对路径**——本 skill 通常被安装/软链到 `.opencode/skills/tilelang-env-check/` 或 `.claude/skills/tilelang-env-check/`。**禁止**直接 `bash scripts/check_env.sh`（当前工作目录通常没有 `scripts/`，会 No such file or directory）。正确做法：先确定本 SKILL.md 所在目录 `<SKILL_DIR>`，再执行 `bash <SKILL_DIR>/scripts/check_env.sh`。下文所有 `scripts/xxx` 均指相对本 skill 目录。
+
 ## 触发条件
 
 当用户提到以下关键词时触发：
