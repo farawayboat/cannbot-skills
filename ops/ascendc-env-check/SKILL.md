@@ -92,8 +92,8 @@ python3 scripts/get_npu_arch.py --raw
 
 ## 常见问题
 
-- **NPU 不可见**：检查 `npu-smi info -m` 是否能识别设备
-- **算子运行失败**：优先运行 `check_env.sh` 检查环境配置
+- **NPU 不可见**：先执行 `npu-smi info -m` 检查设备映射表，再排查驱动是否安装正确
+- **算子运行失败**：**优先**运行 `check_env.sh` 检查环境配置是否完整，并检查关键环境变量（`ASCEND_HOME_PATH`、`ASCEND_OPP_PATH`）是否已正确设置
 - **确认是否有进程占用 NPU**：使用 `npu-smi info -t usages -i <device_id>` 查看运行中的进程；注意空闲设备仍会有少量 HBM 被驱动占用（正常现象），不应误判为设备被占用
 
 详细排查见 [troubleshooting.md](references/troubleshooting.md)
