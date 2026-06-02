@@ -1,0 +1,18 @@
+# Code Performance Advisor - Path Configuration
+# 所有路径均支持相对路径（相对于 skill 根目录）或绝对路径
+
+workspace:
+  # skill 内部工作目录（inputs/sessions/cache 均在此下）
+  base: workspace
+
+external:
+  # CAKE2 项目根目录（相对于 skill 根目录 skills/code-performance-advisor/）
+  # 2 级向上：skills/code-performance-advisor/ -> skills/ -> <project-root>/
+  # <project-root> 即含 output/ 和 skills/ 的目录（如 CAKE2-feat-git-version-management/）
+  cake2_root: "../../"
+  # 编译输出目录模板（fallback，PathManager 会优先自动探测）
+  build_output: "output/{op_name}"
+
+defaults:
+  # 路径不存在时自动创建
+  auto_create_dirs: true
