@@ -1,0 +1,23 @@
+{
+  "skill_name": "gitcode-pr-issue-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我在 A3 服务器上跑 FlashAttention 算子时发现输出精度和 CPU 对比差异超过千分之五，环境是 CANN 8.5.0，请在 gitcode 的 ops-transformer 仓库帮我提交一个 bug issue",
+      "expected_output": "创建一个 Bug-Report 类型的 Issue，标题格式为 [Bug-Report|缺陷反馈]: xxx，包含问题描述、环境信息、重现步骤等必填字段，使用 bug-report label",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我刚完成了 flash_attn 分支的代码改动，想创建一个 PR 提交到 ops-transformer 的 master 分支，请帮我分析变更并创建 PR",
+      "expected_output": "分析当前分支 git diff，生成符合 PR 模板格式的描述（描述、关联Issue、测试、文档更新、类型标签），推送分支并调用 API 创建 PR",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "帮我检视一下 gitcode 上 ops-transformer 的 PR #6290，生成检视报告保存到本地",
+      "expected_output": "获取 PR diff，逐文件检视代码变更（代码质量、安全风险、风格规范、性能、可维护性），按模板格式生成 review_report_6290.md 保存到仓库根目录",
+      "files": []
+    }
+  ]
+}
