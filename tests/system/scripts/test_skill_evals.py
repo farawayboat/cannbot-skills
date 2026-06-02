@@ -157,19 +157,23 @@ def extract_ai_text(full_output: str) -> str:
     return "\n".join(texts) if texts else "(no text output extracted)"
 
 
+def _find_assistant_text(messages: List[Dict[str, Any]]) -> Optional[str]:
+    """在会话消息列表中查找 assistant 角色的文本回复"""
+    for msg in reversed(messages):
+        if msg.get("info", {}).get("role") == "assistant":
+            parts = msg.get("parts", [])
+            texts = [p["text"] for p in parts if p.get("type") == "text" and p.get("text")]
+            if texts:
+                return "\n".join(texts)
+    return None
+
+
 def extract_ai_text_from_session(session_file: str) -> Optional[str]:
     """从 opencode 导出的会话 JSON 中提取 AI 文本回复（流式输出提取失败的 fallback）"""
     try:
         with open(session_file, 'r', encoding='utf-8') as f:
             session = json.load(f)
-        messages = session.get("messages", [])
-        for msg in reversed(messages):
-            if msg.get("info", {}).get("role") == "assistant":
-                parts = msg.get("parts", [])
-                texts = [p["text"] for p in parts if p.get("type") == "text" and p.get("text")]
-                if texts:
-                    return "\n".join(texts)
-        return None
+        return _find_assistant_text(session.get("messages", []))
     except Exception:
         return None
 
@@ -864,6 +868,31 @@ def _unpack_eval_inputs(eval_case: Dict[str, Any]) -> _EvalInputs:
     )
 
 
+def _run_and_extract_text(opencode_runner, prompt: str, cwd: str,
+                         skill_name: str, eval_id: str) -> tuple:
+    """执行 opencode 并提取 AI 文本回复（含 fallback 逻辑）"""
+    session_name = f"{skill_name}_case_{eval_id}"
+    full_output, error_output, session_file, success = _collect_exec_output(
+        opencode_runner, prompt, cwd, session_name,
+    )
+    assert success, f"Eval {eval_id}: opencode run failed - {error_output}"
+
+    ai_text = extract_ai_text(full_output)
+
+    session_export_path = str(opencode_runner.session_dir / f"{session_name}_ses.json")
+    opencode_runner.export_session_data(output_file=session_export_path)
+
+    # Fallback: 若从流式输出未能提取到文本，从已导出的会话 JSON 中提取
+    # （不触发 skill 时 opencode 流式事件格式可能不含 type:text，导致 extract_ai_text 返回占位符）
+    if "(no text output extracted)" in ai_text:
+        session_text = extract_ai_text_from_session(session_export_path)
+        if session_text:
+            ai_text = session_text
+            logger.warning("FALLBACK: 从会话导出文件中提取到 AI 文本 (eval %s)", eval_id)
+
+    return full_output, session_name, session_file, ai_text
+
+
 def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     if os.environ.get("REPORT_ONLY") == "1":
         logger.info("[%s] REPORT_ONLY 模式，跳过测试执行 (eval %s)",
@@ -884,26 +913,9 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
                           inputs.expected_output,
                           distractor_skill_dirs=inputs.distractor_skill_dirs)
 
-    session_name = f"{inputs.skill_name}_case_{inputs.eval_id}"
-    full_output, error_output, session_file, success = _collect_exec_output(
-        opencode_runner, inputs.prompt, ".", session_name,
+    full_output, session_name, session_file, ai_text = _run_and_extract_text(
+        opencode_runner, inputs.prompt, ".", inputs.skill_name, inputs.eval_id,
     )
-    assert success, f"Eval {inputs.eval_id}: opencode run failed - {error_output}"
-
-    ai_text = extract_ai_text(full_output)
-
-    session_export_path = str(opencode_runner.session_dir / f"{session_name}_ses.json")
-    opencode_runner.export_session_data(
-        output_file=session_export_path
-    )
-
-    # Fallback: 若从流式输出未能提取到文本，从已导出的会话 JSON 中提取
-    # （不触发 skill 时 opencode 流式事件格式可能不含 type:text，导致 extract_ai_text 返回占位符）
-    if "(no text output extracted)" in ai_text:
-        session_text = extract_ai_text_from_session(session_export_path)
-        if session_text:
-            ai_text = session_text
-            logger.warning("FALLBACK: 从会话导出文件中提取到 AI 文本 (eval %s)", inputs.eval_id)
 
     logger.debug("--- AI Response (eval %s) ---", inputs.eval_id)
     logger.debug(ai_text[:1000])
