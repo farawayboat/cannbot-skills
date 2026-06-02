@@ -5,8 +5,8 @@
   "author": {
     "name": "CANNBot"
   },
-  "homepage": "https://gitcode.com/cann/skills",
-  "repository": "https://gitcode.com/cann/skills",
+  "homepage": "https://gitcode.com/hedi0515/cannbot-skills",
+  "repository": "https://gitcode.com/hedi0515/cannbot-skills",
   "license": "CANN-2.0",
   "dependencies": [
     "tilelang-op-orchestrator-skills"
