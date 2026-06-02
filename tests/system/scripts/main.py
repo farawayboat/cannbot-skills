@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
@@ -108,7 +108,9 @@ class GateChecker:
         if self.eval_id:
             cmd.extend(["--eval-id", self.eval_id])
 
-        report_path = self.results_dir / "evals_validation.html"
+        beijing_tz = timezone(timedelta(hours=8))
+        timestamp = datetime.now(tz=beijing_tz).strftime("%Y%m%d_%H%M%S")
+        report_path = self.results_dir / f"evals_validation_{timestamp}.html"
         cmd.extend([f"--html={report_path}", "--self-contained-html"])
 
         if self._get_parallel_workers() != "1":
@@ -247,7 +249,7 @@ class GateChecker:
         return (eval_total if passed else 0), eval_total
 
     def _cleanup_previous_run(self):
-        """清除上次运行的 logs、results 目录，清理 sandboxes 目录内容"""
+        """清除上次运行的 logs 目录，清理 sandboxes 目录内容"""
         import shutil
 
         # sandboxes：先清理沙箱，避免 logs/results 清空后 sandbox 清理失败导致不一致状态
@@ -265,8 +267,8 @@ class GateChecker:
         else:
             sandboxes_dir.mkdir(parents=True, exist_ok=True)
 
-        # logs 和 results：清空重建
-        for dir_rel in ("logs", "results"):
+        # logs：清空重建；results 保留历史报告不删除
+        for dir_rel in ("logs",):
             target = self.test_skill_dir / dir_rel
             if target.exists():
                 shutil.rmtree(target)
