@@ -137,48 +137,17 @@ def _run_cmd(cmd_list):
         return ""
 
 
-def _parse_mapping_line(line: str, npu_ids: set, chip_name: str) -> str:
-    """Parse a single line from npu-smi info -m mapping table."""
-    parts = line.split()
-    if len(parts) < 4:
-        return chip_name
-    try:
-        npu_id = int(parts[0])
-        npu_ids.add(npu_id)
-        # First non-MCU chip gives us the model name
-        if chip_name == "unknown" and parts[2] != "-":
-            chip_name = " ".join(parts[3:])
-    except ValueError:
-        pass
-    return chip_name
-
-
 def get_npu_info():
-    """Get NPU model and card count via npu-smi.
-
-    Uses structured subcommands instead of parsing the unreliable
-    npu-smi info table output.
-    """
-    # Primary: npu-smi info -m (mapping table, relatively stable)
-    raw = _run_cmd(["npu-smi", "info", "-m"])
+    """Get NPU model and card count via npu-smi."""
+    raw = _run_cmd(["npu-smi", "info"])
     if not raw:
         return "unknown", 0
-
-    lines = [l.rstrip() for l in raw.split("\n") if l.strip()]
-    if not lines or "NPU ID" not in lines[0]:
-        logger.warning("npu-smi info -m output format unexpected")
-        return "unknown", 0
-
-    npu_ids = set()
-    chip_name = "unknown"
-    for line in lines[1:]:
-        chip_name = _parse_mapping_line(line, npu_ids, chip_name)
-
-    if not npu_ids:
-        logger.warning("No NPU devices found in mapping table")
-        return "unknown", 0
-
-    return chip_name, len(npu_ids)
+    model_pat = re.compile(r"((?:Ascend|Atlas)\s*\S+)")
+    models = model_pat.findall(raw)
+    npu_model = models[0] if models else "unknown"
+    id_pat = re.compile(r"^\s*(\d+)\s", re.MULTILINE)
+    card_count = len(set(id_pat.findall(raw)))
+    return npu_model, card_count
 
 
 def get_cann_version():
@@ -210,10 +179,8 @@ def get_python_package_version(pkg_name):
 
 def collect_environment():
     """Collect environment information."""
-    chip_name, npu_count = get_npu_info()
     return {
-        "npu_model": chip_name,
-        "npu_count": npu_count,
+        "npu_model": _run_cmd(["npu-smi", "info"]),
         "cann_version": get_cann_version(),
         "torch_version": get_python_package_version("torch"),
         "torch_npu_version": get_python_package_version("torch_npu"),
