@@ -157,6 +157,23 @@ def extract_ai_text(full_output: str) -> str:
     return "\n".join(texts) if texts else "(no text output extracted)"
 
 
+def extract_ai_text_from_session(session_file: str) -> Optional[str]:
+    """从 opencode 导出的会话 JSON 中提取 AI 文本回复（流式输出提取失败的 fallback）"""
+    try:
+        with open(session_file, 'r', encoding='utf-8') as f:
+            session = json.load(f)
+        messages = session.get("messages", [])
+        for msg in reversed(messages):
+            if msg.get("info", {}).get("role") == "assistant":
+                parts = msg.get("parts", [])
+                texts = [p["text"] for p in parts if p.get("type") == "text" and p.get("text")]
+                if texts:
+                    return "\n".join(texts)
+        return None
+    except Exception:
+        return None
+
+
 def extract_reasoning(full_output: str) -> str:
     """从 full_output 的 JSON 事件中提取 AI 思考过程和工具调用"""
     parts = []
@@ -874,13 +891,24 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     assert success, f"Eval {inputs.eval_id}: opencode run failed - {error_output}"
 
     ai_text = extract_ai_text(full_output)
+
+    session_export_path = str(opencode_runner.session_dir / f"{session_name}_ses.json")
+    opencode_runner.export_session_data(
+        output_file=session_export_path
+    )
+
+    # Fallback: 若从流式输出未能提取到文本，从已导出的会话 JSON 中提取
+    # （不触发 skill 时 opencode 流式事件格式可能不含 type:text，导致 extract_ai_text 返回占位符）
+    if "(no text output extracted)" in ai_text:
+        session_text = extract_ai_text_from_session(session_export_path)
+        if session_text:
+            ai_text = session_text
+            logger.warning("FALLBACK: 从会话导出文件中提取到 AI 文本 (eval %s)", inputs.eval_id)
+
     logger.debug("--- AI Response (eval %s) ---", inputs.eval_id)
     logger.debug(ai_text[:1000])
     logger.debug("--- End AI Response ---")
 
-    opencode_runner.export_session_data(
-        output_file=str(opencode_runner.session_dir / f"{session_name}_ses.json")
-    )
     _check_token_budget(inputs.eval_data, inputs.eval_id, opencode_runner, session_name)
 
     ctx = ValidationContext(

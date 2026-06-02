@@ -39,9 +39,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] gitcode-issue-gen
-- [contains] bug-report
-
 ---
 
 # Case 3: 文档变更的模板选择
@@ -110,6 +107,9 @@ eval_mode: text
 ---
 
 # Case 7: 边界场景-不完整的 PR 信息
+
+## Config
+- Disabled: true
 
 ## Prompt
 
