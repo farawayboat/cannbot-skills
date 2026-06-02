@@ -69,6 +69,7 @@ Softmax算子FP16精度验证失败了，误差2.3e-2，需要定位并解决精
 - Max Tokens: 250000
 - Max Tokens (deepseek-v4-flash): 300000
 - Max Tokens (glm-5): 275000
+- Eval Mode: file_based
 
 ## Prompt
 
