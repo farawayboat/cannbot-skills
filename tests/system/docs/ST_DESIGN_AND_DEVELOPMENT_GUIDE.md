@@ -256,7 +256,10 @@ eval_mode: text          # 评测模式，可选值：text（默认）/ file_bas
 |------------|------|
 | `Eval Mode` | 覆盖用例级评测模式：`text`（默认）/ `file_based` |
 | `Max Tokens` | Token 消耗硬上限，超过则测试失败 |
+| `Max Tokens (<model>)` | 按模型指定 Token 上限，如 `Max Tokens (deepseek-v4-flash): 140000`。Phase 2 执行时根据实际使用的模型自动匹配 |
 | `Distractor skills` | 正向看护：分号分隔的干扰 skill 名称列表。这些 skill 会被部署到沙箱中，验证 AI 在多个 skill 同时可用时仍能正确选择目标 skill。示例: `cann-env-setup;ascendc-task-focus;npu-arch` |
+| `Disabled` | 设为 `true` 则跳过该用例的执行（Phase 2 中显示为 SKIPPED）。适用于用例尚未调试完成的场景，不影响 Phase 1 静态校验。默认不启用。有效值：`true`、`yes`、`1` |
+| `覆盖度阈值` / `准确性阈值` / `质量阈值` / `token阈值` | 按维度覆盖默认通过阈值（如 `覆盖度阈值: 25`） |
 
 ### 2.3 Expectations 类型详解
 
