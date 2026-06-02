@@ -69,44 +69,73 @@ exclude_skills:
   - "skill-test-framework"
 ```
 
-### evals.json 格式
+### _evals.md 用例文件格式
 
-每个 skill 的评测用例定义在 `<skill_dir>/evals/evals.json`：
+每个 skill 的评测用例定义在 `tests/system/cases/<skill_name>_evals.md`，由 **YAML frontmatter** 和多个 **Markdown 用例块** 组成：
 
-```json
-{
-  "skill_name": "cann-env-setup",
-  "evals": [
-    {
-      "id": 1,
-      "prompt": "我有一台昇腾服务器，想检查NPU驱动是否已安装，应该用什么命令？",
-      "expected_output": "回复应说明使用 npu-smi info 命令检查驱动，并解释如何根据命令输出判断驱动是否已安装",
-      "files": [],
-      "expectations": [
-        {"type": "contains", "pattern": "npu-smi info"}
-      ]
-    }
-  ]
-}
+```markdown
+---
+skill_name: cann-env-setup
+eval_mode: text          # 可选，默认 text
+---
+
+# Case 1: 检查NPU驱动安装命令
+
+## Config
+- Max Tokens: 100000
+
+## Prompt
+
+我有一台昇腾服务器，想检查NPU驱动是否已安装，应该用什么命令？
+
+## Expected Output
+
+回复应说明使用 npu-smi info 命令检查驱动，并解释如何根据命令输出判断驱动是否已安装
+
+## Expectations
+
+- [contains] npu-smi info
+---
+```
 ```
 
-**字段说明**：
+**Frontmatter 字段说明**：
 
 | 字段 | 必填 | 说明 |
 |------|------|------|
-| `id` | 是 | 用例编号，需从 1 开始连续递增 |
-| `prompt` | 是 | 发送给 AI 的测试问题 |
-| `expected_output` | 是 | 对 AI 回复的语义预期，描述应覆盖的关键要点。独立评测 session 据此评判回复质量 |
-| `files` | 是 | 文件列表（通常为空数组） |
-| `expectations` | 否 | 模式匹配规则列表 |
+| `skill_name` | 是 | 目标 skill 名称，需与 SKILL.md 中的 `name` 一致 |
+| `eval_mode` | 否 | 评测模式，默认 `text`。可选 `file_based`（用于验证生成文件的场景） |
+
+**用例字段说明**：
+
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `# Case N` | 是 | 用例标题，N 从 1 开始连续递增 |
+| `## Config` | 否 | 用例级配置，详见下方 Config 字段说明 |
+| `## Prompt` | 是 | 发送给 AI 的测试问题 |
+| `## Expected Output` | 是 | 对 AI 回复的语义预期，描述应覆盖的关键要点 |
+| `## Expectations` | 否 | 模式匹配规则列表 |
+
+**Config 字段说明**：
+
+| Config Key | 说明 |
+|------------|------|
+| `Max Tokens` | Token 消耗硬上限，超过则测试失败 |
+| `Max Tokens (<model>)` | 按模型指定 Token 上限，如 `Max Tokens (deepseek-v4-flash): 140000` |
+| `Eval Mode` | 覆盖用例级评测模式：`text` / `file_based` |
+| `Distractor skills` | 正向看护：分号分隔的干扰 skill 列表，验证 AI 在多个 skill 存在时仍能正确选择目标 skill |
+| `Disabled` | 设为 `true` 则跳过该用例（Phase 2 执行时显示为 SKIPPED）。适用于尚未调试完成的用例。默认不启用 |
+| `覆盖度阈值` / `准确性阈值` / `质量阈值` / `token阈值` | 按维度覆盖默认通过阈值 |
 
 **expectations 类型**：
 
 | type | 必填字段 | 说明 |
 |------|---------|------|
 | `contains` | `pattern` | 执行 session 的原始输出中必须包含该字符串 |
-| `not_contains` | `pattern` | 执行 session 的原始输出中不得包含该字符串 |
-| `file_exists` | `path` | 指定文件必须存在（`path` 相对于 skill 目录） |
+| `not_contains` | `pattern` | AI 最终回复中不得包含该字符串 |
+| `file_exists` | `path` | 指定文件必须存在（`path` 相对于 skill 目录或沙箱） |
+| `file_list` | `pattern` | 沙箱中存在匹配 glob pattern 的文件 |
+| `skill_activated` | `pattern` | 程序化验证 AI 执行过程中加载了指定 skill（用于正向看护） |
 
 **编写 expected_output 的建议**：
 
