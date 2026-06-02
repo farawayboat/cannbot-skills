@@ -53,9 +53,12 @@ safe_install_file() {
         # Interactive prompt for global mode
         if [ "$level" = "global" ] && [ -t 0 ] && [ -t 1 ]; then
             echo ""
-            echo -e "  ${YELLOW}⚠${NC}${DIM}  $name has custom content. Choose action:${NC}"
-            echo -e "    ${DIM}[O]verwrite  [M]erge (prepend plugin, keep custom)  [S]kip${NC}"
-            read -r -p "  Choice [O/m/s]: " choice < /dev/tty
+            echo -e "  ${BOLD}${YELLOW}⚠  $name 存在自定义内容，请选择操作：${NC}"
+            echo -e "    ${BOLD}[O]${NC} 覆盖      - 用插件内容替换（原内容已备份）"
+            echo -e "    ${BOLD}[M]${NC} 合并      - 插件内容置顶，保留原自定义内容"
+            echo -e "    ${BOLD}[S]${NC} 跳过      - 保持现有文件不变"
+            printf "  ${BOLD}${CYAN}→${NC} ${BOLD}请输入选择 [O/M/S]:${NC} "
+            read -r choice < /dev/tty
             case "$choice" in
                 [Mm]*)
                     cat "$tmpfile" > "${target}.new"
