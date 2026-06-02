@@ -13,18 +13,25 @@ Skill Test Framework 是 cannbot-skills 的技能质量看护框架，提供以�
 ## 架构概览
 
 ```
-skill-test-framework/
+tests/system/
 ├── config/
-│   └── skill-test.config       # skill 扫描路径配置
+│   ├── skill-test.config       # skill 扫描路径配置
+│   └── review-template.md      # 评测 session 模板
 ├── scripts/
 │   ├── main.py                 # CI 门禁入口（一键执行）
 │   ├── conftest.py             # pytest 配置 + skill 扫描逻辑
 │   ├── test_skill_basic.py     # Phase 1: 静态结构验证
 │   ├── test_skill_evals.py     # Phase 2: AI 语义评测
-│   └── opencode_runner.py      # opencode CLI 封装
+│   ├── opencode_runner.py      # opencode CLI 封装
+│   ├── sandbox_manager.py      # 沙箱环境管理
+│   ├── evals_parser.py         # evals.json 解析器
+│   ├── run_eval.py             # 评测执行入口
+│   └── session_stats.py        # Session 统计分析
 ├── evals/                      # 框架自身的评测用例
 ├── results/                    # 测试报告输出
 ├── logs/                       # opencode session 日志 + 归档
+├── sandboxes/                  # 隔离测试环境
+├── cases/                      # 评测用例 _evals.md 文件
 └── docs/                       # 文档
 ```
 
@@ -109,12 +116,12 @@ exclude_skills:
 
 ## 执行测试
 
-所有命令在 `ops/skill-test-framework/scripts/` 目录下执行。
+所有命令在 `tests/system/scripts/` 目录下执行。
 
 ### 环境准备
 
 ```bash
-pip install -r ops/skill-test-framework/scripts/requirements.txt
+pip install -r tests/system/scripts/requirements.txt
 ```
 
 依赖项：`pytest`、`PyYAML`、`pytest-html`、`pytest-metadata` 等。
@@ -124,7 +131,7 @@ pip install -r ops/skill-test-framework/scripts/requirements.txt
 **Phase 1 — 静态结构检查**（秒级，无需 opencode）：
 
 ```bash
-cd ops/skill-test-framework/scripts
+cd tests/system/scripts
 
 # 测试指定 skill
 python -m pytest test_skill_basic.py -v -k "cann-env-setup"
@@ -136,7 +143,7 @@ python -m pytest test_skill_basic.py -v
 **Phase 2 — AI 语义评测**（分钟级，需要 opencode CLI）：
 
 ```bash
-cd ops/skill-test-framework/scripts
+cd tests/system/scripts
 
 # 测试指定 skill 的全部 eval 用例
 python -m pytest test_skill_evals.py --skill cann-env-setup -v --tb=short
@@ -148,7 +155,7 @@ python -m pytest test_skill_evals.py --skill cann-env-setup --eval-id 3 -v --tb=
 ### 方式二：main.py 一键执行（CI 门禁）
 
 ```bash
-python ops/skill-test-framework/scripts/main.py \
+python tests/system/scripts/main.py \
     --repo-root /mnt/workspace/gitCode/cann/cannbot-skills \
     --changed-files ops/cann-env-setup/SKILL.md
 ```
@@ -255,7 +262,7 @@ pip install pytest-html
 
 ### 添加新 skill 目录
 
-在 `config/skill-test.config` 的 `skill_dirs` 中追加新路径即可，例：
+在 `tests/system/config/skill-test.config` 的 `skill_dirs` 中追加新路径即可，例：
 ```yaml
 skill_dirs:
   - "ops"

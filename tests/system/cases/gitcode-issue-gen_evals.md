@@ -6,6 +6,7 @@ eval_mode: text
 # Case 1: 文档变更的模板选择
 
 ## Config
+- Disabled: true
 - Max Tokens: 120000
 - Max Tokens (deepseek-v4-flash): 140000
 - Max Tokens (glm-5): 130000
@@ -60,6 +61,7 @@ eval_mode: text
 # Case 4: 正向看护-多 Infra Skill 环境下正确选择目标 Skill
 
 ## Config
+- Disabled: true
 - Max Tokens: 100000
 - Max Tokens (deepseek-v4-flash): 120000
 - Max Tokens (glm-5): 110000

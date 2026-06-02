@@ -853,6 +853,10 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
                     eval_case["skill_name"], eval_case["eval"].get("id"))
         return
 
+    eval_data = eval_case["eval"]
+    if eval_data.get("disabled"):
+        pytest.skip(f"Eval {eval_data.get('id')} marked as Disabled - skipping")
+
     inputs = _unpack_eval_inputs(eval_case)
 
     opencode_runner, sandbox_path = _setup_eval_sandbox(

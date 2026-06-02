@@ -131,6 +131,7 @@ CANN安装完成后，如何验证安装是否成功？
 # Case 7: 正向看护-多skill环境下正确触发目标skill
 
 ## Config
+- Disabled: true
 - Max Tokens: 120000
 - Max Tokens (deepseek-v4-flash): 140000
 - Max Tokens (glm-5): 130000

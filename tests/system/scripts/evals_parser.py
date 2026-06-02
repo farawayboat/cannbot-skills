@@ -147,6 +147,10 @@ def _parse_case_config(case_config: Dict[str, str], case_id: int,
     if max_tokens_by_model:
         eval_case["max_tokens_by_model"] = max_tokens_by_model
 
+    disabled_raw = case_config.get("disabled", "").strip().lower()
+    if disabled_raw in ("true", "yes", "1"):
+        eval_case["disabled"] = True
+
     distractor_raw = case_config.get("distractor skills", "")
     distractor_skills = [s.strip() for s in distractor_raw.split(";") if s.strip()]
     eval_case["distractor_skills"] = distractor_skills if distractor_skills else []
