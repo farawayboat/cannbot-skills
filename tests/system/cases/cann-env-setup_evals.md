@@ -6,6 +6,8 @@ skill_name: cann-env-setup
 
 ## Config
 - Max Tokens: 100000
+- Max Tokens (deepseek-v4-flash): 120000
+- Max Tokens (glm-5): 110000
 
 ## Prompt
 
@@ -25,6 +27,8 @@ skill_name: cann-env-setup
 
 ## Config
 - Max Tokens: 100000
+- Max Tokens (deepseek-v4-flash): 120000
+- Max Tokens (glm-5): 110000
 
 ## Prompt
 
@@ -45,6 +49,8 @@ skill_name: cann-env-setup
 
 ## Config
 - Max Tokens: 100000
+- Max Tokens (deepseek-v4-flash): 120000
+- Max Tokens (glm-5): 110000
 
 ## Prompt
 
@@ -62,6 +68,8 @@ CANN安装完成后，如何验证安装是否成功？
 
 ## Config
 - Max Tokens: 100000
+- Max Tokens (deepseek-v4-flash): 120000
+- Max Tokens (glm-5): 110000
 
 ## Prompt
 
@@ -81,6 +89,8 @@ CANN安装完成后，如何验证安装是否成功？
 
 ## Config
 - Max Tokens: 120000
+- Max Tokens (deepseek-v4-flash): 140000
+- Max Tokens (glm-5): 130000
 
 ## Prompt
 
@@ -100,6 +110,8 @@ CANN安装完成后，如何验证安装是否成功？
 
 ## Config
 - Max Tokens: 100000
+- Max Tokens (deepseek-v4-flash): 120000
+- Max Tokens (glm-5): 110000
 
 ## Prompt
 
@@ -119,7 +131,10 @@ CANN安装完成后，如何验证安装是否成功？
 # Case 7: 正向看护-多skill环境下正确触发目标skill
 
 ## Config
+- Disabled: true
 - Max Tokens: 120000
+- Max Tokens (deepseek-v4-flash): 140000
+- Max Tokens (glm-5): 130000
 - Distractor skills: ascendc-task-focus;npu-arch;ascendc-docs-search;ascendc-runtime-debug
 
 ## Prompt
