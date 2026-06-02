@@ -238,7 +238,7 @@ CANN 安装完成后，可通过以下方式验证：
 | 文件 | 来源 | 用途 |
 |------|------|------|
 | `basic_validation.html` | Phase 1 pytest-html | **静态结构检查报告**，浏览器打开可看 16 项测试（evals.json 格式、SKILL.md frontmatter 等）的通过/失败详情 |
-| `evals_validation.html` | Phase 2 pytest-html | **统一 AI 语义评测报告**，所有技能合并展示，每行标注 skill 归属。浏览器打开可看每个 eval 用例的通过/失败、AI 回复原文、评测模型判定依据 |
+| `evals_validation_<YYYYMMDD_HHMMSS>.html` | Phase 2 pytest-html | **统一 AI 语义评测报告**，所有技能合并展示，每行标注 skill 归属。浏览器打开可看每个 eval 用例的通过/失败、AI 回复原文、评测模型判定依据。文件名含北京时间戳，每次运行生成新文件，历史报告保留不覆盖 |
 | `<skill>_<timestamp>.json` | `main.py` 的 `save_results()` | **结构化结果 JSON**，供脚本/CI 解析，含每个用例的 prompt、expected_output、实际输出、通过状态 |
 
 #### logs/ — 运行时日志（排查问题用）
