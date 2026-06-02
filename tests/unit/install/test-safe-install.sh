@@ -61,11 +61,11 @@ trap 'rm -f "$SAFE_FUNC_TMP"' EXIT
 # We inline a minimal set to avoid fragile line-number extraction.
 cat > "$SAFE_FUNC_TMP" << 'HELPER'
 GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'
-CYAN='\033[0;36m'; BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'
-ok()   { echo -e "  ${DIM}${GREEN}✓${NC}${DIM} $*${NC}"; }
-warn() { echo -e "  ${YELLOW}⚠${NC}${DIM} $*${NC}"; }
-err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
-info() { echo -e "  ${DIM}${CYAN}→${NC}${DIM} $*${NC}"; }
+CYAN='\033[0;36m'; BOLD='\033[1m'; NC='\033[0m'
+ok()   { echo -e "  ${GREEN}✓${NC} $*"; }
+warn() { echo -e "  ${YELLOW}⚠${NC} $*"; }
+err()  { echo -e "  ${RED}✗${NC} $*"; }
+info() { echo -e "  ${CYAN}→${NC} $*"; }
 HELPER
 
 # Extract safe_install_file function (from definition to closing brace)

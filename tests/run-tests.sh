@@ -932,7 +932,7 @@ ansi_to_html() {
         -e 's/\x1b\[0;36m/<span class="a-c">/g' \
         -e 's/\x1b\[2m//g' \
         -e 's/\x1b\[1m/<span class="a-B">/g' \
-        -e 's/\x1b\[0m/<\/span>/g'
+        -e 's/\x1b\[0m/<\/span><\/span>/g'
 }
 
 # =============================================================================
@@ -1012,7 +1012,7 @@ def ansi_to_html(text):
         ("\x1b[0;36m", '<span class="a-c">'),
         ("\x1b[2m", ''),
         ("\x1b[1m", '<span class="a-B">'),
-        ("\x1b[0m", '</span>'),
+        ("\x1b[0m", '</span></span>'),
     ]
     for old, new in repl:
         text = text.replace(old, new)
