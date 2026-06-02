@@ -1,0 +1,6 @@
+case_id;batch_size;seq_len;hc;dim;x_dtype;residual_dtype;post_dtype;comb_dtype;input_type;
+0;2;4096;4;1536;bfloat16;bfloat16;float32;float32;rand;
+1;3;2048;6;2048;bfloat16;bfloat16;float32;float32;rand;
+2;1;1024;8;6144;bfloat16;bfloat16;float32;float32;rand;
+3;2;4096;4;2048;bfloat16;bfloat16;float32;float32;rand;
+
