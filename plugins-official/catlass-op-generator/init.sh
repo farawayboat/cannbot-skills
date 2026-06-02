@@ -24,6 +24,69 @@ err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
 info() { echo -e "  ${DIM}${CYAN}→${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
 
+# Safe install config file with backup and conflict handling.
+# $1 = generated temp file path
+# $2 = target file path
+# $3 = display name
+# $4 = install level (global/project)
+safe_install_file() {
+    local tmpfile="$1"
+    local target="$2"
+    local name="$3"
+    local level="$4"
+
+    # Idempotency: skip if identical
+    if [ -e "$target" ] && diff -q "$tmpfile" "$target" > /dev/null 2>&1; then
+        info "$name already up to date"
+        rm -f "$tmpfile"
+        return 0
+    fi
+
+    # Backup existing file before overwriting
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        local backup
+        backup="${target}.bak.$(date +%Y%m%d_%H%M%S)"
+        cp -a "$target" "$backup"
+        warn "$name already exists, backed up to $(basename "$backup")"
+
+        # Interactive prompt for global mode
+        if [ "$level" = "global" ] && [ -t 0 ] && [ -t 1 ]; then
+            echo ""
+            echo -e "  ${YELLOW}⚠${NC}${DIM}  $name has custom content. Choose action:${NC}"
+            echo -e "    ${DIM}[O]verwrite  [M]erge (prepend plugin, keep custom)  [S]kip${NC}"
+            read -r -p "  Choice [O/m/s]: " choice < /dev/tty
+            case "$choice" in
+                [Mm]*)
+                    cat "$tmpfile" > "${target}.new"
+                    echo "" >> "${target}.new"
+                    echo "<!-- === User custom content below === -->" >> "${target}.new"
+                    echo "" >> "${target}.new"
+                    cat "$target" >> "${target}.new"
+                    mv "${target}.new" "$target"
+                    ok "$name (merged with backup)"
+                    rm -f "$tmpfile"
+                    return 0
+                    ;;
+                [Ss]*)
+                    info "$name skipped (backup preserved)"
+                    rm -f "$tmpfile"
+                    return 0
+                    ;;
+                *) ;; # default: overwrite
+            esac
+        fi
+    fi
+
+    # Overwrite (default for project mode or non-interactive)
+    mv "$tmpfile" "$target"
+    if [ "$level" = "global" ]; then
+        ok "$name (absolute paths for global mode)"
+    else
+        ok "$name (absolute paths for project mode)"
+    fi
+}
+
+
 BRAND="cannbot"
 VERSION="1.0.0"
 
@@ -362,17 +425,17 @@ else
         # relative references (workflows/, asc-devkit/) work from any CWD.
         # Must remove existing symlink first, otherwise `>` would truncate
         # the symlink target (the original AGENTS.md) before sed reads it.
-        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
         ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        tmpfile=$(mktemp)
         sed \
           -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
           -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
           -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
           -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
           -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
-          "$config_src" > "$config_target"
-        ok "$(basename "$config_target") (absolute paths for global mode)"
+          "$config_src" > "$tmpfile"
+        safe_install_file "$tmpfile" "$config_target" "AGENTS.md" "$LEVEL"
     else
         ln -sf "$config_src" "$config_target"
         ok "$(basename "$config_target")"
