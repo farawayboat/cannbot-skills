@@ -52,9 +52,9 @@ safe_install_file() {
         # Interactive prompt for global mode
         if [ "$level" = "global" ] && [ -t 0 ] && [ -t 1 ]; then
             echo ""
-            echo -e "  ${YELLOW}⚠${NC}${DIM}  $name has custom content. Choose action:${NC}"
-            echo -e "    ${DIM}[O]verwrite  [M]erge (prepend plugin, keep custom)  [S]kip${NC}"
-            read -r -p "  Choice [O/m/s]: " choice < /dev/tty
+            echo -e "  ${BOLD}${YELLOW}⚠  $name has custom content. Choose action:${NC}"
+            echo -e "    ${BOLD}[O]${NC}verwrite  ${BOLD}[M]${NC}erge (prepend plugin, keep custom)  ${BOLD}[S]${NC}kip"
+            read -r -p "  ${BOLD}${CYAN}→${NC} ${BOLD}Choice [O/m/s]:${NC} " choice < /dev/tty
             case "$choice" in
                 [Mm]*)
                     cat "$tmpfile" > "${target}.new"
