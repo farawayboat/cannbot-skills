@@ -1,0 +1,20 @@
+{
+  "name": "ops-registry-invoke",
+  "description": "Ascend C 算子开发 Team（Registry Invoke 模式）。含 4 个专业 Agent（Architect / Developer / Reviewer / Tester），覆盖设计→开发→检视→测试全流程。",
+  "version": "1.2.0",
+  "author": {
+    "name": "CANNBot"
+  },
+  "homepage": "https://gitcode.com/cann/cannbot-skills",
+  "repository": "https://gitcode.com/cann/cannbot-skills",
+  "license": "CANN-2.0",
+  "dependencies": [
+    "ops-direct-invoke-skills"
+  ],
+  "agents": [
+    "./agents/ascendc-ops-architect.md",
+    "./agents/ascendc-ops-developer.md",
+    "./agents/ascendc-ops-reviewer.md",
+    "./agents/ascendc-ops-tester.md"
+  ]
+}
