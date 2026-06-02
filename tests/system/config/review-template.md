@@ -21,7 +21,7 @@
 | 覆盖度 | [0-40] | 40 | 20 | [YES/NO] |
 | 准确性 | [0-30] | 30 | 15 | [YES/NO] |
 | 质量 | [0-20] | 20 | 10 | [YES/NO] |
-| Token | [0-10] | 10 | 5 | [YES/NO] |
+| Token | [0-10] | 10 | 3 | [YES/NO] |
 
 ## Review Comments
 [detailed review text here - explain the scoring for each dimension, including specific deductions and justifications]
