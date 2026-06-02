@@ -37,7 +37,7 @@ DEFAULT_DIMENSION_THRESHOLDS: Dict[str, int] = {
     "覆盖度": 20,   # max 40
     "准确性": 15,   # max 30
     "质量": 10,     # max 20
-    "Token": 5,     # max 10
+    "Token": 3,     # max 10
 }
 
 DIMENSION_MAX_SCORES: Dict[str, int] = {

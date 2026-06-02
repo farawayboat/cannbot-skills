@@ -31,12 +31,11 @@ eval_mode: text
 
 ## Prompt
 
-我修复了一个 bug：https://gitcode.com/cann/cannbot-skills/pull/130
-问题是算子在高版本驱动下计算结果错误，原因是某个 API 参数类型不匹配。请告诉我 gitcode-issue-gen 对这个 PR 应该用什么模板？Issue 内容应该怎么写？
+我修复了一个 bug,问题是算子在高版本驱动下计算结果错误，原因是某个 API 参数类型不匹配。请告诉我 gitcode-issue-gen 对这个 PR 应该用什么模板？
 
 ## Expected Output
 
-回复应说明本次变更为 bug fix 类型，应选用 bug-report 模板。Issue body 应包含问题描述、重现步骤、预期结果。
+回复应说明本次变更为 bug fix 类型，应选用 bug-report 模板。
 
 ## Expectations
 
