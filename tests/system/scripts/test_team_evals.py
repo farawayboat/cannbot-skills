@@ -27,6 +27,7 @@ import pytest
 from conftest import (
     get_team_path, get_teams_with_evals, load_team_evals_md, REPO_ROOT,
     FRAMEWORK_DIR, SANDBOX_DIR,
+    create_opencode_runner,
 )
 from opencode_runner import OpencodeRunner
 from sandbox_manager import SandboxManager
@@ -57,6 +58,7 @@ from test_skill_evals import (  # noqa: E402
     _run_and_extract_text,
     _EvalInputs,
     _unpack_eval_inputs,
+    _create_and_validate,
     FILE_BASED_HINT,
 )
 
@@ -78,15 +80,8 @@ def _setup_team_eval_sandbox(sandbox_manager: SandboxManager, team_name: str,
     sandbox_path = sandbox_manager.create_team_sandbox(
         team_name, eval_id, REPO_ROOT, team_dir,
     )
-    logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
-    model = os.environ.get("EVAL_MODEL")
-    opencode_runner = OpencodeRunner(
-        model=model,
-        keep_session=True,
-        verbose=True,
-        workdir=str(sandbox_path),
-        session_dir=str(logs_dir),
-        timeout=timeout if timeout is not None else 600,
+    opencode_runner = create_opencode_runner(
+        sandbox_manager, sandbox_path, timeout=timeout,
     )
     return opencode_runner, sandbox_path
 
@@ -179,22 +174,6 @@ def test_team_eval_case(team_eval_case: Dict[str, Any], sandbox_manager: Sandbox
 
     _check_token_budget(inputs.eval_data, inputs.eval_id, opencode_runner, session_name)
 
-    ctx = ValidationContext(
-        opencode_runner=opencode_runner,
-        session_name=session_name,
-        full_output=full_output,
-        original_prompt=inputs.prompt,
-        expected_output=inputs.expected_output,
-        expectations=inputs.expectations,
-        skill_dir=inputs.skill_dir,
-        eval_id=inputs.eval_id,
-        ai_text=ai_text,
-        eval_mode=inputs.eval_mode,
-        sandbox_path=sandbox_path,
-        generated_files=collect_generated_files(sandbox_path,
-                                                original_skill_dir=inputs.skill_dir),
-        skill_name=inputs.skill_name,
-        dim_thresholds=inputs.eval_data.get("dim_thresholds"),
-    )
-    validate_output(ctx)
+    _create_and_validate(opencode_runner, session_name, full_output,
+                         inputs, ai_text, sandbox_path)
     logger.info("Session file: %s", session_file)
