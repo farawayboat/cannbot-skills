@@ -44,10 +44,11 @@ BUILD_TYPE="${BUILD_TYPE:-Release}"
 
 usage() {
   cat <<'EOF'
-Usage: bash <path-to-ascendc-translator>/scripts/evaluate_ascendc.sh [task]
+Usage: bash <path-to-ascendc-translator>/scripts/evaluate_ascendc.sh [task] [--non-compute]
 
 Arguments:
-  task    Task directory to verify. Defaults to current_task.
+  task          Task directory to verify. Defaults to current_task.
+  --non-compute Non-compute operator (Cast / Memcpy), use bit-exact comparison.
 
 Environment overrides:
   ASCENDC_SOC_VERSION        SoC version (default: Ascend910B3)
@@ -58,6 +59,7 @@ Environment overrides:
 Examples:
   bash <path-to-ascendc-translator>/scripts/evaluate_ascendc.sh
   bash <path-to-ascendc-translator>/scripts/evaluate_ascendc.sh current_task
+  bash <path-to-ascendc-translator>/scripts/evaluate_ascendc.sh current_task --non-compute
   ASCENDC_SOC_VERSION=Ascend910B3 bash <path-to-ascendc-translator>/scripts/evaluate_ascendc.sh current_task
 EOF
 }
@@ -68,6 +70,10 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 TASK="${1:-current_task}"
+NON_COMPUTE_FLAG=""
+if [[ "${2:-}" == "--non-compute" ]]; then
+  NON_COMPUTE_FLAG="--non-compute"
+fi
 
 PYTHONPATH_PREFIX="${WORKDIR}"
 if [[ -d "${WORKDIR}/archive_tasks" ]]; then
@@ -129,4 +135,4 @@ cd "${WORKDIR}"
 
 PYTHONPATH="${PYTHONPATH_PREFIX}${PYTHONPATH:+:${PYTHONPATH}}" \
   ASCEND_RT_VISIBLE_DEVICES="${ASCEND_RT_VISIBLE_DEVICES}" \
-  python .claude/skills/ascendc-translator/scripts/verification_ascendc.py "${TASK_DIR}"
+  python .claude/skills/ascendc-translator/scripts/verification_ascendc.py "${TASK_DIR}" ${NON_COMPUTE_FLAG}
