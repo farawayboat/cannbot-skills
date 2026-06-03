@@ -25,7 +25,7 @@ if sys.platform == 'win32':
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 FRAMEWORK_DIR = Path(__file__).parent.parent  # skill-test-framework/
-CONFIG_PATH = FRAMEWORK_DIR / "config" / "skill-test.config"
+CONFIG_PATH = FRAMEWORK_DIR / "config" / "st-test.config"
 REPO_ROOT = FRAMEWORK_DIR.parent.parent  # 仓库根目录
 EVALS_CASES_DIR = FRAMEWORK_DIR / "cases"  # 集中式 evals 存放目录
 LOGS_DIR = FRAMEWORK_DIR / "logs"  # opencode session 导出 JSON 存放目录

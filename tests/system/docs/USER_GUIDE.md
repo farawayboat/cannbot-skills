@@ -4,7 +4,7 @@
 
 Skill Test Framework 是 cannbot-skills 的技能质量看护框架，提供以下能力：
 
-- **多目录扫描** — 通过 `config/skill-test.config` 配置跨多个目录发现 skill，不限于单一 `skills/` 目录
+- **多目录扫描** — 通过 `config/st-test.config` 配置跨多个目录发现 skill，不限于单一 `skills/` 目录
 - **变更驱动测试** — 基于 Git 变更文件自动识别受影响的 skill，按需执行评测
 - **双层验证** — Phase 1 静态结构检查 + Phase 2 AI Eval 语义评测
 - **独立评测 Session** — Phase 2 使用独立 opencode session 评审执行结果，避免自我检查偏差
@@ -15,7 +15,7 @@ Skill Test Framework 是 cannbot-skills 的技能质量看护框架，提供以�
 ```
 tests/system/
 ├── config/
-│   ├── skill-test.config       # skill/team 扫描路径配置
+│   ├── st-test.config       # skill/team 扫描路径配置
 │   └── review-template.md      # 评测 session 模板
 ├── scripts/
 │   ├── main.py                 # CI 门禁入口（一键执行）
@@ -59,7 +59,7 @@ tests/system/
 
 ## 配置
 
-### skill-test.config
+### st-test.config
 
 ```yaml
 # 扫描 skill 的目录列表（相对于仓库根目录）
@@ -362,7 +362,7 @@ pip install pytest-html
 
 ### 添加新 skill 目录
 
-在 `tests/system/config/skill-test.config` 的 `skill_dirs` 中追加新路径即可，例：
+在 `tests/system/config/st-test.config` 的 `skill_dirs` 中追加新路径即可，例：
 ```yaml
 skill_dirs:
   - "ops"
@@ -374,7 +374,7 @@ skill_dirs:
 ### 添加新 team 的 ST 看护
 
 1. 在 `tests/system/cases/` 下创建 `<team_name>_evals.md`（使用 `team_name` frontmatter 字段）
-2. 确保 `config/skill-test.config` 中的 `team_dirs` 包含该 team 所在目录
+2. 确保 `config/st-test.config` 中的 `team_dirs` 包含该 team 所在目录
 3. 将 team 名称加入 `team_whitelist`（如已启用白名单）
 4. 运行 Team Phase 1 验证格式正确
 
