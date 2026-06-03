@@ -23,7 +23,6 @@
 - **2026-05-16** — model-infer-optimize 迁移至 plugins-official；全场景插件支持 Trae 全局安装。
 - **2026-05-15** — RegBase 最佳实践集成至算子直调工作流；init.sh 支持任意目录安装。
 - **2026-05-14** — Skill `ascendc-npu-arch` 重命名为 `npu-arch`。
-- **2026-06-03** — 全插件安装脚本统一新增 VS Code Copilot 支持；补齐 catlass/triton/tilelang 缺失的 cursor/trae 支持。
 - **2026-05-12** — torch-compile 加入 plugin-official；TileLang 迁移至 plugins-community。
 - **2026-05-11** — 新增 ascendc-crash-debug 技能；官方插件新增支持 Cursor IDE。
 
@@ -41,7 +40,8 @@
 | **OpenCode** | `npm install -g opencode-ai` → [官方文档](https://opencode.ai/docs/zh-cn) | 脚本安装 |
 | **Trae** | 下载安装：https://www.trae.cn → [官方文档](https://www.trae.cn) | 脚本安装 |
 | **Cursor** | 下载安装：https://cursor.com → [官方文档](https://cursor.com/cn/docs/get-started/quickstart) | 脚本安装 |
-| **VS Code Copilot** | 已集成于 VS Code → [官方文档](https://code.visualstudio.com/docs/agent-customization/custom-instructions) | 脚本安装 |
+
+> 此外，本仓库也支持 **VS Code Copilot**（已集成于 VS Code → [官方文档](https://code.visualstudio.com/docs/agent-customization/custom-instructions)），可通过脚本方式安装。
 
 ### 步骤一：克隆仓库
 
