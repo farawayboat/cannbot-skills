@@ -43,7 +43,7 @@ ST 用例在代码合入前执行，由 `gate_check.sh` 在 CI 流水线中自�
 tests/system/
 ├── README.md                        # 框架说明
 ├── config/
-│   └── skill-test.config            # skill 扫描路径与白名单配置
+│   └── st-test.config            # skill 扫描路径与白名单配置
 ├── docs/
 │   ├── USER_GUIDE.md                # 框架使用指南
 │   └── ST_DESIGN_AND_DEVELOPMENT_GUIDE.md  # 本文档
@@ -584,7 +584,7 @@ CANN安装完成后，如何验证安装是否成功？
 
 ### 2.9 配置新的 Skill / Team 扫描路径
 
-如需为新 Skill 目录添加 ST 看护，在 `tests/system/config/skill-test.config` 中配置：
+如需为新 Skill 目录添加 ST 看护，在 `tests/system/config/st-test.config` 中配置：
 
 ```yaml
 skill_dirs:
@@ -620,7 +620,7 @@ team_whitelist:             # Team 白名单：仅这些 team 触发评测
 **Q3: 如何给一个 Skill 新增第一个 ST 用例？**
 
 1. 在 `tests/system/cases/` 下创建 `<skill_name>_evals.md`
-2. 确保 `config/skill-test.config` 中的 `skill_dirs` 包含该 skill 所在目录
+2. 确保 `config/st-test.config` 中的 `skill_dirs` 包含该 skill 所在目录
 3. 如果启用了 `skill_whitelist`，将 skill 名称加入白名单
 4. 运行 Phase 1 静态验证确认格式正确
 
