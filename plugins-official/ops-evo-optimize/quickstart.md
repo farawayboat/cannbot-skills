@@ -186,11 +186,7 @@ output/{op_name}_ops-evo_{timestamp}/
 
 ### Multi-Shape 模式
 
-提供 `target_shapes` 时进入 multi-shape 模式：
-
-- 每个 target shape 必须独立达成 `target_speedup` 才算"目标达成"
-- 支持 `P-ShapeSpec-01` 策略：为不同 shape 创建 specialized variant，避免互相干扰
-- `generalization_shapes` 用于验证优化不会打坏其他 shape 的性能
+提供 `target_shapes` 时进入 multi-shape 模式。详见 `ops-partial.md` 中 "Shape-Conscious Modification" 实现指导。
 
 ## 四、可用技能和 Agent
 

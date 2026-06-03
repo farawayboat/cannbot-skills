@@ -1,6 +1,6 @@
-# AscendC Kernel Optimization Strategy Index
+# Kernel Optimization Strategy Index
 
-Source: 43 production-grade operators + 6 CV fused operator expert implementations (IdeaPool). Select all applicable strategies for your operator, then **Read each referenced detail file** before writing AscendC code.
+Source: production-grade operator expert implementations across multiple categories. Select all applicable strategies for your operator/kernel, then **Read each referenced detail file** before writing kernel code.
 
 ## 编号说明
 P 系列编号中存在间隙（P15, P23, P27, P31, P36, P39），这些编号为预留位，当前无对应策略文件。
@@ -229,7 +229,7 @@ P53-P88 为 fork-B 增量补充的高级策略，已纳入本索引。
 1. Identify your operator's characteristics (dtype, shape, op type)
 2. Select ALL applicable strategy IDs from the tables above
 3. Read each referenced `strategies/XXX.md` detail file
-4. Apply the selected patterns in `tiling_pass`, `init_pass`, `process_pass`, `process_nonaligned_pass`
+4. Apply the selected patterns in kernel implementation phases (tiling strategy, initialization, main processing loop, non-aligned handling, etc.)
 5. **Check compatibility**: Read `strategy-compatibility.md` to verify no mutual exclusions and all dependencies are met
 
 ### 按算子类型快速查表 (Quick Reference by Operator Type)

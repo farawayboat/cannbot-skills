@@ -1,30 +1,24 @@
 ---
 name: evolution-knowledge
-description: Domain knowledge base for AscendC evolution optimization covering hardware architecture, algorithm insights, API pitfalls, optimization patterns, and proven solutions for both A3 (910B) and A5 (950) architectures
+description: AscendC 算子进化优化的架构知识库。专注 DAV_2201 / DAV_3510 双架构的硬件约束、API 差异、跨架构翻译规则与已验证方案索引。
 ---
 
 # Evolution Knowledge Base
 
-AscendC 进化优化领域知识库，覆盖硬件架构、算法洞察、API 陷阱、优化模式和验证方案。支持 A3 (Ascend 910B) 和 A5 (Ascend 950) 双架构。
+AscendC 进化优化**架构知识库**，覆盖 DAV_2201 (Membase) 和 DAV_3510 (Regbase) 的硬件约束、API 参考、跨架构翻译规则与已验证方案索引。
 
 ## 文件布局
 
 ```
 references/
-  a3/                           # Ascend 910B (Membase/A3) 知识
-    guide.md                    # 顶层快速入口
-    algorithm_insights/
-      guide.md                  # 算法优化原则
-      attention_family.md       # MHA/GQA/MQA 优化
-      reduction_ops.md          # Norm/Softmax: two-pass, Welford
-      elementwise_fusion.md     # 算子融合
+  dav2201/
     proven_solutions/
       INDEX.md                  # 已验证方案索引（可追加写入）
 
-  a5/                           # Ascend 950 (Regbase/A5) 知识
+  dav3510/                      # DAV_3510 (Regbase) 架构知识
     INDEX.md                    # Phase 1 translation vs Phase 2 evolution 指南
     hardware/
-      ascend950_arch.md         # 950PR/DT: Regbase, UB 248KB, 8 banks
+      ascend950_arch.md         # 硬件约束（UB 248KB, 8 banks, VL=256B 等）
     regbase_api/
       reg_tensor.md, load_store.md, addr_reg.md, mask_reg.md, local_mem_bar.md
     vf_programming/
@@ -35,37 +29,29 @@ references/
       membase_to_regbase.md, data_path_migration.md, host_side_migration.md, sync_migration.md
 ```
 
-## 渐进式查询协议
+> **注**: `dav2201/algorithm_insights/` 的原始文件仍保留在目录下，但算法级优化内容（tiling 原则、attention、reduction、elementwise 融合）已由 `evolution-strategies` 策略卡片和 `ascendc-performance-best-practices` 算子族设计文档覆盖，不再作为独立查询路径。
 
-知识库采用**渐进式披露**（progressive disclosure）：先读 guide.md 快速参考，按需深入。
+## 查询协议
 
 ### 按工作流阶段查询
 
 | 阶段 | 必读 | 按需 |
 |---|---|---|
-| Init (世界模型初始化) | `a3/algorithm_insights/guide.md` | `a3/algorithm_insights/{family}.md` |
-| Sub-agent 代码生成前 | `a3/algorithm_insights/guide.md` (算法优化原则) | `a3/algorithm_insights/{family}.md` (按算子族) |
-| Refine (新颖性评估) | `a3/proven_solutions/INDEX.md` | — |
-| A5 翻译 | `a5/translation_rules/*.md` | `a5/hardware/ascend950_arch.md` |
-| A5 进化优化 | `a5/optimization_patterns/*.md` | `a5/vf_programming/*.md` |
+| Init (世界模型初始化) | `ascendc-performance-best-practices/reference/<family>/guide.md`（算子族已收录时） | `evolution-strategies/references/strategy_index.md` |
+| Sub-agent 代码生成前 | `evolution-strategies/references/strategies/*.md`（按选中策略 ID） | `ascendc-performance-best-practices/reference/<family>/*.md` |
+| Refine (新颖性评估) | `dav2201/proven_solutions/INDEX.md` | — |
 
-### 按 Agent 角色查询
+**DAV_3510 特有场景**（非通用工作流阶段，仅在目标架构为 DAV_3510 时触发）：
 
-| Agent | 必读 | 可选 |
-|---|---|---|
-| ops-evo | algorithm_insights guide.md | algorithm_insights/{family}.md (匹配算子族) |
-| ops-partial | algorithm_insights/guide.md | algorithm_insights/{family}.md (匹配算子族) |
-
-## 检索优先级链
-
-knowledge_base → evolution-strategies → proven_solutions → WebSearch
+- **Membase → Regbase 翻译**：必读 `dav3510/translation_rules/*.md`，按需 `dav3510/hardware/ascend950_arch.md`
+- **Regbase 核内优化**：必读 `dav3510/optimization_patterns/*.md`，按需 `dav3510/vf_programming/*.md`
 
 ## 写入协议
 
-- `a3/proven_solutions/INDEX.md`: 当策略提炼出通用方案时，追加条目
-- 其他文件为只读参考
+- `dav2201/proven_solutions/INDEX.md`: 当策略提炼出通用方案时，追加条目
+- `dav3510/` 下所有文件为只读参考（硬件约束、API 文档、翻译规则），不涉及写入
 
 ## 架构选择
 
-- 目标芯片 Ascend 910B → 使用 `references/a3/`
-- 目标芯片 Ascend 950 → 使用 `references/a3/`（基础知识）+ `references/a5/`（架构扩展）
+- 目标芯片 DAV_2201 (Membase) → 算法级优化查 `ascendc-performance-best-practices` + `evolution-strategies`；架构知识无需额外读取（Membase 为默认编程模型）
+- 目标芯片 DAV_3510 (Regbase) → 基础优化同上；额外读取 `references/dav3510/` 获取硬件约束、Regbase API、翻译规则

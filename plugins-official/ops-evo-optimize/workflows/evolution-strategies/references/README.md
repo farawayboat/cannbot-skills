@@ -1,6 +1,6 @@
 # Meta Prompts for Operator Generation
 
-本目录包含用于指导CAKE2算子生成的优化策略metaprompts。策略来源：43个生产级算子的专家实现 + 6个CV融合算子的IdeaPool专家实现分析。
+本目录包含用于指导算子/内核代码性能优化的策略metaprompts。策略来源：生产级算子的专家实现分析与经验沉淀。
 
 ## 目录结构
 
@@ -32,7 +32,7 @@ meta_prompts/
 │   ├── perf_19_custom_pingpong_double_buffer.md  ← 高级数据搬运 (P19-P45)
 │   ├── ...
 │   ├── perf_45_topk_index_cache_iterator.md
-│   ├── perf_46_matmulimpl_highlevel_api.md  ← CV融合算子架构模式 (P46-P52, IdeaPool)
+│   ├── perf_46_matmulimpl_highlevel_api.md  ← CV融合算子架构模式 (P46-P52)
 │   ├── ...
 │   ├── perf_52_l2_cache_hint.md
 │   ├── acc_01_fp32_intermediate.md
@@ -51,12 +51,12 @@ meta_prompts/
 
 ### Agent工作流（推荐）
 
-在dsl_lowering步骤中：
+在代码优化阶段：
 
 1. 读取 `{SKILLS_DIR}/evolution-strategies/references/strategy_index.md`
-2. 选择所有适用于当前算子的策略ID
+2. 选择所有适用于当前算子/内核的策略ID
 3. 读取每个引用的 `strategies/XXX.md` 详情文件
-4. 在 `tiling_pass`、`init_pass`、`process_pass`、`process_nonaligned_pass` 中应用选定的模式
+4. 在内核实现的各阶段（初始化、主处理循环、分块策略、非对齐处理等）中应用选定的模式
 
 ### 按算子类型快速参考
 
@@ -124,7 +124,7 @@ meta_prompts/
 | P32-P33 | 特殊搬运模式 | 散射块步长、聚集偏移表 |
 | P34-P45 | 缓冲驻留与复用 | 权重常驻、累加器、Workspace复用 |
 
-### CV融合算子架构模式 (P46-P52) — Layer L1, 来源: IdeaPool
+### CV融合算子架构模式 (P46-P52) — Layer L1
 
 | ID | 策略 | 适用场景 |
 |----|------|---------|
@@ -151,26 +151,25 @@ meta_prompts/
 
 ## 更新维护
 
-使用 `build_strategy_index.py` 从IdeaPool重新生成：
+使用 `build_strategy_index.py` 从专家经验库重新生成：
 
 ```bash
 python3 build_strategy_index.py
 ```
 
 该脚本会：
-1. 读取所有 `IdeaPool/*/expert_ideas.json`
+1. 读取所有专家实现记录
 2. 按策略主题分组（关键字匹配，跨类别）
 3. 在每个组内检测变体（Jaccard相似度）
-4. 生成61个策略详情文件和主索引表
+4. 生成策略详情文件和主索引表
 
 ## 质量保证
 
-- **来源**: 43个生产级算子 + 6个CV融合算子的专家实现
-- **覆盖率**: 431/431条策略（100%）已分类
+- **来源**: 多类型生产级算子（含常规算子与融合算子）的专家实现
+- **覆盖率**: 100% 已分类
 - **未匹配**: 0条策略（全部分类成功）
 
 ---
 
 **版本**: v5.0 (策略扩展版)
 **最后更新**: 2026-04-09
-**来源**: 43个生产级算子 + 6个CV融合算子的专家实现

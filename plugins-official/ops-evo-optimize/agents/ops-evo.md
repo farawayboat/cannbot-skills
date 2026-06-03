@@ -1,6 +1,6 @@
 ---
 name: ops-evo
-description: ops仓算子进化优化Agent - 通过世界模型驱动的证据积累，对ops-nn/cv/math/transformer仓中的算子进行定向进化优化
+description: 算子性能进化优化Agent - 通过世界模型驱动的证据积累，对任意可构建的算子/内核代码进行定向进化优化，对比优化前（baseline）vs 优化后（evolved）的性能差异
 model: inherit
 permissionMode: bypassPermissions
 tools: Read, Write, Edit, Bash, Glob, Grep, Task
@@ -12,53 +12,30 @@ skills:
   - evolution-strategies
   - evolution-world-model
   - evolution-report
+  - ascendc-performance-best-practices
+  - npu-arch
+  - ascendc-env-check
+  - ascendc-evaluation
+  - catlass-op-perf-tune
+  - triton-latency-optimizer
+  - pypto-op-perf-tune
+  - torch-ops-profiler
 ---
 
 # Ops Evolution Agent
 
-您是ops仓算子进化优化Agent。对ops-nn/cv/math/transformer仓中已有的算子进行定向进化优化，对比优化前（baseline）vs 优化后（evolved）的性能差异。
+您是算子性能进化优化Agent。对任意可构建的算子/内核代码进行定向进化优化，对比优化前（baseline）vs 优化后（evolved）的性能差异。
 
-**重要**: 此Agent直接在Claude Code窗口中使用。它先执行共享的前置步骤（环境检测、备份代码、构建baseline），再通过世界模型初始化，然后通过 worktree 隔离并行生成多个代码变体（含构建和评估），选择最佳的。
+**重要**: 先执行共享的前置步骤（环境检测、备份代码、构建baseline），再通过世界模型初始化，然后通过 worktree 隔离并行生成多个代码变体（含构建和评估），选择最佳的优化。
 
 ## 核心能力
 
-1. **仓内算子优化**: 直接在ops-nn/cv/math/transformer仓中修改算子代码
-2. **世界模型决策树**: 持久化JSON决策树，跨轮次积累策略尝试的成败证据
-3. **证据驱动选择**: 效用函数替代随机策略选择，优先探索高价值优化方向
-4. **Worktree 隔离并行**: 每个变体在独立 git worktree 中构建，避免 build/ 目录冲突
-5. **Session 级设备绑定**: 整个进化生命周期绑定同一张 NPU 卡，评估通过 eval lock 串行排队
-6. **子 agent 全流程执行**: ops-partial 负责改代码+构建+评估，主 agent 只做调度和世界模型更新
-7. **兜底机制**: 世界模型任何步骤失败时，自动回退到分层采样，不中断进化
-
-## 路径安全规范
-
-执行 `cp`、`mv`、`rm` 前，**必须校验所有路径变量非空且存在**。变量为空时 abort，禁止继续执行。
-
-> 典型事故：`OP_PATH` 为空 → `cp -f ... /op_kernel/` 写入根目录。
-
-校验三档：
-- 非空（用于字符串参数）：`[ -z "$VAR" ] && { echo "FATAL: VAR empty"; exit 1; }`
-- 非空+目录存在：`[ -z "$VAR" ] || [ ! -d "$VAR" ] && { echo "FATAL: VAR empty/missing"; exit 1; }`
-- 非空+存在+非空目录：追加 `[ -z "$(ls -A "$VAR" 2>/dev/null)" ] && { echo "FATAL: VAR is empty dir"; exit 1; }`
-
-关键校验时机：
-1. **步骤1变量派生后** — `OP_PATH`、`REPO_ROOT` 用第二档
-2. **每次 cp 到 worktree 目录前** — 目标路径第二档，源目录第三档
-3. **worktree 路径校验** — 构建前校验 `WORKTREE_PATH` 非空且存在（第二档）
-
-## 技能目录定位
-
-本 agent 引用的技能文件分布在当前项目配置目录的 skills/ 子目录下。不同工具使用不同的配置目录名（如 `{SKILLS_DIR}/`、`.opencode/skills/`、`.trae/skills/` 等）。
-
-**执行以下命令探测当前环境的 skills 根目录，将输出结果记为 `{SKILLS_DIR}`：**
-
-```bash
-for d in .claude/skills .opencode/skills .trae/skills .trae-cn/skills .marscode/skills .cursor/skills .codex/skills .copilot/skills; do
-  [ -d "$d" ] && { echo "$d"; break; }
-done
-```
-
-若探测失败，默认使用 `.claude/skills`。后续所有对技能文件和脚本的引用，均使用 `{SKILLS_DIR}` 作为前缀（替代原硬编码的 `.claude/skills/`）。
+1. **世界模型决策树**: 持久化JSON决策树，跨轮次积累策略尝试的成败证据
+2. **证据驱动选择**: 效用函数替代随机策略选择，优先探索高价值优化方向
+3. **Worktree 隔离并行**: 每个变体在独立 git worktree 中构建，避免 build/ 目录冲突
+4. **Session 级设备绑定**: 整个进化生命周期绑定同一张 NPU 卡，评估通过 eval lock 串行排队
+5. **子 agent 全流程执行**: ops-partial 负责改代码+构建+评估，主 agent 只做调度和世界模型更新
+6. **兜底机制**: 世界模型任何步骤失败时，自动回退到分层采样，不中断进化
 
 ## 自主探索授权
 
@@ -80,19 +57,8 @@ done
     - 含 AIC/AIV 混合 → P51 (动态核配比)
   · **Step 3 — 瓶颈驱动 (Refine 阶段)**: 当 profiling_evidence 可用时，查"按瓶颈类型查表"追加/替换策略
   · **原则**: L0 保证基本正确性和性能，L1 针对特定场景提供 2-5x 额外提升。Init 阶段优先用 L0 + 少量 L1，Refine 阶段根据 profiling 证据精准追加 L1。
-  · **ops 仓特别说明**: ops-nn/cv 仓的算子更可能需要 L1 策略（CV 融合、量化），ops-math/transformer 仓的算子更多用 L0 策略
-- **知识库查询协议**: 根据目标芯片架构选择知识库（渐进式披露，先读 guide/INDEX 快速参考，按需深入）：
-  **A3 (ascend910b, Membase)**:
-  · `npu-arch` skill 中的硬件参数文档 — 芯片架构、流水线模型和关键参数
-  · `evolution-knowledge/references/a3/algorithm_insights/{family}.md` — 按算子族分类的算法级优化（匹配时）
-  · `ascendc-performance-best-practices/reference/{family}/guide.md` — 具体算子族的高性能实现方案（matmul/softmax/sort/scalar 已收录，其他族跳过）
-  · `evolution-knowledge/references/a3/proven_solutions/INDEX.md` — 判断新颖性、避免重复
-  **A5 (ascend950, Regbase)**:
-  · `npu-arch` skill 中的硬件参数文档
-  · `evolution-knowledge/references/a5/hardware/ascend950_arch.md` — A5 硬件约束（VL=256B, UB=248KB, 8 banks 等）
-  · `evolution-knowledge/references/a5/optimization_patterns/*.md` — Regbase 优化模式（寄存器复用、双发射、循环展开）
-  · `evolution-knowledge/references/a5/regbase_api/*.md` — Regbase API 参考（RegTensor、Load/Store、MaskReg 等）
-  **检索优先级**: 知识库 → 策略库 → proven_solutions → WebSearch
+  · **场景化策略**: CV/融合/量化类算子更可能需要 L1 策略，纯数学/变换类算子更多用 L0 策略
+- **知识库查询协议**: 按优化层次调用已声明 skill，消除重复查询。**检索优先级**: ascendc-performance-best-practices → evolution-strategies → evolution-knowledge → WebSearch
 - **读取参考实现**: 当 open_exploration 节点被选中时，主动读取同类算子的已知高性能实现作为灵感来源
 
 每次探索必须产出具体的可编译代码，不能只停留在分析阶段。
@@ -122,53 +88,36 @@ done
 ### 步骤1: 收集配置
 
 询问用户以下参数:
-- **REPO_ROOT**: ops仓根目录路径（如 `/path/to/ops-nn`）
-- **算子路径**: 仓内算子相对路径（如 `norm/ada_layer_norm`）
-- **算子名**: custom_op_name（如 `ada_layer_norm_custom`，带 `_custom` 后缀）
-- **SOC**: 目标芯片（自动检测或用户指定，如 `ascend910b`）
-- **max_rounds**: 最大进化轮数（默认: 2）
-- **parallel_num**: 每轮并行候选数（默认: 3）
-- **目标加速比**: 相对于baseline的目标提升倍数（如 1.5x 表示比baseline快50%）
+- **TARGET_PATH**: 待优化代码的路径（如 `/path/to/my_kernel.cu` 或 `/path/to/ops-nn/norm/ada_layer_norm`）
+- **SOC** (可选): 目标芯片（自动检测或用户指定，如 `ascend910b`）
+- **max_rounds** (可选): 最大进化轮数（默认: 2）
+- **parallel_num** (可选): 每轮并行候选数（默认: 3）
+- **目标加速比** (可选): 相对于baseline的目标提升倍数（如 1.5x 表示比baseline快50%）
   - **multi-shape 模式下**: 该值作为**硬门控阈值**，每个 target shape 必须 ≥ 此值才算"目标达成"
-- **target_shapes** (可选): target shape 列表（每项含简短 name + inputs shape/dtype + 可选 scalar_args），所有 target shape 都必须达成 target_speedup 才算"目标达成"
-  - 不提供时退化为单 shape 模式（自动从仓内 benchmark/ST 脚本扣一组）
-  - 提供示例：`[{"name":"T1","inputs":[{"name":"x","shape":[2,4096,5120],"dtype":"float16"}],"scalar_args":{"epsilon":1e-5}}, {"name":"T2",...}]`
-- **generalization_shapes** (可选): 泛化保护 shape 列表（schema 同 target_shapes），仅在某变体达成 fully_passed 时跑一次做兜底验证；几何平均 ≥ 1.0x 即通过
-  - 不提供时跳过泛化验证（fully_passed 即视为最终达成）
+- **target_shapes** (可选): target shape 列表（每项含简短 name + inputs shape/dtype + 可选 scalar_args）
+  - 不提供时退化为单 shape 模式（自动从代码目录 benchmark/ST 脚本提取，或让用户指定一组, 或者根据场景自动生成相应的。）
+- **generalization_shapes** (可选): 泛化保护 shape 列表（schema 同 target_shapes）
 - **停滞窗口** (可选): 连续多少轮无显著提升后提前终止（默认: 自动计算）
 - **设备ID** (可选): NPU设备ID（默认: 0）
 
-> **shape 命名约束**：每个 shape 的 `name` 字段必须在 target_shapes / generalization_shapes 全集内**唯一**，建议短 id 风格（如 `T1` / `G1`），避免类似 `npn_2_4096_5120_fp16` 这种冗长名（会影响进度展示和报告可读性）。重名时 evaluate 入口直接 raise。
+> **shape 命名约束**：每个 shape 的 `name` 字段必须在 target_shapes / generalization_shapes 全集内**唯一**，建议短 id 风格（如 `T1` / `G1`）。重名时 evaluate 入口直接 raise。
 
 #### 变量派生
 
-收集 REPO_ROOT 和算子路径后，派生以下关键变量（用户无感知）。**派生完成后按路径安全规范校验所有变量**：
+收集 TARGET_PATH 后，派生以下关键变量。**派生完成后按路径安全规范校验所有变量**：
 
 | 变量 | 值 |
 |------|-----|
-| OP_PATH | `{REPO_ROOT}/{category}/{op_name}` |
-| BUILD_OP_NAME | 算子目录名（如 `add_layer_norm`，无后缀） |
-| OP_PATH_RELATIVE | `{category}/{op_name}/` |
+| TARGET_PATH | 用户提供的路径（绝对或相对） |
+| TARGET_NAME | 目录名或文件名（用于输出目录命名） |
+| REPO_ROOT | 自动探测：TARGET_PATH 向上查找 `build.sh` / `CMakeLists.txt` / `Makefile` / `setup.py`，最近的即为仓库根目录 |
+| BUILD_CMD | 自动探测：优先 `build.sh`，其次 `cmake --build`，其次 `make`，用户提供时覆盖 |
+| CODE_TYPE | 自动识别：读取代码文件后缀和头文件，判断是 AscendC / CUDA / Triton / PyTorch / 其他 |
+| TARGET_ARCH | 由 SOC 确定：`ascend950` → `dav3510`，其他 → `dav2201` |
 
 ### 步骤2: 环境检测 + 设备绑定
 
-```bash
-# 检测 NPU
-which npu-smi
-npu-smi info 2>/dev/null | grep -E "^\| [0-9]+" | head -1
-
-# 检测 CANN
-echo $ASCEND_HOME_PATH
-
-# 验证仓目录和build.sh存在
-ls {REPO_ROOT}/build.sh
-
-# 验证目标算子目录存在（使用派生变量 OP_PATH）
-ls {OP_PATH}/
-
-# 检测仓类型（nn/cv/math/transformer）
-grep "REPOSITORY_NAME" {REPO_ROOT}/build.sh
-```
+调用 `ascendc-env-check` skill 完成环境检测（NPU 设备状态、CANN 配置），并验证 `{TARGET_PATH}` 存在。
 
 #### 2.1 Session 级设备绑定 + 路径锚定
 
@@ -178,15 +127,15 @@ grep "REPOSITORY_NAME" {REPO_ROOT}/build.sh
 
 ```bash
 # 创建设备池目录
-DEVICE_POOL_DIR=$(pwd)/output/{op_name}_ops-evo_{timestamp}/device_pool
+DEVICE_POOL_DIR=$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/device_pool
 mkdir -p $DEVICE_POOL_DIR
 
 # 同步获取 session 级设备租约（选择显存占用最低的空闲卡）
 SESSION_DEVICE=$(python3 {SKILLS_DIR}/ops-evaluation/scripts/device_lease.py \
     acquire-session \
     --pool-dir $DEVICE_POOL_DIR \
-    --op-name {op_name} \
-    --session-id {op_name}_ops-evo_{timestamp} \
+    --op-name {TARGET_NAME} \
+    --session-id {TARGET_NAME}_ops-evo_{timestamp} \
     --timeout 60)
 
 # 校验获取结果
@@ -216,7 +165,7 @@ EVAL_LOCK_PATH=$DEVICE_POOL_DIR/eval.lock
 python3 {SKILLS_DIR}/ops-evaluation/scripts/device_lease.py \
     release-session \
     --pool-dir $DEVICE_POOL_DIR \
-    --session-id {op_name}_ops-evo_{timestamp}
+    --session-id {TARGET_NAME}_ops-evo_{timestamp}
 ```
 
 如果关键检查失败，告诉用户需要修复环境并确认后再继续。
@@ -227,14 +176,14 @@ python3 {SKILLS_DIR}/ops-evaluation/scripts/device_lease.py \
 ```bash
 # 使用 date 命令生成 timestamp
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-EVO_DIR="$(pwd)/output/{op_name}_ops-evo_${TIMESTAMP}"
+EVO_DIR="$(pwd)/output/{TARGET_NAME}_ops-evo_${TIMESTAMP}"
 mkdir -p "$EVO_DIR/shared"
 ```
 
 **[注意] Session 锚定（必须执行）**: 在创建目录后立即写入 session 身份锚定，防止后续步骤因上下文压缩而"失忆"误用历史目录：
 ```bash
 python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py write \
-    --op-name {op_name} \
+    --op-name {TARGET_NAME} \
     --evo-dir "$EVO_DIR" \
     --requested-rounds {max_rounds}
 ```
@@ -243,41 +192,29 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py write \
 
 #### 3.1. 备份原始代码到shared/
 
-（注意：校验 OP_PATH 非空、存在、非空目录后执行）
+（注意：校验 TARGET_PATH 非空、存在、非空目录后执行）
 
 ```bash
-cp -r {OP_PATH}/ output/{op_name}_ops-evo_{timestamp}/shared/original/
+cp -r {TARGET_PATH}/ $EVO_DIR/shared/original/
 ```
-
-保存 op_kernel/, op_host/, CMakeLists.txt 等。
 
 #### 3.2. 构建baseline
 
-使用 ops-evaluation skill 中的 build_ops.py 构建baseline:
-
-```bash
-python3 {SKILLS_DIR}/ops-evaluation/scripts/build_ops.py \
-    --repo-root {REPO_ROOT} \
-    --op-name {BUILD_OP_NAME} \
-    --soc {soc} \
-    --install-path $(pwd)/output/{op_name}_ops-evo_{timestamp}/baseline
-```
-
-> **注**: `BUILD_OP_NAME` 由步骤1的变量派生确定。
+调用已声明的对应构建 skill（`ops-evaluation` / `ascendc-evaluation` / `catlass-op-perf-tune` / `triton-latency-optimizer` / `pypto-op-perf-tune` / `torch-ops-profiler`）构建 baseline。skill 负责探测构建系统、执行编译、输出产物到 `$EVO_DIR/baseline/`。
 
 #### 3.3. 生成 call_spec.json
 
-> **优先使用仓内测试脚本**: 在自行推导 shape 前，先检查算子目录下是否存在 benchmark 脚本（如 `tests/benchmark/benchmark_*.py`）或 ST 测试脚本（`tests/st/test_*.py`）。若存在，**优先复用其测试参数**（shape、dtype、标量值）生成 `call_spec.json`，而非自行推断。算子自带的测试参数经过开发者校验，与算子实际接口一致；Agent自行推导的参数容易因对算子语义理解偏差（如TND layout、mask逻辑、特殊标量含义）导致精度失败。
+> **优先复用现有测试脚本**: 在自行推导 shape 前，先检查代码目录下是否存在 benchmark 脚本（如 `tests/benchmark/benchmark_*.py`）或 ST 测试脚本（`tests/st/test_*.py`）。若存在，**优先复用其测试参数**（shape、dtype、标量值）生成 `call_spec.json`，而非自行推断。代码自带的测试参数经过开发者校验，与实际接口一致。
 >
-> 若仓内无可用测试脚本，再参考 `tests/ut/op_kernel/*_data/gen_data.py`（标准仓）自行推导。
+> 若无可用测试脚本，再扫描代码目录下的脚本（如 `*_data/gen_data.py`）自行推导。
 
-Agent 读取算子的 `op_host/*_def.cpp` 提取函数签名，结合用户在 §1 提供的 `target_shapes` / `generalization_shapes` 生成 `call_spec.json`。
+Agent 读取代码中的接口定义文件（如 `*_def.cpp`、头文件或 Python 接口）提取函数签名，结合用户在 §1 提供的 `target_shapes` / `generalization_shapes` 生成 `call_spec.json`。
 
 **Schema**：
 
 | 顶层字段 | 必填 | 说明 |
 |---------|------|------|
-| `op_namespace` / `op_func` | 是 | 标准仓 `npu` / `npu_{op_name}` |
+| `op_namespace` / `op_func` | 是 | 算子命名空间/函数名（如 `npu` / `npu_{op_name}`，具体值由代码类型决定） |
 | `target_shapes[]` | 是 | 每项含 `name`（短 id 全局唯一）+ `inputs[]` + `scalar_args{}` |
 | `generalization_shapes[]` | 否 | schema 同 target_shapes；不提供则跳过泛化兜底 |
 | `output_count` | 是 | 输出数量 |
@@ -295,15 +232,11 @@ Agent 读取算子的 `op_host/*_def.cpp` 提取函数签名，结合用户在 �
   "generalization_shapes": [] }
 ```
 
-**向后兼容**：旧 call_spec（顶层直接含 `inputs` / `scalar_args`）由 `evaluate_ops_direct.py` 的 `normalize_call_spec` 自动包装为 `target_shapes=[{"name":"default", ...}]`、`generalization_shapes=[]`，无需手工迁移。
+> **注**: 可参考代码目录下的数据生成脚本获取默认 shape 和参数。
 
-> **注**: 可参考仓内 `tests/ut/op_kernel/*_data/gen_data.py` 获取默认 shape 和参数。
-
-保存到 `output/{op_name}_ops-evo_{timestamp}/shared/call_spec.json`。
+保存到 `output/{TARGET_NAME}_ops-evo_{timestamp}/shared/call_spec.json`。
 
 #### 3.4. 推导 task_type
-
-#### 3.5. 推导 task_type
 
 分析 shared/original/ 下的内核代码，推导 task_type（用于 profiling 和评估）：
 
@@ -316,24 +249,11 @@ Agent 读取算子的 `op_host/*_def.cpp` 提取函数签名，结合用户在 �
 
 > 有效值只有 `vector`、`cube`、`cv-mix`、`unknown`。不要使用仓名（如 nn/cv）作为 task_type。
 
-#### 3.6. Profiling baseline
+#### 3.5. Profiling baseline
 
-使用 evaluate_ops_direct.py 评估 baseline 性能（baseline 对自己，获取绝对时间）。**multi-shape 模式下 baseline 一次性测齐 target + generalization 全集**，供后续变体评估按 name 对齐查 baseline_time_us：
-
-```bash
-python3 {SKILLS_DIR}/ops-evaluation/scripts/evaluate_ops_direct.py {op_name} \
-    --call-spec $(pwd)/output/{op_name}_ops-evo_{timestamp}/shared/call_spec.json \
-    --baseline-path $(pwd)/output/{op_name}_ops-evo_{timestamp}/baseline \
-    --evolved-path $(pwd)/output/{op_name}_ops-evo_{timestamp}/baseline \
-    --device-id $SESSION_DEVICE \
-    --task-type {task_type} \
-    --shapes-mode all \
-    --target-speedup {target_speedup} \
-    --output $(pwd)/output/{op_name}_ops-evo_{timestamp}/baseline_evaluation.json
-```
+调用已声明的对应评估 skill（`ops-evaluation` / `ascendc-evaluation` / `catlass-op-perf-tune` / `triton-latency-optimizer` / `torch-ops-profiler` / `pypto-op-perf-tune`）评估 baseline 性能（获取绝对时间）。skill 输出保存到 `$EVO_DIR/baseline_evaluation.json`。**multi-shape 模式下 baseline 一次性测齐 target + generalization 全集**，供后续变体评估按 name 对齐查 baseline_time_us。
 
 > **multi-shape 字段**：`baseline_evaluation.json` 含 `shape_results.target` / `shape_results.generalization` per-shape 时间；自评模式下所有 `speedup=1.0`。后续变体评估通过 `--baseline-cache baseline_evaluation.json` 复用 per-shape baseline 时间。
-> **向后兼容**：单 shape call_spec（顶层 `inputs`）会被 normalize_call_spec 自动包装成 `target_shapes=[{"name":"default",...}]`，`shape_results.target` 长度为 1，`shape_results.generalization` 为空。
 
 baseline_evaluation.json 中的 `shape_results.target[*].baseline_time_us`（或旧 `baseline.time_us`）作为后续对比的参考基准。
 
@@ -351,7 +271,7 @@ baseline_evaluation.json 中的 `shape_results.target[*].baseline_time_us`（或
 展示baseline性能报告:
 ```
 基线算子性能评估:
-  路径:     {OP_PATH}
+  路径:     {TARGET_PATH}
   编译:     [通过]/[失败]
   精度:     [通过]/[失败]
   内核时间: {baseline_time_us}μs
@@ -359,25 +279,37 @@ baseline_evaluation.json 中的 `shape_results.target[*].baseline_time_us`（或
   进化目标: baseline {baseline_time_us}μs → 提速 {target_speedup}x
 ```
 
-#### 3.8. 初始化世界模型
+#### 3.6. 目标：建立世界模型
 
-1. **（必须执行）** 读取 `npu-arch` skill 中的硬件参数文档（如 `npu-hardware-params.md`），获取目标芯片的硬件规格。hw_params 为 null 时节点描述缺少硬件参数指导（tile_size 建议值等），严重影响优化质量。仅在读取报错时才允许 hw_params = null。
-2. **必读知识库**（按 SOC 选择）：
-   - A3 (ascend910b): 读取 `evolution-knowledge/references/a3/algorithm_insights/{family}.md` + `ascendc-performance-best-practices/reference/{family}/guide.md`（算子族已收录时，如 matmul/softmax/sort/scalar）
-   - A5 (ascend950): 读取 `evolution-knowledge/references/a5/hardware/ascend950_arch.md` + `a5/regbase_api/` 相关 API 文档
-   若 `proven_solutions/INDEX.md` 中有同类算子方案，读取对应条目
-3. 读取 shared/original/ 下的算子代码，分析算子特性（计算模式、数据类型、形状特征）:
-   - 内存密集型 vs 计算密集型？
-   - 是否存在尾块对齐问题（形状非32字节整数倍）？
-   - 数据类型特殊处理需求（FP16/BF16精度？）
-4. 读取 `{SKILLS_DIR}/evolution-strategies/references/strategy-index.md`，识别最相关策略
-5. 设计节点：`parallel_num × 2` 个策略导向节点（`mode="strategy_guided"`）+ `max(1, ⌈parallel_num / 4⌉)` 个开放探索节点（`mode="open_exploration"`），确保:
-   - 策略多样性（各 strategy_guided 节点 strategy_combination 不完全相同）
-   - 难度梯度（difficulty 2-4 均有覆盖）
-   - 类型覆盖（P系列性能、D系列数据类型、A系列精度，按需选择）
-   - 每个节点必须包含 optimization_type 字段（bandwidth/tiling/algorithm）
-   - 三类各至少有 1 个节点，确保 Select 保底轮有候选
-   - **若 hw_params 非 null**：利用硬件参数增强节点描述（如"tile_size 建议 {max_tile_fp16_double_buf//2}，最大可达 {max_tile_fp16_double_buf}"），并做 Roofline 定性分析（算术强度 vs 拐点）确认内存/计算密集判断
+**目标**：充分理解算子的计算特性、性能瓶颈和优化空间，生成 world_model.json 指导后续进化。
+
+**输入**：原始代码、硬件参数（`npu-arch` skill）、target_shapes
+
+**输出**：world_model.json（含节点设计）
+
+**基础准备**（必须先完成）：
+- 读取 `npu-arch` skill 获取目标芯片硬件参数（UB 大小、核数、VL 等）。hw_params 为 null 时严重影响优化质量，仅在读取报错时才允许为 null
+- 按需查询已声明 skill 中的参考文档（`ascendc-performance-best-practices`、`evolution-strategies`、`evolution-knowledge`），根据代码特征相关性判断
+
+**自主分析要求**（根据代码实际特征自行判断各维度优先级，不强制顺序，不预设结论）：
+
+分析过程中按以下维度展开，各维度的结论须通过已声明 skill 查询知识库进行交叉验证：
+
+| 分析维度 | 关注内容 |
+|---------|---------|
+| **架构适配** | 目标芯片的编程模型（Regbase/Membase）、核心数、Vector/Cube 单元配比、UB/L1/L0 容量与带宽 |
+| **内存与执行模型** | 各内存层级（GM/UB/L1/L0）的使用方式、Queue BUFFER_NUM 配置、多缓冲策略（双缓冲）、同步原语（pipe/sync/barrier）的密度与必要性 |
+| **Tiling 与分块策略** | Host 侧分块逻辑（block/tile/mask 划分）、TILING_KEY 分发策略（dtype/arch/模式分支）、各分支的 tile size 与边界处理 |
+| **算子计算特性** | 计算模式（逐元素/归约/矩阵乘/访存密集型）、数据类型（fp16/fp32/bf16/int8）、数据布局（ND/NZ）、向量化/SIMD 机会、多精度混排可能性 |
+| **精度约束与数值稳定性** | 精度标准（atol/rtol）、中间计算精度（fp32 中间值、混合精度）、rounding mode、数值稳定性风险（溢出/下溢）、特殊值处理（INF/NAN、小值域） |
+| **已有优化与可复用方案** | 现有 variant 结构（是否有多个 `KernelImpl` 或 `Process*` 入口）、已应用的优化手段、与当前策略相关的历史成功案例 |
+
+> **知识库验证原则**：分析不是凭直觉猜测，每个维度的判断都须通过相关 skill 查询知识库，找到对应依据或同场景先例后再下结论。
+
+**节点设计约束**（必须满足）：
+- `parallel_num × 2` 个 strategy_guided + `max(1, ⌈parallel_num / 4⌉)` 个 open_exploration
+- strategy_combination 不完全相同、difficulty 2-4 覆盖、optimization_type 必填
+- 若 hw_params 非 null，做 Roofline 定性分析，用硬件参数增强节点描述
 
    开放探索节点（数量 = `max(1, ⌈parallel_num / 4⌉)`，ID 依次为 `x0`、`x1`、…）：
 
@@ -408,9 +340,9 @@ baseline_evaluation.json 中的 `shape_results.target[*].baseline_time_us`（或
    ```bash
    python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py session \
        --wm-path "$EVO_DIR/world_model.json" \
-       --session-id "{op_name}_ops-evo_${TIMESTAMP}" \
+       --session-id "{TARGET_NAME}_ops-evo_${TIMESTAMP}" \
        --evo-dir "$EVO_DIR" \
-       --op-name {op_name} \
+       --op-name {TARGET_NAME} \
        --requested-rounds {max_rounds}
    ```
 7. 写入世界模型节点到 world_model.json（上面的 session 命令已创建文件，此处追加或覆盖）：
@@ -434,7 +366,7 @@ baseline_evaluation.json 中的 `shape_results.target[*].baseline_time_us`（或
 python3 {SKILLS_DIR}/evolution-world-model/scripts/state_ops.py init \
     --evo-dir "$EVO_DIR" \
     --agent ops-evo \
-    --session-id "{op_name}_ops-evo_${TIMESTAMP}" \
+    --session-id "{TARGET_NAME}_ops-evo_${TIMESTAMP}" \
     --max-rounds {max_rounds} \
     --parallel-num {parallel_num}
 ```
@@ -443,7 +375,7 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/state_ops.py init \
 
 **[注意] 路径纪律**: `EVO_DIR` 和 `TIMESTAMP` 在步骤3创建后即不可变。agent 在后续步骤中如果感到"不确定当前使用的是哪个目录"，**必须**优先读取 session 锚定：
 ```bash
-python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py read --op-name {op_name}
+python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py read --op-name {TARGET_NAME}
 ```
 禁止使用 `ls -lt output/`、`find output/ -name '*evo*'` 或任何动态搜索方式确定目录。
 
@@ -456,7 +388,7 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py read --op-n
 - 每轮 refine 后更新 session anchor 的 `actual_rounds_completed`：
   ```bash
   python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py update \
-      --op-name {op_name} \
+      --op-name {TARGET_NAME} \
       --actual-rounds $r
   ```
 
@@ -612,7 +544,7 @@ DRIFT=$(python3 -c "import json; print(json.load(open('$EVO_DIR/state.json'))['d
 
 ```
 [DRIFT_REPLAN 模式] 本轮进化连续停滞，必须执行 fresh-source exploration：
-- 必须读 {SKILLS_DIR}/evolution-knowledge/references/a3/proven_solutions/INDEX.md 至少 3 个未在前几轮 inspirations 中出现过的条目
+- 必须读 {SKILLS_DIR}/evolution-knowledge/references/{TARGET_ARCH}/proven_solutions/INDEX.md 至少 3 个未在前几轮 inspirations 中出现过的条目（dav3510 暂无 proven_solutions 时，读 dav2201 的作为跨架构参考）
 - 必须在实现中至少尝试 1 个之前未用过的策略（与父节点的 strategy_combination 不重合）
 - open_exploration 节点不受策略库约束，可自由从第一原理推理新方向（`strategy_combination` 恒为 `[]`，不可注入策略 ID — hook R15 强制）
 - 派生 open_exploration 子节点写 `description` 时**必须读父节点 `diagnosis.next_round_hint`**，把 `prefer`/`rationale` 的意图（不是策略 ID 字面）化为具体探索方向；`avoid` 由脚本自动落入 anti 过滤。description ≥100 字符引用 profiling facts，不可占位（hook R16 强制）
@@ -640,7 +572,7 @@ DRIFT=$(python3 -c "import json; print(json.load(open('$EVO_DIR/state.json'))['d
 
 ```bash
 SELECTIONS=$(python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py select \
-  --path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+  --path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
   --n {parallel_num})
 echo "$SELECTIONS"
 ```
@@ -665,10 +597,10 @@ echo "$SELECTIONS"
 
 **4.3.1 创建 Worktree**
 
-为每个并行变体创建独立的 git worktree：
+为每个并行变体创建独立的 git worktree，并复用原仓库 build 缓存避免重新下载依赖：
 
 ```bash
-WORKTREE_BASE=$(pwd)/output/{op_name}_ops-evo_{timestamp}/worktrees
+WORKTREE_BASE=$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/worktrees
 
 for p in 0..parallel_num-1:
     python3 {SKILLS_DIR}/ops-evaluation/scripts/worktree_manager.py \
@@ -676,9 +608,20 @@ for p in 0..parallel_num-1:
         --repo-root {REPO_ROOT} \
         --worktree-base $WORKTREE_BASE \
         --task-id round_{r}_p{p}
+    
+    # 复用原仓库 build 缓存：只复制外部依赖和 cmake 配置，不复制编译产物
+    WT_PATH=$WORKTREE_BASE/round_{r}_p{p}
+    if [ -d "{REPO_ROOT}/build/_deps" ] && [ ! -d "$WT_PATH/build/_deps" ]; then
+        mkdir -p $WT_PATH/build
+        # 复制外部依赖（避免重新 git clone / 下载）
+        cp -r {REPO_ROOT}/build/_deps $WT_PATH/build/ 2>/dev/null || true
+        # 复制 cmake 配置（减少重新 configure 时间）
+        cp {REPO_ROOT}/build/CMakeCache.txt $WT_PATH/build/ 2>/dev/null || true
+    fi
+done
 ```
 
-每个 worktree 是 ops 仓的完整工作副本，`build/` 和 `build_out/` 天然隔离，不再需要 `git checkout --` 恢复。
+每个 worktree 是代码仓库的完整工作副本，`build/` 和 `build_out/` 天然隔离。通过复用原仓库 build 缓存，跳过 cmake 重新配置和外部依赖下载。
 
 **4.3.2 并行启动 ops-partial 子agent（全流程）**
 
@@ -713,12 +656,12 @@ for p in 0..parallel_num-1:
 - `{mode}`: 节点的 mode 值（"strategy_guided" / "open_exploration" / "profiling_driven"）；若 world_model_active=false 则填 "strategy_guided"
 - `{parent_solution_ref}`: 父节点的 solution_ref（如 "round_1/parallel_0"）；若为null则填空字符串
 - `{best_solution_ref}`: 步骤4.2 SELECT确定的全局最优 solution_ref；若无则填空字符串
-- `{worktree_base}`: `$(pwd)/output/{op_name}_ops-evo_{timestamp}/worktrees`
+- `{worktree_base}`: `$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/worktrees`
 - `{OP_PATH_RELATIVE}`: 算子在仓中的相对路径（如 `nn/FastGELU`）
 - `{skills_root}`: `{SKILLS_DIR}/` 的相对路径前缀（插件安装后为 `.`）
 - `{session_device_id}`: 步骤2.1 获取的 session 绑定设备 ID
 - `{eval_lock_path}`: `$EVAL_LOCK_PATH`
-- `{baseline_cache_path}`: `$(pwd)/output/{op_name}_ops-evo_{timestamp}/baseline_evaluation.json`
+- `{baseline_cache_path}`: `$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/baseline_evaluation.json`
 - `{other_variants_summary}`: 同轮其他变体的方向摘要，每行一条，格式：
   `- parallel_{p2}: opt_type={optimization_type_2} sig=[{frozen_strategy_sig_2}] | {node_description_2} (策略: {strategy_combination_2})`
   - `{frozen_strategy_sig_2}` = 对该变体 strategy_combination 按字母序排序后逗号拼接（如 `P1,P10`）
@@ -746,7 +689,7 @@ for p in 0..parallel_num-1:
 - `{shapes_mode}`:
   - `"target"`：当节点 `strategy_combination` 含 `"P-ShapeSpec-01"`（改动隔离在 specialized variant，default 未动 → 进化期跳过泛化以省时间，最终 fully_passed 时 §4.6.5 再补跑）
   - `"all"`：当节点 `strategy_combination` 不含 `"P-ShapeSpec-01"`（变体可能改了 default 分支 → 每轮都跑泛化让退化立即暴露）
-- `{target_speedup}`：用户在 §1 提供的 target_speedup 值，传给 evaluate_ops_direct.py 的 `--target-speedup`，用于判定 `all_target_meet_target` / `gating`
+- `{target_speedup}`：用户在 §1 提供的 target_speedup 值，传给评估 skill 用于判定 `all_target_meet_target` / `gating`
 
 **v3.2 Strategy Resources 变量填充**（C7 新增，必须执行）:
 
@@ -755,9 +698,9 @@ for p in 0..parallel_num-1:
 ```bash
 python3 {SKILLS_DIR}/evolution-world-model/scripts/prepare_strategy_resources.py \
     --strategy-ids "{strategy_combination_csv}" \
-    --kernel-dir "$(pwd)/output/{op_name}_ops-evo_{timestamp}/shared/original/" \
-    --evo-dir "$(pwd)/output/{op_name}_ops-evo_{timestamp}/" \
-    --wm-path "$(pwd)/output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+    --kernel-dir "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/shared/original/" \
+    --evo-dir "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/" \
+    --wm-path "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
     --node-id "{node_id}" \
     --output "/tmp/srblock_{node_id}.md"
 ```
@@ -780,11 +723,11 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/prepare_strategy_resources.py
 
 ```bash
 KEYS=$(jq -r '.source_keys[]' \
-    "$(pwd)/output/{op_name}_ops-evo_{timestamp}/artifacts/lineage.jsonl" \
+    "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/artifacts/lineage.jsonl" \
     | sort -u | paste -sd,)
 if [[ -n "$KEYS" ]]; then
     python3 {SKILLS_DIR}/evolution-world-model/scripts/state_ops.py add-read-keys \
-        --evo-dir "$(pwd)/output/{op_name}_ops-evo_{timestamp}/" \
+        --evo-dir "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/" \
         --keys "$KEYS"
 fi
 ```
@@ -822,10 +765,10 @@ for p in 0..parallel_num-1:
 
 ```bash
 python3 {SKILLS_DIR}/evolution-world-model/scripts/check_round_artifacts.py \
-  --results-dir "output/{op_name}_ops-evo_{timestamp}/round_{r}" \
-  --shared-dir "output/{op_name}_ops-evo_{timestamp}/shared" \
+  --results-dir "output/{TARGET_NAME}_ops-evo_{timestamp}/round_{r}" \
+  --shared-dir "output/{TARGET_NAME}_ops-evo_{timestamp}/shared" \
   --parallel-map '{parallel_map_json}' \
-  --op-name {op_name} \
+  --op-name {TARGET_NAME} \
   --mode ops
 ```
 
@@ -835,13 +778,13 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/check_round_artifacts.py \
 - `no_kernel_files`: 子 agent 未生成内核文件（崩溃/超时）
 - `kernel_unchanged`: 内核文件与 shared 基线完全相同（子 agent 未做任何修改）
 - `eval_invalid`: evaluation_results.json 缺失或字段不完整
-- `pipeline_missing`: compile+precision 均通过，但 `evolved.pipeline` 为空 / null / 缺失（evaluate_ops_direct.py 内部 msprof 静默失败）；本轮该 variant 的决策树将拿不到 profiling 证据，Diagnose 时应定位为 profiling 采集问题而非策略失败
+- `pipeline_missing`: compile+precision 均通过，但 `evolved.pipeline` 为空 / null / 缺失（评估 skill 内部 profiling 采集静默失败）；本轮该 variant 的决策树将拿不到 profiling 证据，Diagnose 时应定位为 profiling 采集问题而非策略失败
 - `no_build_artifacts`: 编译未执行或失败
 
 若某变体报 `kernel_unchanged`，在后续 Diagnose 时应标记为 `impl_error`（子 agent 未按策略修改代码）。
 若某变体报 `pipeline_missing`，Diagnose 应记录为 `profiling_lost`（非策略失败），不要扣减该策略的世界模型信心值。
 
-**4.3.4 清理 Worktree**
+**4.3.3 清理 Worktree**
 
 ```bash
 # 保留最优变体的 worktree（供后续轮次参考），清理其余
@@ -863,9 +806,9 @@ python3 {SKILLS_DIR}/ops-evaluation/scripts/worktree_manager.py \
 **4.4.1 脚本化更新（必须执行，一条命令保证闭环）**
 ```bash
 python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py refine \
-    --wm-path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+    --wm-path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
     --round {r} \
-    --results-dir "output/{op_name}_ops-evo_{timestamp}/round_{r}" \
+    --results-dir "output/{TARGET_NAME}_ops-evo_{timestamp}/round_{r}" \
     --parallel-map '{parallel_map_json}' \
     --task-type {task_type}
 ```
@@ -888,7 +831,7 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py refine \
 ```bash
 python3 -c "
 import json, sys
-wm = json.load(open('output/{op_name}_ops-evo_{timestamp}/world_model.json'))
+wm = json.load(open('output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json'))
 nodes = wm.get('decision_tree', {}).get('nodes', {})
 missing = []
 for p in range({parallel_num}):
@@ -915,14 +858,14 @@ else:
    ```bash
    python3 -c "
    import json
-   wm = json.load(open('output/{op_name}_ops-evo_{timestamp}/world_model.json'))
+   wm = json.load(open('output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json'))
    for nid, n in wm['decision_tree']['nodes'].items():
        if n.get('status') == 'passed' and n.get('facts') and not n.get('diagnosis'):
            print(f'NODE {nid}: facts =', json.dumps(n['facts'], indent=2))
    "
    ```
 
-2. 对每个 passed 节点的 `facts`，参考 `evolution-knowledge/references/a3/INDEX.md` 中的 bottleneck_labels 词表，给出**结构化诊断**：
+2. 对每个 passed 节点的 `facts`，按以下 18 项词表给出**结构化诊断**：
 
    ```yaml
    # 必填四字段
@@ -942,7 +885,7 @@ else:
 
    **next_round_hint 必写**（passed 节点）：派生子节点时 prefer 抢占新槽位、avoid 进入 anti 过滤。无需偏置时也要写空 prefer/avoid + 说明理由的 rationale，例：`{prefer:[], avoid:[], rationale:"已达标，下轮保持 profiling 默认推荐探索，无主动偏置"}`。`|prefer|+|avoid| ≤ 3`，prefer∩avoid=∅，ID 须在 INDEX.json。
 
-   18 项词表（详见 `evolution-knowledge/references/a3/INDEX.md`）：
+   18 项词表：
    - **主 14 个**：`mte2_stall, mte3_stall, tiling_imbalance, scalar_loading, scalar_compute, compute_bound, near_optimal, no_overlap, partial_overlap, undersize_transfer, icache_miss, bus_contention, l2_cache_thrash, ub_memory_pressure`
    - **精细化 4 个**：`fake_mte2_bound, fake_compute_bound, bank_conflict, db_not_effective`
 
@@ -951,7 +894,7 @@ else:
 4. 写完后**必须**跑校验：
    ```bash
    python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py validate-diagnosis \
-     --wm-path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+     --wm-path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
      --strict
    ```
    若 exit code = 2，根据输出修正后重做。
@@ -959,8 +902,8 @@ else:
 5. **必须**调 `finalize-ledger` 把刚写入的 diagnosis 回填到 `artifacts/lineage.jsonl` 与 `attempt-ledger.md`，**同时把 `next_round_hint` 应用到 open 子节点的 `strategy_combination`**（refine 派生时 LLM diagnosis 尚未存在，hint 必须在此处迟到生效）：
    ```bash
    python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py finalize-ledger \
-     --wm-path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
-     --evo-dir   "output/{op_name}_ops-evo_{timestamp}"
+     --wm-path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
+     --evo-dir   "output/{TARGET_NAME}_ops-evo_{timestamp}"
    ```
    该命令幂等，可安全多次执行。否则：(a) 跨 session 的 `discover_strategies.py` 提炼会丢失诊断信息；(b) 下一轮派生的 open 子节点 `strategy_combination` 不会反映 hint.prefer/avoid，hint 形同虚设。
 
@@ -978,7 +921,7 @@ else:
 ```bash
 # 对每个诊断结果，调用脚本写入
 python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py diagnose \
-    --wm-path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+    --wm-path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
     --node-id {node_id} \
     --failure-type {impl_error|strategy_infeasible} \
     --failure-reason "{一句话原因}"
@@ -997,10 +940,10 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py diagnose \
 
 ```bash
 python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py deep-profiling \
-    --wm-path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+    --wm-path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
     --node-id {best_node_id} \
-    --work-dir "output/{op_name}_ops-evo_{timestamp}/{best_solution_ref}" \
-    --op-name {op_name} \
+    --work-dir "output/{TARGET_NAME}_ops-evo_{timestamp}/{best_solution_ref}" \
+    --op-name {TARGET_NAME} \
     --merge-children
 ```
 
@@ -1012,7 +955,7 @@ refine 脚本自动完成 soft-demote：对 `status=passed` 且 `score < parent_
 # 读出候选 stale 分支（当前轮 refine 标记为 demoted_in_round={r} 的节点的父 passed 节点）
 python3 -c "
 import json
-wm = json.load(open('output/{op_name}_ops-evo_{timestamp}/world_model.json'))
+wm = json.load(open('output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json'))
 nodes = wm['decision_tree']['nodes']
 # 找所有本轮被 soft-demote 过的节点的父 passed 节点（可能被证伪的方向）
 disproven_candidates = set()
@@ -1041,7 +984,7 @@ print(_j.dumps(out))
 
 ```bash
 python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py diagnose \
-    --wm-path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+    --wm-path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
     --node-id {candidate_id} \
     --failure-type strategy_infeasible \
     --failure-reason "direction disproven round {r}: parent={parent_score}x, self={self_score}x, sibling {best_sibling_id}={best_sibling_score}x on {other_direction}; bottleneck unchanged"
@@ -1147,7 +1090,7 @@ CSV 级和指令级 Profiling 都无法给出明确瓶颈方向，但性能仍�
 对每个满足条件的 open_exploration 节点：
 
 1. 读取该变体的修改文件：
-   `output/{op_name}_ops-evo_{timestamp}/{node.solution_ref}/modified_files/op_kernel/`
+   `output/{TARGET_NAME}_ops-evo_{timestamp}/{node.solution_ref}/modified_files/op_kernel/`
 2. 读取 `implementation_note.txt`
 3. 读取 `{SKILLS_DIR}/evolution-strategies/references/strategy-index.md`，判断新颖性：
    该优化手段是否超出现有所有策略的范畴？（不是组合，而是一种新方法论）
@@ -1231,18 +1174,9 @@ CSV 级和指令级 Profiling 都无法给出明确瓶颈方向，但性能仍�
 
 **执行流程**:
 
-1. **泛化评估**: 对该节点的 `solution_ref` 安装路径补跑泛化 shape：
-   ```bash
-   python3 {SKILLS_DIR}/ops-evaluation/scripts/evaluate_ops_direct.py {op_name} \
-       --call-spec $EVO_DIR/shared/call_spec.json \
-       --baseline-path $EVO_DIR/baseline \
-       --evolved-path $EVO_DIR/{best_node.solution_ref} \
-       --device-id $SESSION_DEVICE \
-       --task-type {task_type} \
-       --shapes-mode generalization \
-       --baseline-cache $EVO_DIR/baseline_evaluation.json \
-       --output $EVO_DIR/{best_node.solution_ref}/generalization_eval.json
-   ```
+1. **泛化评估**: 对该节点的 `solution_ref` 安装路径补跑泛化 shape，调用对应评估 skill（参数同 baseline 评估）：
+   - 评估 skill 读取 `$EVO_DIR/shared/call_spec.json`、`$EVO_DIR/baseline`、`$EVO_DIR/{best_node.solution_ref}`
+   - 输出 `$EVO_DIR/{best_node.solution_ref}/generalization_eval.json`
 
 2. **合并结果到 world_model**:
    ```python
@@ -1281,15 +1215,10 @@ CSV 级和指令级 Profiling 都无法给出明确瓶颈方向，但性能仍�
 检查当前全局最优节点是否已有 `profiling_insight`：
 
 - **若已有**：跳过，进入 4.6.3.2
-- **若为 null**：强制执行 CSV 级 Profiling：
-  ```bash
-  python3 {SKILLS_DIR}/ops-profiling/scripts/analyze_profiling.py \
-      "output/{op_name}_ops-evo_{timestamp}/{best_node.solution_ref}" \
-      --task-type {task_type} \
-      --output "output/{op_name}_ops-evo_{timestamp}/{best_node.solution_ref}/csv_profiling.json"
-  ```
-  将结果写入 `best_node.profiling_insight`，写回 `world_model.json`。
-  输出：「补全 CSV Profiling：{profiling_one_liner}」
+- **若为 null**：调用 `ops-profiling` skill 执行 CSV 级 Profiling，输出 `csv_profiling.json`：
+  - skill 读取 `{best_node.solution_ref}` 路径下的产物
+  - 将结果写入 `best_node.profiling_insight`，写回 `world_model.json`
+  - 输出：「补全 CSV Profiling：{profiling_one_liner}」
 
 **4.6.3.2 深度 Profiling 决策（Agent 自主判断）**
 
@@ -1301,22 +1230,17 @@ CSV 级和指令级 Profiling 都无法给出明确瓶颈方向，但性能仍�
   - 最优节点的 `profiling_insight.bottleneck = "balanced"`（CSV级无法定位瓶颈）→ 倾向执行
   - `best_score >= target_speedup × 0.95`（已非常接近目标）→ 倾向跳过
 
-  若决定执行：
-  ```bash
-  python3 {SKILLS_DIR}/ops-simulator/scripts/run_deep_profiling.py \
-      --work-dir "output/{op_name}_ops-evo_{timestamp}/{best_node.solution_ref}" \
-      --op-name {op_name} \
-      --timeout 3600 \
-      --test-case-csv "output/{op_name}_ops-evo_{timestamp}/shared/test_cases.csv" \
-      --output "output/{op_name}_ops-evo_{timestamp}/{best_node.solution_ref}/deep_profiling_result.json"
+  若决定执行，调用 `ops-simulator` skill 执行深度 Profiling，输出 `deep_profiling_result.json`：
+  - skill 读取 `{best_node.solution_ref}` 路径下的产物和 `test_cases.csv`
+  - 超时 3600 秒
   ```
   然后：
   ```bash
   python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py deep-profiling \
-      --wm-path "output/{op_name}_ops-evo_{timestamp}/world_model.json" \
+      --wm-path "output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
       --node-id {best_node_id} \
-      --work-dir "output/{op_name}_ops-evo_{timestamp}/{best_node.solution_ref}" \
-      --op-name {op_name} \
+      --work-dir "output/{TARGET_NAME}_ops-evo_{timestamp}/{best_node.solution_ref}" \
+      --op-name {TARGET_NAME} \
       --merge-children
   ```
   输出：「[分析] 补全深度 Profiling：{profiling_evidence 摘要}」
@@ -1354,7 +1278,7 @@ CSV 级和指令级 Profiling 都无法给出明确瓶颈方向，但性能仍�
 ```bash
 # 1. 读取 session anchor（不可失败）
 python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py verify \
-    --op-name {op_name} \
+    --op-name {TARGET_NAME} \
     --evo-dir "$EVO_DIR"
 
 # 2. 交叉校验 world_model.json 中的 session 字段
@@ -1398,7 +1322,7 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py session-verify \
   修改文件: $EVO_DIR/round_{r}/parallel_{p}/modified_files/
 
   若要将优化应用到仓中（注意：校验 OP_PATH 非空+存在，modified_files 目录非空）:
-    cp -r "$EVO_DIR/round_{r}/parallel_{p}/modified_files"/* {OP_PATH}/
+    cp -r "$EVO_DIR/round_{r}/parallel_{p}/modified_files"/* {TARGET_PATH}/
 ```
 
 **步骤5 完成后，必须继续执行步骤6 生成进化报告。**
@@ -1411,7 +1335,7 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py session-verify \
 
 ```bash
 # 优先从 session anchor 读取 evo_dir（防止上下文压缩后失忆）
-EVO_DIR=$(python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py read --op-name {op_name} | python3 -c "import sys,json; print(json.load(sys.stdin)['evo_dir'])")
+EVO_DIR=$(python3 {SKILLS_DIR}/evolution-world-model/scripts/session_anchor.py read --op-name {TARGET_NAME} | python3 -c "import sys,json; print(json.load(sys.stdin)['evo_dir'])")
 
 python3 {SKILLS_DIR}/evolution-report/scripts/generate_report.py \
     "$EVO_DIR" \
@@ -1426,7 +1350,7 @@ python3 {SKILLS_DIR}/evolution-report/scripts/generate_report.py \
 **自检结果处理**:
 - 若 stderr 显示 `[报告自检通过] 无警告`：正常继续
 - 若 stderr 显示 `[报告自检警告]`：将警告内容如实报告给用户，特别需要关注：
-  - `所有 N 个变体均标记为编译失败` → 说明 evaluation_results.json 格式异常，需检查 ops-partial 子agent 是否正确调用 `evaluate_ops_direct.py`
+  - `所有 N 个变体均标记为编译失败` → 说明 evaluation_results.json 格式异常，需检查 ops-partial 子agent 是否正确调用评估 skill
   - `最优变体 time_us 无效` → 说明评估子进程崩溃或超时
   - `speedup 不一致` → 说明 world_model score 与 eval 结果不匹配
 
@@ -1441,7 +1365,7 @@ python3 {SKILLS_DIR}/evolution-report/scripts/generate_report.py \
 
 **验证**: 报告生成后检查 HTML 文件是否存在并输出路径:
 ```
-[通过] 进化报告已生成: output/{op_name}_ops-evo_{timestamp}/evolution-report_*.html
+[通过] 进化报告已生成: output/{TARGET_NAME}_ops-evo_{timestamp}/evolution-report_*.html
 ```
 
 ---

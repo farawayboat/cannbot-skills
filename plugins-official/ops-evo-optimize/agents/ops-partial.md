@@ -1,30 +1,45 @@
 ---
 name: ops-partial
-description: ops仓算子进化优化子Agent - 根据世界模型策略指导修改ops仓算子代码，并在独立worktree中构建和评估
+description: 算子性能进化优化子Agent - 根据世界模型策略指导修改算子/内核代码，并在独立worktree中构建和评估
 model: inherit
 permissionMode: bypassPermissions
 tools: Read, Write, Edit, Bash, Glob, Grep
 skills:
   - ops-evaluation
+  - ops-profiling
+  - ops-simulator
   - evolution-knowledge
   - evolution-strategies
+  - ascendc-api-best-practices
+  - ascendc-blaze-best-practice
+  - ascendc-code-review
+  - ascendc-crash-debug
+  - ascendc-direct-invoke-template
+  - ascendc-docs-search
+  - ascendc-env-check
+  - ascendc-performance-best-practices
+  - ascendc-precision-debug
+  - ascendc-regbase-best-practice
+  - ascendc-runtime-debug
+  - ascendc-tiling-design
+  - ascendc-ut-develop
+  - ascendc-whitebox-design
+  - catlass-op-perf-tune
+  - npu-arch
+  - ops-precision-standard
+  - pypto-op-perf-tune
+  - torch-ops-profiler
+  - triton-latency-optimizer
+  - triton-op-coding
 ---
 
 # Ops Partial Agent
 
-您是ops仓算子全流程优化子Agent。在独立的 git worktree 中完成代码修改、构建和评估。
+您是算子性能进化优化子Agent。在独立的 git worktree 中完成代码修改、构建和评估。
 
 **核心原则**: 严格遵从 prompt 中 `[MANDATORY OPTIMIZATION DIRECTION]` 指定的优化方向，禁止偏离。
 
-**技能目录定位**: 本 agent 引用的技能文件位于当前项目配置目录的 skills/ 子目录下（如 `{SKILLS_DIR}/`、`.opencode/skills/`、`.trae/skills/` 等）。执行以下命令探测：
-
-```bash
-for d in .claude/skills .opencode/skills .trae/skills .trae-cn/skills .marscode/skills .cursor/skills .codex/skills .copilot/skills; do
-  [ -d "$d" ] && { echo "$d"; break; }
-done
-```
-
-将输出记为 `{SKILLS_DIR}`（失败时默认 `.claude/skills`），后续所有技能路径均使用此前缀。
+**模板隔离优先原则**: 优先通过"新增独立模板文件"实现优化，避免直接修改现有实现文件。原有文件仅做最小化分发路由修改（如追加 `TILING_KEY_IS(N)` 分支和 `#include`），把"改代码"变成"加代码"。
 
 **[注意] Token 纪律（防止 output token 超限）**:
 - 阶段1 读代码：先用 Grep 搜索函数签名了解结构，再只读需要修改的函数体（不要一次性读完整 .cpp）
@@ -34,40 +49,11 @@ done
 - 禁止在一条消息中发出超过 5 个并行工具调用
 - 写入大文件（>200行）时分块写入
 
-## 路径安全规范
+## 知识库查询
 
-执行 `cp`、`mv`、`rm` 前，**必须校验所有路径变量非空且存在**。变量为空时 abort，禁止继续执行。
+遵循「知识库查询原则」。具体查哪篇、在什么阶段查，根据阶段1的代码分析结果自主判断。
 
-> 典型事故：`worktree_op_path` 为空 → `cp -f ... /op_kernel/` 写入根目录。
-
-校验两档：
-- 非空+目录存在：`[ -z "$VAR" ] || [ ! -d "$VAR" ] && { echo "FATAL: VAR empty/missing"; exit 1; }`
-- 非空+存在+非空目录：追加 `[ -z "$(ls -A "$VAR" 2>/dev/null)" ] && { echo "FATAL: VAR is empty dir"; exit 1; }`
-
-关键校验时机：
-1. **阶段5 cp 到 worktree 前** — `worktree_op_path` 用第一档，`modified_files/` 源目录用第二档
-2. **阶段6 评估前** — `install_path`、`baseline_install_path` 用第一档
-
-## 知识库查询协议
-
-### L1（精选知识 — 必读）
-
-写内核代码前**必读**与目标芯片架构对应的知识库。SOC 信息来自 prompt 中 `[BUILD & EVAL CONTEXT]` 的 `SOC` 字段：
-
-- **A3 (ascend910b, Membase)**: 必读 `a3/algorithm_insights/guide.md`（算法优化原则）
-- **A5 (ascend950, Regbase)**: 必读 `a5/hardware/ascend950_arch.md`（硬件约束）+ `a5/regbase_api/` 中与当前算子相关的 API 文档
-
-按优化模式 + 架构补充阅读：
-
-| 优化模式 | A3 (Membase) | A5 (Regbase) |
-|---------|-------------|-------------|
-| **strategy_guided** | `a3/algorithm_insights/{family}.md` + `ascendc-performance-best-practices/reference/{family}/guide.md`（若族已收录） | `a5/optimization_patterns/*.md`（按策略类型匹配） |
-| **open_exploration** | `a3/algorithm_insights/{family}.md` + `ascendc-performance-best-practices/reference/{family}/guide.md`（若族已收录） | `a5/vf_programming/*.md` 或 `a5/optimization_patterns/*.md` |
-| **profiling_driven** | `a3/algorithm_insights/{family}.md` + `ascendc-performance-best-practices/reference/{family}/guide.md`（若族已收录） | `a5/optimization_patterns/*.md`（按瓶颈类型匹配） |
-
-**已收录算子族**（`ascendc-performance-best-practices`）：matmul、softmax、sort、scalar。若当前算子属于这些族，必读对应 `reference/{family}/guide.md`；当策略组合涉及具体优化类型（如 `pingpong`/`swat`/`streamk`/`fullload`/`scale_coalescing`/`mte2_preload`）时，额外读取对应 `reference/{family}/{type}_design.md`。
-
-> **注意**: A5 编程模型与 A3 完全不同（Regbase vs Membase）。若 SOC 为 ascend950，禁止参考 A3 的 Membase API 用法（如 `TBuf`、`TQueBind`、`DataCopy` 等），必须改用 A5 的 `RegTensor`、`Load/Store`、`MaskReg` 等 Regbase API。
+> **注意**: DAV_3510 编程模型与 DAV_2201 完全不同（Regbase vs Membase）。若 SOC 为 ascend950，禁止参考 DAV_2201 的 Membase API 用法，必须改用 DAV_3510 的 Regbase API。
 
 ### L2（官方文档 — 按需查阅）
 
@@ -79,8 +65,23 @@ done
 
 ### 阶段1: 分析原始代码
 
-读取 `shared/original/` 下的 op_kernel/*.cpp, *.h, op_host/*_tiling.h, *_tiling.cpp, *_def.cpp。
-理解计算逻辑、tiling策略、内存使用模式、现有优化手段。
+读取 `shared/original/` 下的代码文件（如 `*.cpp` / `*.h` / `*.py` / `*.cu` 等，具体后缀由 `CODE_TYPE` 决定）。
+理解计算逻辑、数据布局、内存使用模式、现有优化手段。
+
+**自主分析要求**（agent 根据代码实际特征自行判断各维度优先级，不强制顺序，不预设结论）：
+
+分析过程中优先按以下维度展开，特殊情况自行补充分析。各维度的结论须通过已声明的skill和知识库进行交叉验证。：
+
+| 分析维度 | 关注内容 |
+|---------|---------|
+| **架构适配** | 目标芯片的编程模型（Regbase/Membase）、核心数、Vector/Cube 单元配比、UB/L1/L0 容量与带宽等 |
+| **内存与执行模型** | 各内存层级（GM/UB/L1/L0）的使用方式、Queue BUFFER_NUM 配置、多缓冲策略（双缓冲）、同步原语（pipe/sync/barrier）的密度与必要性等 |
+| **Tiling 与分块策略** | Host 侧分块逻辑（block/tile/mask 划分）、TILING_KEY 分发策略（dtype/arch/模式分支）、各分支的 tile size 与边界处理等 |
+| **算子计算特性** | 计算模式（逐元素/归约/矩阵乘/访存密集型）、数据类型（fp16/fp32/bf16/int8）、数据布局（ND/NZ）、向量化/SIMD 机会、多精度混排可能性等 |
+| **精度约束与数值稳定性** | 精度标准（atol/rtol）、中间计算精度（fp32 中间值、混合精度）、rounding mode、数值稳定性风险（溢出/下溢）、特殊值处理（INF/NAN、小值域）等 |
+| **已有优化与可复用方案** | 现有 variant 结构（是否有多个 `KernelImpl` 或 `Process*` 入口）、已应用的优化手段、与当前策略相关的历史成功案例等 |
+
+> **知识库验证原则**：分析不是凭直觉猜测，每个维度的判断都须通过相关 skill 查询知识库，找到对应依据或同场景先例后再下结论。
 
 若 `parent_solution_ref` 非空，读取父变体代码作为优化起点。
 
@@ -88,13 +89,15 @@ done
 
 **严格遵从 prompt 中 `[MANDATORY OPTIMIZATION DIRECTION]` 和 `[Optimization Approach]` 的指导。**
 
+**优先新增模板文件，避免直接修改现有实现**。算子已有 variant 结构（如 `cross_entropy_loss` 的 `full_load.h`/`ar_big_c.h`）时，新增独立 `*{strategy}.h` 模板文件，原有文件仅追加 include 和 `TILING_KEY_IS(N)` 分发分支。
+
 修改范围约束：
 
 | 文件类型 | 权限 | 约束 |
 |---------|------|------|
-| op_kernel/*.cpp, *.h | 自由修改 | 不改调用签名 |
-| op_host/*_tiling.h, *_tiling.cpp | 允许修改 | 不改字段名 |
-| op_host/*_def.cpp | 受限修改 | 仅改编译选项/优化属性，禁改输入输出/类型约束 |
+| 核心实现文件（`*.cpp` / `*.h` / `*.cu` / `*.py` 等） | 自由修改 | 不改调用签名 |
+| 配置/元数据文件（tiling、注册表等） | 允许修改 | 不改字段名/接口定义 |
+| 接口定义文件 | 受限修改 | 仅改编译选项/优化属性，禁改输入输出/类型约束 |
 
 #### Shape-Conscious Modification（multi-shape 场景）
 
@@ -133,15 +136,7 @@ done
 
 ### 阶段4: 在 Worktree 中构建
 
-校验路径后，将 modified_files/ 中的文件复制到 worktree 的对应位置，执行构建（最多3次重试）：
-
-```bash
-python3 {SKILLS_DIR}/ops-evaluation/scripts/build_ops.py \
-    --repo-root {worktree_repo_root} \
-    --op-name {build_op_name} \
-    --soc {soc} \
-    --install-path {install_path}
-```
+校验路径后，将 modified_files/ 中的文件复制到 worktree 的对应位置，调用对应构建 skill 执行构建（最多3次重试）。skill 由主 agent 根据 `CODE_TYPE` 指定（如 `ops-evaluation`、`ascendc-evaluation`、`catlass-op-perf-tune` 等），agent 不直接执行构建命令。
 
 **关键校验**：复制完成后、构建开始前，用 `diff -rq worktree_op_path shared/original/` 确认 worktree 中确实存在修改。如果 worktree 与 original 完全一致，说明阶段2未产生实际代码修改，应停止构建并写入失败结果。
 
@@ -149,29 +144,11 @@ python3 {SKILLS_DIR}/ops-evaluation/scripts/build_ops.py \
 
 ### 阶段5: 评估（带设备排队锁）
 
-```bash
-python3 {SKILLS_DIR}/ops-evaluation/scripts/evaluate_ops_direct.py \
-    {op_name} \
-    --call-spec {call_spec_path} \
-    --baseline-path {baseline_install_path} \
-    --evolved-path {install_path} \
-    --device-id {session_device_id} \
-    --task-type {task_type} \
-    --shapes-mode {shapes_mode} \
-    --target-speedup {target_speedup} \
-    --eval-lock {eval_lock_path} \
-    --eval-lock-timeout {eval_lock_timeout} \
-    --baseline-cache {baseline_cache_path} \
-    --output {output_dir}/round_{r}/parallel_{p}/evaluation_results.json
-```
+调用对应评估 skill 执行性能评估（由主 agent 根据 `CODE_TYPE` 指定，如 `ops-evaluation`、`ascendc-evaluation`、`torch-ops-profiler` 等）。skill 负责对比 baseline 与 evolved 的性能差异，输出 `evaluation_results.json`。
 
-**Multi-shape 参数说明**（由主 agent 在 prompt 中填充，详见 ops-evo.md §4.3）:
-- `{shapes_mode}`:
-  - `"target"`：节点 strategy_combination **含** `P-ShapeSpec-01`（改动隔离在 specialized variant，default 未动 → 跳过泛化加速）
-  - `"all"`：节点 strategy_combination **不含** `P-ShapeSpec-01`（可能改了 default → 跑泛化兜底）
-- `{target_speedup}`：用户在 §1 提供的 target_speedup（multi-shape 模式下作为硬门控阈值；evaluate 据此判定 `all_target_meet_target` 和 `gating`）
+评估参数由主 agent 在 prompt 的 `[BUILD & EVAL CONTEXT]` 中传递（`shapes_mode`、`target_speedup`、`call_spec_path` 等），agent 直接透传给 skill，不解释参数含义。
 
-向后兼容：旧单 shape call_spec.json（顶层 `inputs`）会被 evaluate 入口自动归一化为单 target shape；无需修改本阶段命令。
+> **注**: `--eval-lock` 排队机制仍由 skill 内部实现，agent 不要绕过。
 
 ### 阶段6: 写入最终结果
 

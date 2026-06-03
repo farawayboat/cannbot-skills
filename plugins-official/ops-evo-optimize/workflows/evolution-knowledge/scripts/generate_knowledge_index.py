@@ -31,9 +31,12 @@ INDEX_PATH = SKILL_ROOT / "INDEX.json"
 SKILL = "evolution-knowledge"
 
 KIND_DIRS = {
-    "a3": SKILL_ROOT / "a3",
-    "a5": SKILL_ROOT / "a5",
+    "dav2201": SKILL_ROOT / "dav2201",
+    "dav3510": SKILL_ROOT / "dav3510",
 }
+
+# 已废弃、不再作为查询路径的目录（文件保留但不出现在索引中）
+DEPRECATED_CATEGORIES = {"algorithm_insights"}
 
 
 def discover():
@@ -45,9 +48,12 @@ def discover():
             if md.name == "SOURCE_KEY.md":
                 continue
             rel = md.relative_to(SKILL_ROOT).as_posix()
+            # 排除已废弃目录
+            if any(dep in rel for dep in DEPRECATED_CATEGORIES):
+                continue
             # source_key 用不带后缀的相对路径作为标识
             key_path = rel[:-3]  # strip ".md"
-            # 跳过 a3 / a5 顶层 INDEX.md 自身
+            # 跳过 dav2201 / dav3510 顶层 INDEX.md 自身
             entry = {
                 "source_key": f"{SKILL}#{key_path}",
                 "kind": kind,
@@ -70,10 +76,10 @@ def main():
     index = {
         "skill": SKILL,
         "version": "1.0",
-        "architectures": ["a3", "a5"],
+        "architectures": ["dav2201", "dav3510"],
         "categories": {
-            "a3": ["algorithm_insights", "proven_solutions"],
-            "a5": ["hardware", "regbase_api", "vf_programming",
+            "dav2201": ["proven_solutions"],
+            "dav3510": ["hardware", "regbase_api", "vf_programming",
                    "optimization_patterns", "translation_rules"],
         },
         "stats": {**by_kind, "total": len(entries)},

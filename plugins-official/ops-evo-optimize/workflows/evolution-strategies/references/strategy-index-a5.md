@@ -1,8 +1,8 @@
-# A5 (351x/Regbase) Kernel Optimization Strategy Index
+# DAV_3510 (Regbase) Kernel Optimization Strategy Index
 
-Source: A5 AscendC-A5-guide 知识库。本索引用于 A5 Regbase 架构的性能优化。
+Source: DAV_3510 Regbase 知识库。本索引用于 DAV_3510 Regbase 架构的性能优化。
 
-**注意**: 本索引与 A3 的 `strategy-index.md` 互补。A3 的 D/P/A/X 系列策略在 A5 上部分适用（见"A3 策略兼容性"章节），R 系列为 A5 Regbase 专用。
+**注意**: 本索引与 DAV_2201 的 `strategy-index.md` 互补。DAV_2201 的 D/P/A/X 系列策略在 DAV_3510 上部分适用（见"DAV_2201 策略兼容性"章节），R 系列为 DAV_3510 Regbase 专用。
 
 ## Regbase 优化策略 (R系列)
 
@@ -17,10 +17,10 @@ Source: A5 AscendC-A5-guide 知识库。本索引用于 A5 Regbase 架构的性�
 | R7 | SIMD/SIMT 混合编程 | 同时存在规则和不规则访问 | algorithm | strategies/a5_R7_simd_simt_hybrid.md |
 | R8 | Mutex 细粒度同步 | 粗粒度 SetFlag/WaitFlag 导致流水停顿 | instruction_sched | strategies/a5_R8_mutex_sync.md |
 
-## A3 策略兼容性
+## DAV_2201 策略兼容性
 
-### 直接复用（参数需适配 A5 UB 结构）
-| A3 ID | 策略 | A5 注意事项 |
+### 直接复用（参数需适配 DAV_3510 UB 结构）
+| DAV_2201 ID | 策略 | DAV_3510 注意事项 |
 |-------|------|-----------|
 | P1 | 双缓冲 | UB 248KB, bank 结构 8×2×16KB |
 | P2 | 自适应分块 | tile 大小建议对齐到 VL/sizeof(T) |
@@ -30,22 +30,22 @@ Source: A5 AscendC-A5-guide 知识库。本索引用于 A5 Regbase 架构的性�
 | A5-A8 | 精度优化 | 基本不变 |
 
 ### 需改写
-| A3 ID | 策略 | A5 替代方案 |
+| DAV_2201 ID | 策略 | DAV_3510 替代方案 |
 |-------|------|-----------|
 | P5 | 流水线同步 | 用 LocalMemBar 替代 pipe_barrier（VF 内部） |
 | P8 | UB 内存分区 | bank 结构变了 (8×2×16KB)，需重新规划 |
 | A4 | SetFlag/WaitFlag | VF 内部用 LocalMemBar，VF 外部保持不变 |
 
 ### 不适用
-| A3 ID | 策略 | 原因 |
+| DAV_2201 ID | 策略 | 原因 |
 |-------|------|------|
-| P11 | 尾块处理 (scalar 循环) | A5 用 UpdateMask 自动处理尾部 |
+| P11 | 尾块处理 (scalar 循环) | DAV_3510 用 UpdateMask 自动处理尾部 |
 
 ## How to Use
 
 1. 识别算子瓶颈类型 (bandwidth / tiling / algorithm / register_pressure / vf_fusion / instruction_sched)
 2. 从 R 系列选择对应策略
-3. 检查 A3 策略兼容性，适用则同时应用
+3. 检查 DAV_2201 策略兼容性，适用则同时应用
 4. **Read each referenced detail file** before modifying code
 
 ### Quick Reference by Bottleneck
@@ -53,7 +53,7 @@ Source: A5 AscendC-A5-guide 知识库。本索引用于 A5 Regbase 架构的性�
 | 瓶颈类型 | 推荐策略 |
 |---------|---------|
 | bandwidth (Load/Store 占比高) | R1, R5, P1, P10 |
-| tiling (UB 利用率低) | P2, P3, P4 (适配 A5 参数) |
+| tiling (UB 利用率低) | P2, P3, P4 (适配 DAV_3510 参数) |
 | algorithm (算法效率低) | R6, R7, P6, P13 |
 | register_pressure (spill/fill 指令) | R2, R1 |
 | vf_fusion (多 VF 未融合) | R1, R4 |
@@ -63,4 +63,4 @@ Source: A5 AscendC-A5-guide 知识库。本索引用于 A5 Regbase 架构的性�
 
 | ID | Strategy | When to Apply | Detail File |
 |----|----------|---------------|-------------|
-| (待发现) | A5 evo 过程中发现的新策略将记录在此 | - | - |
+| (待发现) | DAV_3510 evo 过程中发现的新策略将记录在此 | - | - |
