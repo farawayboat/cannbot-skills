@@ -119,6 +119,9 @@ def pytest_generate_tests(metafunc):
         if not evals_data:
             continue
         team_dir = get_team_path(team_name)
+        if team_dir is None:
+            logger.warning("Team directory not found for %s, skipping eval cases", team_name)
+            continue
         for eval_item in evals_data.get("evals", []):
             if eval_id and str(eval_item.get("id")) != str(eval_id):
                 continue
