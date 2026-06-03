@@ -263,6 +263,7 @@ def pytest_configure(config):
 
 def pytest_addoption(parser):
     parser.addoption("--skill", action="append", default=None, help="Run evals for specific skill(s)")
+    parser.addoption("--team", action="append", default=None, help="Run evals for specific team(s)")
     parser.addoption("--eval-id", action="store", default=None, help="Run specific eval by ID")
 
 
@@ -313,6 +314,74 @@ def load_evals_md(skill_name: str) -> Optional[Dict[str, Any]]:
     return parse_evals_md(evals_path)
 
 
+# ── Team 发现函数 ──────────────────────────────────────────────────
+
+def get_team_path(team_name: str) -> Optional[Path]:
+    """根据 team 名称查找实际路径"""
+    for team_dir_rel in CONFIG.get("team_dirs", []):
+        candidate = REPO_ROOT / team_dir_rel / team_name
+        if candidate.exists() and candidate.is_dir():
+            plugin_json = candidate / ".claude-plugin" / "plugin.json"
+            agents_md = candidate / "AGENTS.md"
+            if plugin_json.exists() and agents_md.exists():
+                return candidate
+    return None
+
+
+def get_all_teams() -> List[str]:
+    """扫描所有 team_dirs 配置的目录，返回有 AGENTS.md + plugin.json 的 team 名称列表。"""
+    teams = set()
+    team_whitelist = CONFIG.get("team_whitelist", [])
+    for team_dir_rel in CONFIG.get("team_dirs", []):
+        team_dir = REPO_ROOT / team_dir_rel
+        if not team_dir.exists():
+            continue
+        for item in team_dir.iterdir():
+            if not item.is_dir():
+                continue
+            if team_whitelist and item.name not in team_whitelist:
+                continue
+            plugin_json = item / ".claude-plugin" / "plugin.json"
+            agents_md = item / "AGENTS.md"
+            if plugin_json.exists() and agents_md.exists():
+                teams.add(item.name)
+    return sorted(teams)
+
+
+def get_teams_with_evals() -> List[str]:
+    """扫描 cases/ 目录，返回 team_name 匹配且在白名单中的 team 名列表。"""
+    teams = []
+    team_whitelist = CONFIG.get("team_whitelist", [])
+    if not EVALS_CASES_DIR.exists():
+        return teams
+    from evals_parser import parse_evals_md
+
+    for f in EVALS_CASES_DIR.iterdir():
+        if not f.is_file() or not f.name.endswith("_evals.md"):
+            continue
+        try:
+            data = parse_evals_md(f)
+        except Exception:
+            continue
+        if not data or data.get("target_type") != "team":
+            continue
+        team_name = data.get("team_name", "")
+        if not team_name:
+            continue
+        if team_whitelist and team_name not in team_whitelist:
+            continue
+        teams.append(team_name)
+    return sorted(teams)
+
+
+def load_team_evals_md(team_name: str) -> Optional[Dict[str, Any]]:
+    """从 cases/<team_name>_evals.md 加载 team 评测用例"""
+    from evals_parser import parse_evals_md
+
+    evals_path = EVALS_CASES_DIR / f"{team_name}_evals.md"
+    return parse_evals_md(evals_path)
+
+
 @pytest.fixture(scope="session")
 def skills_dir() -> Path:
     return REPO_ROOT
@@ -344,6 +413,36 @@ def skill_dir(request, skills_dir) -> Path:
     if not skill_path:
         pytest.skip(f"Skill directory not found: {skill_name}")
     return skill_path
+
+
+# ── Team fixtures ─────────────────────────────────────────────────
+
+@pytest.fixture(scope="session")
+def all_teams() -> List[str]:
+    return get_all_teams()
+
+
+@pytest.fixture(scope="session")
+def teams_with_evals() -> List[str]:
+    return get_teams_with_evals()
+
+
+@pytest.fixture
+def team_evals_data(request, teams_with_evals) -> Dict[str, Any]:
+    team_name = request.param
+    data = load_team_evals_md(team_name)
+    if data is None:
+        pytest.skip(f"No evals.md found for team: {team_name}")
+    return data
+
+
+@pytest.fixture
+def team_dir(request, skills_dir) -> Path:
+    team_name = request.param
+    team_path = get_team_path(team_name)
+    if not team_path:
+        pytest.skip(f"Team directory not found: {team_name}")
+    return team_path
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -706,6 +805,29 @@ TEST_DESCRIPTIONS = {
     "test_eval_case": "AI 语义评测",
     # Phase 1: test_skill_basic.py eval_mode 校验
     "test_skill_eval_mode_valid": "eval_mode 字段合法性",
+    # Team Phase 1: test_team_basic.py
+    "test_team_evals_md_exists": "Team evals.md 文件存在性",
+    "test_team_evals_md_valid": "Team evals.md 格式合法性",
+    "test_team_evals_md_has_team_name": "evals.md 包含 team_name 字段",
+    "test_team_evals_md_has_evals_list": "evals.md 包含 evals 列表",
+    "test_team_eval_cases_have_id": "Team 评测用例具有 id 字段",
+    "test_team_eval_cases_have_name": "Team 评测用例具有 case_name 字段",
+    "test_team_eval_cases_have_prompt": "Team 评测用例具有 prompt 字段",
+    "test_team_eval_cases_have_expected_output": "Team 评测用例具有 expected_output 字段",
+    "test_team_eval_cases_expectations_format": "Team expectations 字段格式合法",
+    "test_team_eval_ids_are_unique": "Team 用例 ID 唯一性",
+    "test_team_eval_ids_are_sequential": "Team 用例 ID 连续递增",
+    "test_team_prompt_is_descriptive": "Team prompt 非空（描述性检查）",
+    "test_team_expected_output_matches_prompt": "Team expected_output 长度检查",
+    "test_team_has_agents_md": "AGENTS.md 文件存在性",
+    "test_team_agents_md_has_frontmatter": "AGENTS.md YAML frontmatter 格式",
+    "test_team_agents_md_has_required_fields": "AGENTS.md frontmatter 必填字段",
+    "test_team_has_plugin_json": "plugin.json 文件存在性",
+    "test_team_plugin_json_valid": "plugin.json 格式合法性",
+    "test_team_has_init_sh": "init.sh 文件存在性",
+    "test_team_eval_mode_valid": "Team eval_mode 字段合法性",
+    # Team Phase 2: test_team_evals.py
+    "test_team_eval_case": "Team AI 语义评测",
 }
 
 

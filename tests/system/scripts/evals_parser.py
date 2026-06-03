@@ -229,6 +229,11 @@ def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
 
     frontmatter = _parse_frontmatter(content)
     skill_name = frontmatter.get("skill_name", "")
+    team_name = frontmatter.get("team_name", "")
+
+    if not skill_name and not team_name:
+        logger.warning("No skill_name or team_name in frontmatter of %s", file_path)
+        return None
 
     eval_mode = frontmatter.get("eval_mode", "text").strip().lower()
     if eval_mode not in ("text", "file_based"):
@@ -244,8 +249,16 @@ def parse_evals_md(file_path: Path) -> Optional[Dict[str, Any]]:
         case_name = bullet_titles[idx][1] if idx < len(bullet_titles) else ""
         evals.append(_parse_single_case(block, case_id, case_name, eval_mode))
 
-    return {
-        "skill_name": skill_name,
+    result: Dict[str, Any] = {
         "eval_mode": eval_mode,
         "evals": evals,
     }
+    if team_name:
+        result["team_name"] = team_name
+        result["target_type"] = "team"
+        result["target_name"] = team_name
+    else:
+        result["skill_name"] = skill_name
+        result["target_type"] = "skill"
+        result["target_name"] = skill_name
+    return result
