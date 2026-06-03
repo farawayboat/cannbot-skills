@@ -1,702 +1,632 @@
 #!/usr/bin/env python3
-# ----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2026 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
-# CANN Open Software License Agreement Version 2.0 (the "License").
-# Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-# See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------------------------------------
-"""AscendC 性能测试脚本 — 使用 torch_npu.profiler 测试算子性能表现。
+"""Kernel-level 性能测试（Driver + Worker 合一）。
 
-参考 triton/kernel-verifier/scripts/benchmark.py 的 profiler 测性能方式，
-支持解析 operator_details.csv 获取 device 侧算子级时延，并附带 time.perf_counter 兜底机制。
+Driver 模式（默认）：对每个 case × {reference, ascendc} 都用独立子进程跑 profiler，
+避免 NPU context 互相干扰。通过 torch_npu.profiler 解析 kernel_details.csv 拿到设备侧
+kernel 总时延，覆盖 PyTorch 内置 aten op (aclnnXxx) 和 AscendC 自定义 kernel，
+避免 host wall-time 中的 launch / dispatch 开销。
+
+Worker 模式（--worker）：由 driver 通过子进程调用，完成单个 (case, impl) 的 profiler 测量。
+
+用法:
+    # 与 performance.py 保持一致的调用方式
+    python lingxi_perf.py --output_dir /path/to/task_dir --warmup 5 --repeats 50 --seed 0
+    python lingxi_perf.py --output_dir /path/to/task_dir --output report.json --markdown report.md
+
+    # Worker 模式（内部使用，driver 自动调用）
+    python lingxi_perf.py --worker --output_dir /path/to/task_dir --case_idx 0 --impl reference ...
 """
-
 import argparse
-import copy
 import importlib.util
 import inspect
 import json
-import logging
 import os
+import re
 import shutil
 import statistics
+import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 import torch
 import torch.nn as nn
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-logger = logging.getLogger(__name__)
-
 
 # ============================================================================
-# 配置常量
+# 共享工具函数
 # ============================================================================
 
-WARMUP_DEFAULT = 5
-REPEATS_DEFAULT = 50
+def _load(path, name):
+    """动态加载 Python 模块。"""
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[name] = m
+    spec.loader.exec_module(m)
+    return m
 
 
-class BenchmarkSettings(NamedTuple):
-    """Benchmark runtime parameters shared across profiling functions."""
-    device: torch.device
-    warmup: int
-    repeats: int
-    seed: int
+def _find_cls(module, preferred):
+    """在模块中查找 nn.Module 子类，优先匹配 preferred 名称。"""
+    c = getattr(module, preferred, None)
+    if inspect.isclass(c) and issubclass(c, nn.Module):
+        return c
+    for _, v in vars(module).items():
+        if inspect.isclass(v) and issubclass(v, nn.Module) and v is not nn.Module:
+            return v
+    raise AttributeError(f"no nn.Module subclass found in {module.__file__}")
 
 
-class ModelInputs(NamedTuple):
-    """Model specification and input data for benchmarking."""
-    model_cls: type
-    init_inputs: list
-    input_groups: list
+def _move(v, d):
+    """递归将 tensor 移动到指定 device。"""
+    if isinstance(v, torch.Tensor):
+        return v.to(d)
+    if isinstance(v, (list, tuple)):
+        return type(v)(_move(x, d) for x in v)
+    return v
 
 
-# ============================================================================
-# 模型加载与输入解析
-# ============================================================================
-
-def _load_module(module_path: Path, module_name: str):
-    spec = importlib.util.spec_from_file_location(module_name, module_path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Unable to load module from {module_path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+def _clone(v):
+    """递归 clone tensor。"""
+    if isinstance(v, torch.Tensor):
+        return v.clone()
+    if isinstance(v, (list, tuple)):
+        return type(v)(_clone(x) for x in v)
+    return v
 
 
-def _find_model_class(module, preferred_name: str):
-    candidate = getattr(module, preferred_name, None)
-    if inspect.isclass(candidate) and issubclass(candidate, nn.Module):
-        return candidate
-    for _, value in vars(module).items():
-        if inspect.isclass(value) and issubclass(value, nn.Module) and value is not nn.Module:
-            return value
-    raise AttributeError(f"No nn.Module subclass found in {module.__file__}")
-
-
-def _clone_value(value):
-    if isinstance(value, torch.Tensor):
-        return value.clone()
-    if isinstance(value, list):
-        return [_clone_value(item) for item in value]
-    if isinstance(value, tuple):
-        return tuple(_clone_value(item) for item in value)
-    if isinstance(value, dict):
-        return {key: _clone_value(item) for key, item in value.items()}
-    return copy.deepcopy(value)
-
-
-def _move_to_device(value, device):
-    if isinstance(value, torch.Tensor):
-        return value.to(device)
-    if isinstance(value, list):
-        return [_move_to_device(item, device) for item in value]
-    if isinstance(value, tuple):
-        return tuple(_move_to_device(item, device) for item in value)
-    if isinstance(value, dict):
-        return {key: _move_to_device(item, device) for key, item in value.items()}
-    return value
-
-
-def _get_device():
-    if hasattr(torch, "npu") and torch.npu.is_available():
-        return torch.device("npu")
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    return torch.device("cpu")
-
-
-def _synchronize(device):
-    if device.type == "cuda":
-        torch.cuda.synchronize(device)
-        return
-    if device.type == "npu" and hasattr(torch, "npu"):
-        torch.npu.synchronize()
-
-
-def _extract_scalar_from_json(inp: dict):
-    """从 JSON scalar/attr 描述中提取具体值（兼容 range_values 回退）。"""
-    val = inp.get("value")
-    if val is not None:
-        return val
-    rv = inp.get("range_values")
-    if isinstance(rv, (int, float, bool, str)):
-        return rv
-    if isinstance(rv, list) and len(rv) > 0:
-        return rv[0]
-    dtype = inp.get("dtype", "")
-    if dtype == "bool":
-        return True
-    if dtype.startswith("int") or dtype.startswith("uint"):
-        return 1
-    return 1.0
-
-
-_DTYPE_MAP = {
-    "float32": torch.float32, "fp32": torch.float32,
-    "float16": torch.float16, "fp16": torch.float16,
-    "bfloat16": torch.bfloat16, "bf16": torch.bfloat16,
-    "float64": torch.float64, "fp64": torch.float64,
-    "int8": torch.int8, "int16": torch.int16,
-    "int32": torch.int32, "int64": torch.int64,
-    "uint8": torch.uint8, "uint16": torch.uint16,
-    "uint32": torch.uint32, "uint64": torch.uint64,
-    "bool": torch.bool,
-    "complex64": torch.complex64, "complex128": torch.complex128,
-}
-
-_FLOAT_DTYPES = {"float", "double", "fp32", "fp64", "float32", "float64"}
-_INT_DTYPES = {"int", "int64", "int32", "int16", "int8", "uint8", "uint16", "uint32", "uint64"}
-
-
-def _make_tensor_input(inp):
-    """Create a random tensor from a JSON input spec."""
-    dtype = _DTYPE_MAP.get(inp["dtype"], torch.float32)
-    shape = inp["shape"]
-    if dtype == torch.bool:
-        return torch.randint(0, 2, shape, dtype=dtype)
-    if dtype.is_floating_point or str(inp.get("dtype", "")).startswith("complex"):
-        return torch.randn(shape, dtype=dtype)
-    if str(inp.get("dtype", "")).startswith("uint"):
-        return torch.randint(0, 10, shape, dtype=torch.int64).to(dtype)
-    if str(inp.get("dtype", "")).startswith("int"):
-        return torch.randint(-10, 10, shape, dtype=dtype)
-    return torch.randn(shape, dtype=dtype)
-
-
-def _make_scalar_input(inp):
-    """Create a typed scalar from a JSON input spec."""
-    val = _extract_scalar_from_json(inp)
-    dtype = inp.get("dtype", "")
-    if dtype == "bool":
-        return bool(val)
-    if dtype in _FLOAT_DTYPES:
-        return float(val)
-    if dtype in _INT_DTYPES:
-        return int(val)
-    if str(dtype).startswith("complex"):
-        return complex(val)
-    return val
-
-
-def _get_input_groups_from_json(output_dir: Path):
-    """从 output_dir 下的 .json 文件读取输入 cases。"""
-    json_files = sorted(output_dir.glob("*.json"))
-    json_path = None
-    for f in json_files:
-        if not f.name.endswith("_all_case.json") and not f.name.endswith(".json.bak"):
-            json_path = f
-            break
-    if json_path is None:
-        raise FileNotFoundError(f"No suitable JSON case file found in {output_dir}")
-
-    with open(json_path, "r") as f:
-        cases = [json.loads(line) for line in f if line.strip()]
-
-    input_groups = []
-    for case in cases:
-        group = []
-        for inp in case["inputs"]:
-            if inp["type"] == "tensor":
-                group.append(_make_tensor_input(inp))
-            elif inp["type"] in ("attr", "scalar"):
-                group.append(_make_scalar_input(inp))
-            else:
-                group.append(inp.get("value"))
-        input_groups.append(group)
-
-    return input_groups, str(json_path)
-
-
-def _get_input_groups_from_module(module):
-    """优先使用 model.py 自带的 get_input_groups / get_inputs 生成输入。"""
-    if hasattr(module, "get_input_groups"):
-        groups = module.get_input_groups()
-        if isinstance(groups, list) and groups:
-            return groups
-    if hasattr(module, "get_inputs"):
-        inputs = module.get_inputs()
-        if isinstance(inputs, list) and inputs:
-            return [inputs]
+def _find_file(root, name):
+    """递归查找文件。"""
+    for r, _, files in os.walk(root):
+        if name in files:
+            return os.path.join(r, name)
     return None
 
 
-def _load_impl(output_dir: Path, impl: str):
-    if impl == "reference":
-        module_path = output_dir / "model.py"
-        preferred_class = "Model"
-    elif impl == "ascendc":
-        module_path = output_dir / "model_new_ascendc.py"
-        preferred_class = "ModelNew"
-    else:
-        raise ValueError(f"Unsupported impl: {impl}")
-
-    if not module_path.is_file():
-        raise FileNotFoundError(f"missing {impl} model: {module_path}")
-
-    module = _load_module(module_path, f"perf_{impl}_model")
-    model_cls = _find_model_class(module, preferred_class)
-    return module, model_cls, module_path
-
-
 # ============================================================================
-# 性能分析逻辑（参考 triton benchmark.py）
+# Worker 模式：单 case 性能测量
 # ============================================================================
 
-def _find_profile_file(profile_path: str, filename: str) -> Optional[str]:
-    for root, _, files in os.walk(profile_path):
-        if filename in files:
-            return os.path.join(root, filename)
-    return None
+def _parse_kernels(profile_path, repeats):
+    """解析 kernel_details.csv，返回 (avg_kernel_ms, breakdown_dict)。"""
+    csv_path = _find_file(profile_path, "kernel_details.csv")
+    if not csv_path:
+        return None, "no_csv"
+    try:
+        import pandas as pd
+        df = pd.read_csv(csv_path)
+    except Exception as e:
+        return None, f"read_err:{e}"
+    if df.empty or "Duration(us)" not in df.columns:
+        return None, "empty_or_bad"
+
+    total_us = df["Duration(us)"].astype(float).sum()
+    avg_ms = (total_us / repeats) / 1000.0
+    breakdown = {}
+    for n, g in df.groupby("Name"):
+        breakdown[str(n)] = {
+            "calls": int(len(g)),
+            "total_us": float(g["Duration(us)"].astype(float).sum()),
+            "avg_us": float(g["Duration(us)"].astype(float).mean()),
+        }
+    return avg_ms, breakdown
 
 
-def _cleanup_profile_path(profile_path: str) -> None:
+def _profile(model, inputs, warmup, repeats, tag):
+    """运行 torch_npu.profiler 并解析 kernel 时延。"""
+    import torch_npu
+
+    profile_path = f"/tmp/perfk_{tag}_{int(time.time() * 1000)}_{os.getpid()}"
     if os.path.exists(profile_path):
         shutil.rmtree(profile_path, ignore_errors=True)
 
-
-def _parse_operator_latency(profile_path: str, active_count: int) -> Tuple[Optional[Dict[str, float]], Optional[float]]:
-    """从 profiling 结果文件中提取算子时延数据。"""
-    try:
-        import pandas as pd
-    except ImportError:
-        _cleanup_profile_path(profile_path)
-        return None, None
-
-    operator_details_file = _find_profile_file(profile_path, "operator_details.csv")
-    if not operator_details_file or not os.path.exists(operator_details_file):
-        _cleanup_profile_path(profile_path)
-        return None, None
-
-    try:
-        df = pd.read_csv(operator_details_file)
-    except Exception:
-        _cleanup_profile_path(profile_path)
-        return None, None
-
-    required_columns = ["Name", "Device Self Duration(us)"]
-    missing_columns = [col for col in required_columns if col not in df.columns]
-    if missing_columns:
-        _cleanup_profile_path(profile_path)
-        return None, None
-
-    if "Count" not in df.columns:
-        return _parse_without_count(df, profile_path, active_count)
-    return _parse_with_count(df, profile_path, active_count)
-
-
-def _parse_without_count(
-    df: Any, profile_path: str, active_count: int
-) -> Tuple[Optional[Dict[str, float]], Optional[float]]:
-    operator_avg_times = {}
-    grouped = df.groupby("Name")["Device Self Duration(us)"].sum()
-    for op_name_str, total_us in grouped.items():
-        operator_avg_times[op_name_str] = total_us / active_count
-    total_avg_us = sum(operator_avg_times.values())
-    total_avg_ms = total_avg_us / 1000.0
-    _cleanup_profile_path(profile_path)
-    return operator_avg_times, round(total_avg_ms, 4)
-
-
-def _parse_with_count(
-    df: Any, profile_path: str, active_count: int
-) -> Tuple[Optional[Dict[str, float]], Optional[float]]:
-    valid_ops = df[df["Count"] == active_count].copy()
-    if valid_ops.empty:
-        _cleanup_profile_path(profile_path)
-        return None, None
-
-    operator_avg_times = {}
-    grouped = valid_ops.groupby("Name")
-    for op_name_str, group in grouped:
-        total_us = group["Device Self Duration(us)"].sum()
-        avg_us = total_us / active_count
-        operator_avg_times[op_name_str] = avg_us
-
-    total_avg_us = sum(operator_avg_times.values())
-    total_avg_ms = total_avg_us / 1000.0
-    _cleanup_profile_path(profile_path)
-    return operator_avg_times, round(total_avg_ms, 4)
-
-
-def _make_profiler_config():
-    """Create NPU profiler experimental config.
-
-    torch_npu only exposes _ExperimentalConfig for profiler configuration;
-    this wrapper isolates the protected-access call in one place.
-    """
-    import torch_npu
-    _experimental_config = getattr(torch_npu.profiler, '_ExperimentalConfig')
-    return _experimental_config(
+    exp = torch_npu.profiler._ExperimentalConfig(
         aic_metrics=None,
         profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
         l2_cache=False,
-        data_simplification=False
+        data_simplification=False,
     )
-
-
-def _run_profiler_with_config(test_fn: callable, warmup: int, repeats: int, profile_name: str) -> str:
-    """运行 NPU profiler 并返回生成的性能分析目录路径。"""
-    import torch_npu
-
-    experimental_config = _make_profiler_config()
-
-    test_fn()
-    torch.npu.synchronize()
-
-    skip_first = 1 + warmup
-    total_steps = skip_first + repeats
-
-    timestamp = int(time.time() * 1000)
-    profile_path = os.path.join(os.getcwd(), f"{profile_name}_{timestamp}")
+    skip_first = 1
+    total = skip_first + warmup + repeats
 
     with torch_npu.profiler.profile(
-        activities=[
-            torch_npu.profiler.ProfilerActivity.NPU,
-            torch_npu.profiler.ProfilerActivity.CPU
-        ],
+        activities=[torch_npu.profiler.ProfilerActivity.NPU,
+                    torch_npu.profiler.ProfilerActivity.CPU],
         schedule=torch_npu.profiler.schedule(
             wait=0, warmup=warmup, active=repeats, repeat=1, skip_first=skip_first
         ),
         on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(profile_path),
         record_shapes=False,
-        profile_memory=False,
-        with_stack=False,
-        with_flops=False,
-        with_modules=False,
-        experimental_config=experimental_config,
+        experimental_config=exp,
     ) as prof:
-        for _ in range(total_steps):
-            test_fn()
+        for _ in range(total):
+            with torch.no_grad():
+                _ = model(*inputs)
             prof.step()
             torch.npu.synchronize()
 
-    return profile_path
+    avg_ms, breakdown = None, "init"
+    for i in range(30):
+        time.sleep(0.2)                     # 200ms 轮询，比 1s 盲等更紧凑
+        avg_ms, breakdown = _parse_kernels(profile_path, repeats)
+        if avg_ms is not None:
+            break
+    shutil.rmtree(profile_path, ignore_errors=True)
+    return avg_ms, breakdown
 
 
-def _measure_single_with_profiler(
-    *args,
-) -> Tuple[Optional[Dict[str, float]], Optional[float], float]:
-    model, inputs, warmup, repeats, profile_name, device = args
-    """使用 torch_npu.profiler 测量单次性能。"""
-    import torch_npu
+def _profile_single_impl(out_dir, case_idx, impl, warmup, repeats, seed, device,
+                         init_args=None, input_groups=None):
+    """测量单个 impl（reference 或 ascendc）的 kernel 时延。
 
-    # warmup + 同步
-    with torch.no_grad():
-        _ = model(*inputs)
-    torch.npu.synchronize()
+    init_args / input_groups 可由调用方预加载传入（both 模式共用），避免重复 import。
+    """
+    if impl == "reference":
+        mod = _load(out_dir / "model.py", "ref_mod")
+        cls = _find_cls(mod, "Model")
+    else:
+        mod = _load(out_dir / "model_new_ascendc.py", "asc_mod")
+        cls = _find_cls(mod, "ModelNew")
 
-    def test_fn():
-        with torch.no_grad():
-            _ = model(*inputs)
-        torch.npu.synchronize()
-
-    try:
-        profile_path = _run_profiler_with_config(test_fn, warmup, repeats, profile_name)
-        operators, latency_ms = _parse_operator_latency(profile_path, repeats)
-    except Exception as e:
-        logger.warning("torch_npu.profiler 获取数据失败: %s，使用兜底测试机制...", e)
-        operators, latency_ms = None, None
-
-    if operators is None or latency_ms is None or latency_ms <= 0.0001:
-        logger.warning(
-            "profiler 无法获取有效时延数据（当前:%s ms），将使用 time.perf_counter() 兜底...",
-            latency_ms,
-        )
-        return _measure_single_fallback(model, inputs, warmup, repeats, device)
-
-    peak_memory = torch.npu.max_memory_allocated() / (1024 * 1024)
-    return operators, latency_ms, round(peak_memory, 2)
-
-
-def _measure_single_fallback(model, inputs, warmup: int, repeats: int, device) -> Tuple[Dict[str, float], float, float]:
-    """使用 time.perf_counter() 的兜底测试机制。"""
-    import torch_npu
-
-    with torch.no_grad():
-        for _ in range(warmup):
-            _ = model(*inputs)
-    torch.npu.synchronize()
-
-    latencies = []
-    for _ in range(repeats):
-        torch.npu.synchronize()
-        start = time.perf_counter()
-        with torch.no_grad():
-            _ = model(*inputs)
-        torch.npu.synchronize()
-        end = time.perf_counter()
-        latencies.append((end - start) * 1000.0)
-
-    avg_latency_ms = statistics.mean(latencies)
-    peak_memory = torch.npu.max_memory_allocated() / (1024 * 1024)
-    return {}, round(avg_latency_ms, 4), round(peak_memory, 2)
-
-
-# ============================================================================
-# 主测试逻辑
-# ============================================================================
-
-def _find_json_path(output_dir_path):
-    """在 output_dir 中定位 JSON case 文件。"""
-    for f in sorted(output_dir_path.glob("*.json")):
-        if not f.name.endswith("_all_case.json") and not f.name.endswith(".json.bak"):
-            return str(f)
-    return str(output_dir_path / f"{output_dir_path.name}.json")
-
-
-def _benchmark_impl(*args):
-    model_cls, init_inputs, input_groups, device, warmup, repeats, label, seed = args
-    """对一种实现（reference/ascendc）执行完整的性能测试。"""
     torch.manual_seed(seed)
     if hasattr(torch, "npu"):
         torch.npu.manual_seed(seed)
-    model = model_cls(*_clone_value(init_inputs)).to(device).eval()
 
-    case_results = []
-    for idx, inputs in enumerate(input_groups):
-        model_inputs = _move_to_device(_clone_value(inputs), device)
-        operators, latency_ms, peak_mem = _measure_single_with_profiler(
-            model, model_inputs, warmup, repeats, f"{label}_profile_case{idx}", device
-        )
-        case_results.append({
-            "index": idx,
-            "latency_ms": latency_ms,
-            "peak_memory_mb": peak_mem,
-            "operators": operators or {},
-        })
-    return case_results
+    if init_args is None:
+        init_args = getattr(_load(out_dir / "model.py", "ref_for_init"),
+                            "get_init_inputs", lambda: [])()
+    if input_groups is None:
+        input_groups = _load(out_dir / "model.py", "ref_for_inputs").get_input_groups()
 
+    model = cls(*_clone(init_args)).to(device).eval()
+    inputs = _move(_clone(input_groups[case_idx]), device)
 
-def _compute_speedups(ref_cases, asc_cases):
-    """计算 per-case 及 overall 加速比。"""
-    speedups = []
-    per_case = []
-    for ref_case, asc_case in zip(ref_cases, asc_cases):
-        ref_lat = ref_case["latency_ms"]
-        asc_lat = asc_case["latency_ms"]
-        speedup = ref_lat / asc_lat if asc_lat and asc_lat > 0 else float("inf")
-        speedups.append(speedup)
-        per_case.append({
-            "index": ref_case["index"],
-            "reference_ms": ref_lat,
-            "ascendc_ms": asc_lat,
-            "speedup": round(speedup, 4),
-        })
-    overall = round(statistics.mean(speedups), 4) if speedups else None
-    return per_case, overall
-
-
-def _make_report(*args):
-    output_dir_path, device, warmup, repeats, seed, ref_path, asc_path, json_path = args
+    avg_ms, breakdown = _profile(model, inputs, warmup, repeats,
+                                 f"{impl}_c{case_idx}")
     return {
-        "op": output_dir_path.name,
-        "output_dir": str(output_dir_path),
-        "json_path": json_path,
-        "device": str(device),
-        "warmup": warmup,
-        "repeats": repeats,
-        "seed": seed,
-        "reference": {
-            "model_path": str(ref_path),
-            "case_results": [],
-            "ok": False,
-            "error": "",
-        },
-        "ascendc": {
-            "model_path": str(asc_path),
-            "case_results": [],
-            "ok": False,
-            "error": "",
-        },
-        "per_case_speedup": [],
-        "overall_speedup": None,
+        "avg_kernel_ms": avg_ms,
+        "breakdown": breakdown if isinstance(breakdown, dict) else None,
+        "error": None if avg_ms is not None else str(breakdown),
     }
 
 
-def _run_impl_benchmark(*args):
-    report, impl_key, model_cls, init_inputs, input_groups, device, warmup, repeats, seed = args
-    try:
-        report[impl_key]["case_results"] = _benchmark_impl(
-            model_cls, init_inputs, input_groups, device, warmup, repeats, impl_key[:3], seed
-        )
-        report[impl_key]["ok"] = True
-    except Exception as exc:
-        report[impl_key]["error"] = f"{type(exc).__name__}: {exc}"
-        import traceback
-        traceback.print_exc()
+def worker_main():
+    """Worker 入口：测量单个 (case_idx, impl) 的 kernel 时延。"""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--output_dir", required=True)
+    ap.add_argument("--case_idx", type=int, required=True)
+    ap.add_argument("--impl", choices=["reference", "ascendc", "both"], required=True)
+    ap.add_argument("--warmup", type=int, default=5)
+    ap.add_argument("--repeats", type=int, default=50)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--device", type=int, default=None,
+                    help="NPU 设备 id；默认跟随 ASCEND_RT_VISIBLE_DEVICES，否则使用 npu:0")
+    args = ap.parse_args()
 
+    # 若显式传入 --device，覆写环境变量；driver 已通过 env 传入时会命中
+    if args.device is not None:
+        os.environ["ASCEND_RT_VISIBLE_DEVICES"] = str(args.device)
 
-def run_performance(output_dir: str, warmup: int = WARMUP_DEFAULT, repeats: int = REPEATS_DEFAULT, seed: int = 0):
-    """对指定 output_dir 进行 reference vs ascendc 性能测试。
+    out_dir = Path(args.output_dir).resolve()
+    sys.path.insert(0, str(out_dir / "kernel" / "build"))
+    sys.path.insert(0, str(out_dir))
 
-    Returns:
-        dict: 包含每个 case 的 latency、operators、speedup 等。
-    """
-    output_dir_path = Path(output_dir).resolve()
-    device = _get_device()
-
-    ref_module, ref_cls, ref_path = _load_impl(output_dir_path, "reference")
-    asc_module, asc_cls, asc_path = _load_impl(output_dir_path, "ascendc")
-
-    init_inputs = getattr(ref_module, "get_init_inputs", lambda: [])()
-
-    input_groups = _get_input_groups_from_module(ref_module)
-    if input_groups is not None:
-        json_path = _find_json_path(output_dir_path)
+    if args.impl == "both":
+        # ref 和 asc 在同一个子进程内先后测量，避免两次子进程冷启动
+        # 预加载 init_args / input_groups，ref 和 asc 共用，省去重复 import model.py
+        ref_mod = _load(out_dir / "model.py", "ref_for_both")
+        init_args = getattr(ref_mod, "get_init_inputs", lambda: [])()
+        input_groups = getattr(ref_mod, "get_input_groups",
+                               getattr(ref_mod, "get_inputs", lambda: [[]]))()
+        device = torch.device("npu")
+        ref_res = _profile_single_impl(out_dir, args.case_idx, "reference",
+                                       args.warmup, args.repeats, args.seed, device,
+                                       init_args=init_args, input_groups=input_groups)
+        asc_res = _profile_single_impl(out_dir, args.case_idx, "ascendc",
+                                       args.warmup, args.repeats, args.seed, device,
+                                       init_args=init_args, input_groups=input_groups)
+        result = {
+            "case_idx": args.case_idx,
+            "impl": "both",
+            "ref": ref_res,
+            "asc": asc_res,
+        }
     else:
-        input_groups, json_path = _get_input_groups_from_json(output_dir_path)
-
-    report = _make_report(output_dir_path, device, warmup, repeats, seed, ref_path, asc_path, json_path)
-
-    _run_impl_benchmark(report, "reference", ref_cls, init_inputs, input_groups,
-                        device, warmup, repeats, seed)
-    _run_impl_benchmark(report, "ascendc", asc_cls, init_inputs, input_groups,
-                        device, warmup, repeats, seed)
-
-    if report["reference"]["ok"] and report["ascendc"]["ok"]:
-        report["per_case_speedup"], report["overall_speedup"] = _compute_speedups(
-            report["reference"]["case_results"],
-            report["ascendc"]["case_results"],
-        )
-
-    return report
+        device = torch.device("npu")
+        res = _profile_single_impl(out_dir, args.case_idx, args.impl,
+                                   args.warmup, args.repeats, args.seed, device)
+        result = {
+            "case_idx": args.case_idx,
+            "impl": args.impl,
+            "avg_kernel_ms": res["avg_kernel_ms"],
+            "breakdown": res["breakdown"],
+            "error": res["error"],
+        }
+    print("__RESULT_JSON__" + json.dumps(result))
 
 
-def _print_report(report: dict):
-    lines = []
-    lines.append("=" * 88)
-    lines.append("Performance Report (AscendC)")
-    lines.append("=" * 88)
-    lines.append(f"Operator    : {report['op']}")
-    lines.append(f"Output Dir  : {report['output_dir']}")
-    lines.append(f"JSON Path   : {report['json_path']}")
-    lines.append(f"Device      : {report['device']}")
-    lines.append(f"Warmup      : {report['warmup']}")
-    lines.append(f"Repeat      : {report['repeats']}")
-    lines.append(f"Seed        : {report['seed']}")
-    lines.append("-" * 88)
+# ============================================================================
+# Driver 模式：编排与汇总
+# ============================================================================
 
-    # Impl summary
-    for impl in ("reference", "ascendc"):
-        r = report[impl]
-        status = "OK" if r["ok"] else "ERROR"
-        lines.append(f"{impl:<12} {status:<8} {r['model_path']}")
-        if not r["ok"]:
-            lines.append(f"  error: {r['error']}")
+def pick_idle_npu(default=0):
+    """解析 `npu-smi info` 选空闲的 NPU（按 AICore% + HBM/显存占用排序）。失败回退 default。"""
+    try:
+        p = subprocess.run(["npu-smi", "info"], capture_output=True, text=True, timeout=10)
+        if p.returncode != 0:
+            return default
+    except Exception:
+        return default
 
-    # Per-case speedup
-    if report["per_case_speedup"]:
-        lines.append("-" * 88)
-        lines.append("Per-Case Speedup (reference / ascendc)")
-        lines.append("-" * 88)
-        lines.append(f"{'Case':<8} {'Ref(ms)':>12} {'AscendC(ms)':>14} {'Speedup':>10}")
-        lines.append("-" * 88)
-        for case in report["per_case_speedup"]:
-            lines.append(
-                f"[{case['index']:<5}] {case['reference_ms']:>12.4f} "
-                f"{case['ascendc_ms']:>14.4f} {case['speedup']:>10.2f}x"
-            )
-        lines.append("-" * 88)
-        lines.append(f"Overall speedup: {report['overall_speedup']:.2f}x")
-        lines.append("=" * 88)
+    devices = {}
+    cur = None
+    head_re = re.compile(r"^\|\s+(\d+)\s+\S+\s+\|\s+\w+\s+\|")
+    bus_re = re.compile(
+        r"^\|\s+\d+\s+\|\s+[0-9A-Fa-f:.]+\s+\|\s+(\d+)\s+(\d+)\s*/\s*(\d+)(?:\s+(\d+)\s*/\s*(\d+))?"
+    )
+    for line in p.stdout.splitlines():
+        m2 = bus_re.match(line)
+        if m2 and cur is not None:
+            aicore = int(m2.group(1))
+            mem_used = int(m2.group(2))
+            mem_total = max(int(m2.group(3)), 1)
+            hbm_used = int(m2.group(4)) if m2.group(4) else 0
+            hbm_total = max(int(m2.group(5)), 1) if m2.group(5) else 1
+            mem_ratio = max(mem_used / mem_total, hbm_used / hbm_total)
+            devices[cur] = (aicore, mem_ratio)
+            cur = None
+            continue
+        m1 = head_re.match(line)
+        if m1:
+            cur = int(m1.group(1))
 
-    logger.info("\n".join(lines))
+    if not devices:
+        return default
+    best_id, _ = min(devices.items(), key=lambda kv: (kv[1][0], kv[1][1]))
+    return best_id
 
 
-def _report_to_markdown(report: dict) -> str:
-    """将性能报告转为 markdown 格式，便于写入 trace.md。"""
+def _run_single(out_dir, idx, impl, warmup, repeats, seed, device_id):
+    """启动子进程测量单个 (case, impl)，返回解析后的结果 dict。"""
+    cmd = [
+        sys.executable, os.path.abspath(__file__), "--worker",
+        "--output_dir", str(out_dir),
+        "--case_idx", str(idx),
+        "--impl", impl,
+        "--warmup", str(warmup),
+        "--repeats", str(repeats),
+        "--seed", str(seed),
+    ]
+    env = os.environ.copy()
+    env["ASCEND_RT_VISIBLE_DEVICES"] = str(device_id)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
+    for line in proc.stdout.splitlines():
+        if line.startswith("__RESULT_JSON__"):
+            return json.loads(line[len("__RESULT_JSON__"):])
+    return {
+        "case_idx": idx,
+        "impl": impl,
+        "avg_kernel_ms": None,
+        "error": f"no_result; stderr_tail={proc.stderr[-300:]}",
+    }
+
+
+def _report_to_markdown(report):
+    """将性能报告转为 markdown 格式（与 performance.py 一致）。"""
     lines = []
     lines.append("## Performance Analysis")
     lines.append("")
-    lines.append(f"- **Operator**: {report['op']}")
-    lines.append(f"- **Device**: {report['device']}")
+    lines.append(f"- **Operator**: {report['task']}")
+    lines.append(f"- **Device**: npu:{report['device_id']} (source={report['device_select_source']})")
     lines.append(f"- **Warmup**: {report['warmup']}")
-    lines.append(f"- **Repeat**: {report['repeats']}")
+    lines.append(f"- **Repeats**: {report['repeats']}")
+    lines.append(f"- **Seed**: {report['seed']}")
+    lines.append(f"- **Timing method**: {report['timing_method']}")
     lines.append("")
 
-    for impl in ("reference", "ascendc"):
-        r = report[impl]
-        status = "OK" if r["ok"] else "ERROR"
-        lines.append(f"### {impl.capitalize()} ({status})")
-        lines.append(f"- Model: `{r['model_path']}`")
-        if not r["ok"]:
-            lines.append(f"- Error: `{r['error']}`")
-        else:
-            for case in r["case_results"]:
-                idx = case["index"]
-                lat = case["latency_ms"]
-                mem = case["peak_memory_mb"]
-                lines.append(f"- case[{idx}]: latency={lat:.4f} ms, peak_memory={mem:.2f} MB")
-        lines.append("")
-
-    if report["per_case_speedup"]:
+    if report.get("per_case"):
         lines.append("### Per-Case Speedup")
         lines.append("")
-        lines.append("| case | reference (ms) | ascendc (ms) | speedup |")
-        lines.append("|------|---------------|-------------|---------|")
-        for case in report["per_case_speedup"]:
-            lines.append(
-                f"| {case['index']} | {case['reference_ms']:.4f} | "
-                f"{case['ascendc_ms']:.4f} | {case['speedup']:.2f}x |"
-            )
+        lines.append("| case | shape | dtype | reference (ms) | ascendc (ms) | speedup |")
+        lines.append("|------|-------|-------|---------------|-------------|---------|")
+        for case in report["per_case"]:
+            shape = case.get("shape", "?")
+            dtype = case.get("dtype", "?")
+            ref = case.get("ref_kernel_ms")
+            asc = case.get("asc_kernel_ms")
+            sp = case.get("speedup")
+            ref_str = f"{ref:.4f}" if ref is not None else "N/A"
+            asc_str = f"{asc:.4f}" if asc is not None else "N/A"
+            sp_str = f"{sp:.2f}x" if sp is not None else "N/A"
+            lines.append(f"| {case['case']} | {shape} | {dtype} | {ref_str} | {asc_str} | {sp_str} |")
         lines.append("")
-        lines.append(f"**Overall speedup**: {report['overall_speedup']:.2f}x")
+
+    if report.get("geomean_speedup") is not None:
+        lines.append("### Summary")
+        lines.append("")
+        lines.append("| Metric | Value |")
+        lines.append("|--------|-------|")
+        lines.append(f"| Geomean speedup | {report['geomean_speedup']:.2f}x (主指标) |")
+        lines.append(f"| Mean speedup | {report['mean_speedup']:.2f}x |")
+        lines.append(f"| Median speedup | {report['median_speedup']:.2f}x |")
+        lines.append(f"| Min / Max speedup | {report['min_speedup']:.2f}x / {report['max_speedup']:.2f}x |")
+        if report.get("mean_ref_ms") is not None:
+            lines.append(f"| Ref mean / median | {report['mean_ref_ms']:.4f} / {report['median_ref_ms']:.4f} ms |")
+            lines.append(f"| Asc mean / median | {report['mean_asc_ms']:.4f} / {report['median_asc_ms']:.4f} ms |")
+            lines.append(f"| Ref / Asc total | {report['total_ref_ms']:.4f} / {report['total_asc_ms']:.4f} ms |")
+            lines.append(f"| Total speedup (Σref/Σasc) | {report['total_speedup']:.2f}x |")
+        lines.append(f"| Valid cases | {report['n_cases_valid']}/{report['n_cases_total']} |")
         lines.append("")
 
     return "\n".join(lines)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="AscendC 性能测试脚本（基于 torch_npu.profiler）")
-    parser.add_argument(
-        "--output_dir", required=True,
-        help="算子输出目录（包含 model.py, model_new_ascendc.py, .json）",
-    )
-    parser.add_argument("--warmup", type=int, default=WARMUP_DEFAULT, help="warmup 次数（默认 5）")
-    parser.add_argument("--repeats", type=int, default=REPEATS_DEFAULT, help="正式测试次数（默认 50）")
-    parser.add_argument("--seed", type=int, default=0, help="随机种子（默认 0）")
-    parser.add_argument("--output", help="输出 JSON 报告文件路径")
-    parser.add_argument("--markdown", help="输出 Markdown 报告文件路径（用于 trace.md）")
-    args = parser.parse_args()
+def _report_to_text(report):
+    """生成与打屏输出一致的文本报告，用于保存 performance.log。"""
+    lines = []
+    lines.append("=" * 100)
+    lines.append(f"Kernel-level Performance: {report['task']}  "
+                 f"(warmup={report['warmup']}, repeats={report['repeats']}, seed={report['seed']})")
+    lines.append("=" * 100)
+    lines.append(f"{'Case':<5} {'Shape':<35} {'dtype':<10} {'Ref(ms)':>12} {'Asc(ms)':>12} {'Speedup':>10}")
+    lines.append("-" * 100)
 
-    report = run_performance(args.output_dir, args.warmup, args.repeats, args.seed)
-    _print_report(report)
-    
-    if args.output:
-        # 1. 检查路径是否已经是一个存在的目录
-        if os.path.isdir(args.output):
-            # 2. 如果是目录，自动拼接一个默认的文件名 (例如 report.json)
-            save_path = os.path.join(args.output, "preformance.json")
-            logger.info("提示: 检测到输出路径为目录，将自动保存为: %s", save_path)
+    for case in report.get("per_case", []):
+        shape = case.get("shape", "?")
+        dtype = case.get("dtype", "?")
+        ref_ms = case.get("ref_kernel_ms")
+        asc_ms = case.get("asc_kernel_ms")
+        sp = case.get("speedup")
+        if ref_ms is not None and asc_ms is not None and sp is not None:
+            lines.append(f"{case['case']:<5} {shape:<35} {dtype:<10} {ref_ms:>12.6f} {asc_ms:>12.6f} {sp:>9.2f}x")
         else:
-            # 3. 如果不是目录，则按原样处理（视为文件路径）
-            # 注意：这里也可以增加检查父目录是否存在的逻辑，防止路径错误
+            ref_str = f"{ref_ms:.6f}" if ref_ms is not None else "N/A"
+            asc_str = f"{asc_ms:.6f}" if asc_ms is not None else "N/A"
+            ref_err = case.get("ref_error", "")
+            asc_err = case.get("asc_error", "")
+            lines.append(f"{case['case']:<5} {shape:<35} {dtype:<10} "
+                         f"{ref_str:>12} {asc_str:>12} "
+                         f"{'N/A':>10}  (ref_err={ref_err}, asc_err={asc_err})")
+
+    lines.append("-" * 100)
+    if report.get("geomean_speedup") is not None:
+        lines.append("--- Speedup ---")
+        lines.append(f"  Geomean : {report['geomean_speedup']:.2f}x  ← 主指标")
+        lines.append(f"  Mean    : {report['mean_speedup']:.2f}x")
+        lines.append(f"  Median  : {report['median_speedup']:.2f}x")
+        lines.append(f"  Min/Max : {report['min_speedup']:.2f}x / {report['max_speedup']:.2f}x")
+        lines.append(f"  Valid   : {report['n_cases_valid']}/{report['n_cases_total']}")
+    if report.get("mean_ref_ms") is not None:
+        lines.append("--- Kernel Time (ms) ---")
+        lines.append(f"  Ref  mean/median/total : {report['mean_ref_ms']:.4f} / {report['median_ref_ms']:.4f} / {report['total_ref_ms']:.4f}")
+        lines.append(f"  Asc  mean/median/total : {report['mean_asc_ms']:.4f} / {report['median_asc_ms']:.4f} / {report['total_asc_ms']:.4f}")
+        lines.append(f"  Total speedup (Σref/Σasc) : {report['total_speedup']:.2f}x")
+    lines.append("=" * 100)
+
+    # kernel breakdown
+    for case in report.get("per_case", []):
+        ref_bd = case.get("ref_breakdown")
+        asc_bd = case.get("asc_breakdown")
+        if ref_bd or asc_bd:
+            lines.append(f"\n[case {case['case']}] {case.get('shape','?')} {case.get('dtype','?')}")
+            if ref_bd:
+                lines.append("  REF kernels:")
+                for k, v in ref_bd.items():
+                    lines.append(f"    {k:<45} calls={v['calls']:<3} total={v['total_us']:>8.2f}us  avg={v['avg_us']:>7.3f}us")
+            if asc_bd:
+                lines.append("  ASC kernels:")
+                for k, v in asc_bd.items():
+                    lines.append(f"    {k:<45} calls={v['calls']:<3} total={v['total_us']:>8.2f}us  avg={v['avg_us']:>7.3f}us")
+
+    return "\n".join(lines)
+
+
+def driver_main():
+    """Driver 入口：遍历 cases，汇总性能报告。"""
+    ap = argparse.ArgumentParser(
+        description="Kernel-level Performance Test (Driver + Worker)"
+    )
+    # 同时支持位置参数和 --output_dir 两种调用方式
+    ap.add_argument("output_dir_pos", nargs="?", default=None,
+                    help=argparse.SUPPRESS)
+    ap.add_argument("--output_dir", default=None,
+                    help="算子输出目录（包含 model.py, model_new_ascendc.py, .json）")
+    ap.add_argument("--warmup", type=int, default=5,
+                    help="warmup 次数（默认 5）")
+    ap.add_argument("--repeats", type=int, default=50,
+                    help="正式测试次数（默认 50）")
+    ap.add_argument("--seed", type=int, default=0,
+                    help="随机种子（默认 0）")
+    ap.add_argument("--retry", type=int, default=2,
+                    help="单 case 解析失败重试次数（默认 2）")
+    ap.add_argument("--output", help="输出 JSON 报告文件路径")
+    ap.add_argument("--markdown", help="输出 Markdown 报告文件路径（用于 trace.md）")
+    ap.add_argument("--device", type=int, default=None,
+                    help="NPU 设备 id；未指定时自动选择空闲卡（按 AICore%% 最低）")
+    args = ap.parse_args()
+
+    # 解析 output_dir：位置参数 或 --output_dir，二者至少提供一个
+    out_dir_str = args.output_dir_pos or args.output_dir
+    if not out_dir_str:
+        ap.error("必须指定 output_dir（位置参数或 --output_dir）")
+    out_dir = Path(out_dir_str).resolve()
+
+    # 设备选择：显式 --device > 环境变量 ASCEND_RT_VISIBLE_DEVICES > 自动挑空闲卡
+    if args.device is not None:
+        device_id = args.device
+        device_src = "cli"
+    elif os.environ.get("ASCEND_RT_VISIBLE_DEVICES"):
+        device_id = int(os.environ["ASCEND_RT_VISIBLE_DEVICES"].split(",")[0])
+        device_src = "env"
+    else:
+        device_id = pick_idle_npu(default=0)
+        device_src = "auto"
+    print(f"[INFO] Using NPU device {device_id} (source={device_src})")
+
+    # 读取 cases
+    json_files = sorted(out_dir.glob("*.json"))
+    json_path = next((f for f in json_files if not f.name.endswith(".bak")), None)
+    cases = []
+    if json_path:
+        with open(json_path) as f:
+            cases = [json.loads(line) for line in f if line.strip()]
+    n_cases = len(cases)
+
+    print("=" * 100)
+    print(f"Kernel-level Performance: {out_dir.name}  "
+          f"(warmup={args.warmup}, repeats={args.repeats}, seed={args.seed})")
+    print("=" * 100)
+    print(f"{'Case':<5} {'Shape':<35} {'dtype':<10} {'Ref(ms)':>12} {'Asc(ms)':>12} {'Speedup':>10}")
+    print("-" * 100)
+
+    rows = []
+    speedups = []
+    ref_times = []   # 有效 case 的 ref 平均时延 (ms)
+    asc_times = []   # 有效 case 的 asc 平均时延 (ms)
+    for idx in range(n_cases):
+        # ref + asc 在同一子进程内测量，子进程数减半
+        both_res = None
+        for _ in range(1 + args.retry):
+            both_res = _run_single(out_dir, idx, "both",
+                                   args.warmup, args.repeats, args.seed, device_id)
+            if isinstance(both_res, dict) and "ref" in both_res:
+                ref_res = both_res["ref"]
+                asc_res = both_res["asc"]
+                if (ref_res.get("avg_kernel_ms") is not None and
+                        asc_res.get("avg_kernel_ms") is not None):
+                    break
+            else:
+                # 子进程整体失败，将顶层 error 注入 ref/asc 供后续展示
+                err = both_res.get("error", "no_result") if isinstance(both_res, dict) else "no_result"
+                ref_res = {"avg_kernel_ms": None, "error": err}
+                asc_res = {"avg_kernel_ms": None, "error": err}
+
+        shape = str(cases[idx]["inputs"][0]["shape"]) if idx < len(cases) else "?"
+        dtype = cases[idx]["inputs"][0]["dtype"] if idx < len(cases) else "?"
+        ref_ms = ref_res.get("avg_kernel_ms")
+        asc_ms = asc_res.get("avg_kernel_ms")
+
+        if ref_ms is not None and asc_ms is not None and asc_ms > 0:
+            sp = ref_ms / asc_ms
+            speedups.append(sp)
+            ref_times.append(ref_ms)
+            asc_times.append(asc_ms)
+            print(f"{idx:<5} {shape:<35} {dtype:<10} {ref_ms:>12.6f} {asc_ms:>12.6f} {sp:>9.2f}x")
+        else:
+            print(f"{idx:<5} {shape:<35} {dtype:<10} "
+                  f"{'N/A' if ref_ms is None else f'{ref_ms:.6f}':>12} "
+                  f"{'N/A' if asc_ms is None else f'{asc_ms:.6f}':>12} "
+                  f"{'N/A':>10}  (ref_err={ref_res.get('error')}, asc_err={asc_res.get('error')})")
+
+        rows.append({
+            "case": idx, "shape": shape, "dtype": dtype,
+            "ref_kernel_ms": ref_ms, "asc_kernel_ms": asc_ms,
+            "speedup": (ref_ms / asc_ms) if (ref_ms and asc_ms and asc_ms > 0) else None,
+            "ref_breakdown": ref_res.get("breakdown") if isinstance(ref_res.get("breakdown"), dict) else None,
+            "asc_breakdown": asc_res.get("breakdown") if isinstance(asc_res.get("breakdown"), dict) else None,
+            "ref_error": ref_res.get("error"),
+            "asc_error": asc_res.get("error"),
+        })
+
+    summary = {
+        "task": out_dir.name,
+        "task_dir": str(out_dir),
+        "n_cases_total": n_cases,
+        "n_cases_valid": len(speedups),
+        # 加速比统计
+        "geomean_speedup": statistics.geometric_mean(speedups) if speedups else None,
+        "mean_speedup": statistics.mean(speedups) if speedups else None,
+        "median_speedup": statistics.median(speedups) if speedups else None,
+        "min_speedup": min(speedups) if speedups else None,
+        "max_speedup": max(speedups) if speedups else None,
+        # 平均时延统计（ms）
+        "mean_ref_ms": statistics.mean(ref_times) if ref_times else None,
+        "median_ref_ms": statistics.median(ref_times) if ref_times else None,
+        "total_ref_ms": sum(ref_times) if ref_times else None,
+        "mean_asc_ms": statistics.mean(asc_times) if asc_times else None,
+        "median_asc_ms": statistics.median(asc_times) if asc_times else None,
+        "total_asc_ms": sum(asc_times) if asc_times else None,
+        "total_speedup": (sum(ref_times) / sum(asc_times))
+        if (ref_times and asc_times and sum(asc_times) > 0) else None,
+        "warmup": args.warmup,
+        "repeats": args.repeats,
+        "seed": args.seed,
+        "device_id": device_id,
+        "device_select_source": device_src,
+        "timing_method": "torch_npu.profiler.kernel_details",
+        "per_case": rows,
+    }
+
+    print("-" * 100)
+    if speedups:
+        print("--- Speedup ---")
+        print(f"  Geomean : {summary['geomean_speedup']:.2f}x  ← 主指标")
+        print(f"  Mean    : {summary['mean_speedup']:.2f}x")
+        print(f"  Median  : {summary['median_speedup']:.2f}x")
+        print(f"  Min/Max : {summary['min_speedup']:.2f}x / {summary['max_speedup']:.2f}x")
+        print(f"  Valid   : {len(speedups)}/{n_cases}")
+    if ref_times:
+        print("--- Kernel Time (ms) ---")
+        print(f"  Ref  mean/median/total : {summary['mean_ref_ms']:.4f} / {summary['median_ref_ms']:.4f} / {summary['total_ref_ms']:.4f}")
+        print(f"  Asc  mean/median/total : {summary['mean_asc_ms']:.4f} / {summary['median_asc_ms']:.4f} / {summary['total_asc_ms']:.4f}")
+        print(f"  Total speedup (Σref/Σasc) : {summary['total_speedup']:.2f}x")
+    print("=" * 100)
+    print("\nKernel breakdown:")
+    for r in rows:
+        if r["ref_breakdown"] or r["asc_breakdown"]:
+            print(f"\n[case {r['case']}] {r['shape']} {r['dtype']}")
+            if r["ref_breakdown"]:
+                print("  REF kernels:")
+                for k, v in r["ref_breakdown"].items():
+                    print(f"    {k:<45} calls={v['calls']:<3} total={v['total_us']:>8.2f}us  avg={v['avg_us']:>7.3f}us")
+            if r["asc_breakdown"]:
+                print("  ASC kernels:")
+                for k, v in r["asc_breakdown"].items():
+                    print(f"    {k:<45} calls={v['calls']:<3} total={v['total_us']:>8.2f}us  avg={v['avg_us']:>7.3f}us")
+
+    # --output：若为目录则自动拼接文件名（与 performance.py 行为一致）
+    if args.output:
+        if os.path.isdir(args.output):
+            save_path = os.path.join(args.output, "performance.json")
+        else:
             save_path = args.output
-
-        # 4. 确保父目录存在（防止因为文件夹没创建而报错）
         os.makedirs(os.path.dirname(save_path), exist_ok=True)
-
-        # 5. 安全地写入文件
         with open(save_path, "w", encoding="utf-8") as f:
-            json.dump(report, f, indent=2, ensure_ascii=False)
-        logger.info("JSON report saved to: %s", save_path)
-    
+            json.dump(summary, f, indent=2, ensure_ascii=False)
+        print(f"\n[INFO] JSON report saved to: {save_path}")
 
+    # 始终在 output_dir 下保存一份打屏日志
+    log_path = out_dir / "performance.log"
+    with open(log_path, "w", encoding="utf-8") as f:
+        f.write(_report_to_text(summary))
+    print(f"\n[INFO] Console report saved to: {log_path}")
+
+    # --output：若为目录则自动拼接文件名（与 performance.py 行为一致）
+    if args.output:
+        if os.path.isdir(args.output):
+            save_path = os.path.join(args.output, "performance.json")
+        else:
+            save_path = args.output
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        with open(save_path, "w", encoding="utf-8") as f:
+            json.dump(summary, f, indent=2, ensure_ascii=False)
+        print(f"[INFO] JSON report saved to: {save_path}")
+
+    # --markdown：输出 markdown 报告（与 performance.py 行为一致）
     if args.markdown:
-        md = _report_to_markdown(report)
+        md = _report_to_markdown(summary)
         with open(args.markdown, "w", encoding="utf-8") as f:
             f.write(md)
-        logger.info("Markdown report saved to: %s", args.markdown)
+        print(f"[INFO] Markdown report saved to: {args.markdown}")
 
+
+# ============================================================================
+# 入口分发
+# ============================================================================
 
 if __name__ == "__main__":
-    main()
+    if "--worker" in sys.argv:
+        sys.argv.remove("--worker")
+        worker_main()
+    else:
+        driver_main()
