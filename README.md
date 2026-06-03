@@ -23,8 +23,8 @@
 - **2026-05-16** — model-infer-optimize 迁移至 plugins-official；全场景插件支持 Trae 全局安装。
 - **2026-05-15** — RegBase 最佳实践集成至算子直调工作流；init.sh 支持任意目录安装。
 - **2026-05-14** — Skill `ascendc-npu-arch` 重命名为 `npu-arch`。
-- **2026-05-12** — torch-compile 加入 plugin-official；TileLang 迁移至 plugins-community。
 - **2026-06-03** — 全插件安装脚本统一新增 VS Code Copilot 支持；补齐 catlass/triton/tilelang 缺失的 cursor/trae 支持。
+- **2026-05-12** — torch-compile 加入 plugin-official；TileLang 迁移至 plugins-community。
 - **2026-05-11** — 新增 ascendc-crash-debug 技能；官方插件新增支持 Cursor IDE。
 
 > 仅展示最近两周动态，更多历史记录详见 [CHANGELOG.md](CHANGELOG.md)。
@@ -84,8 +84,7 @@ ls .claude/skills/        # Claude Code 用户
 ls .opencode/skills/      # OpenCode 用户
 ls .trae/skills/          # Trae 用户
 ls .cursor/skills/        # Cursor 用户
-ls .github/skills/        # VS Code Copilot 用户（项目级）
-ls ~/.copilot/skills/     # VS Code Copilot 用户（全局级）
+ls .github/skills/ ~/.copilot/skills/   # VS Code Copilot 用户（项目级 / 全局级）
 
 # 如果上述目录存在且包含多个子目录（如 npu-arch、ascendc-env-check 等），说明安装成功。
 ```
