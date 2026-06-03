@@ -25,6 +25,7 @@ from conftest import (
     parse_dimension_scores, parse_review_md,
     validate_dimension_scores, DEFAULT_DIMENSION_THRESHOLDS,
     DIMENSION_ORDER, DIMENSION_MAX_SCORES,
+    create_opencode_runner,
 )
 from opencode_runner import OpencodeRunner
 from sandbox_manager import SandboxManager
@@ -769,26 +770,43 @@ def _collect_exec_output(
     return "\n".join(output_lines), error_output, session_file, success
 
 
-def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
-                       eval_id, skill_dir: Path,
-                       distractor_skill_dirs: Optional[List[Path]] = None,
-                       timeout: Optional[int] = None):
-    """创建沙箱和 opencode runner"""
-    sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
-    sandbox_manager.create_skill_link(sandbox_path, skill_dir)
-    for ds_dir in (distractor_skill_dirs or []):
+def _setup_eval_sandbox(sandbox_manager: SandboxManager, inputs: _EvalInputs):
+    """创建沙箱和 opencode runner。
+
+    使用 _EvalInputs 封装参数以减少函数签名（≤5 参数要求）。
+    """
+    sandbox_path = sandbox_manager.create_sandbox(inputs.skill_name, inputs.eval_id)
+    sandbox_manager.create_skill_link(sandbox_path, inputs.skill_dir)
+    for ds_dir in (inputs.distractor_skill_dirs or []):
         sandbox_manager.create_skill_link(sandbox_path, ds_dir)
-    logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
-    model = os.environ.get("EVAL_MODEL")
-    opencode_runner = OpencodeRunner(
-        model=model,
-        keep_session=True,
-        verbose=True,
-        workdir=str(sandbox_path),
-        session_dir=str(logs_dir),
-        timeout=timeout if timeout is not None else 600,
+    opencode_runner = create_opencode_runner(
+        sandbox_manager, sandbox_path,
+        timeout=inputs.eval_data.get("timeout"),
     )
     return opencode_runner, sandbox_path
+
+
+def _create_and_validate(opencode_runner, session_name, full_output,
+                         inputs: _EvalInputs, ai_text, sandbox_path):
+    """创建 ValidationContext 并执行验证（消除 skill/team 重复代码）。"""
+    ctx = ValidationContext(
+        opencode_runner=opencode_runner,
+        session_name=session_name,
+        full_output=full_output,
+        original_prompt=inputs.prompt,
+        expected_output=inputs.expected_output,
+        expectations=inputs.expectations,
+        skill_dir=inputs.skill_dir,
+        eval_id=inputs.eval_id,
+        ai_text=ai_text,
+        eval_mode=inputs.eval_mode,
+        sandbox_path=sandbox_path,
+        generated_files=collect_generated_files(sandbox_path,
+                                                original_skill_dir=inputs.skill_dir),
+        skill_name=inputs.skill_name,
+        dim_thresholds=inputs.eval_data.get("dim_thresholds"),
+    )
+    validate_output(ctx)
 
 
 def _detect_model_from_session(ses_file: str) -> Optional[str]:
@@ -907,11 +925,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
 
     inputs = _unpack_eval_inputs(eval_case)
 
-    opencode_runner, sandbox_path = _setup_eval_sandbox(
-        sandbox_manager, inputs.skill_name, inputs.eval_id, inputs.skill_dir,
-        distractor_skill_dirs=inputs.distractor_skill_dirs,
-        timeout=inputs.eval_data.get("timeout"),
-    )
+    opencode_runner, sandbox_path = _setup_eval_sandbox(sandbox_manager, inputs)
     _log_eval_case_header(inputs.skill_name, inputs.eval_id, inputs.prompt,
                           inputs.expected_output,
                           distractor_skill_dirs=inputs.distractor_skill_dirs)
@@ -926,22 +940,6 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
 
     _check_token_budget(inputs.eval_data, inputs.eval_id, opencode_runner, session_name)
 
-    ctx = ValidationContext(
-        opencode_runner=opencode_runner,
-        session_name=session_name,
-        full_output=full_output,
-        original_prompt=inputs.prompt,
-        expected_output=inputs.expected_output,
-        expectations=inputs.expectations,
-        skill_dir=inputs.skill_dir,
-        eval_id=inputs.eval_id,
-        ai_text=ai_text,
-        eval_mode=inputs.eval_mode,
-        sandbox_path=sandbox_path,
-        generated_files=collect_generated_files(sandbox_path,
-                                                original_skill_dir=inputs.skill_dir),
-        skill_name=inputs.skill_name,
-        dim_thresholds=inputs.eval_data.get("dim_thresholds"),
-    )
-    validate_output(ctx)
+    _create_and_validate(opencode_runner, session_name, full_output,
+                         inputs, ai_text, sandbox_path)
     logger.info("Session file: %s", session_file)

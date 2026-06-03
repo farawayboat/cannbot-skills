@@ -361,7 +361,8 @@ def get_teams_with_evals() -> List[str]:
             continue
         try:
             data = parse_evals_md(f)
-        except Exception:
+        except Exception as e:
+            logger.warning("Failed to parse %s: %s", f.name, e)
             continue
         if not data or data.get("target_type") != "team":
             continue
@@ -443,6 +444,29 @@ def team_dir(request, skills_dir) -> Path:
     if not team_path:
         pytest.skip(f"Team directory not found: {team_name}")
     return team_path
+
+
+# ── Shared helpers ────────────────────────────────────────────────
+
+
+def create_opencode_runner(sandbox_manager, sandbox_path, timeout=None):
+    """创建 OpencodeRunner 实例（skill/team 共用）。
+
+    消除 test_skill_evals.py 与 test_team_evals.py 中重复的
+    OpencodeRunner 构造代码。
+    """
+    from opencode_runner import OpencodeRunner
+
+    logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
+    model = os.environ.get("EVAL_MODEL")
+    return OpencodeRunner(
+        model=model,
+        keep_session=True,
+        verbose=True,
+        workdir=str(sandbox_path),
+        session_dir=str(logs_dir),
+        timeout=timeout if timeout is not None else 600,
+    )
 
 
 # ═══════════════════════════════════════════════════════════════

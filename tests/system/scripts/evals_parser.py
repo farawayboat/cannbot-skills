@@ -167,7 +167,16 @@ def _parse_case_config(case_config: Dict[str, str], case_id: int,
     distractor_skills = [s.strip() for s in distractor_raw.split(";") if s.strip()]
     eval_case["distractor_skills"] = distractor_skills if distractor_skills else []
 
-    dim_thresholds = {}
+    dim_thresholds = _parse_dim_thresholds(case_config, case_id)
+    if dim_thresholds:
+        eval_case["dim_thresholds"] = dim_thresholds
+
+    return eval_case
+
+
+def _parse_dim_thresholds(case_config: Dict[str, str], case_id: int) -> Dict[str, int]:
+    """解析维度阈值配置项，返回 {维度名: 阈值} 字典。"""
+    dim_thresholds: Dict[str, int] = {}
     _dim_threshold_config_keys = {
         "覆盖度阈值": "覆盖度",
         "准确性阈值": "准确性",
@@ -182,10 +191,7 @@ def _parse_case_config(case_config: Dict[str, str], case_id: int,
             except ValueError:
                 logger.warning("Invalid dimension threshold '%s=%s' in case %d, ignoring",
                                config_key, val, case_id)
-    if dim_thresholds:
-        eval_case["dim_thresholds"] = dim_thresholds
-
-    return eval_case
+    return dim_thresholds
 
 
 def _parse_single_case(block: str, case_id: int, case_name: str,

@@ -55,6 +55,47 @@ class GateChecker:
                     return candidate
         return None
 
+    def _run_basic_validation(self, test_script_name: str, target_name: str,
+                               label: str) -> bool:
+        """通用 Phase 1 静态验证执行器（消除 skill/team 重复代码）。"""
+        test_basic_script = self.test_skill_dir / "scripts" / test_script_name
+        if not test_basic_script.exists():
+            logger.warning("%s not found, skipping %s basic validation",
+                           test_script_name, label)
+            return True
+
+        t0 = time.time()
+        try:
+            proc = subprocess.run(
+                [
+                    sys.executable, "-m", "pytest",
+                    str(test_basic_script),
+                    "-v",
+                    "--tb=short",
+                    "-k", target_name,
+                ],
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                timeout=120,
+                cwd=str(self.test_skill_dir / "scripts")
+            )
+            logger.info(proc.stdout)
+            if proc.returncode != 0:
+                logger.error("%s 基础验证失败 ✗ (%.1fs)", label, time.time() - t0)
+                if proc.stderr:
+                    logger.error(proc.stderr)
+                return False
+            logger.info("%s 基础验证通过 ✓ (%.1fs)", label, time.time() - t0)
+            return True
+        except subprocess.TimeoutExpired:
+            logger.error("%s basic validation timed out", label)
+            return False
+        except Exception as e:
+            logger.error("%s basic validation error: %s", label, e)
+            return False
+
     def run_basic_validation(self, skill_name: str) -> bool:
         """
         skill基本拦截，用例检查
@@ -62,182 +103,72 @@ class GateChecker:
         logger.info("=" * 60)
         logger.info("基础验证 (evals.json 结构检查)")
         logger.info("=" * 60)
-
-        test_basic_script = self.test_skill_dir / "scripts" / "test_skill_basic.py"
-        if not test_basic_script.exists():
-            logger.warning("test_skill_basic.py not found, skipping basic validation")
-            return True
-
-        t0 = time.time()
-
-        try:
-            proc = subprocess.run(
-                [
-                    sys.executable, "-m", "pytest",
-                    str(test_basic_script),
-                    "-v",
-                    "--tb=short",
-                    "-k", skill_name,
-                ],
-                capture_output=True,
-                text=True,
-                encoding='utf-8',
-                errors='replace',
-                timeout=120,
-                cwd=str(self.test_skill_dir / "scripts")
-            )
-
-            logger.info(proc.stdout)
-
-            if proc.returncode != 0:
-                logger.error("基础验证失败 ✗ (%.1fs)", time.time() - t0)
-                if proc.stderr:
-                    logger.error(proc.stderr)
-                return False
-
-            logger.info("基础验证通过 ✓ (%.1fs)", time.time() - t0)
-            return True
-
-        except subprocess.TimeoutExpired:
-            logger.error("Basic validation timed out")
-            return False
-        except Exception as e:
-            logger.error("Basic validation error: %s", e)
-            return False
+        return self._run_basic_validation("test_skill_basic.py", skill_name, "Skill")
 
     def run_team_basic_validation(self, team_name: str) -> bool:
         """Team 静态结构验证（Phase 1）"""
         logger.info("-" * 40)
         logger.info("Team 基础验证: %s", team_name)
+        return self._run_basic_validation("test_team_basic.py", team_name, "Team")
 
-        test_basic_script = self.test_skill_dir / "scripts" / "test_team_basic.py"
-        if not test_basic_script.exists():
-            logger.warning("test_team_basic.py not found, skipping team basic validation")
+    def _run_eval_pytest(self, test_script_name: str, report_prefix: str,
+                          target_flag: str, target_names: List[str]) -> bool:
+        """通用 Phase 2 eval pytest 执行器（消除 skill/team 重复代码）。"""
+        test_script = self.test_skill_dir / "scripts" / test_script_name
+        if not test_script.exists():
+            logger.info("  %s 不存在，跳过", test_script_name)
             return True
 
-        t0 = time.time()
+        cmd = [sys.executable, "-m", "pytest", str(test_script)]
+        for name in target_names:
+            cmd.extend([target_flag, name])
+        if self.eval_id:
+            cmd.extend(["--eval-id", self.eval_id])
+
+        beijing_tz = timezone(timedelta(hours=8))
+        timestamp = datetime.now(tz=beijing_tz).strftime("%Y%m%d_%H%M%S")
+        report_path = self.results_dir / f"{report_prefix}_{timestamp}.html"
+        cmd.extend([f"--html={report_path}", "--self-contained-html"])
+
+        if self._get_parallel_workers() != "1":
+            cmd.extend(["-n", self._get_parallel_workers()])
+
+        env = os.environ.copy()
+        if self.report_only:
+            env["REPORT_ONLY"] = "1"
+
         try:
             proc = subprocess.run(
-                [
-                    sys.executable, "-m", "pytest",
-                    str(test_basic_script),
-                    "-v",
-                    "--tb=short",
-                    "-k", team_name,
-                ],
+                cmd,
                 capture_output=True,
                 text=True,
                 encoding='utf-8',
                 errors='replace',
-                timeout=120,
-                cwd=str(self.test_skill_dir / "scripts")
+                env=env,
+                timeout=1200,
+                cwd=str(self.test_skill_dir / "scripts"),
             )
-            logger.info(proc.stdout)
-            if proc.returncode != 0:
-                logger.error("Team 基础验证失败 ✗ (%.1fs)", time.time() - t0)
-                if proc.stderr:
-                    logger.error(proc.stderr)
-                return False
-            logger.info("Team 基础验证通过 ✓ (%.1fs)", time.time() - t0)
-            return True
-        except subprocess.TimeoutExpired:
-            logger.error("Team basic validation timed out")
+            if proc.returncode == 0:
+                return True
+            logger.error("%s 评测执行失败 (exit code %d)", report_prefix, proc.returncode)
+            if proc.stderr:
+                logger.error(proc.stderr[-2000:])
             return False
-        except Exception as e:
-            logger.error("Team basic validation error: %s", e)
+        except subprocess.TimeoutExpired:
+            logger.error("%s 评测执行超时 (1200s)", report_prefix)
             return False
 
     def run_skills_eval(self, skill_names: List[str]) -> bool:
         """一次 pytest 运行所有 skill 的 eval 用例，生成一份统一 HTML 报告"""
-        test_script = self.test_skill_dir / "scripts" / "test_skill_evals.py"
-        if not test_script.exists():
-            logger.info("  test_skill_evals.py 不存在，跳过")
-            return True
-
-        cmd = [sys.executable, "-m", "pytest", str(test_script)]
-        for s in skill_names:
-            cmd.extend(["--skill", s])
-        if self.eval_id:
-            cmd.extend(["--eval-id", self.eval_id])
-
-        beijing_tz = timezone(timedelta(hours=8))
-        timestamp = datetime.now(tz=beijing_tz).strftime("%Y%m%d_%H%M%S")
-        report_path = self.results_dir / f"evals_validation_{timestamp}.html"
-        cmd.extend([f"--html={report_path}", "--self-contained-html"])
-
-        if self._get_parallel_workers() != "1":
-            cmd.extend(["-n", self._get_parallel_workers()])
-
-        env = os.environ.copy()
-        if self.report_only:
-            env["REPORT_ONLY"] = "1"
-
-        try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                encoding='utf-8',
-                errors='replace',
-                env=env,
-                timeout=1200,
-                cwd=str(self.test_skill_dir / "scripts"),
-            )
-            if proc.returncode == 0:
-                return True
-            logger.error("评测执行失败 (exit code %d)", proc.returncode)
-            if proc.stderr:
-                logger.error(proc.stderr[-2000:])
-            return False
-        except subprocess.TimeoutExpired:
-            logger.error("评测执行超时 (1200s)")
-            return False
+        return self._run_eval_pytest(
+            "test_skill_evals.py", "evals_validation", "--skill", skill_names,
+        )
 
     def run_teams_eval(self, team_names: List[str]) -> bool:
         """一次 pytest 运行所有 team 的 eval 用例，生成独立 HTML 报告"""
-        test_script = self.test_skill_dir / "scripts" / "test_team_evals.py"
-        if not test_script.exists():
-            logger.info("  test_team_evals.py 不存在，跳过")
-            return True
-
-        cmd = [sys.executable, "-m", "pytest", str(test_script)]
-        for t in team_names:
-            cmd.extend(["--team", t])
-        if self.eval_id:
-            cmd.extend(["--eval-id", self.eval_id])
-
-        beijing_tz = timezone(timedelta(hours=8))
-        timestamp = datetime.now(tz=beijing_tz).strftime("%Y%m%d_%H%M%S")
-        report_path = self.results_dir / f"team_evals_validation_{timestamp}.html"
-        cmd.extend([f"--html={report_path}", "--self-contained-html"])
-
-        if self._get_parallel_workers() != "1":
-            cmd.extend(["-n", self._get_parallel_workers()])
-
-        env = os.environ.copy()
-        if self.report_only:
-            env["REPORT_ONLY"] = "1"
-
-        try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                encoding='utf-8',
-                errors='replace',
-                env=env,
-                timeout=1200,
-                cwd=str(self.test_skill_dir / "scripts"),
-            )
-            if proc.returncode == 0:
-                return True
-            logger.error("Team 评测执行失败 (exit code %d)", proc.returncode)
-            if proc.stderr:
-                logger.error(proc.stderr[-2000:])
-            return False
-        except subprocess.TimeoutExpired:
-            logger.error("Team 评测执行超时 (1200s)")
-            return False
+        return self._run_eval_pytest(
+            "test_team_evals.py", "team_evals_validation", "--team", team_names,
+        )
 
     def identify_changed_skills(self) -> List[str]:
         changed_skills = set()
