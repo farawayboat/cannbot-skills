@@ -172,7 +172,7 @@ Atlas A2: float32 Vector 峰值算力约 11.06 TOPS
 
 #### 5.0 自动化瓶颈诊断（首选）
 
-当 Step 4 判定性能不达标时，优先使用 `scripts/analyze_profiling.py` 自动解析 `op_summary_*.csv`，一键输出瓶颈类型、推荐策略和优化建议：
+使用 `scripts/analyze_profiling.py` 自动解析 `op_summary_*.csv`，一键输出瓶颈类型、推荐策略和优化建议：
 
 ```bash
 # 方式一：指定 profiling 根目录（自动搜索最新 op_summary CSV）
