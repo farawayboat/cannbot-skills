@@ -147,6 +147,18 @@ def _parse_case_config(case_config: Dict[str, str], case_id: int,
     if max_tokens_by_model:
         eval_case["max_tokens_by_model"] = max_tokens_by_model
 
+    timeout_str = case_config.get("timeout", "")
+    if timeout_str:
+        try:
+            timeout_val = int(timeout_str)
+            if timeout_val > 0:
+                eval_case["timeout"] = timeout_val
+            else:
+                logger.warning("Invalid timeout '%s' (must be > 0) in case %d, ignoring",
+                               timeout_str, case_id)
+        except ValueError:
+            logger.warning("Invalid timeout '%s' in case %d, ignoring", timeout_str, case_id)
+
     disabled_raw = case_config.get("disabled", "").strip().lower()
     if disabled_raw in ("true", "yes", "1"):
         eval_case["disabled"] = True

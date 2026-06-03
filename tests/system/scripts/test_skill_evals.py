@@ -771,7 +771,8 @@ def _collect_exec_output(
 
 def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
                        eval_id, skill_dir: Path,
-                       distractor_skill_dirs: Optional[List[Path]] = None):
+                       distractor_skill_dirs: Optional[List[Path]] = None,
+                       timeout: Optional[int] = None):
     """创建沙箱和 opencode runner"""
     sandbox_path = sandbox_manager.create_sandbox(skill_name, eval_id)
     sandbox_manager.create_skill_link(sandbox_path, skill_dir)
@@ -784,7 +785,8 @@ def _setup_eval_sandbox(sandbox_manager: SandboxManager, skill_name: str,
         keep_session=True,
         verbose=True,
         workdir=str(sandbox_path),
-        session_dir=str(logs_dir)
+        session_dir=str(logs_dir),
+        timeout=timeout if timeout is not None else 600,
     )
     return opencode_runner, sandbox_path
 
@@ -908,6 +910,7 @@ def test_eval_case(eval_case: Dict[str, Any], sandbox_manager: SandboxManager):
     opencode_runner, sandbox_path = _setup_eval_sandbox(
         sandbox_manager, inputs.skill_name, inputs.eval_id, inputs.skill_dir,
         distractor_skill_dirs=inputs.distractor_skill_dirs,
+        timeout=inputs.eval_data.get("timeout"),
     )
     _log_eval_case_header(inputs.skill_name, inputs.eval_id, inputs.prompt,
                           inputs.expected_output,
