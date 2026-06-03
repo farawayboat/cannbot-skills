@@ -60,7 +60,7 @@ Usage: install.sh [level] [tool]
 
 Arguments:
   level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "claude" (default), "opencode", or "trae"
+  tool    - Target tool: "claude" (default), "opencode", "trae", or "copilot"
 
 Options:
   --help  - Show this help message
@@ -72,16 +72,21 @@ Examples:
   install.sh project opencode      # Project-level, OpenCode
   install.sh global  opencode      # Global-level, OpenCode
   install.sh project trae          # Project-level, Trae
+  install.sh project copilot       # Project-level, Copilot
+  install.sh global  copilot       # Global-level, Copilot
 
 Installation paths:
   Claude:   .claude/skills/ + CLAUDE.md    (per-item symlinks auto-created)
   OpenCode: .opencode/skills/ + AGENTS.md  (auto-discovered)
   Trae:     .trae/skills/ + CLAUDE.md      (project-level only)
+  Copilot:  .github/skills/ + AGENTS.md    (project-level)
+            ~/.copilot/skills/ + AGENTS.md (global)
 
 After installation, launch directly:
   Claude:   claude
   OpenCode: opencode
   Trae:     通过 CLI 或 IDE 启动
+  Copilot:  通过 GitHub Copilot CLI / IDE 启动
 
 Note: This plugin uses CLAUDE.md/AGENTS.md for direct in-session execution.
       All phases will be visible in real-time during execution.
@@ -138,8 +143,8 @@ for arg in "$@"; do
     case "$arg" in
         --help)                 show_help; exit 0 ;;
         global|project)         LEVEL="$arg" ;;
-        opencode|claude|trae)   TOOL="$arg" ;;
-        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, --help."
+        opencode|claude|trae|copilot)   TOOL="$arg" ;;
+        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, copilot, --help."
             exit 1 ;;
     esac
 done
@@ -151,6 +156,8 @@ if [ "$LEVEL" = "global" ]; then
     elif [ "$TOOL" = "trae" ]; then
         echo "Error: Global installation is not supported for Trae. Use project-level instead."
         exit 1
+    elif [ "$TOOL" = "copilot" ]; then
+        CONFIG_ROOT="$HOME/.copilot"
     else
         CONFIG_ROOT="$HOME/.claude"
     fi
@@ -159,13 +166,15 @@ else
         CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
     elif [ "$TOOL" = "trae" ]; then
         CONFIG_ROOT="$PLUGIN_ROOT/.trae"
+    elif [ "$TOOL" = "copilot" ]; then
+        CONFIG_ROOT="$PLUGIN_ROOT/.github"
     else
         CONFIG_ROOT="$PLUGIN_ROOT/.claude"
     fi
 fi
 
 # Determine target md filename based on tool
-if [ "$TOOL" = "opencode" ]; then
+if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "copilot" ]; then
     TARGET_MD_NAME="AGENTS.md"
 else
     TARGET_MD_NAME="CLAUDE.md"
@@ -392,6 +401,9 @@ if [ "$TOOL" = "opencode" ]; then
   echo -e "  ${CYAN}2.${NC} 直接输入需求: ${GREEN}${BOLD}生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1${NC}"
 elif [ "$TOOL" = "trae" ]; then
   echo -e "  ${CYAN}1.${NC} 通过 CLI/IDE 启动${NC}"
+  echo -e "  ${CYAN}2.${NC} 直接输入需求: ${GREEN}${BOLD}生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1${NC}"
+elif [ "$TOOL" = "copilot" ]; then
+  echo -e "  ${CYAN}1.${NC} 通过 GitHub Copilot CLI / IDE 启动${NC}"
   echo -e "  ${CYAN}2.${NC} 直接输入需求: ${GREEN}${BOLD}生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1${NC}"
 else
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}claude${NC}"
