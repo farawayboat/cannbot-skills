@@ -1,0 +1,111 @@
+metadata:
+  target: Ascend950 dav-3510
+  policy: Reg API native operator generation
+  source_evidence:
+    - /home/manifold/workspace/regbase-op-author/skills/regbase-op-author/references/regbase-api-guide.md
+    - /home/manifold/workspace/regbase-op-author/skills/regbase-op-author/references/regbase-code-shape.md
+    - /home/manifold/workspace/gitcode/ops-custom-a5/csrc/rms_norm_gated/dav-3510/rms_norm_gated.asc
+allowed_patterns:
+  wrappers:
+    - "__simd_vf__"
+    - "asc_vf_call"
+  namespaces:
+    - "AscendC::Reg::"
+  types:
+    - "AscendC::Reg::RegTensor"
+    - "AscendC::Reg::MaskReg"
+    - "AscendC::Reg::CastTrait"
+  masks:
+    - "AscendC::Reg::CreateMask"
+    - "AscendC::Reg::UpdateMask"
+  load_store:
+    - "AscendC::Reg::LoadAlign"
+    - "AscendC::Reg::LoadUnAlignPre"
+    - "AscendC::Reg::LoadUnAlign"
+    - "AscendC::Reg::StoreAlign"
+    - "AscendC::Reg::LoadDist::DIST_NORM"
+    - "AscendC::Reg::LoadDist::DIST_UNPACK_B16"
+    - "AscendC::Reg::StoreDist::DIST_NORM_B32"
+    - "AscendC::Reg::StoreDist::DIST_PACK_B32"
+  compute:
+    - "AscendC::Reg::Duplicate"
+    - "AscendC::Reg::Add"
+    - "AscendC::Reg::Adds"
+    - "AscendC::Reg::Sub"
+    - "AscendC::Reg::Mul"
+    - "AscendC::Reg::Muls"
+    - "AscendC::Reg::Div"
+    - "AscendC::Reg::Max"
+    - "AscendC::Reg::Exp"
+    - "AscendC::Reg::Sqrt"
+    - "AscendC::Reg::Reduce"
+    - "AscendC::Reg::Cast"
+  auxiliary_integration:
+    - "AscendC::TPipe"
+    - "AscendC::TQue"
+    - "AscendC::TBuf"
+    - "AscendC::GlobalTensor"
+    - "AscendC::LocalTensor"
+    - "AscendC::DataCopy"
+    - "AscendC::DataCopyPad"
+    - "AscendC::PipeBarrier"
+forbidden_patterns:
+  hard_ban:
+    - "AscendC::MicroAPI"
+    - "MicroAPI"
+    - "Membase"
+    - "membase"
+    - "Membase::"
+  raw_c_api:
+    - "asc_add"
+    - "asc_mmad"
+    - "asc_sub"
+    - "asc_mul"
+    - "asc_div"
+  classic_compute_in_reg_path:
+    - "AscendC::Mul("
+    - "AscendC::Muls("
+    - "AscendC::Add("
+    - "AscendC::Adds("
+    - "AscendC::Sub("
+    - "AscendC::Div("
+    - "AscendC::Exp("
+    - "AscendC::Sqrt("
+    - "AscendC::Sigmoid("
+    - "AscendC::Cast("
+    - "AscendC::ReduceSum("
+    - "AscendC::Duplicate("
+review_flags:
+  - "LocalTensor::GetValue used after vector computation"
+  - "Reg store without tail mask"
+  - "B16 cast without DIST_UNPACK_B16 or DIST_PACK_B32"
+  - "Reduce scalar stored without 32B slot"
+  - "Reg wrapper output consumed without PipeBarrier<PIPE_V>()"
+  - "__simd_vf__ function fuses more than the user-specified VF compute instruction limit"
+fusion_limit:
+  # User-configurable. null = no limit (default); set to a positive integer to enforce.
+  # Propagation:
+  #   - Skill / review subagents read the limit from STATE.md, the design doc, or the user request.
+  #   - The post-edit hook only enforces it when VF_FUSION_LIMIT env var is exported in the
+  #     shell that runs the hook; a limit stated only in chat will NOT reach the hook.
+  max_vf_compute_per_simd_vf: null
+  counted_calls:
+    - "AscendC::Reg::Add"
+    - "AscendC::Reg::Adds"
+    - "AscendC::Reg::Sub"
+    - "AscendC::Reg::Mul"
+    - "AscendC::Reg::Muls"
+    - "AscendC::Reg::Div"
+    - "AscendC::Reg::Max"
+    - "AscendC::Reg::Exp"
+    - "AscendC::Reg::Sqrt"
+    - "AscendC::Reg::Reduce"
+    - "AscendC::Reg::Cast"
+    - "AscendC::Reg::Duplicate"
+  excluded_calls:
+    - "AscendC::Reg::LoadAlign"
+    - "AscendC::Reg::LoadUnAlignPre"
+    - "AscendC::Reg::LoadUnAlign"
+    - "AscendC::Reg::StoreAlign"
+    - "AscendC::Reg::CreateMask"
+    - "AscendC::Reg::UpdateMask"
