@@ -448,7 +448,7 @@ class GateChecker:
                 logger.info("[清理] %s/ (%s)", dir_rel, target)
 
     def _load_config(self) -> Dict[str, Any]:
-        config_path = self.test_skill_dir / "config" / "skill-test.config"
+        config_path = self.test_skill_dir / "config" / "st-test.config"
         if config_path.exists():
             with open(config_path, 'r', encoding='utf-8') as f:
                 return yaml.safe_load(f)
