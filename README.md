@@ -24,6 +24,7 @@
 - **2026-05-15** — RegBase 最佳实践集成至算子直调工作流；init.sh 支持任意目录安装。
 - **2026-05-14** — Skill `ascendc-npu-arch` 重命名为 `npu-arch`。
 - **2026-05-12** — torch-compile 加入 plugin-official；TileLang 迁移至 plugins-community。
+- **2026-06-03** — 全插件安装脚本统一新增 VS Code Copilot 支持；补齐 catlass/triton/tilelang 缺失的 cursor/trae 支持。
 - **2026-05-11** — 新增 ascendc-crash-debug 技能；官方插件新增支持 Cursor IDE。
 
 > 仅展示最近两周动态，更多历史记录详见 [CHANGELOG.md](CHANGELOG.md)。
@@ -40,6 +41,7 @@
 | **OpenCode** | `npm install -g opencode-ai` → [官方文档](https://opencode.ai/docs/zh-cn) | 脚本安装 |
 | **Trae** | 下载安装：https://www.trae.cn → [官方文档](https://www.trae.cn) | 脚本安装 |
 | **Cursor** | 下载安装：https://cursor.com → [官方文档](https://cursor.com/cn/docs/get-started/quickstart) | 脚本安装 |
+| **VS Code Copilot** | 已集成于 VS Code → [官方文档](https://code.visualstudio.com/docs/agent-customization/custom-instructions) | 脚本安装 |
 
 ### 步骤一：克隆仓库
 
@@ -57,7 +59,7 @@ cd cannbot-skills
 | [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <tool>` | [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
 | [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <tool>` | [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
 | [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <tool>` | [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
-| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash install.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
+| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash init.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
 | [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `cd plugins-official/model-infer-optimize && bash init.sh project <tool>` | [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
 | [**Catlass 算子直调开发**](plugins-official/catlass-op-generator/quickstart.md) | `cd plugins-official/catlass-op-generator && bash init.sh project <tool>` | [quickstart](plugins-official/catlass-op-generator/quickstart.md) |
 | [**代码检视**](plugins-official/ops-code-reviewer/quickstart.md) | `cd plugins-official/ops-code-reviewer && bash init.sh project <tool>` | [quickstart](plugins-official/ops-code-reviewer/quickstart.md) |
@@ -82,6 +84,8 @@ ls .claude/skills/        # Claude Code 用户
 ls .opencode/skills/      # OpenCode 用户
 ls .trae/skills/          # Trae 用户
 ls .cursor/skills/        # Cursor 用户
+ls .github/skills/        # VS Code Copilot 用户（项目级）
+ls ~/.copilot/skills/     # VS Code Copilot 用户（全局级）
 
 # 如果上述目录存在且包含多个子目录（如 npu-arch、ascendc-env-check 等），说明安装成功。
 ```
