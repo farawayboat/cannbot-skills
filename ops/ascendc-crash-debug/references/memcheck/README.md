@@ -1,8 +1,15 @@
-# mssanitizer 内存检测使用指南
+# mssanitizer 内存检测使用指南（崩溃诊断场景）
 
 用于检测 AscendC 算子内核中的内存错误（越界读写、非对齐访问、多核踩踏等），基于 `mssanitizer --tool=memcheck`。
 
 **这是 `ascendc-crash-debug` skill 的子功能模块，请通过 `/ascendc-crash-debug` 触发使用。**
+
+> **适用场景**：程序崩溃/卡死后的内存错误诊断（仅支持 AscendC 算子）
+> 
+> **其他场景**：
+> - 代码完成后主动检测内存问题 → 使用 [ops-mssanitizer skill](skill:ops-mssanitizer)
+> - Triton 算子内存检测 → 使用 [ops-mssanitizer skill](skill:ops-mssanitizer)
+> - 需要全面的 5 项检测（memcheck/racecheck/initcheck/synccheck）→ 使用 [ops-mssanitizer skill](skill:ops-mssanitizer)
 
 ## 前置条件
 
@@ -103,11 +110,17 @@ memcheck_output/
 
 ## 典型使用场景
 
+**本模块适用场景（崩溃诊断）**：
 - 算子运行崩溃、偶发崩溃无法复现
 - 怀疑存在越界读写或内存踩踏导致崩溃
 - aic error 或 coredump 堆栈不清晰
 - 多核场景下偶发崩溃
-- 代码提交前的内存安全检查
+
+**其他场景请使用 [ops-mssanitizer skill](skill:ops-mssanitizer)**：
+- 代码提交前的主动内存安全检查
+- Triton 算子内存检测
+- 需要全面的 5 项检测（memcheck/racecheck/initcheck/synccheck/device-heap）
+- 需要生成详细的解析报告和错误模式分析
 
 
 ## 目录结构
