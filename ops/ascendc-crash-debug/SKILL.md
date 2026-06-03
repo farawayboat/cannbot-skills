@@ -1,6 +1,6 @@
 ---
 name: ascendc-crash-debug
-description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用于处理程序无法运行完或执行异常崩溃的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 偶发崩溃/结果异常（怀疑内存越界踩踏），需要主动检测内存错误。触发关键词：卡死、挂起、超时、崩溃、hang、crash、deadlock、Segmentation Fault、Abort、Kernel hang、内存越界、plog、memcheck、内存检查、内存错误、偶发崩溃、aic error、非法读写。
+description: Ascend C 算子卡死/崩溃调试路由技能。用于处理程序无法运行完或执行异常崩溃的场景：(1) 程序卡死/挂起/超时，Kernel 无响应，(2) 程序崩溃（Segmentation Fault、Abort），(3) Buffer 冲突/死锁导致的核心挂起，(4) 需要解析 plog 日志定位卡死/崩溃位置，(5) 偶发崩溃/结果异常，需诊断内存错误。触发关键词：卡死、挂起、超时、崩溃、hang、crash、deadlock、Segmentation Fault、Abort、Kernel hang、内存越界、plog、偶发崩溃、aic error。注意：主动内存检测或 Triton 算子检测请使用 unified-mssanitizer skill。
 ---
 
 # Ascend C 算子卡死/崩溃调试
@@ -43,7 +43,7 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
 | **aic error** | 内存访问越界 / 非对齐访问 | 检查 DataCopy 长度、32B 对齐；如代码逻辑复杂 → [mssanitizer 内存检测](references/memcheck/) |
 | **AIV 卡死** | 跨核同步缺失 | 检查 CrossCoreWaitFlag 对应 SetFlag |
 | **drain 卡死** | 未发送 AIV→AIC flag | 检查 flag 发送链路 |
-| **偶发崩溃无法复现** | 内存踩踏 / 竞争条件 | [mssanitizer 内存检测](references/memcheck/)（加 -g 编译选项定位） |
+| **偶发崩溃无法复现** | 内存踩踏 / 竞争条件 | [mssanitizer 内存检测](references/memcheck/)（加 -g 编译选项定位）；如需全面检测或支持 Triton，使用 [unified-mssanitizer skill](skill:unified-mssanitizer) |
 
 ## 按场景进入详细流程
 
@@ -52,7 +52,7 @@ description: Ascend C 算子卡死/崩溃/内存错误调试路由技能。用�
 | 程序崩溃 | Segmentation Fault / Abort | [Coredump 调试](references/crash_workflow.md) |
 | 程序卡死/超时 | Kernel 无响应、挂起 | [Kernel 挂起调试](references/crash_workflow.md) |
 | Buffer 冲突/死锁 | Alloc/Free 不配对、同步缺失 | [Buffer 问题排查](references/crash_workflow.md) |
-| 内存错误主动检测 | 越界读写/多核踩踏/非对齐访问/内存泄漏/偶发崩溃 | [mssanitizer 内存检测](references/memcheck/) |
+| 内存错误主动检测 | 越界读写/多核踩踏/非对齐访问/内存泄漏/偶发崩溃 | [mssanitizer 内存检测](references/memcheck/)（AscendC 诊断）；如需全面检测或支持 Triton，使用 [unified-mssanitizer skill](skill:unified-mssanitizer) |
 
 ## 详细资源
 
