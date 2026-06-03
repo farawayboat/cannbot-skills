@@ -179,13 +179,17 @@ class SandboxManager:
 
         Returns:
             沙箱目录路径
+
+        Raises:
+            RuntimeError: init.sh 不存在、执行失败、或超时
         """
         sandbox_path = self.create_sandbox(team_name, eval_id)
 
         init_sh = team_dir / "init.sh"
         if not init_sh.exists():
-            logger.warning("[Sandbox] init.sh not found at %s, skipping team installation", init_sh)
-            return sandbox_path
+            raise RuntimeError(
+                f"[Sandbox] init.sh not found at {init_sh} for team {team_name}"
+            )
 
         logger.info("[Sandbox] 安装 Team %s 到沙箱 %s ...", team_name, sandbox_path.name)
         try:
@@ -199,17 +203,22 @@ class SandboxManager:
                 cwd=str(repo_root),
             )
             if proc.returncode != 0:
-                logger.warning("[Sandbox] init.sh exited with %d for team %s", proc.returncode, team_name)
-                if proc.stderr:
-                    logger.warning("[Sandbox] init.sh stderr: %s", proc.stderr[-1000:])
-                if proc.stdout:
-                    logger.debug("[Sandbox] init.sh stdout: %s", proc.stdout[-2000:])
-            else:
-                logger.info("[Sandbox] Team %s installed successfully in %s", team_name, sandbox_path.name)
+                stderr_tail = proc.stderr[-1000:] if proc.stderr else "(no stderr)"
+                raise RuntimeError(
+                    f"[Sandbox] init.sh exited with {proc.returncode} for team {team_name}. "
+                    f"stderr: {stderr_tail}"
+                )
+            logger.info("[Sandbox] Team %s installed successfully in %s", team_name, sandbox_path.name)
         except subprocess.TimeoutExpired:
-            logger.warning("[Sandbox] init.sh timed out (300s) for team %s", team_name)
+            raise RuntimeError(
+                f"[Sandbox] init.sh timed out (300s) for team {team_name}"
+            ) from None
+        except RuntimeError:
+            raise
         except Exception as e:
-            logger.warning("[Sandbox] init.sh failed for team %s: %s", team_name, e)
+            raise RuntimeError(
+                f"[Sandbox] init.sh failed for team {team_name}: {e}"
+            ) from e
 
         return sandbox_path
 

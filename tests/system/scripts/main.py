@@ -386,17 +386,19 @@ class GateChecker:
         logger.info("Team AI 语义评测")
         logger.info("=" * 60)
 
-        # Phase 1: 逐 team 静态验证
+        # Phase 1: 逐 team 静态验证，失败的不进入 Phase 2
+        passed_teams: List[str] = []
         for idx, team_name in enumerate(changed_teams, 1):
             if not self.report_only:
                 logger.info("[%d/%d] %s — Team 基础验证", idx, len(changed_teams), team_name)
                 if not self.run_team_basic_validation(team_name):
                     logger.info("Team 基础验证失败，跳过该 team 的 AI 评测 (%.1fs)", time.time() - t_total)
                     continue
+            passed_teams.append(team_name)
 
-        # Phase 2: 合并 AI 语义评测
+        # Phase 2: 合并 AI 语义评测，仅对通过 Phase 1 的 team
         teams_with_evals = []
-        for team_name in changed_teams:
+        for team_name in passed_teams:
             evals_data = self.load_evals(team_name)
             eval_cases = evals_data.get("evals", []) if evals_data else []
             if eval_cases:
