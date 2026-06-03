@@ -1,0 +1,12 @@
+{
+  "name": "ops-direct-invoke-flash",
+  "version": "1.2.2",
+  "description": "Use when building a new Ascend C or Ascend950 Reg API kernel from a CPU function, math formula, code snippet, or text description. Full path from specification to validated NPU kernel.",
+  "author": {
+    "name": "CANNBot"
+  },
+  "homepage": "https://gitcode.com/cann/cannbot-skills",
+  "repository": "https://gitcode.com/cann/cannbot-skills",
+  "license": "CANN-2.0",
+  "keywords": ["ascend-c", "reg-api", "ascend950", "dav-3510", "npu", "huawei", "kernel", "operator", "port", "porting", "convert", "cann"]
+}
