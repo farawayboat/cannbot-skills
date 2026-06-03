@@ -59,7 +59,7 @@ cd cannbot-skills
 | [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <tool>` | [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
 | [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <tool>` | [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
 | [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <tool>` | [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
-| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash init.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
+| [**Triton 算子生成**](plugins-official/triton-op-generator/quickstart.md) | `cd plugins-official/triton-op-generator && bash install.sh project <tool>` | [quickstart](plugins-official/triton-op-generator/quickstart.md) |
 | [**NPU 推理优化**](plugins-official/model-infer-optimize/quickstart.md) | `cd plugins-official/model-infer-optimize && bash init.sh project <tool>` | [quickstart](plugins-official/model-infer-optimize/quickstart.md) |
 | [**Catlass 算子直调开发**](plugins-official/catlass-op-generator/quickstart.md) | `cd plugins-official/catlass-op-generator && bash init.sh project <tool>` | [quickstart](plugins-official/catlass-op-generator/quickstart.md) |
 | [**代码检视**](plugins-official/ops-code-reviewer/quickstart.md) | `cd plugins-official/ops-code-reviewer && bash init.sh project <tool>` | [quickstart](plugins-official/ops-code-reviewer/quickstart.md) |
