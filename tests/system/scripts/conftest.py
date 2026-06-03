@@ -423,6 +423,21 @@ h2 { font-size: 16px; color: #334155; font-weight: 600; }
 .score-na   { color: #94a3b8; }
 .score-badge[title] { cursor: help; border-bottom: 1px dotted currentColor; }
 
+/* === Rating badges === */
+.rating-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rating-s { background: #166534; color: #fff; }
+.rating-a { background: #dcfce7; color: #166534; }
+.rating-b { background: #dbeafe; color: #1e40af; }
+.rating-c { background: #fef3c7; color: #92400e; }
+.rating-d { background: #fee2e2; color: #991b1b; }
+.rating-na { color: #94a3b8; }
+
 /* === Table === */
 #results-table {
   border: none;
@@ -461,6 +476,7 @@ h2 { font-size: 16px; color: #334155; font-weight: 600; }
 .col-skill  { width: 160px; font-weight: 500; color: #334155; }
 .col-description { width: 220px; color: #475569; font-size: 13px; }
 .col-score { width: 90px; text-align: center; }
+.col-rating { width: 90px; text-align: center; }
 .col-testId { width: auto; font-family: "JetBrains Mono", "Fira Code", monospace; font-size: 12px; }
 .col-duration { width: 90px; text-align: right; color: #94a3b8; font-variant-numeric: tabular-nums; }
 .col-links  { width: 40px; text-align: center; }
@@ -1144,6 +1160,26 @@ def _build_phase2_html_from_md(skill_name: str, eval_id):
     return '\n'.join(blocks), score, dim_scores
 
 
+def _rating_for_score(score):
+    """根据评测得分返回中文质量评级。
+
+    Returns:
+        (label: str, css_class: str)。label 为空字符串表示无评级。
+    """
+    if score is None:
+        return ("", "rating-na")
+    if score >= 90:
+        return ("卓越", "rating-s")
+    elif score >= 80:
+        return ("优秀", "rating-a")
+    elif score >= 70:
+        return ("良好", "rating-b")
+    elif score >= 60:
+        return ("警告", "rating-c")
+    else:
+        return ("错误", "rating-d")
+
+
 # ═══════════════════════════════════════════════════════════════
 #  pytest-html hooks
 # ═══════════════════════════════════════════════════════════════
@@ -1160,6 +1196,7 @@ def pytest_html_results_table_header(cells):
     cells.insert(1, '<th class="sortable" data-column-type="skill">Skill</th>')
     cells.insert(2, '<th>描述</th>')
     cells.insert(3, '<th>评测得分</th>')
+    cells.insert(4, '<th>质量评级</th>')
 
 
 def pytest_html_results_table_row(report, cells):
@@ -1210,6 +1247,14 @@ def pytest_html_results_table_row(report, cells):
     else:
         score_html = f'<span class="score-badge score-na">&mdash;</span>'
     cells.insert(3, f'<td class="col-score">{score_html}</td>')
+
+    # 质量评级列 — 插入在评测得分之后、Test 之前 (index 4)
+    rating_label, rating_cls = _rating_for_score(score)
+    if rating_label:
+        rating_html = f'<span class="rating-badge {rating_cls}">{rating_label}</span>'
+    else:
+        rating_html = f'<span class="rating-badge rating-na">&mdash;</span>'
+    cells.insert(4, f'<td class="col-rating">{rating_html}</td>')
 
 
 @pytest.hookimpl(tryfirst=True)
