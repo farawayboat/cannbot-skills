@@ -84,7 +84,7 @@ ls .claude/skills/        # Claude Code 用户
 ls .opencode/skills/      # OpenCode 用户
 ls .trae/skills/          # Trae 用户
 ls .cursor/skills/        # Cursor 用户
-ls .github/skills/ ~/.copilot/skills/   # VS Code Copilot 用户（项目级 / 全局级）
+ls .github/skills/        # VS Code Copilot 用户
 
 # 如果上述目录存在且包含多个子目录（如 npu-arch、ascendc-env-check 等），说明安装成功。
 ```
