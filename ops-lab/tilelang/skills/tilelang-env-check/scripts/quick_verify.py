@@ -16,15 +16,19 @@ TileLang-Ascend simple test script
 Used to verify if the environment is correctly configured
 """
 
+import logging
+
 import torch
 import tilelang
 import tilelang.language as T
+
+logging.basicConfig(level=logging.INFO)
 
 
 @tilelang.jit(out_idx=[-1])
 def simple_add(m=16, n=16, dtype="float"):
     @T.prim_func
-    def main(
+    def kernel(
         a: T.Tensor((m, n), dtype),
         b: T.Tensor((m, n), dtype),
         c: T.Tensor((m, n), dtype),
@@ -42,7 +46,7 @@ def simple_add(m=16, n=16, dtype="float"):
                 T.barrier_all()
                 T.copy(c_ub, c[0, 0])
 
-    return main
+    return kernel
 
 
 def main():
@@ -56,7 +60,7 @@ def main():
     c = func(a, b)
 
     torch.testing.assert_close(c, a + b, rtol=1e-2, atol=1e-2)
-    print("✓ TileLang 环境验证通过!")
+    logging.info("✓ TileLang 环境验证通过!")
 
 
 if __name__ == "__main__":
