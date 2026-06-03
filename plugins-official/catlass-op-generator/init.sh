@@ -139,7 +139,7 @@ Usage: init.sh [level] [tool]
 
 Arguments:
   level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "opencode" (default), "claude", "trae", or "copilot"
+  tool    - Target tool: "opencode" (default), "claude", "trae", "cursor", or "copilot"
 
 Options:
   --help  - Show this help message
@@ -150,6 +150,7 @@ Examples:
   init.sh global claude        # Global-level, Claude Code
   init.sh project claude       # Project-level, Claude Code
   init.sh project trae         # Project-level, Trae
+  init.sh project cursor       # Project-level, Cursor
   init.sh project copilot      # Project-level, Copilot
   init.sh global copilot       # Global-level, Copilot
 
@@ -166,6 +167,7 @@ After installation, launch directly:
   OpenCode: opencode
   Claude:   claude
   Trae:     通过 CLI 或 IDE 启动
+  Cursor:   通过 Cursor IDE 启动
   Copilot:  通过 GitHub Copilot CLI / IDE 启动
 EOF
 }
@@ -184,8 +186,8 @@ for arg in "$@"; do
     case "$arg" in
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
-        opencode|claude|trae|copilot)   TOOL="$arg" ;;
-        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, copilot, --help."
+        opencode|claude|trae|cursor|copilot)   TOOL="$arg" ;;
+        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, trae, cursor, copilot, --help."
             exit 1 ;;
     esac
 done
@@ -199,6 +201,8 @@ if [ "$LEVEL" = "global" ]; then
         exit 1
     elif [ "$TOOL" = "copilot" ]; then
         CONFIG_ROOT="$HOME/.copilot"
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$HOME/.cursor"
     else
         CONFIG_ROOT="$HOME/.claude"
     fi
@@ -215,6 +219,8 @@ else
         esac
     elif [ "$TOOL" = "copilot" ]; then
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.github"
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
     else
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.claude"
     fi
@@ -672,6 +678,10 @@ elif [ "$TOOL" = "trae" ]; then
   echo -e "  ${CYAN}3.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 catlass_matmul_add 算子，A/B 为 fp16，C 为 fp32，目标 SoC Atlas A2，shape 主要是 M=N=K=512${NC}"
 elif [ "$TOOL" = "copilot" ]; then
   echo -e "  ${CYAN}1.${NC} 通过 GitHub Copilot CLI / IDE 启动${NC}"
+  echo -e "  ${CYAN}2.${NC} 在工作区根准备 catlass 源码（与 operators/ 平级）：${GREEN}git clone https://gitcode.com/cann/catlass.git${NC}"
+  echo -e "  ${CYAN}3.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 catlass_matmul_add 算子，A/B 为 fp16，C 为 fp32，目标 SoC Atlas A2，shape 主要是 M=N=K=512${NC}"
+elif [ "$TOOL" = "cursor" ]; then
+  echo -e "  ${CYAN}1.${NC} 通过 Cursor IDE 启动${NC}"
   echo -e "  ${CYAN}2.${NC} 在工作区根准备 catlass 源码（与 operators/ 平级）：${GREEN}git clone https://gitcode.com/cann/catlass.git${NC}"
   echo -e "  ${CYAN}3.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 catlass_matmul_add 算子，A/B 为 fp16，C 为 fp32，目标 SoC Atlas A2，shape 主要是 M=N=K=512${NC}"
 else
