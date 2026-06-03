@@ -33,7 +33,7 @@ from opencode_runner import OpencodeRunner
 from sandbox_manager import SandboxManager
 
 # 复用 skill eval 的所有验证逻辑
-from test_skill_evals import (  # noqa: E402
+from test_skill_evals import (
     ValidationContext,
     ExpectationContext,
     ReviewPromptContext,
