@@ -63,7 +63,7 @@ eval_mode: text
 - [contains] lcov
 - [contains] 覆盖率
 - [contains] 80%
-- [contains] Tiling
+- [contains] op_host
 
 ---
 
@@ -137,13 +137,17 @@ eval_mode: text
 # Case 5: UT 框架重构流程
 
 ## Config
-- Max Tokens: 120000
-- Max Tokens (deepseek-v4-flash): 150000
-- Max Tokens (glm-5): 135000
+- Max Tokens: 200000
+- Max Tokens (deepseek-v4-flash): 240000
+- Max Tokens (glm-5): 220000
 
 ## Prompt
 
-我需要重构 ops-transformer 仓 FlashAttention 算子的 UT 框架，并且要做 CSV 格式整改。请告诉我重构的完整步骤。
+我需要重构 ops-transformer 仓 FlashAttention 算子的 UT 框架，并且要做 CSV 格式整改。
+
+入口参数已确认：op_name=flash_attention, repo_type=ops-transformer, soc_type=all, test_model=all, interactive_mode=auto。
+
+请直接告诉我 Step 3 重构的完整步骤，包括备份、搭建新框架、CSV 格式整改和迁移旧用例。
 
 ## Expected Output
 
@@ -166,13 +170,17 @@ eval_mode: text
 # Case 6: op_host 层 Tiling 和 InferShape 测试要点
 
 ## Config
-- Max Tokens: 120000
-- Max Tokens (deepseek-v4-flash): 150000
-- Max Tokens (glm-5): 135000
+- Max Tokens: 200000
+- Max Tokens (deepseek-v4-flash): 240000
+- Max Tokens (glm-5): 220000
 
 ## Prompt
 
 我在给 BatchMatMul 算子写 op_host 层的 UT，Tiling 测试和 InferShape 测试总是返回 GRAPH_FAILED，可能是什么原因？
+
+入口参数已确认：op_name=batch_matmul, repo_type=ops-math, soc_type=all, test_model=ophost, interactive_mode=auto。
+
+请直接告诉我 GRAPH_FAILED 的常见原因和解决方法。
 
 ## Expected Output
 
