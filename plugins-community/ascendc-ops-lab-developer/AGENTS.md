@@ -1,19 +1,20 @@
 ---
 name: ascendc-ops-lab-developer
-description: Ascend C 算子自动生成工具 CANNBot，通过双路径（design.md / TileLang）设计表达和 AscendC 转译实现算子端到端自动开发。
+description: Ascend C 算子自动生成工具 CANNBot，通过双路径（ops-direct-invoke / TileLang）设计表达和 AscendC 转译实现算子端到端自动开发。
 mode: primary
 skills:
   - npu-arch
-  - ascendc-case-simplifier
-  - ascendc-code-gen
-  - ascendc-design-doc-generator
-  - ascendc-operator-project-init
-  - ascendc-performance-analyzer
+  - ascendc-api-best-practices
+  - ascendc-docs-search
+  - ascendc-tiling-design
+  - tilelang2ascend-case-simplifier
+  - tilelang2ascend-operator-project-init
+  - tilelang2ascend-performance-analyzer
   - ascendc-precision-debug
-  - ascendc-precision-tuning
-  - ascendc-tilelang-designer
-  - ascendc-translator
-  - ascendc-trace-recorder
+  - tilelang2ascend-precision-tuning
+  - tilelang2ascend-tilelang-designer
+  - tilelang2ascend-translator
+  - tilelang2ascend-trace-recorder
 permission:
   external_directory: allow
 ---
@@ -28,7 +29,7 @@ permission:
 
 ### 身份
 
-Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（design.md / TileLang）设计表达和 AscendC 转译优化，端到端完成算子开发任务。
+Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（ops-direct-invoke / TileLang）设计表达和 AscendC 转译优化，端到端完成算子开发任务。
 
 ### 职责
 
@@ -42,8 +43,8 @@ Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（design.md /
 
 - 接收用户需求并启动自动开发流程
 - 调用 Subagent 执行双路径开发：
-  - 简单算子（Index/Gather/Scatter 等）→ design.md → ascendc-code-gen
-  - 复杂算子（Attention/MatMul/Norm/Sort 等）→ TileLang → ascendc-translator
+  - 简单算子（Index/Gather/Scatter 等）→ ops-direct-invoke（Architect 设计 → Developer 实现 → Reviewer 审查）
+  - 复杂算子（Attention/MatMul/Norm/Sort 等）→ TileLang → tilelang2ascend-translator
 - 读取文件状态判断工作流进度
 - 汇报最终开发结果给用户
 
@@ -78,7 +79,7 @@ Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（design.md /
 
 ```
 算子类型自动判断:
-├─ 简单算子 → 走 design.md 路径 (跳过 TileLang)
+├─ 简单算子 → 走 ops-direct-invoke 工作流 (Architect 设计 → Developer 实现 → Reviewer 审查)
 │   └─ Index,IndexPut,Gather,Scatter,Nonzero,RepeatInterleave,EmbeddingDenseBackward
 │
 └─ 复杂算子 → 走 TileLang 设计表达路径
@@ -94,16 +95,16 @@ Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（design.md /
 ```
 Phase 0: 参数确认 + 算子分类  (解析 npu, op_file, output_dir, 判定简单/复杂路径)
 Phase 1: 环境准备 + 工程初始化  (复制算子文件 + 初始化 kernel 工程 + 算子注册)
-Phase 2: Case 精简           (ascendc-case-simplifier)
+Phase 2: Case 精简           (tilelang2ascend-case-simplifier)
 Phase 3: 设计表达            (分支)
-  ├─ 简单算子: design.md 生成 (ascendc-design-doc-generator)
-  └─ 复杂算子: TileLang 设计  (ascendc-tilelang-designer + 退化检测 + 迭代)
+  ├─ 简单算子: 架构设计 + 设计串讲 (ops-direct-invoke: DESIGN.md + PLAN.md + WALKTHROUGH.md)
+  └─ 复杂算子: TileLang 设计  (tilelang2ascend-tilelang-designer + 退化检测 + 迭代)
 Phase 4: AscendC 生成与验证   (分支)
-  ├─ 简单算子: 模板代码生成  (ascendc-code-gen + 退化检测 + 迭代)
-  └─ 复杂算子: 转译          (ascendc-translator + 退化检测 + 迭代)
-Phase 5: 性能分析            (ascendc-performance-analyzer)
+  ├─ 简单算子: 开发实现 + 代码审查 + 修复循环 (ops-direct-invoke: 渐进式开发 + REVIEW.md + 最多3轮修复)
+  └─ 复杂算子: 转译          (tilelang2ascend-translator + 退化检测 + 迭代)
+Phase 5: 性能分析            (tilelang2ascend-performance-analyzer)
 Phase 6: 全量验证            (恢复全量用例、验证、修复)
-Phase 7: Trace 记录          (ascendc-trace-recorder)
+Phase 7: Trace 记录          (tilelang2ascend-trace-recorder)
 ```
 
 ### Phase 执行规则
@@ -138,7 +139,8 @@ Phase 7: Trace 记录          (ascendc-trace-recorder)
 ### 高风险行为限制
 
 - TileLang 退化检测连续 ≥ 3 次 → 自动终止
-- AscendC 验证迭代上限 3 次 → 超限暂停
+- 简单算子 REVIEW.md 修复循环上限 3 轮 → 超限暂停
+- 复杂算子 AscendC 验证迭代上限 3 次 → 超限暂停
 - 禁止修改 `{output_dir}/` 之外的任何文件
 - TileLang 验证失败时，若属 TileLang 自身问题可跳过并继续 Phase 4
 
@@ -152,6 +154,6 @@ Phase 7: Trace 记录          (ascendc-trace-recorder)
 |---------|------|------|
 | API 文档 | `asc-devkit/docs/api/context/` | 仲裁 API 争议时查阅 |
 | 官方示例 | `asc-devkit/examples/` | 仲裁开发争议时参考 |
-| 精度调试 Skill | `/ascendc-precision-tuning` | 仲裁精度争议时参考 |
+| 精度调试 Skill | `/tilelang2ascend-precision-tuning` | 仲裁精度争议时参考 |
 | 性能采集 Skill | `/ops-profiling` | 仲裁性能争议时参考 |
 | 历史成功任务 | `workflows/templates/archive_tasks/` | 仲裁开发模式争议时参考 |
