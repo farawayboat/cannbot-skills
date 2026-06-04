@@ -459,8 +459,10 @@ def create_opencode_runner(sandbox_manager, sandbox_path, timeout=None):
 
     logs_dir = sandbox_manager.get_logs_dir(sandbox_path)
     model = os.environ.get("EVAL_MODEL")
+    variant = os.environ.get("EVAL_MODEL_VARIANT")
     return OpencodeRunner(
         model=model,
+        variant=variant,
         keep_session=True,
         verbose=True,
         workdir=str(sandbox_path),

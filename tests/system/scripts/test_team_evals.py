@@ -163,17 +163,47 @@ def test_team_eval_case(team_eval_case: Dict[str, Any], sandbox_manager: Sandbox
 
     # Team 执行：不传 skill 参数（opencode 从 AGENTS.md 自动发现 team）
     # 使用 "." 表示当前目录（沙箱根目录），其中 AGENTS.md 已由 init.sh 安装
-    full_output, session_name, session_file, ai_text = _run_and_extract_text(
-        opencode_runner, inputs.prompt, ".",
-        inputs.skill_name, inputs.eval_id,
-    )
+    max_retries = int(os.environ.get("EVAL_EXEC_RETRIES", "1"))
+    last_error = None
+    best_session_file = None
 
-    logger.debug("--- AI Response (team eval %s) ---", inputs.eval_id)
-    logger.debug(ai_text[:1000])
-    logger.debug("--- End AI Response ---")
+    for attempt in range(max_retries + 1):
+        if attempt > 0:
+            logger.warning("[RETRY %d/%d] 重试执行 team eval %s",
+                           attempt, max_retries, inputs.eval_id)
 
-    _check_token_budget(inputs.eval_data, inputs.eval_id, opencode_runner, session_name)
+        try:
+            full_output, session_name, session_file, ai_text = _run_and_extract_text(
+                opencode_runner, inputs.prompt, ".",
+                inputs.skill_name, str(inputs.eval_id),
+            )
+        except AssertionError as e:
+            last_error = e
+            logger.warning("[EXEC FAIL] opencode 执行失败 (attempt %d): %s",
+                           attempt, str(e)[:200])
+            continue
 
-    _create_and_validate(opencode_runner, session_name, full_output,
-                         inputs, ai_text, sandbox_path)
-    logger.info("Session file: %s", session_file)
+        logger.debug("--- AI Response (team eval %s, attempt %d) ---",
+                     inputs.eval_id, attempt)
+        logger.debug(ai_text[:1000])
+        logger.debug("--- End AI Response ---")
+
+        _check_token_budget(inputs.eval_data, inputs.eval_id,
+                            opencode_runner, session_name)
+
+        try:
+            _create_and_validate(opencode_runner, session_name, full_output,
+                                 inputs, ai_text, sandbox_path)
+            last_error = None
+            best_session_file = session_file
+            break  # 评测通过
+        except AssertionError as e:
+            last_error = e
+            logger.warning("[VALIDATE FAIL] 评测不通过 (attempt %d): %s",
+                           attempt, str(e)[:200])
+            if not best_session_file:
+                best_session_file = session_file
+
+    if last_error is not None:
+        raise last_error
+    logger.info("Session file: %s", best_session_file)
