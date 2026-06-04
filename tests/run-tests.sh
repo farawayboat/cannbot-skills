@@ -548,6 +548,7 @@ get_tests_for_category() {
     case "$cat" in
         unit)
             echo "unit/test-line-endings.sh:fast"
+            echo "unit/test-dependency-graph.sh:fast"
             echo "unit/skills/test-structure.sh:fast"
             echo "unit/skills/test-content.sh:fast"
             echo "unit/agents/test-structure.sh:fast"
