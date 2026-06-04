@@ -1,6 +1,6 @@
 ---
 name: catlass-op-develop
-description: "Generate CATLASS kernel code from design selections. Produce: using chain (BlockMmad/BlockEpilogue/BlockScheduler/Kernel), Kernel::Params construction, Device-side calling code, custom Tile Epilogue header files, MatmulEpilogue and QuantMatmul special handling. Use when implementing op_kernel with catlass templates, writing Device-side kernel calls, creating custom Tile Epilogue, or handling QuantMatmul AIC/AIV coordination."
+description: "【中文触发】根据设计选择生成 CATLASS kernel 代码。产出：using 链（BlockMmad/BlockEpilogue/BlockScheduler/Kernel）、Kernel::Params 构造、Device 侧调用代码、自定义 Tile Epilogue 头文件、MatmulEpilogue 和 QuantMatmul 特殊处理。使用场景：用 catlass 模板实现 op_kernel、编写 Device 侧 kernel 调用、创建自定义 Tile Epilogue、处理 QuantMatmul AIC/AIV 协调。【English】Generate CATLASS kernel code from design selections. Use when implementing op_kernel with catlass templates, writing Device-side kernel calls, creating custom Tile Epilogue, or handling QuantMatmul AIC/AIV coordination."
 ---
 
 # CATLASS Kernel Code Generation
