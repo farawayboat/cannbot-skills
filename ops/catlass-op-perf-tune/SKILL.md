@@ -1,6 +1,6 @@
 ---
 name: catlass-op-perf-tune
-description: "Tune CATLASS kernel performance by adjusting TileShape, DispatchPolicy, Swizzle, and Kernel type parameters. Change one variable at a time for attribution. Use when optimizing CATLASS kernel performance, analyzing profiler bottlenecks, or exploring tiling configurations."
+description: "【中文触发】通过调整 TileShape、DispatchPolicy、Swizzle 和 Kernel 类型参数来调优 CATLASS kernel 性能。每次只改一个变量以便归因。使用场景：优化 CATLASS kernel 性能、分析 profiler 瓶颈、探索 tiling 配置。【English】Tune CATLASS kernel performance by adjusting TileShape, DispatchPolicy, Swizzle, and Kernel type parameters. Use when optimizing CATLASS kernel performance, analyzing profiler bottlenecks, or exploring tiling configurations."
 ---
 
 # Catlass Kernel Tuning
