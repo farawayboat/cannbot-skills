@@ -56,46 +56,30 @@ warn_count=0
 summary_skills=0
 summary_agents=0
 
-parsed=$(python3 - <<'PYEOF' "$tmp"
-import json, sys
-with open(sys.argv[1]) as f:
-    for line in f:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            obj = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if "summary" in obj:
-            s = obj["summary"]
-            print(f"SUMMARY\t{s.get('total_skills',0)}\t{s.get('total_agents',0)}")
-        else:
-            level = obj.get("level", "")
-            rule = obj.get("rule", "")
-            msg = obj.get("msg", "")
-            print(f"{level}\t{rule}\t{msg}")
-PYEOF
-)
+while IFS= read -r line; do
+    [ -z "$line" ] && continue
 
-while IFS=$'\t' read -r field1 field2 field3; do
-    [ -z "$field1" ] && continue
-    if [ "$field1" = "SUMMARY" ]; then
-        summary_skills="$field2"
-        summary_agents="$field3"
+    if echo "$line" | grep -q '"summary"'; then
+        summary_skills=$(echo "$line" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('summary',{}).get('total_skills',0))" 2>/dev/null || echo "0")
+        summary_agents=$(echo "$line" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('summary',{}).get('total_agents',0))" 2>/dev/null || echo "0")
         continue
     fi
-    case "$field1" in
+
+    level=$(echo "$line" | python3 -c "import json,sys; print(json.load(sys.stdin).get('level',''))" 2>/dev/null || echo "")
+    rule=$(echo "$line" | python3 -c "import json,sys; print(json.load(sys.stdin).get('rule',''))" 2>/dev/null || echo "")
+    msg=$(echo "$line" | python3 -c "import json,sys; print(json.load(sys.stdin).get('msg',''))" 2>/dev/null || echo "")
+
+    case "$level" in
         error)
             ((error_count++)) || true
-            print_error "${field2}: ${field3}"
+            print_error "${rule}: ${msg}"
             ;;
         warn)
             ((warn_count++)) || true
-            print_warn "${field2}: ${field3}"
+            print_warn "${rule}: ${msg}"
             ;;
     esac
-done <<< "$parsed"
+done < "$tmp"
 
 rm -f "$tmp"
 
