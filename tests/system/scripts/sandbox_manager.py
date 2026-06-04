@@ -31,10 +31,9 @@ if sys.platform == 'win32':
 def _rmtree_ignore_errors(path: Path) -> None:
     """删除目录树，忽略所有错误（用于清理失败的沙箱）。"""
     try:
-        import shutil
         shutil.rmtree(str(path), ignore_errors=True)
     except Exception:
-        pass
+        logger.debug("Failed to remove sandbox: %s", path)
 
 
 class SandboxManager:
