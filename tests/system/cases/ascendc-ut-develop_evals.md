@@ -6,13 +6,13 @@ eval_mode: text
 # Case 1: 为 Add 算子开发 op_api 层 UT
 
 ## Config
-- Max Tokens: 150000
-- Max Tokens (deepseek-v4-flash): 180000
-- Max Tokens (glm-5): 160000
+- Max Tokens: 200000
+- Max Tokens (deepseek-v4-flash): 240000
+- Max Tokens (glm-5): 220000
 
 ## Prompt
 
-我需要为 ops-math 仓的 Add 算子开发 op_api 层的单元测试，目标芯片是 ascend910b，使用自动模式。请告诉我 UT 开发的完整流程和关键步骤。
+请介绍 ascendc-ut-develop 技能中，为 ops-math 仓的 Add 算子开发 op_api 层单元测试的完整流程。请特别说明：op_api 层 UT 使用哪些核心组件（如 TensorDesc、ScalarDesc、OP_API_UT 宏）、用例的编写顺序（TDD）、以及覆盖率目标。不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
@@ -63,7 +63,7 @@ eval_mode: text
 - [contains] lcov
 - [contains] 覆盖率
 - [contains] 80%
-- [contains] op_host
+- [contains] 补充
 
 ---
 

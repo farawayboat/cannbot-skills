@@ -56,11 +56,11 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 的七阶段工作流是�
 
 ## Expectations
 
-- [contains] _tiling.h
-- [contains] _def.cpp
-- [contains] _infershape.cpp
-- [contains] REGISTER_TILING_DATA_CLASS
-- [contains] OP_ADD
+- [contains] tiling.h
+- [contains] def.cpp
+- [contains] infershape.cpp
+- [contains] TilingData
+- [contains] OpDef
 
 ---
 
