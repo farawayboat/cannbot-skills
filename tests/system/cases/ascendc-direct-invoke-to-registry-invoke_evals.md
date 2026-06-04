@@ -59,7 +59,7 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 的七阶段工作流是�
 - [contains] _tiling.h
 - [contains] _def.cpp
 - [contains] _infershape.cpp
-- [contains] BEGIN_TILING_DATA_DEF
+- [contains] REGISTER_TILING_DATA_CLASS
 - [contains] OP_ADD
 
 ---
@@ -164,15 +164,16 @@ OpDef 契约表包含哪些字段？_def.cpp 文件应该怎么写？有哪些�
 
 ## Prompt
 
-这个 skill 要求交付哪两个目录？它们之间有什么关系和约束？如果 msopgen 或 CANN 环境不可用怎么办？
+ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目录？请详细说明它们之间的关系和所有约束条件（包括路径约束、命名约束、保护约束、交付约束）。如果 msopgen 或 CANN 环境不可用应该怎么降级处理？
 
 ## Expected Output
 
-回复应基于 skill 的 R-058 规则：
-- 双目录：UserOutputDir（纯净成果）和 VerifyProjectDir（编译证据链）
-- 约束：两者绝对路径不同、不互为父子、VerifyProjectDir 不在 /tmp 或 /var/tmp、VerifyProjectDir 与 UserOutputDir 同级并列、目录名带时间戳防覆盖
-- 验证目录在任何阶段都不得 rm -rf，需要重跑时用 mv 备份
-- 最终交付件清单必须同时包含两个目录的绝对路径
+回复应基于 skill 的 R-058 规则，详细说明：
+- 双目录定义：UserOutputDir（纯净成果：host 四件套 + kernel 两件套 + config + <op>.json）和 VerifyProjectDir（编译证据链：msopgen 生成的工程 + build_out/custom_opp_*.run + example/ 验证代码）
+- 路径约束：两者绝对路径不同、不互为父子、VerifyProjectDir 不在 /tmp 或 /var/tmp、VerifyProjectDir 与 UserOutputDir 同级并列
+- 命名约束：目录名带时间戳防覆盖
+- 保护约束：验证目录在任何阶段都不得 rm -rf，需要重跑时用 mv 备份
+- 交付约束：最终交付件清单必须同时包含两个目录的绝对路径
 - 环境不可用降级：Windows 或未安装 CANN/msopgen 时，按 build-verify.md § D 输出人工验证手册，明确说明本次未完成编译、安装和二进制一致性验证，禁止伪装执行
 
 ## Expectations

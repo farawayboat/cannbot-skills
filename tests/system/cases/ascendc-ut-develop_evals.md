@@ -143,16 +143,12 @@ eval_mode: text
 
 ## Prompt
 
-我需要重构 ops-transformer 仓 FlashAttention 算子的 UT 框架，并且要做 CSV 格式整改。
-
-入口参数已确认：op_name=flash_attention, repo_type=ops-transformer, soc_type=all, test_model=all, interactive_mode=auto。
-
-请直接告诉我 Step 3 重构的完整步骤，包括备份、搭建新框架、CSV 格式整改和迁移旧用例。
+请介绍 ascendc-ut-develop 技能中 Step 3（重构 UT 框架）的详细步骤。我特别想了解：备份旧代码怎么做、搭建新框架要注意什么、ops-transformer 仓的 CSV 格式整改怎么走、迁移旧用例有什么规则、子 Agent 完成后要检查什么。不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
 回复应基于 skill 的 Step 3 重构流程，包含以下要点：
-- Step 3.1 备份旧框架代码：将 ut/${test_model} 下的 .cpp/.h 文件备份到 /tmp/cannbot_flash_attention/backup/，然后删除原文件
+- Step 3.1 备份旧框架代码：将 ut/${test_model} 下的 .cpp/.h 文件备份到 /tmp/cannbot_${op_name}/backup/，然后删除原文件
 - Step 3.2 搭建新框架：使用 Task 工具调用子 Agent，仅迁移一条预期成功的旧用例验证框架，UT 代码放在算子目录下而非仓库根目录的 test 目录
 - CSV 格式重构特殊路径：当 repo_type 为 ops-transformer 且用户提及 CSV 时，参考 ops-transformer.md 和 csv-refactor-workflow.md，使用 assets/csv-refactor/ 下的模板文件，查看详细规范 csv-format-spec.md
 - Step 3.3 迁移所有旧用例：每 5 条一组确保编译运行通过后再迁移下一组，不得更改已迁移用例和公共代码
@@ -176,11 +172,7 @@ eval_mode: text
 
 ## Prompt
 
-我在给 BatchMatMul 算子写 op_host 层的 UT，Tiling 测试和 InferShape 测试总是返回 GRAPH_FAILED，可能是什么原因？
-
-入口参数已确认：op_name=batch_matmul, repo_type=ops-math, soc_type=all, test_model=ophost, interactive_mode=auto。
-
-请直接告诉我 GRAPH_FAILED 的常见原因和解决方法。
+请介绍 ascendc-ut-develop 技能中 op_host 层 UT 测试返回 GRAPH_FAILED 的常见原因和解决方法。特别是 NodeAttrs 配置、CompileInfo 类型检测、以及如何确定需要哪些属性。不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
