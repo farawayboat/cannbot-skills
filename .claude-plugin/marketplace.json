@@ -344,8 +344,8 @@
       ]
     },
     {
-      "name": "ascendc-ops-developer-skills",
-      "description": "Ascend C 算子自动生成 Skills（8 个）。TileLang 设计、AscendC 转译、Case 精简、性能分析、Trace 记录。",
+      "name": "tilelang2ascend-ops-developer-skills",
+      "description": "TileLang2AscendC 算子自动生成 Skills（7 个）。TileLang 设计、AscendC 转译、Case 精简、性能分析、精度调优、Trace 记录。",
       "source": "./ops-lab/tilelang-to-ascendc/skills",
       "strict": false,
       "version": "1.0.0",
@@ -355,14 +355,13 @@
       "keywords": ["ascendc", "skills", "tilelang", "translator"],
       "category": "skills",
       "skills": [
-        "./ascendc-translator",
-        "./ascendc-case-simplifier",
-        "./ascendc-performance-analyzer",
-        "./ascendc-tilelang-designer",
-        "./ascendc-trace-recorder",
-        "./ascendc-code-gen",
-        "./ascendc-operator-project-init",
-        "./ascendc-design-doc-generator"
+        "./tilelang2ascend-translator",
+        "./tilelang2ascend-case-simplifier",
+        "./tilelang2ascend-performance-analyzer",
+        "./tilelang2ascend-tilelang-designer",
+        "./tilelang2ascend-trace-recorder",
+        "./tilelang2ascend-operator-project-init",
+        "./tilelang2ascend-precision-tuning"
       ]
     },
     {
@@ -376,7 +375,7 @@
       "keywords": ["ascendc", "tilelang", "translator", "kernel", "developer"],
       "category": "development",
       "dependencies": [
-        "ascendc-ops-developer-skills"
+        "tilelang2ascend-ops-developer-skills"
       ]
     }
   ]

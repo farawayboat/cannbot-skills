@@ -15,14 +15,18 @@ CANNBot Primary Agent (AGENTS.md)
     ▼
 ascend-kernel-developer Subagent
     │
-    ├── Phase 0: 参数确认
+    ├── Phase 0: 参数确认 + 算子分类（简单/复杂）
     ├── Phase 1: 环境准备
-    ├── Phase 2: Case 精简 (ascendc-case-simplifier)
-    ├── Phase 3: TileLang 设计 (ascendc-tilelang-designer) ← 迭代循环
-    ├── Phase 4: AscendC 转译 (ascendc-translator) ← 迭代循环（3轮上限）
-    ├── Phase 5: 性能分析 (ascendc-performance-analyzer)
+    ├── Phase 2: Case 精简 (tilelang2ascend-case-simplifier)
+    ├── Phase 3: 设计表达（分支）
+    │     ├─ 简单: ops-direct-invoke 架构设计 + 设计串讲
+    │     └─ 复杂: TileLang 设计 (tilelang2ascend-tilelang-designer) ← 迭代循环
+    ├── Phase 4: AscendC 生成与验证（分支）
+    │     ├─ 简单: ops-direct-invoke 开发实现 + 代码审查 + 修复循环（3轮上限）
+    │     └─ 复杂: AscendC 转译 (tilelang2ascend-translator) ← 迭代循环（3轮上限）
+    ├── Phase 5: 性能分析 (tilelang2ascend-performance-analyzer)
     ├── Phase 6: 全量验证
-    └── Phase 7: Trace 记录 (ascendc-trace-recorder)
+    └── Phase 7: Trace 记录 (tilelang2ascend-trace-recorder)
 ```
 
 ## Phase 3-4 迭代机制

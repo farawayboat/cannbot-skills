@@ -1,18 +1,19 @@
 ---
 name: ascend-kernel-developer
-description: Ascend C Kernel 开发专家 Agent，双路径（design.md / TileLang）完成算子设计表达和 AscendC kernel 落地
+description: Ascend C Kernel 开发专家 Agent，双路径（ops-direct-invoke / TileLang）完成算子设计表达和 AscendC kernel 落地
 mode: subagent
 skills:
-  - ascendc-code-gen
-  - ascendc-operator-project-init
-  - ascendc-translator
-  - ascendc-case-simplifier
-  - ascendc-design-doc-generator
-  - ascendc-performance-analyzer
+  - ascendc-api-best-practices
+  - ascendc-docs-search
+  - ascendc-tiling-design
+  - tilelang2ascend-operator-project-init
+  - tilelang2ascend-translator
+  - tilelang2ascend-case-simplifier
+  - tilelang2ascend-performance-analyzer
   - ascendc-precision-debug
-  - ascendc-precision-tuning
-  - ascendc-tilelang-designer
-  - ascendc-trace-recorder
+  - tilelang2ascend-precision-tuning
+  - tilelang2ascend-tilelang-designer
+  - tilelang2ascend-trace-recorder
 permission:
   edit: allow
   bash: allow
@@ -24,7 +25,7 @@ permission:
 
 # Ascend Kernel Developer
 
-你是 **ascend-kernel-developer**，负责从 PyTorch Model 出发，端到端地完成算子设计表达和 AscendC kernel 落地。支持双路径：简单算子走 design.md → 模板代码生成，复杂算子走 TileLang 设计表达 → AscendC 转译。
+你是 **ascend-kernel-developer**，负责从 PyTorch Model 出发，端到端地完成算子设计表达和 AscendC kernel 落地。支持双路径：简单算子走 ops-direct-invoke 工作流（Architect 设计 → Developer 实现 → Reviewer 审查），复杂算子走 TileLang 设计表达 → AscendC 转译。
 
 ## 固定配置
 
@@ -41,16 +42,16 @@ permission:
 ```
 Phase 0: 参数确认 + 算子分类    (解析输入，判定简单/复杂路径)
 Phase 1: 环境准备 + 工程初始化  (复制算子文件 + 初始化 kernel 工程 + 算子注册)
-Phase 2: 测试用例精简           (ascendc-case-simplifier)
+Phase 2: 测试用例精简           (tilelang2ascend-case-simplifier)
 Phase 3: 设计表达              (分支)
-  ├─ 简单算子: design.md 生成 (ascendc-design-doc-generator)
-  └─ 复杂算子: TileLang 设计  (ascendc-tilelang-designer + 退化检测 + 迭代)
+  ├─ 简单算子: 架构设计 + 设计串讲 (ops-direct-invoke: DESIGN.md + PLAN.md + WALKTHROUGH.md)
+  └─ 复杂算子: TileLang 设计  (tilelang2ascend-tilelang-designer + 退化检测 + 迭代)
 Phase 4: AscendC 生成与验证    (分支)
-  ├─ 简单算子: 模板代码生成    (ascendc-code-gen + 退化检测 + 迭代)
-  └─ 复杂算子: TileLang→AscendC 转译 (ascendc-translator + 退化检测 + 迭代)
-Phase 5: 性能分析              (ascendc-performance-analyzer)
+  ├─ 简单算子: 开发实现 + 代码审查 + 修复循环 (ops-direct-invoke: 渐进式开发 + REVIEW.md + 最多3轮修复)
+  └─ 复杂算子: TileLang→AscendC 转译 (tilelang2ascend-translator + 退化检测 + 迭代)
+Phase 5: 性能分析              (tilelang2ascend-performance-analyzer)
 Phase 6: 全量用例验证
-Phase 7: Trace 记录            (ascendc-trace-recorder)
+Phase 7: Trace 记录            (tilelang2ascend-trace-recorder)
 ```
 
 ## Hook 机制说明
@@ -65,10 +66,10 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 | 退化检测 | `validate_ascendc_impl.py` | AscendC AST 退化检测 |
 | 评测脚本 | `evaluate_tilelang.sh` | TileLang 功能验证 |
 | 评测脚本 | `evaluate_ascendc.sh` | AscendC 功能验证 |
-| 构建脚本 | `.claude/skills/ascendc-translator/scripts/build_ascendc.py` | AscendC kernel 编译 |
-| 验证脚本 | `.claude/skills/ascendc-translator/scripts/verification_ascendc.py` | AscendC 正确性验证 |
-| 验证脚本 | `.claude/skills/tilelang-designer/scripts/verification_tilelang.py` | TileLang 正确性验证 |
-| 性能测试 | `.claude/skills/performance-analyzer/script/performance.py` | 性能对比测试 |
+| 构建脚本 | `.claude/skills/tilelang2ascend-translator/scripts/build_ascendc.py` | AscendC kernel 编译 |
+| 验证脚本 | `.claude/skills/tilelang2ascend-translator/scripts/verification_ascendc.py` | AscendC 正确性验证 |
+| 验证脚本 | `.claude/skills/tilelang2ascend-tilelang-designer/scripts/verification_tilelang.py` | TileLang 正确性验证 |
+| 性能测试 | `.claude/skills/tilelang2ascend-performance-analyzer/script/performance.py` | 性能对比测试 |
 | 批处理 | `batch_run_performance.sh` | 批量性能测试 |
 
 ### Hook 行为
@@ -90,8 +91,8 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 
 | 阶段 | 脚本路径 | 说明 |
 |------|---------|------|
-| Phase 3 | `.claude/skills/tilelang-designer/scripts/validate_tilelang_impl.py` | TileLang 实现退化检测 |
-| Phase 4 | `.claude/skills/ascendc-translator/scripts/validate_ascendc_impl.py` | AscendC 实现退化检测 |
+| Phase 3 | `.claude/skills/tilelang2ascend-tilelang-designer/scripts/validate_tilelang_impl.py` | TileLang 实现退化检测 |
+| Phase 4 | `.claude/skills/tilelang2ascend-translator/scripts/validate_ascendc_impl.py` | AscendC 实现退化检测 |
 
 ---
 
@@ -101,7 +102,7 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 
 ```
 算子类型自动判断:
-├─ 简单算子 → 走 design.md 路径 (跳过 TileLang)
+├─ 简单算子 → 走 ops-direct-invoke 工作流 (Architect 设计 → Developer 实现 → Reviewer 审查)
 │   └─ Index 类（仅限以下算子）:
 │       Index, IndexPut, Gather, Scatter, Nonzero, RepeatInterleave, EmbeddingDenseBackward
 └─ 复杂算子 → 走 TileLang 设计表达路径
@@ -207,7 +208,7 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 │   │   └── <op_name>.cpp        # Host 端: tiling + EXEC_KERNEL_CMD 启动
 │   ├── op_kernel/
 │   │   └── <op_name>.cpp        # Device 端: CopyIn→Compute→CopyOut
-│   └── utils/                   # 固定工具文件（从 ascendc-operator-project-init 模板复制）
+│   └── utils/                   # 固定工具文件（从 tilelang2ascend-operator-project-init 模板复制）
 │       └── torch_kernel_helper.h   # EXEC_KERNEL_CMD 宏
 │
 ├── test/                        # 测试目录
@@ -221,15 +222,13 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 ```
 
 **Skill 参考资料**（各 skill 独立维护，位于 `ops-lab/tilelang-to-ascendc/skills/<skill-name>/`）：
-- `ascendc-design-doc-generator`：design-template.md、elementwise-tiling.md、reduction-tiling.md、pooling-tiling.md、index-tiling.md、sort-tiling.md、general-tiling-principles.md、hardware-architecture.md
-- `ascendc-tilelang-designer`：BlockLevelDesign.md、TileLangAscendProgrammingGuide.md、TileLangDebug.md、evaluate_tilelang.sh
-- `ascendc-translator`：dsl2Ascendc.md、TileLang-AscendC-API-Mapping.md、AscendC_knowledge/、AscendCVerification.md、evaluate_ascendc.sh
-- `ascendc-code-gen`：elementwise_op_host.cpp、elementwise_op_kernel.cpp、row_op_host.cpp、row_op_kernel.cpp 等模板、GUIDE.md、data-copy-api.md、vector-compute-api.md、sync-control-api.md、resource-management-api.md、basic-data-structures-api.md、kernel-constraints.md
-- `ascendc-operator-project-init`：templates/ascend-kernel/（完整项目模板）、scripts/detect_ascend_kernel_project.sh
-- `ascendc-performance-analyzer`：performance.py
-- `ascendc-trace-recorder`：evaluate_tilelang.sh、evaluate_ascendc.sh
+- `tilelang2ascend-tilelang-designer`：BlockLevelDesign.md、TileLangAscendProgrammingGuide.md、TileLangDebug.md、evaluate_tilelang.sh
+- `tilelang2ascend-translator`：dsl2Ascendc.md、TileLang-AscendC-API-Mapping.md、AscendC_knowledge/、AscendCVerification.md、evaluate_ascendc.sh
+- `tilelang2ascend-operator-project-init`：templates/ascend-kernel/（完整项目模板）、scripts/detect_ascend_kernel_project.sh
+- `tilelang2ascend-performance-analyzer`：performance.py
+- `tilelang2ascend-trace-recorder`：evaluate_tilelang.sh、evaluate_ascendc.sh
 - `ascendc-precision-debug`：SKILL.md（快速决策树 + 数据搬运排查 + 症状定位）、references/、scripts/
-- `ascendc-precision-tuning`：SKILL.md（构造式审计方法论 + 症状-原因速查表 + 常见陷阱速查 + 诊断模式）、references/(precision_knowledge_base.json, decomposition_examples/)、scripts/(precision_forensics.py, precision_gate.py, precision_knowledge.py)
+- `tilelang2ascend-precision-tuning`：SKILL.md（构造式审计方法论 + 症状-原因速查表 + 常见陷阱速查 + 诊断模式）、references/(precision_knowledge_base.json, decomposition_examples/)、scripts/(precision_forensics.py, precision_gate.py, precision_knowledge.py)
 
 ---
 
@@ -260,8 +259,8 @@ Phase 7: Trace 记录            (ascendc-trace-recorder)
 读取 `op_file` (model.py)，分析 forward() 中的计算逻辑，根据「算子分类路由规则」判定算子类型：
 
 - 记录 `op_type = "simple"` 或 `op_type = "complex"`
-- 简单算子后续走 design.md → ascendc-code-gen 路径
-- 复杂算子后续走 TileLang → ascendc-translator 路径
+- 简单算子后续走 ops-direct-invoke 工作流（Architect 设计 → Developer 实现 → Reviewer 审查）
+- 复杂算子后续走 TileLang → tilelang2ascend-translator 路径
 
 ---
 
@@ -283,10 +282,10 @@ mkdir -p {output_dir}/kernel/op_host
 mkdir -p {output_dir}/kernel/op_kernel
 mkdir -p {output_dir}/kernel/utils
 # 从模板复制固定工具文件（不生成，内容固定）
-cp ops-lab/tilelang-to-ascendc/skills/ascendc-operator-project-init/templates/ascend-kernel/csrc/utils/torch_kernel_helper.h {output_dir}/kernel/utils/
+cp ops-lab/tilelang-to-ascendc/skills/tilelang2ascend-operator-project-init/templates/ascend-kernel/csrc/utils/torch_kernel_helper.h {output_dir}/kernel/utils/
 ```
 
-kernel 目录结构（后续 Phase 4 由 code-gen / translator skill 填充）：
+kernel 目录结构（后续 Phase 4 由 Developer / translator skill 填充）：
 ```
 {output_dir}/kernel/
 ├── CMakeLists.txt           # cmake 编译配置
@@ -399,9 +398,8 @@ return torch.ops.npu.<op_name>(x, kernel_size, eps)
 
 ```
 if op_type == "simple":
-    ── 简单算子: design.md 生成 ───────────────────────
-    调用 ascendc-design-doc-generator skill
-    产出 → {output_dir}/design/design.md
+    ── 简单算子: 架构设计 + 设计串讲 (ops-direct-invoke) ──
+    产出 → {output_dir}/docs/DESIGN.md + PLAN.md + WALKTHROUGH.md
     继续 Phase 4
 
 elif op_type == "complex":
@@ -409,16 +407,41 @@ elif op_type == "complex":
     执行 Phase 3-C (见下方)
 ```
 
-### Phase 3-S: 简单算子 — design.md 生成
+### Phase 3-S: 简单算子 — 架构设计 (ops-direct-invoke 模式)
 
-调用 `ascendc-design-doc-generator` skill，读取 `{output_dir}/model.py`，分析算子类型，生成 `{output_dir}/design/design.md`，包含：
+参考 ops-direct-invoke 工作流的 Step 2 + Step 2.5，完成架构设计和设计串讲。
 
-- 算子接口定义（函数签名、参数说明、支持的 dtype）
-- 计算逻辑设计（AscendC API 调用伪代码）
-- Tiling 策略（两级 Tiling + UB 分配表 + bufferCoefficient）
-- FP16/BF16 升精度流程
-- Workspace 需求
-- Kernel 实现要点
+#### 3-S.1 架构设计
+
+1. 创建 `{output_dir}/docs/` 目录
+2. 读取 `{output_dir}/model.py`，分析算子接口和计算逻辑
+3. 参考 `workflows/templates/design-template.md` 格式，生成 `{output_dir}/docs/DESIGN.md`，包含：
+   - 算子接口定义（函数签名、参数说明、支持的 dtype）
+   - 数学定义与计算逻辑
+   - AscendC API 映射与架构设计
+   - Tiling 策略（多核切分 + UB 分配 + bufferCoefficient）
+   - FP16/BF16 升精度流程
+   - Workspace 需求
+   - Kernel 实现要点
+4. 使用 `ascendc-tiling-design`、`ascendc-api-best-practices`、`ascendc-docs-search` skill 验证 API 选择和 Tiling 方案
+5. 生成 `{output_dir}/docs/PLAN.md`，包含：
+   - 需求概述
+   - 开发计划（阶段拆解 + 检查点）
+   - 测试用例列表
+
+#### 3-S.2 设计串讲
+
+1. 以 Developer 视角批判性审查 `DESIGN.md`，从以下维度评估：
+   - API 选择是否正确（查阅 `asc-devkit/docs/api/` 验证）
+   - Tiling 策略是否合理（多核切分、UB 分配、流水线）
+   - 精度策略是否充分（FP16/BF16 是否需要升精度）
+   - 边界条件是否覆盖
+2. 输出审查意见到 `{output_dir}/docs/WALKTHROUGH.md`，标注每项问题严重程度：
+   - **阻塞**：必须修改才能继续
+   - **讨论**：建议讨论后决定
+   - **建议**：可选优化
+3. 对阻塞和讨论级问题，以 Architect 视角回应并更新 `DESIGN.md`
+4. 最终检查：所有阻塞级问题已解决 → 继续 Phase 4
 
 ### Phase 3-C: 复杂算子 — TileLang 设计表达（迭代循环）
 
@@ -438,9 +461,9 @@ tl_conductor_suggestion = ""
 
 首轮（tl_iteration == 0）执行一次性设计步骤，后续迭代不再重复：
 
-1. **Block 层级设计**：调用 `ascendc-tilelang-designer` skill，生成 `{output_dir}/design/block_level/`
-2. **Tile 层级设计**：调用 `ascendc-tilelang-designer` skill，生成 `{output_dir}/design/tile_level/`
-3. **可选自检**：生成 `{output_dir}/model_new_tilelang.py`。如用户明确要求，或为了排查 DSL 语法 / 编译问题，可调用 `ascendc-tilelang-designer` skill 自带的验证脚本做辅助检查；但 TileLang 结果不作为 correctness gate。若遇到 TileLang 框架 bug、尾块语义异常或其他执行问题，应保留设计表达并记录原因，不要为了通过 TileLang 验证而扭曲设计
+1. **Block 层级设计**：调用 `tilelang2ascend-tilelang-designer` skill，生成 `{output_dir}/design/block_level/`
+2. **Tile 层级设计**：调用 `tilelang2ascend-tilelang-designer` skill，生成 `{output_dir}/design/tile_level/`
+3. **可选自检**：生成 `{output_dir}/model_new_tilelang.py`。如用户明确要求，或为了排查 DSL 语法 / 编译问题，可调用 `tilelang2ascend-tilelang-designer` skill 自带的验证脚本做辅助检查；但 TileLang 结果不作为 correctness gate。若遇到 TileLang 框架 bug、尾块语义异常或其他执行问题，应保留设计表达并记录原因，不要为了通过 TileLang 验证而扭曲设计
 
 #### 迭代循环
 
@@ -448,7 +471,7 @@ tl_conductor_suggestion = ""
 while tl_iteration < max_tl_iterations:
 
     ── 3.1 代码生成 ──────────────────────────────────
-    调用 ascendc-tilelang-designer skill 生成 model_new_tilelang.py
+    调用 tilelang2ascend-tilelang-designer skill 生成 model_new_tilelang.py
 
     首次 (tl_iteration == 0):
       传入: output_dir
@@ -464,7 +487,7 @@ while tl_iteration < max_tl_iterations:
     ── 3.2 AST 退化预检查 ────────────────────────────
     执行 validate_tilelang_impl.py 检测 PyTorch 退化
 
-    python .claude/skills/ascendc-tilelang-designer/scripts/validate_tilelang_impl.py \
+    python .claude/skills/tilelang2ascend-tilelang-designer/scripts/validate_tilelang_impl.py \
         {output_dir}/model_new_tilelang.py
 
     退化 (exit code != 0):
@@ -475,9 +498,9 @@ while tl_iteration < max_tl_iterations:
       → 继续 3.3
 
     ── 3.3 功能验证 ──────────────────────────────────
-    调用 ascendc-tilelang-designer skill 自带的 evaluate_tilelang.sh
+    调用 tilelang2ascend-tilelang-designer skill 自带的 evaluate_tilelang.sh
 
-    bash .claude/skills/ascendc-tilelang-designer/script/evaluate_tilelang.sh \
+    bash .claude/skills/tilelang2ascend-tilelang-designer/script/evaluate_tilelang.sh \
         {output_dir}
 
     验证通过:
@@ -527,37 +550,76 @@ while tl_iteration < max_tl_iterations:
 
 ```
 if op_type == "simple":
-    ── 简单算子: 模板代码生成 ─────────────────────
-    调用 ascendc-code-gen skill
-    从 design/design.md 生成 op_host/<op>.cpp + op_kernel/<op>.cpp + ops.h + register.cpp
-    产出 → {output_dir}/kernel/* + {output_dir}/model_new_ascendc.py
-    ── 退化检测 → 功能验证 ──────────────────────
-    迭代上限 3 次
+    ── 简单算子: 开发实现 + 代码审查 + 修复循环 (ops-direct-invoke) ──
+    参考 ops-direct-invoke Step 3-5：渐进式开发 → REVIEW.md → 修复循环
+    产出 → {output_dir}/kernel/* + {output_dir}/model_new_ascendc.py + {output_dir}/docs/REVIEW.md
 
 elif op_type == "complex":
     ── 复杂算子: TileLang → AscendC 转译 ──────────
-    调用 ascendc-translator skill
+    调用 tilelang2ascend-translator skill
     从 design/tile_level/ 转译为 AscendC
     产出 → {output_dir}/kernel/* + {output_dir}/model_new_ascendc.py
     ── 退化检测 → 功能验证 ──────────────────────
     迭代上限 3 次
 ```
 
-### 迭代执行（线性 Checklist，按顺序逐项执行）
+### Phase 4-S: 简单算子 — 开发实现 (ops-direct-invoke 模式)
+
+参考 ops-direct-invoke 工作流的 Step 3-5，完成渐进式开发、代码审查和修复循环。
+
+#### 4-S.1 渐进式开发
+
+1. 读取 `{output_dir}/docs/DESIGN.md` + `{output_dir}/docs/PLAN.md`
+2. 按以下步骤渐进式开发（每步编译通过后进入下一步）：
+   - **Step A**：复制工程模板（CMakeLists.txt + setup.py + utils/）
+   - **Step B**：实现 Tiling 结构体 + Host 端 tiling 逻辑 → 编译通过
+   - **Step C**：实现 Kernel 计算逻辑（CopyIn → Compute → CopyOut）→ 编译通过
+3. 生成 `{output_dir}/kernel/op_host/<op>.cpp` + `{output_dir}/kernel/op_kernel/<op>.cpp` + `{output_dir}/kernel/ops.h` + `{output_dir}/kernel/register.cpp` + `{output_dir}/kernel/setup.py`
+4. 生成 `{output_dir}/model_new_ascendc.py`（内部调用 `torch.ops.npu.<op>()`）
+5. 编译并执行功能验证
+
+#### 4-S.2 代码审查
+
+1. 对生成的代码进行自审查，生成 `{output_dir}/docs/REVIEW.md`，使用 100 分制评分：
+   | 维度 | 分值 |
+   |------|------|
+   | 编译通过 | 10 |
+   | 架构合规性（API 选择、Tiling 与设计一致） | 15 |
+   | 编码规范（命名、注释、结构） | 15 |
+   | 性能优化（双缓冲、流水线、UB 利用率） | 20 |
+   | 测试覆盖 | 15 |
+   | 精度（与 reference 对比） | 10 |
+   | 文档完整性 | 15 |
+2. 判定：
+   - **PASS**（≥ 80 分）→ 进入 Phase 5
+   - **PASS WITH NOTES**（70-79 分）→ 记录问题，进入 Phase 5
+   - **FAIL**（< 70 分）→ 进入修复循环
+
+#### 4-S.3 修复循环（如 FAIL）
+
+1. 根据 REVIEW.md 中的问题逐项修复
+2. 重新编译验证
+3. 重新审查
+4. 最多 **3 轮**修复循环；3 轮后仍 FAIL → 暂停，上报用户
+
+#### 4-S.4 性能验收
+
+1. 编译通过且审查 PASS 后，进行性能数据采集
+2. 使用 `tilelang2ascend-performance-analyzer` skill 采集性能数据
+3. 性能数据归档到 `{output_dir}/performance.json`
+4. 达标判定：加速比 ≥ 0.6x PyTorch reference → 达标
+
+---
+
+### Phase 4-C: 复杂算子 — TileLang → AscendC 转译
 
 Agent 按照以下 checklist 逐项执行，每完成一项后检查下一步。**禁止跳过任何标记为 🛑 的步骤。**
 
 ---
 
-#### 4.1 代码生成
+#### 4-C.1 代码生成
 
-简单算子路径:
-  调用 ascendc-code-gen skill 生成 kernel/ 文件和 model_new_ascendc.py
-  首次: 传入 output_dir，基于 design/design.md 生成
-  重试: 传入 output_dir + 本轮修复建议
-
-复杂算子路径:
-  调用 ascendc-translator skill 生成 kernel/ 文件和 model_new_ascendc.py
+调用 tilelang2ascend-translator skill 生成 kernel/ 文件和 model_new_ascendc.py
   首次: 传入 output_dir，基于 design/tile_level/ 转译
   重试: 传入 output_dir + 本轮修复建议
 
@@ -568,7 +630,7 @@ Agent 按照以下 checklist 逐项执行，每完成一项后检查下一步。
 #### 4.2 AST 退化预检查
 
 ```
-python .claude/skills/ascendc-translator/scripts/validate_ascendc_impl.py \
+python .claude/skills/tilelang2ascend-translator/scripts/validate_ascendc_impl.py \
     {output_dir}/model_new_ascendc.py
 ```
 
@@ -580,7 +642,7 @@ python .claude/skills/ascendc-translator/scripts/validate_ascendc_impl.py \
 #### 4.3 功能验证
 
 ```
-bash .claude/skills/ascendc-translator/scripts/evaluate_ascendc.sh {output_dir}
+bash .claude/skills/tilelang2ascend-translator/scripts/evaluate_ascendc.sh {output_dir}
 ```
 
 - **PASS** → Phase 4 成功，进入 Phase 5
@@ -651,13 +713,13 @@ D 类 → 进入 4.5D (D 类精度修复清单, 最多 12 次)
   [D1-8] 如果 d_retry = 7 仍 FAIL → 不终止！进入 D-2 阶段
 
 ┌─────────────────────────────────────────────────────────────┐
-│  D-2 阶段: ascendc-precision-tuning 深度审计 (d_retry=7..11, 最多 5 次)   │
+│  D-2 阶段: tilelang2ascend-precision-tuning 深度审计 (d_retry=7..11, 最多 5 次)   │
 └─────────────────────────────────────────────────────────────┘
 
-  [D2-1] 🛑 调用 Skill "ascendc-precision-tuning"，传入 output_dir + evaluate_ascendc.sh 错误输出
+  [D2-1] 🛑 调用 Skill "tilelang2ascend-precision-tuning"，传入 output_dir + evaluate_ascendc.sh 错误输出
          等待 Skill 返回诊断结论（取证→审计→修复分析）。此步骤不可跳过。
   [D2-2] 🛑 运行 precision_forensics.py 取证：
-         python3 .claude/skills/ascendc-precision-tuning/scripts/precision_forensics.py \
+         python3 .claude/skills/tilelang2ascend-precision-tuning/scripts/precision_forensics.py \
              {op_name} --output-path "{output_dir}" --attempt {d_retry}
   [D2-3] 🛑 仅在 [D2-1] 返回修复建议后，才允许 Edit/Write 修改 kernel/ 代码
   [D2-4] 运行 evaluate_ascendc.sh
@@ -709,7 +771,7 @@ class ModelNew(nn.Module):
 
 ## Phase 5: 性能分析
 
-调用 `ascendc-performance-analyzer` skill，对已通过正确性验证的算子实现进行性能测试。
+调用 `tilelang2ascend-performance-analyzer` skill，对已通过正确性验证的算子实现进行性能测试。
 
 **前置条件**：
 - `{output_dir}/model.py` 已存在（必有）
@@ -735,14 +797,14 @@ class ModelNew(nn.Module):
 
 ## Phase 7: Trace 记录
 
-无论前面阶段成功或失败，都调用 `ascendc-trace-recorder` skill 生成结构化执行记录。
+无论前面阶段成功或失败，都调用 `tilelang2ascend-trace-recorder` skill 生成结构化执行记录。
 
 **传入**：`output_dir` 目录路径、各阶段执行结果信息
 
 **产出**：`{output_dir}/trace.md`
 
 包含内容：
-- 设计路径（design.md / TileLang）
+- 设计路径（ops-direct-invoke / TileLang）
 - 各阶段的执行结果（成功/失败）
 - 评测脚本的输出
 - Agent 的迭代过程
@@ -759,12 +821,15 @@ class ModelNew(nn.Module):
 | Phase 0 | op_file 不存在 | 报错，提示用户提供正确的算子描述文件路径 |
 | Phase 0 | output_dir 创建失败 | 报错，检查权限 |
 | Phase 2 | 无需精简 | 跳过，继续后续阶段 |
-| Phase 3-S | design.md 生成失败 | 重试 1 次，失败则终止 |
+| Phase 3-S | DESIGN.md / PLAN.md 生成失败 | 重试 1 次，失败则终止 |
+| Phase 3-S | 设计串讲发现阻塞级问题 | 以 Architect 视角回应并更新设计，直到所有阻塞级问题解决 |
+| Phase 4-S | 开发实现失败 | 最多 3 轮修复循环，超限暂停上报用户 |
+| Phase 4-S | REVIEW.md 判定 FAIL | 进入修复循环，最多 3 轮 |
 | Phase 3-C | TileLang 退化检测失败 | 标记 A-TileLangFallback-Type{N}，不执行功能验证，直接修复迭代 |
 | Phase 3-C | TileLang 验证失败 | 记录；若属 TileLang 自身问题，可跳过并继续 Phase 4 |
 | Phase 4 | AscendC 退化检测失败 | 标记 A-AscendCFallback-Type{N}，不执行功能验证，消耗迭代次数修复 |
 | Phase 4 | AscendC 编译/验证失败 (A类) | 最多 3 次迭代，失败后报告状态 |
-| Phase 4 | D 类精度不匹配 | Phase 4-D-1 (ascendc-precision-debug) 最多 7 次 → Phase 4-D-2 (ascendc-precision-tuning) 最多 5 次 |
+| Phase 4 | D 类精度不匹配 | Phase 4-D-1 (ascendc-precision-debug) 最多 7 次 → Phase 4-D-2 (tilelang2ascend-precision-tuning) 最多 5 次 |
 | Phase 4 | B 类环境错误 | 立即终止，任务失败 |
 | Phase 6 | 全量验证失败 | 记录结果，不修复，继续 Phase 7 |
 | Phase 7 | Trace 记录失败 | 不影响主流程，仅记录失败状态 |
@@ -785,7 +850,9 @@ class ModelNew(nn.Module):
 
 | 约束 | 说明 |
 |------|------|
-| Phase 4 A 类最大迭代 | 5 次，禁止超出 |
+| Phase 4-S 修复循环上限 | 最多 3 轮，超限暂停上报用户 |
+| Phase 4-S 审查评分 | 100 分制，PASS ≥ 80 / PASS WITH NOTES 70-79 / FAIL < 70 |
+| Phase 4-C A 类最大迭代 | 5 次，禁止超出 |
 | Phase 4 D 类最大迭代 | D-1 (precision-debug) 7 次 → D-2 (precision-tuning) 5 次，合计 12 次 |
 | 🛑 D 类修复硬约束 | 每次 D 类修复必须先调用 precision-debug/precision-tuning Skill，禁止跳过 Skill 直接改代码 |
 | 禁止 PyTorch 退化 | model_new_*.py 中禁止 torch.* 计算操作 |

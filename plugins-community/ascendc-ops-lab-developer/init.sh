@@ -115,7 +115,7 @@ if m:
 " 2>/dev/null)
   if [ -z "$INCLUDED_SKILLS" ]; then
     warn "Failed to parse skill dependencies from AGENTS.md, using fallback"
-    INCLUDED_SKILLS="npu-arch ascendc-case-simplifier ascendc-code-gen ascendc-design-doc-generator ascendc-operator-project-init ascendc-performance-analyzer ascendc-precision-debug ascendc-precision-tuning ascendc-tilelang-designer ascendc-translator ascendc-trace-recorder"
+    INCLUDED_SKILLS="npu-arch ascendc-api-best-practices ascendc-docs-search ascendc-tiling-design tilelang2ascend-case-simplifier tilelang2ascend-operator-project-init tilelang2ascend-performance-analyzer ascendc-precision-debug tilelang2ascend-precision-tuning tilelang2ascend-tilelang-designer tilelang2ascend-translator tilelang2ascend-trace-recorder"
   fi
 else
   err "AGENTS.md not found at $PLUGIN_ROOT/AGENTS.md"
