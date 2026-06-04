@@ -273,7 +273,7 @@ GEMM 类算子（含 im2col+GEMM 卷积）必须覆盖以下 4 类场景：
 
 生成新代码或修改现有实现后，**必须先用原有默认参数跑通**，确认 baseline 无回归：
 ```bash
-python examples/{op}/example_{op}.py  # 默认参数测试
+python custom/{op}/example_{op}.py  # 默认参数测试
 ```
 确认通过后，再用 `--b/--c/...` 扩维参数测试新场景。
 

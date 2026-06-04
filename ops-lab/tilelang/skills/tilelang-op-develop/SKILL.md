@@ -113,7 +113,7 @@ design.md 可能很长，**只提取以下字段，忽略其余内容**：
 ### 步骤 4：运行验证
 
 ```bash
-python examples/{op}/example_{op}.py
+python custom/{op}/example_{op}.py
 ```
 
 如果报错，查阅 [references/troubleshooting.md](references/troubleshooting.md) 进行排查：

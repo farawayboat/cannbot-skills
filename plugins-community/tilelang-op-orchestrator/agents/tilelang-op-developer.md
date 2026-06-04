@@ -66,9 +66,9 @@ attempt 1，首次进入 Stage 2。你负责根据 `DESIGN.md` 生成**单一交
 
 | 类型 | 内容 | 需要读取的信息 |
 |------|------|---------------|
-| 必需输入 | `examples/{op}/DESIGN.md` | 编程模式、API 选型、内存层级、tiling 策略、loop 结构、同步策略、验证方案（含 golden 草案、**用户指定的测试 shape**）|
-| 输出文件 | `examples/{op}/example_{op}.py` | 单一文件，含：`@tilelang.jit` kernel + 内嵌 golden 函数 + 用户指定 shape 的 test 用例 + main 块（含三态标记输出） |
-| 输出文件 | `examples/{op}/README.md`（可选） | 实现说明 |
+| 必需输入 | `custom/{op}/DESIGN.md` | 编程模式、API 选型、内存层级、tiling 策略、loop 结构、同步策略、验证方案（含 golden 草案、**用户指定的测试 shape**）|
+| 输出文件 | `custom/{op}/example_{op}.py` | 单一文件，含：`@tilelang.jit` kernel + 内嵌 golden 函数 + 用户指定 shape 的 test 用例 + main 块（含三态标记输出） |
+| 输出文件 | `custom/{op}/README.md`（可选） | 实现说明 |
 | 使用 Skill | `tilelang-op-develop` | — |
 
 ### Test 用例约定
@@ -118,10 +118,10 @@ attempt 1，首次进入 Stage 2。你负责根据 `DESIGN.md` 生成**单一交
 
 | 类型 | 内容 | 需要读取的信息 |
 |------|------|---------------|
-| 必需输入 | 当前 `examples/{op}/example_{op}.py` | 修改基础 |
+| 必需输入 | 当前 `custom/{op}/example_{op}.py` | 修改基础 |
 | 必需输入 | `last_failure_summary`（由 Orchestrator 传入） | 上次失败的 stderr 摘要 + 失败子类型 |
-| 必需输入 | `examples/{op}/DESIGN.md` | 编程模式、API 选型、内存层级路径（用于核对修改方向） |
-| 输出文件 | 更新后的 `examples/{op}/example_{op}.py` | — |
+| 必需输入 | `custom/{op}/DESIGN.md` | 编程模式、API 选型、内存层级路径（用于核对修改方向） |
+| 输出文件 | 更新后的 `custom/{op}/example_{op}.py` | — |
 | 使用 Skill | `tilelang-op-develop` | 仅在需要重新生成大段代码时；小修可直接 Edit |
 
 ### 运行失败子类型与处理
@@ -156,11 +156,11 @@ attempt 1，首次进入 Stage 2。你负责根据 `DESIGN.md` 生成**单一交
 
 | 类型 | 内容 | 需要读取的信息 |
 |------|------|---------------|
-| 必需输入 | `examples/{op}/example_{op}.py` | 当前实现 + 内嵌 golden（修复基础） |
+| 必需输入 | `custom/{op}/example_{op}.py` | 当前实现 + 内嵌 golden（修复基础） |
 | 必需输入 | `last_failure_summary`（由 Orchestrator 传入） | 上次失败的 max_diff、失败用例 shape、出现位置 |
-| 必需输入 | `examples/{op}/DESIGN.md` | 编程模式、API 选型、内存层级路径（用于判断是否为设计错误） |
-| 备份目录 | `examples/{op}/history_version/` | — |
-| 输出文件 | 更新后的 `examples/{op}/example_{op}.py` | — |
+| 必需输入 | `custom/{op}/DESIGN.md` | 编程模式、API 选型、内存层级路径（用于判断是否为设计错误） |
+| 备份目录 | `custom/{op}/history_version/` | — |
+| 输出文件 | 更新后的 `custom/{op}/example_{op}.py` | — |
 | 调试方法 | 按「精度调试方法学」定位与修复 | — |
 
 ### 备份规则
@@ -168,7 +168,7 @@ attempt 1，首次进入 Stage 2。你负责根据 `DESIGN.md` 生成**单一交
 | 规则 | 说明 |
 |------|------|
 | 备份时机 | 每次修改 `example_{op}.py` 之前 |
-| 备份位置 | `examples/{op}/history_version/` |
+| 备份位置 | `custom/{op}/history_version/` |
 | 备份命名 | `{op}_impl_s2_attempt{N}.py`（N 由 Orchestrator 传入的 `attempt_index` 决定） |
 | 回滚来源 | 始终回滚到本次修复开始前的备份版本 |
 | 保留策略 | 所有备份保留，不自动清理 |
@@ -227,10 +227,10 @@ attempt 1，首次进入 Stage 2。你负责根据 `DESIGN.md` 生成**单一交
 
 ```bash
 # 必须在仓库根目录执行，确保 set_env.sh 路径正确
-source set_env.sh && python examples/{op}/example_{op}.py
+source set_env.sh && python custom/{op}/example_{op}.py
 
 # 长耗时测试可用 nohup 后台执行避免子进程超时
-nohup bash -c "source set_env.sh && python examples/{op}/example_{op}.py" > test_output.log 2>&1 &
+nohup bash -c "source set_env.sh && python custom/{op}/example_{op}.py" > test_output.log 2>&1 &
 ```
 
 测试输出必须包含三态标记之一（`[PRECISION_PASS]` / `[PRECISION_FAIL]`），否则归类为"运行失败"。
@@ -239,7 +239,7 @@ nohup bash -c "source set_env.sh && python examples/{op}/example_{op}.py" > test
 
 ## debug_log 约定
 
-每次调度完成后，必须在 `examples/{op}/debug_log.md` 追加一条结构化记录：
+每次调度完成后，必须在 `custom/{op}/debug_log.md` 追加一条结构化记录：
 
 ```
 ## Attempt {N} — {ISO timestamp}

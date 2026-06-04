@@ -43,7 +43,7 @@
 | 15 | **每组测试提示** | 每个用例打印 `print(f"Test passed: M={M}, N={N}, K={K}")`，避免看似卡住 |
 | 16 | **最终输出格式** | 最后一行 `print("Test Passed!")` 或 `print("Kernel Output Match!")`，bench_test.sh 据此判定 |
 | 17 | **参数处理灵活** | `argparse` 接收自定义参数 + 不传参数时跑默认多组测试 |
-| 18 | **代码格式检查** | `ruff check examples/{op}/example_{op}.py` + `ruff format --check examples/{op}/example_{op}.py` 通过 |
+| 18 | **代码格式检查** | `ruff check custom/{op}/example_{op}.py` + `ruff format --check custom/{op}/example_{op}.py` 通过 |
 
 ## 4. 融合算子专项检查
 

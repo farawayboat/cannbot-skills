@@ -70,11 +70,15 @@ L0A / L0B（矩阵输入寄存器）→ L0C（矩阵输出寄存器）
 - 遇到错误时，定位具体问题点并修复
 - ❌ 禁止：遇到错误就推翻重写、下意识简化代码
 
-**原则 6：新增算子必须创建独立目录**
+**原则 6：产出目录与参考目录严格分开**
 
-- 每个**新算子**必须在 `examples/` 下创建独立的文件夹，如 `examples/softmax/`，命名与算子名一致
-- ❌ 禁止：将新算子放入已有的 `normalization/`、`activation/` 等分类目录
-- ❌ 禁止：直接在 `examples/` 根目录创建 `.py` 文件
+> ⚠️ 这里有两个不同的 `examples/`，**绝不能混淆**：
+
+- **产出目录 = `custom/{op}/`**（opencode 启动所在的插件目录下）。本编排器生成的**所有新算子工件**（`DESIGN.md`、`example_{op}.py`、`README.md`、`perf_tuning/`、`history_version/`、`.orchestrator_state.json`）一律写到 `custom/{op}/`，每个算子一个独立文件夹，命名与算子名一致。
+- **参考目录 = `tilelang-ascend/examples/`**（只读）。"从示例入手"查阅同类实现时读的是这里（如 `examples/softmax/`、`examples/gemm/`），**只读不写**。
+- ❌ **绝对禁止**把新算子写进 `tilelang-ascend/examples/`（那是框架自带示例，不是你的产出地）。
+- ❌ 禁止把新算子混入已有分类目录，或直接在产出根目录建散落的 `.py` 文件。
+- 下文凡出现 `custom/{op}/` 均指产出目录；凡裸 `examples/`（不带 `{op}`）均指 tilelang-ascend 的只读参考目录。
 
 ### Developer 模式 vs Expert 模式
 
@@ -109,7 +113,7 @@ L0A / L0B（矩阵输入寄存器）→ L0C（矩阵输出寄存器）
 
 | 场景 | 识别信号 | 必须动作 |
 |------|----------|----------|
-| 新算子开发 | `examples/{op}/` 不存在或无状态文件 | 从 Stage 1 启动，通过 `state_transition(action=start_stage, stage=1)` 初始化状态文件 |
+| 新算子开发 | `custom/{op}/` 不存在或无状态文件 | 从 Stage 1 启动，通过 `state_transition(action=start_stage, stage=1)` 初始化状态文件 |
 | 中断后继续 | 存在 `.orchestrator_state.json` 且有未完成阶段 | 从 `current_stage` 续跑 |
 | 失败后恢复 | 当前状态为 `BLOCKED_*` | 读取状态并在原阶段恢复 |
 | 设计回退 | Subagent 返回 `[DESIGN_ERROR]` 标记 | 回退到 Stage 1 重做设计（无次数上限，以最终精度通过为准） |
@@ -132,7 +136,7 @@ L0A / L0B（矩阵输入寄存器）→ L0C（矩阵输出寄存器）
 
 - [ ] 检测状态（禁止对不存在的路径执行 `ls` / `stat`，避免 ENOENT）：
       ```bash
-      mkdir -p examples/{op} && cat examples/{op}/.orchestrator_state.json 2>/dev/null || echo "NEW"
+      mkdir -p custom/{op} && cat custom/{op}/.orchestrator_state.json 2>/dev/null || echo "NEW"
       ```
       - 输出 JSON → 用 Read 读完整文件，解析 `current_stage` 续跑。
       - 输出 `NEW` → 按 `init` 动作（见「状态写入接口」）用 Write 创建初始状态文件。
@@ -228,7 +232,7 @@ op_requirements:
 ### 标准目录
 
 ```text
-examples/{op}/
+custom/{op}/
 ├── DESIGN.md                     # Stage 1 产物
 ├── example_{op}.py               # Stage 2 产物（kernel + 内嵌 golden + 用户指定 shape 的 test + main 块）
 ├── README.md                     # Stage 2 产物（可选）
@@ -411,7 +415,7 @@ Stage 2 返回 `[PRECISION_PASS]` 后，你**必须**先向用户说明当前状
 | 噪声阈值 | ⭕ | 3% | 覆盖 perf-tuner 默认采纳门槛 |
 | 最大迭代数 | ⭕ | 10 | 覆盖默认迭代上限 |
 
-信息收集后**追加**写回 `examples/{op}/DESIGN.md` 的"性能目标"章节（不覆盖既有内容），然后 `start_stage(3)`。
+信息收集后**追加**写回 `custom/{op}/DESIGN.md` 的"性能目标"章节（不覆盖既有内容），然后 `start_stage(3)`。
 
 ### Stage 3 中止条件
 
@@ -421,7 +425,7 @@ Stage 2 返回 `[PRECISION_PASS]` 后，你**必须**先向用户说明当前状
 
 ## 状态持久化
 
-每次 Stage 开始、成功或失败后必须调用 `state_transition` 更新 `examples/{op}/.orchestrator_state.json`。
+每次 Stage 开始、成功或失败后必须调用 `state_transition` 更新 `custom/{op}/.orchestrator_state.json`。
 
 ### 建议结构
 
@@ -498,8 +502,8 @@ Stage 2 返回 `[PRECISION_PASS]` 后，你**必须**先向用户说明当前状
 ```markdown
 ## 开发结果
 - 算子: {op}    state: SUCCESS / BLOCKED_*    design_revisions: N
-- design: examples/{op}/DESIGN.md
-- kernel: examples/{op}/example_{op}.py（含 kernel + golden + test 用例）
+- design: custom/{op}/DESIGN.md
+- kernel: custom/{op}/example_{op}.py（含 kernel + golden + test 用例）
 
 ## 精度结果
 - status: PASS / FAIL / UNKNOWN    accuracy_fix_count: N

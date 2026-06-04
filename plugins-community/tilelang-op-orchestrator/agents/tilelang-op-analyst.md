@@ -75,10 +75,10 @@ Orchestrator 在调度本 Agent 时会传入 `mode` 参数，决定本次行为�
 | 类型 | 内容 | 需要读取的信息 |
 |------|------|---------------|
 | 必需输入（first_design）| `op_requirements` 结构（由 orchestrator 在 Primary 上下文预检后传入）| 算子名、公式、输入规格（shape + dtype + 动态轴）、输出规格、编程模式 |
-| 必需输入（revision）| `examples/{op}/history_version/design_rev{N}.md` | 旧 design 的设计选择 |
+| 必需输入（revision）| `custom/{op}/history_version/design_rev{N}.md` | 旧 design 的设计选择 |
 | 必需输入（revision）| `design_error_summary` | 设计层错误的具体原因 |
 | 必需输入（revision）| `previous_revisions` | 历史回退备份路径列表 |
-| 输出文件 | `examples/{op}/DESIGN.md` | — |
+| 输出文件 | `custom/{op}/DESIGN.md` | — |
 | 使用 Skill | `tilelang-op-design` | — |
 
 ---
@@ -160,7 +160,7 @@ Orchestrator 在调度本 Agent 时会传入 `mode` 参数，决定本次行为�
 - stage: 1
 - mode: first_design / revision
 - operator: {op}
-- output: examples/{op}/DESIGN.md
+- output: custom/{op}/DESIGN.md
 - revision_index: <数字，仅 revision 模式>
 - validation: pass / fail
 - validation_details:

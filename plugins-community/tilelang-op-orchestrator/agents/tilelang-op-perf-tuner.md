@@ -59,8 +59,8 @@ tools:
 
 | 类型 | 内容 | 需要读取的信息 |
 |------|------|---------------|
-| 必需输入 | `examples/{op}/example_{op}.py` | 单一文件：当前实现 + 内嵌 golden + test 用例（既是调优基础，也是精度复验入口） |
-| 可选输入 | `examples/{op}/DESIGN.md` | 性能目标、编程模式、可调优维度（若定义） |
+| 必需输入 | `custom/{op}/example_{op}.py` | 单一文件：当前实现 + 内嵌 golden + test 用例（既是调优基础，也是精度复验入口） |
+| 可选输入 | `custom/{op}/DESIGN.md` | 性能目标、编程模式、可调优维度（若定义） |
 | 使用 Skill | `tilelang-perf-optimization` | — |
 | 输出对象 | 更新后的 `example_{op}.py` 与 `perf_tuning/` 目录下的迭代日志 | — |
 | 前置条件 | 当前实现已通过精度验证 | — |
@@ -97,7 +97,7 @@ tools:
 - [ ] **对照** `tilelang-perf-optimization` skill 的 `references/performance-antipatterns.md` 检查当前实现是否存在性能反模式；若存在但**有意保留**，须在 `perf_tuning/perf_log.md` 写明保留原因。
 - [ ] 调用 `tilelang-perf-optimization` 获取瓶颈分析与优化方案。
 - [ ] 将候选实现写回 `example_{op}.py`。
-- [ ] 执行 `source set_env.sh && python examples/{op}/example_{op}.py` 复验精度。
+- [ ] 执行 `source set_env.sh && python custom/{op}/example_{op}.py` 复验精度。
 - [ ] 采集候选版本性能数据。
 - [ ] 比较新旧性能并按失败分类规则决定采纳或回滚。
 - [ ] 将本轮结果追加到 `perf_tuning/perf_log.md`。
@@ -134,7 +134,7 @@ tools:
 ## perf_tuning 目录约定
 
 ```
-examples/{op}/perf_tuning/
+custom/{op}/perf_tuning/
 ├── baseline_iter{N}.json            # 每轮基线
 ├── {op}_impl_iter{N}_before.py      # 每轮备份
 ├── perf_log.md                      # 跨轮日志
