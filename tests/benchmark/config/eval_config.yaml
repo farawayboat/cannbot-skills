@@ -1,0 +1,125 @@
+# 评测配置文件
+# op_name: cann-bench/tasks/ 下的算子目录
+# example_path: cann-bench/examples/ 下的参考工程
+#   - aclnn_launch_example: ACLNN直调工程 → 产出 .run + .whl
+#   - direct_launch_example: 算子直调工程 → 产出 .whl
+
+prompt_template: prompts/op_dev_prompt.txt
+cann_bench_root: cann-bench
+output_dir: results
+
+ops:
+  - op_name: cann-bench/tasks/level1/exp
+    example_path: cann-bench/examples/aclnn_launch_example
+
+  # level1
+  - op_name: cann-bench/tasks/level1/foreach_addcdiv_scalar
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level1/foreach_norm
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level1/gelu
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level1/masked_scale
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level1/mish
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level1/sigmoid
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level1/swi_glu
+    example_path: cann-bench/examples/aclnn_launch_example
+
+  # level2
+  - op_name: cann-bench/tasks/level2/apply_adam_w
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level2/apply_rotary_pos_emb
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level2/arg_max
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/cross_entropy_loss
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/cummin
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/dynamic_quant
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level2/gather
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/gcd
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level2/grid_sampler_3d
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/group_norm
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/maximum
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/resize_bilinear
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/rms_norm
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/scatter
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/softmax
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level2/unsorted_segment_sum
+    example_path: cann-bench/examples/aclnn_launch_example
+
+  # level3
+  - op_name: cann-bench/tasks/level3/adaptive_avg_pool_3d
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/add_rms_norm_dynamic_quant
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/conv_2d
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/conv_3d_backprop_filter
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/depthwise_conv_2d
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/dequant_swiglu_quant
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level3/dilation_2d
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/engram_gate_fusion
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level3/grouped_matmul
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level3/mhc_sinkhorn
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level3/moe_finalize_routing
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/moe_gating_top_k_softmax
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/moe_re_routing
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/nms
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/quant_matmul
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level3/roi_align
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/strided_slice
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/top_k
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/transpose
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/unique
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level3/weight_quant_batch_matmul
+    example_path: cann-bench/examples/direct_launch_example
+
+  # level4
+  - op_name: cann-bench/tasks/level4/gqa
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level4/grouped_matmul_swiglu_quant
+    example_path: cann-bench/examples/direct_launch_example
+  - op_name: cann-bench/tasks/level4/gru
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level4/lstm
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level4/mha
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level4/mla
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level4/mla_prolog
+    example_path: cann-bench/examples/aclnn_launch_example
+  - op_name: cann-bench/tasks/level4/sparse_flash_attention
+    example_path: cann-bench/examples/aclnn_launch_example

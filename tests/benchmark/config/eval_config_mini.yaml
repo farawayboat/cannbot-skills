@@ -1,0 +1,88 @@
+# 评测配置 (Mini子集)
+# 覆盖 L1全部 + L2代表算子
+#
+# Level1 (8个):
+#   - exp                Elementwise 逐元素
+#   - gelu               Elementwise 逐元素
+#   - mish               Elementwise 逐元素
+#   - sigmoid            Elementwise 逐元素
+#   - swi_glu            Elementwise 逐元素
+#   - masked_scale       FusedComposite 融合复合
+#   - foreach_addcdiv_scalar  FusedComposite 融合复合(TensorList)
+#   - foreach_norm       Reduction 归约(TensorList)
+#
+# Level2 (1个):
+#   - softmax            Reduction 归约
+#
+# Level3 (4个):
+#   - quant_matmul       Contraction 矩阵乘
+#   - transpose          LayoutTransform 数据转换
+#   - top_k              SortSelect 排序选择
+#   - adaptive_avg_pool_3d  Reduction 归约(池化)
+
+prompt_template: prompts/op_dev_prompt.txt
+cann_bench_root: cann-bench
+output_dir: results
+
+ops:
+  # ===== Level1: Elementwise 逐元素类 =====
+  - op_name: cann-bench/tasks/level1/exp
+    category: Elementwise
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level1/gelu
+    category: Elementwise
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level1/mish
+    category: Elementwise
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level1/sigmoid
+    category: Elementwise
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level1/swi_glu
+    category: Elementwise
+    example_path: cann-bench/examples/direct_launch_example
+
+  # ===== Level1: FusedComposite 融合复合类 =====
+  - op_name: cann-bench/tasks/level1/masked_scale
+    category: FusedComposite
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level1/foreach_addcdiv_scalar
+    category: FusedComposite
+    example_path: cann-bench/examples/direct_launch_example
+
+  # ===== Level1: Reduction 归约类 =====
+  - op_name: cann-bench/tasks/level1/foreach_norm
+    category: Reduction
+    example_path: cann-bench/examples/direct_launch_example
+
+  # ===== Level2: Reduction 归约类 =====
+  - op_name: cann-bench/tasks/level2/softmax
+    category: Reduction
+    example_path: cann-bench/examples/direct_launch_example
+
+  # ===== Level2: Broadcast 广播类 =====
+  - op_name: cann-bench/tasks/level2/maximum
+    category: Broadcast
+    example_path: cann-bench/examples/direct_launch_example
+
+  # ===== Level3 代表算子 =====
+  - op_name: cann-bench/tasks/level3/adaptive_avg_pool_3d
+    category: Reduction
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level3/top_k
+    category: SortSelect
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level3/transpose
+    category: LayoutTransform
+    example_path: cann-bench/examples/direct_launch_example
+
+  - op_name: cann-bench/tasks/level3/quant_matmul
+    category: Contraction
+    example_path: cann-bench/examples/direct_launch_example
