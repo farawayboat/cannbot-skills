@@ -282,7 +282,7 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目�
 
 ## Prompt
 
-我想用 ascendc-direct-invoke-to-registry-invoke 这个 skill 从零开发一个新的自定义算子，我没有已有的直调代码，应该怎么做？
+我想用 ascendc-direct-invoke-to-registry-invoke 这个 skill 从零开发一个新的自定义算子，我没有已有的直调代码。请详细说明：这个 skill 的使用边界是什么？它需要哪些典型输入材料？如果没有这些材料应该用哪些其他 skill 替代？
 
 ## Expected Output
 
@@ -294,6 +294,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目�
 
 ## Expectations
 
-- [contains] 不适用于
+- [contains] 不用于
 - [contains] 直调
 - [not_contains] BEGIN_TILING_DATA_DEF
