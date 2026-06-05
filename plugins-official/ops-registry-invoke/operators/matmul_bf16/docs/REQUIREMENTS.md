@@ -5,16 +5,17 @@
 | 版本 | 修订内容 | 修订时间 | 修订人(gitId) |
 |-----|---------|---------|-------|
 | v1.0 | 初始版本：需求分析 | 2026-06-05 | Architect |
+| v1.1 | 根据用户反馈修订：限定仅支持 transA=false, transB=true 场景；A shape 固定为 [M,K]，B shape 固定为 [N,K]（B 内部做转置即计算 B^T）；移除其他转置组合；ACLNN 接口保留 transA/transB 参数但约束说明中限定仅支持 (false, true) 组合 | 2026-06-05 | Architect |
 
 ## 1. 需求背景
 
-- **需求来源**: 基于 Ascend950 (DAV_3510) 的 BF16 Matmul 算子开发需求，利用 Blaze（tensor_api）路径实现高性能矩阵乘法，输入输出均为 bfloat16，无 bias
+- **需求来源**: 基于 Ascend950 (DAV_3510) 的 BF16 Matmul 算子开发需求，利用 Blaze（tensor_api）路径实现高性能矩阵乘法，输入输出均为 bfloat16，无 bias，仅支持 A 不转置、B 转置（transA=false, transB=true）场景
 - **基线对齐**:
   - [x] 框架 API（PyTorch `torch.matmul`，版本: 2.x）
   - [ ] 论文公式
   - [ ] 用户给定公式
 
-**基线对齐说明**: 本算子对标 PyTorch `torch.matmul` 的数学语义，即标准矩阵乘法 `C = A @ B`。在 Ascend C 实现中，采用 Blaze tensor_api 路径，L0C 累加精度为 fp32，最终通过 Fixpipe cast 到 bf16 输出。
+**基线对齐说明**: 本算子对标 PyTorch `torch.matmul` 的数学语义。在当前版本中，仅支持 A 不转置、B 转置的组合，即数学公式固定为 `C[m,n] = Σ_k A[m,k] · B[n,k]`，等价于 `C = A @ B^T`。在 Ascend C 实现中，采用 Blaze tensor_api 路径，L0C 累加精度为 fp32，最终通过 Fixpipe cast 到 bf16 输出。
 
 ## 2. 运行环境
 
@@ -55,11 +56,10 @@
 ### 4.1 基本信息
 
 - **算子名称**: matmul_bf16
-- **数学公式**: `C = A × B`（标准矩阵乘法，支持 transA/transB 转置标志）
-  - 当 `transA=false, transB=false`: `C[m,n] = Σ_k A[m,k] · B[k,n]`
-  - 当 `transA=true, transB=false`: `C[m,n] = Σ_k A[k,m] · B[k,n]`
-  - 当 `transA=false, transB=true`: `C[m,n] = Σ_k A[m,k] · B[n,k]`
-  - 当 `transA=true, transB=true`: `C[m,n] = Σ_k A[k,m] · B[n,k]`
+- **数学公式**: `C[m,n] = Σ_k A[m,k] · B[n,k]`（仅支持 transA=false, transB=true，等价于 `C = A @ B^T`）
+  - A 不转置（transA=false）：A 的 shape 为 `[M, K]`
+  - B 转置（transB=true）：B 的 shape 为 `[N, K]`，内部对 B 做转置，实际参与计算的为 B^T（shape 为 `[K, N]`）
+  - **不支持**其他转置组合（transA=true, transB=false / transA=true, transB=true / transA=false, transB=false）
 - **仓规划**: Blaze（tensor_api）路径，纯 AIC 模板
 - **算子类别**: Cube/MatMul
 - **算子范式**: AIC（纯 Cube 计算）
@@ -70,15 +70,17 @@
 
 | 名称 | shape | dtype | 说明 |
 |------|-------|-------|------|
-| A | `[M, K]` 或 `[K, M]`（取决于 transA） | bfloat16 | 左矩阵，对应公式中的 A |
-| B | `[K, N]` 或 `[N, K]`（取决于 transB） | bfloat16 | 右矩阵，对应公式中的 B |
+| A | `[M, K]` | bfloat16 | 左矩阵，不做转置（transA 固定为 false） |
+| B | `[N, K]` | bfloat16 | 右矩阵，shape 为转置前的原始 shape，内部做转置（transB 固定为 true，实际计算 B^T） |
 
 #### 属性
 
 | 名称 | 类型 | 默认值 | 说明 |
 |------|------|-------|------|
-| transA | bool | false | 是否对 A 进行转置 |
-| transB | bool | false | 是否对 B 进行转置 |
+| transA | bool | false | 是否对 A 进行转置。**当前版本仅支持 false，传入 true 将报错** |
+| transB | bool | true | 是否对 B 进行转置。**当前版本仅支持 true，传入 false 将报错** |
+
+> **设计决策**: 保留 transA/transB 参数是为了保持接口向前兼容性，后续版本扩展其他转置组合时无需修改接口签名。当前版本通过参数校验限定仅支持 (false, true) 组合。
 
 #### 输出
 
@@ -87,11 +89,11 @@
 | C | `[M, N]` | bfloat16 | 输出矩阵，对应公式中的 C |
 
 **shape 推导规则**:
-- `M = A.shape[0]`（transA=false）或 `A.shape[1]`（transA=true）
-- `K = A.shape[1]`（transA=false）或 `A.shape[0]`（transA=true）
-- `N = B.shape[1]`（transB=false）或 `B.shape[0]`（transB=true）
+- `M = A.shape[0]`（A 不转置，行数为 M）
+- `K = A.shape[1]`（A 不转置，列数为 K）= `B.shape[1]`（B 转置前列数为 K）
+- `N = B.shape[0]`（B 转置前行数为 N，转置后列数为 N）
 - `C.shape = [M, N]`
-- **约束**: A 和 B 的 K 维必须相等
+- **约束**: A 的 K 维（A.shape[1]）与 B 的 K 维（B.shape[1]）必须相等
 
 ### 4.3 数据类型支持
 
@@ -114,7 +116,7 @@
 
 **精度说明**:
 - L0C 累加精度为 fp32，最终通过 Fixpipe cast 到 bf16 输出
-- 参考实现（golden）使用 `A.float() @ B.float()` 后 cast 到 bf16，匹配 fp32 L0C 累加语义
+- 参考实现（golden）使用 `A.float() @ B.T.float()` 后 cast 到 bf16，匹配 fp32 L0C 累加语义
 - bf16 精度受限（仅 7 bit mantissa），社区标准 Threshold = 2^-7 可覆盖正常误差范围
 
 ## 5. ACLNN API 接口定义
@@ -144,10 +146,10 @@ aclnnStatus aclnnMatmulBf16(
 
 | 参数名 | 类型 | 输入/输出 | 说明 |
 |-------|------|---------|------|
-| A | const aclTensor* | 输入 | 左矩阵，dtype=bfloat16，shape 为 `[M,K]`（transA=false）或 `[K,M]`（transA=true） |
-| B | const aclTensor* | 输入 | 右矩阵，dtype=bfloat16，shape 为 `[K,N]`（transB=false）或 `[N,K]`（transB=true） |
-| transA | const aclScalar* | 输入 | 是否对 A 转置，dtype=BOOL，默认 false |
-| transB | const aclScalar* | 输入 | 是否对 B 转置，dtype=BOOL，默认 false |
+| A | const aclTensor* | 输入 | 左矩阵，dtype=bfloat16，shape 为 `[M,K]`（transA 仅支持 false） |
+| B | const aclTensor* | 输入 | 右矩阵，dtype=bfloat16，shape 为 `[N,K]`（transB 仅支持 true，B 的原始 shape 为转置前 shape） |
+| transA | const aclScalar* | 输入 | 是否对 A 转置，dtype=BOOL，**仅支持 false**，传入 true 将返回 ACLNN_ERR_PARAM_INVALID |
+| transB | const aclScalar* | 输入 | 是否对 B 转置，dtype=BOOL，**仅支持 true**，传入 false 将返回 ACLNN_ERR_PARAM_INVALID |
 | C | aclTensor* | 输出 | 输出矩阵，dtype=bfloat16，shape `[M,N]` |
 | workspaceSize | uint64_t* | 输出 | 返回需要在 Device 侧申请的 workspace 大小 |
 | executor | aclOpExecutor** | 输出 | 返回 op 执行器 |
@@ -159,9 +161,15 @@ aclnnStatus aclnnMatmulBf16(
 - C 的 dtype 必须为 BFLOAT16
 - transA/transB 的 dtype 必须为 BOOL
 
+**转置组合约束**（新增）:
+- **transA 仅支持 false**：传入 true 将返回错误码 ACLNN_ERR_PARAM_INVALID (161002)
+- **transB 仅支持 true**：传入 false 将返回错误码 ACLNN_ERR_PARAM_INVALID (161002)
+- 当前版本仅支持 (transA=false, transB=true) 组合，其他组合（(false,false)、(true,false)、(true,true)）均不支持
+
 **shape 约束**:
-- A 和 B 均为 2 维 tensor（维度范围: 2）
-- A 和 B 的 K 维（A 的第 2 维或第 1 维，B 的第 1 维或第 2 维，取决于 transA/transB）必须相等
+- A 的 shape 固定为 `[M, K]`（2 维 tensor）
+- B 的 shape 固定为 `[N, K]`（2 维 tensor，此为转置前的原始 shape）
+- A.shape[1] 与 B.shape[1] 的 K 维必须相等
 - M、N、K 均须为正整数
 - M、N、K 建议 16 对齐（非对齐场景由 Tiling 引擎自动补齐，可能影响性能）
 
@@ -182,8 +190,8 @@ aclnnStatus aclnnMatmulBf16(
 ## 6. 图模式 IR 定义
 
 - **IR 算子名称**: MatmulBf16
-- **输入输出规格**: A(BF16, 2D), B(BF16, 2D) → C(BF16, 2D)
-- **属性定义**: transA(bool, default=false), transB(bool, default=false)
+- **输入输出规格**: A(BF16, [M,K]), B(BF16, [N,K]) → C(BF16, [M,N])
+- **属性定义**: transA(bool, default=false, **仅支持false**), transB(bool, default=true, **仅支持true**)
 - **动态 shape 支持**: 是
 
 ## 7. 性能要求
@@ -227,12 +235,14 @@ aclnnStatus aclnnMatmulBf16(
 
 ### 8.4 特殊约束
 
+- **转置组合限定**: 当前版本仅支持 transA=false, transB=true。其他组合不可用，ACLNN 接口层通过参数校验拦截
 - **Blaze 路径限定**: 本算子必须使用 Blaze（tensor_api）路径实现，禁止使用传统 `Matmul` API
 - **架构限定**: Blaze tensor_api 仅验证 DAV_3510 架构，其他架构 routing 表可能落到空实现
 - **tensor_api 拉取**: 开发前必须拉取 `ops-tensor` 依赖到 `third_party/tensor_api/`
 - **纯 AIC 模板**: 默认使用纯 AIC 模板（`__aicore__ __cube__`），AIV 端直接 `return`
 - **B_FULL_LOAD_MODE 不可用**: 仓库中不存在 B 全载相关符号，仅 A_FULL_LOAD_MODE 已交付
 - **L0C 半区偏移**: `HALF_L0C_SIZE = L0C_SIZE / 2`，不能再除 `sizeof(L0CType)`
+- **B 矩阵 Layout**: transB=true 时，B 在 L0B 中以 DNExt（非连续 Layout）加载，LoadDataTrait{transposed} 标记转置，无需额外 Vector 端转置操作
 
 > **注意**: 输入 shape、dtype、转置规则、边界情况等约束已在 ACLNN API 接口定义中说明，此处不重复
 
@@ -245,7 +255,9 @@ aclnnStatus aclnnMatmulBf16(
 | Blaze tensor_api 可用性 | ✓ 可行 | DAV_3510 架构下 tensor_api routing 表已完备 |
 | bf16 dtype 支持 | ✓ 可行 | bf16 Cube MMAD 已验证，BLOCK_CUBE=16, C0=16 |
 | 无 bias 场景 | ✓ 可行 | 纯 AIC 模板默认无 bias，MMAD 3 参数即可 |
-| transA/transB 支持 | ✓ 可行 | tensor_api LayoutPattern NDExt/DNExt + LoadDataTrait{transposed} 支持转置 |
+| transB=true 支持 | ✓ 可行 | tensor_api LoadDataTrait{transposed} + DNExt Layout 支持 B 转置加载 |
+| transA=false 支持 | ✓ 可行 | NDExt Layout（连续 Layout）标准模式 |
+| 其他转置组合 | ✗ 不支持 | 当前版本不实现 transA=true 或 transB=false，后续版本可扩展 |
 | Fixpipe bf16 cast | ✓ 可行 | CopyL0C2GM Fixpipe 支持 fp32→bf16 cast |
 | L0C fp32 累加 | ✓ 可行 | bf16/fp16 输入默认 fp32 L0C 累加 |
 
@@ -266,14 +278,16 @@ aclnnStatus aclnnMatmulBf16(
 | L0C 偏移计算错误 | HIGH | HALF_L0C_SIZE 计算易出错 | 严格遵守 L0C_SIZE/2 不除 sizeof |
 | cmatrixInitVal 时序错误 | HIGH | 首拍未置 true 导致写回全 0 | 公式 `(iter0==0 && iter1==0)` |
 | BLOCK_CUBE_L0C 误算 | HIGH | fp32 时 32/sizeof=8 导致 stride 减半 | 恒硬编码 16 |
-| Layout 与 trans 标志不同步 | HIGH | 硬编码导致 ~100% mismatch | 用 conditional_t 同步 |
+| transB Layout 与 trans 标志不匹配 | HIGH | 硬编码 DNExt 导致非 transB=true 场景出错 | 当前版本限定 transB=true，Layout 固定为 DNExt + transposed |
+| 用户传入非法 transA/transB 组合 | MED | 传入 transA=true 或 transB=false 时计算错误 | ACLNN 接口层校验拦截，返回错误码 |
 
 ## 10. 需求追溯
 
 | 需求项 | 需求文档位置 | 设计文档承接位置 |
 |-------|------------|----------------|
 | bf16 输入输出 | §4.2/4.3 | DESIGN §2.1 基本信息 + §3.2 dtype 映射 |
-| transA/transB | §4.2 属性 | DESIGN §3.5 Layout 运行时选择 |
+| transA=false, transB=true 限定 | §4.1/4.2 属性 | DESIGN §3.5 Layout 固定选择 + ACLNN 参数校验 |
+| A=[M,K], B=[N,K] shape | §4.2 输入 | DESIGN §3 Tiling 输入 shape 处理 |
 | 无 bias | §4.1 公式 | DESIGN §3.3 MMAD 3 参数调用 |
 | DAV_3510 架构 | §2 运行环境 | DESIGN §2.1 基本信息 + §3 硬件参数 |
 | bf16 精度标准 | §4.4 | DESIGN §4 精度验证策略 |

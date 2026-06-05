@@ -15,24 +15,16 @@
 
 ## 功能说明
 
-- 接口功能：完成 bfloat16 矩阵乘法计算，支持通过 transA/transB 属性控制输入矩阵的转置。
+- 接口功能：完成 bfloat16 矩阵乘法计算，当前版本仅支持 A 不转置（transA=false）、B 转置（transB=true）的组合，等价于计算 `C = A @ B^T`。
 - 计算公式：
 
-  当 transA=false, transB=false 时：
-
-  $$C_{mn} = \sum_{k} A_{mk} \cdot B_{kn}$$
-
-  当 transA=true, transB=false 时：
-
-  $$C_{mn} = \sum_{k} A_{km} \cdot B_{kn}$$
-
-  当 transA=false, transB=true 时：
+  仅支持 transA=false, transB=true 时：
 
   $$C_{mn} = \sum_{k} A_{mk} \cdot B_{nk}$$
 
-  当 transA=true, transB=true 时：
+  其中 A 的 shape 为 `[M, K]`（不转置），B 的 shape 为 `[N, K]`（转置前的原始 shape，内部对 B 做转置，即实际参与计算的为 B^T，shape `[K, N]`）。
 
-  $$C_{mn} = \sum_{k} A_{km} \cdot B_{nk}$$
+  > **重要**: 当前版本不支持其他转置组合。传入 transA=true 或 transB=false 将返回错误码 ACLNN_ERR_PARAM_INVALID。
 
 - 累加精度：L0C 内部累加使用 float32，最终通过 Fixpipe cast 输出为 bfloat16。
 
@@ -88,8 +80,8 @@ aclnnStatus aclnnMatmulBf16(
     <tr>
       <td>A（aclTensor*）</td>
       <td>输入</td>
-      <td>表示左矩阵，对应公式中A。当transA=false时shape为[M,K]，当transA=true时shape为[K,M]。</td>
-      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>必须为2维Tensor。</li></ul></td>
+      <td>表示左矩阵，对应公式中A。当前版本仅支持transA=false，A的shape固定为[M,K]。</td>
+      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>必须为2维Tensor。</li><li>shape必须为[M,K]，其中M为行数，K为列数。</li></ul></td>
       <td>BFLOAT16</td>
       <td>ND</td>
       <td>2</td>
@@ -98,8 +90,8 @@ aclnnStatus aclnnMatmulBf16(
     <tr>
       <td>B（aclTensor*）</td>
       <td>输入</td>
-      <td>表示右矩阵，对应公式中B。当transB=false时shape为[K,N]，当transB=true时shape为[N,K]。</td>
-      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16，与A的数据类型保持一致。</li><li>必须为2维Tensor。</li><li>K维度必须与A的K维度相等。</li></ul></td>
+      <td>表示右矩阵，对应公式中B。当前版本仅支持transB=true，B的shape为转置前的原始shape[N,K]，内部对B做转置后实际参与计算的为B^T（shape[K,N]）。</td>
+      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16，与A的数据类型保持一致。</li><li>必须为2维Tensor。</li><li>shape必须为[N,K]，其中N为行数（对应输出列数），K为列数（必须与A的K维度相等）。</li></ul></td>
       <td>BFLOAT16</td>
       <td>ND</td>
       <td>2</td>
@@ -108,8 +100,8 @@ aclnnStatus aclnnMatmulBf16(
     <tr>
       <td>transA（aclScalar*）</td>
       <td>输入</td>
-      <td>表示是否对矩阵A进行转置，对应公式中的transA标志。</td>
-      <td><ul><li>数据类型为BOOL。</li><li>默认值为false。</li></ul></td>
+      <td>表示是否对矩阵A进行转置。当前版本仅支持false，传入true将返回错误码ACLNN_ERR_PARAM_INVALID。</td>
+      <td><ul><li>数据类型为BOOL。</li><li>仅支持传入false。</li><li>传入true将报错（错误码161002）。</li></ul></td>
       <td>BOOL</td>
       <td>-</td>
       <td>-</td>
@@ -118,8 +110,8 @@ aclnnStatus aclnnMatmulBf16(
     <tr>
       <td>transB（aclScalar*）</td>
       <td>输入</td>
-      <td>表示是否对矩阵B进行转置，对应公式中的transB标志。</td>
-      <td><ul><li>数据类型为BOOL。</li><li>默认值为false。</li></ul></td>
+      <td>表示是否对矩阵B进行转置。当前版本仅支持true，传入false将返回错误码ACLNN_ERR_PARAM_INVALID。</td>
+      <td><ul><li>数据类型为BOOL。</li><li>仅支持传入true。</li><li>传入false将报错（错误码161002）。</li></ul></td>
       <td>BOOL</td>
       <td>-</td>
       <td>-</td>
@@ -128,8 +120,8 @@ aclnnStatus aclnnMatmulBf16(
     <tr>
       <td>C（aclTensor*）</td>
       <td>输出</td>
-      <td>表示输出矩阵，对应公式中C。shape为[M,N]，其中M、N由A、B的shape和transA/transB推导得出。</td>
-      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>必须为2维Tensor。</li><li>shape必须为[M,N]，其中M为A的有效行数，N为B的有效列数。</li></ul></td>
+      <td>表示输出矩阵，对应公式中C。shape为[M,N]，其中M=A.shape[0]，N=B.shape[0]。</td>
+      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>必须为2维Tensor。</li><li>shape必须为[M,N]，其中M为A的行数，N为B转置前的行数。</li></ul></td>
       <td>BFLOAT16</td>
       <td>ND</td>
       <td>2</td>
@@ -182,8 +174,8 @@ aclnnStatus aclnnMatmulBf16(
       <td>A、B、C、transA、transB存在空指针。</td>
     </tr>
     <tr>
-      <td rowspan="4">ACLNN_ERR_PARAM_INVALID</td>
-      <td rowspan="4">161002</td>
+      <td rowspan="6">ACLNN_ERR_PARAM_INVALID</td>
+      <td rowspan="6">161002</td>
       <td>A或B的数据类型不在支持的范围之内（仅支持BFLOAT16）。</td>
     </tr>
     <tr>
@@ -193,7 +185,13 @@ aclnnStatus aclnnMatmulBf16(
       <td>A或B的shape维度不在支持的范围之内（仅支持2维）。</td>
     </tr>
     <tr>
-      <td>A和B的K维度不匹配（A和B在K方向的维度必须相等）。</td>
+      <td>A和B的K维度不匹配（A.shape[1]与B.shape[1]必须相等）。</td>
+    </tr>
+    <tr>
+      <td>transA=true（当前版本仅支持transA=false）。</td>
+    </tr>
+    <tr>
+      <td>transB=false（当前版本仅支持transB=true）。</td>
     </tr>
   </tbody></table>
 
@@ -222,10 +220,12 @@ aclnnStatus aclnnMatmulBf16(
 
 ## 约束说明
 
+- **转置组合约束**: 当前版本仅支持 transA=false, transB=true 组合（等价于 `C = A @ B^T`）。传入 transA=true 或 transB=false 将返回 ACLNN_ERR_PARAM_INVALID 错误码。后续版本可能扩展其他组合。
 - 确定性说明：aclnnMatmulBf16默认确定性实现。Cube MAC 阵列累加顺序固定，相同输入必定产生相同输出。
 - 本算子仅支持 Ascend950PR/Ascend950DT（DAV_3510架构）。其他架构因 tensor_api routing 表未提供有效特化，暂不支持。
-- A 和 B 均为 2 维 tensor，不支持广播和 batch 维度。
+- A 的 shape 固定为 `[M, K]`，B 的 shape 固定为 `[N, K]`（B 为转置前的原始 shape）。A 和 B 均为 2 维 tensor，不支持广播和 batch 维度。
 - A 和 B 的 dtype 必须同为 BFLOAT16，不支持混合精度输入。
+- A.shape[1]（K维度）与 B.shape[1]（K维度）必须相等。
 - M、N、K 建议 16 对齐以获得最佳性能；非对齐场景由 Tiling 引擎自动补齐尾块。
 - 内部累加精度为 float32，输出通过 Fixpipe cast 到 bfloat16。
 - <term>Ascend 950PR/Ascend 950DT</term>：不支持 4:2 稀疏格式。
@@ -236,4 +236,6 @@ aclnnStatus aclnnMatmulBf16(
 
 ```Cpp
 // 示例代码占位，待开发阶段补充
+// 调用时 transA 必须传 false，transB 必须传 true：
+// aclnnMatmulBf16GetWorkspaceSize(A, B, transA_false, transB_true, C, &ws, &exe);
 ```
