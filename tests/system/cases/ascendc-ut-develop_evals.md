@@ -173,17 +173,22 @@ eval_mode: text
 # Case 6: op_host 层 Tiling 和 InferShape 测试要点
 
 ## Config
-- Max Tokens: 200000
-- Max Tokens (deepseek-v4-flash): 240000
-- Max Tokens (glm-5): 220000
+- Max Tokens: 250000
+- Max Tokens (deepseek-v4-flash): 300000
+- Max Tokens (glm-5): 275000
 
 ## Prompt
 
-请介绍 ascendc-ut-develop 技能中 op_host 层 UT 测试返回 GRAPH_FAILED 的常见原因和解决方法。特别是 NodeAttrs 配置、CompileInfo 类型检测、以及如何确定需要哪些属性。不需要执行任何操作，只需要介绍知识。
+请简洁介绍 ascendc-ut-develop 技能中 op_host 层 UT 测试返回 GRAPH_FAILED 的常见原因和解决方法。请依次简要说明以下 5 个要点（每个要点 1-2 句话即可，不要写大段代码示例）：
+1. 最常见原因是什么（NodeAttrs 未配置）
+2. 如何配置 NodeAttrs（InferShape 和 Tiling 分别用什么 API）
+3. MatMul 系列算子有哪些常见属性
+4. CompileInfo 类型检测方法（如何确定命名空间）
+5. 如何确定需要哪些属性（查看什么宏、搜索什么函数调用）
 
 ## Expected Output
 
-回复应基于 skill 的 op-host-ut-guide 知识，包含以下要点：
+回复应基于 skill 的 op-host-ut-guide 知识，简要包含以下要点：
 - 最常见原因：未配置 NodeAttrs。大部分算子的 InferShape/Tiling 函数会调用 context->GetAttr() 读取算子属性，未配置则返回 GRAPH_FAILED
 - 解决方案：InferShape 测试使用 InferShapeContextFaker().NodeAttrs() 配置属性，Tiling 测试使用 TilingContextFaker().NodeAttrs() + NodeInputTd()
 - MatMul 系列算子常见属性：adj_x1、adj_x2、offset_x、opImplMode（命名空间 Ops::NN）
