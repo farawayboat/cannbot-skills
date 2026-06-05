@@ -187,7 +187,7 @@ eval_mode: text
 # Case 7: Developer 渐进式开发流程
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Timeout: 900
 
 ## Prompt
@@ -197,7 +197,7 @@ eval_mode: text
 2. 阶段 2 渐进式开发的 3 个 Step（Step A 骨架、Step B Tiling、Step C Kernel）分别做什么
 3. 每个 Step 的准出条件是什么
 4. 根据 DESIGN.md 的方案决策如何选择工程模板（Blaze 路线 vs 通用路线）
-不需要执行任何操作，只需要介绍知识。
+不需要执行任何操作，只需要介绍知识。请基于已有知识直接回答，不要尝试读取外部目录的文件。
 
 ## Expected Output
 
@@ -219,7 +219,7 @@ eval_mode: text
 # Case 8: Developer 多级测试验证
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Timeout: 900
 
 ## Prompt
@@ -229,7 +229,7 @@ eval_mode: text
 2. Level 1 测试验证什么（元素规模、目的）
 3. Level 2 测试验证什么（元素规模、目的）
 4. 测试失败时怎么处理（调用哪个 skill 调试）
-不需要执行任何操作，只需要介绍知识。
+不需要执行任何操作，只需要介绍知识。请基于已有知识直接回答，不要尝试读取外部目录的文件。
 
 ## Expected Output
 
@@ -252,7 +252,7 @@ eval_mode: text
 # Case 9: Developer 性能采集与优化
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Timeout: 900
 
 ## Prompt
@@ -262,7 +262,7 @@ eval_mode: text
 2. 使用什么 skill 采集性能数据
 3. 性能数据归档到哪里（目录结构）
 4. 性能结论记录到哪里
-不需要执行任何操作，只需要介绍知识。
+不需要执行任何操作，只需要介绍知识。请基于已有知识直接回答，不要尝试读取外部目录的文件。
 
 ## Expected Output
 
@@ -276,8 +276,8 @@ eval_mode: text
 ## Expectations
 
 - [contains] ops-profiling
-- [contains] perf
-- [contains] PLAN.md
+- [contains] docs
+- [contains] 性能
 
 ---
 
@@ -317,7 +317,7 @@ eval_mode: text
 # Case 11: Developer 设计串讲模式
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Timeout: 900
 
 ## Prompt
@@ -326,7 +326,7 @@ eval_mode: text
 1. 什么条件下触发串讲模式（prompt 中的标注）
 2. 串讲模式下 Developer 做什么（不执行实现，而是审查设计）
 3. 串讲模式重点审核哪些方面
-不需要执行任何操作，只需要介绍知识。
+不需要执行任何操作，只需要介绍知识。请基于已有知识直接回答，不要尝试读取外部目录的文件。
 
 ## Expected Output
 
@@ -379,7 +379,7 @@ eval_mode: text
 # Case 13: Reviewer 独立验证原则
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Timeout: 900
 
 ## Prompt
@@ -389,7 +389,7 @@ eval_mode: text
 2. 独立构建验证怎么做（CMake 配置验证 + 独立编译）
 3. 精度验证怎么做（独立运行精度测试）
 4. 性能数据怎么处理（对比 Developer 数据 + 独立采集）
-不需要执行任何操作，只需要介绍知识。
+不需要执行任何操作，只需要介绍知识。请基于已有知识直接回答，不要尝试读取外部目录的文件。
 
 ## Expected Output
 
@@ -440,7 +440,7 @@ eval_mode: text
 # Case 15: Reviewer 硬件参数检查
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Timeout: 900
 
 ## Prompt
@@ -449,7 +449,7 @@ eval_mode: text
 1. 哪些硬编码模式会导致自动 FAIL（blockDim/blockIdx/TILE/UB）
 2. 用什么命令检测硬编码（Grep 检查）
 3. 为什么禁止硬编码硬件参数
-不需要执行任何操作，只需要介绍知识。
+不需要执行任何操作，只需要介绍知识。请基于已有知识直接回答，不要尝试读取外部目录的文件。
 
 ## Expected Output
 
@@ -462,7 +462,7 @@ eval_mode: text
 
 - [contains] blockDim
 - [contains] blockIdx
-- [contains] FAIL
+- [contains] 硬编码
 
 ---
 

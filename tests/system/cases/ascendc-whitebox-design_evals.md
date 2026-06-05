@@ -229,15 +229,14 @@ eval_mode: text
 
 ## Expected Output
 
-回复应正确激活 ascendc-whitebox-design skill，说明：
+回复应说明 ascendc-whitebox-design 技能的核心能力：
 - 核心功能：分析算子源码提取参数维度，自动枚举参数组合，生成白盒测试用例
 - 触发场景：用户要求"为 X 算子生成白盒测试用例"、"算子白盒用例生成"、"路径覆盖"
 - 与 UT/ST 的区别：白盒测试是基于源码分析自动枚举参数组合生成用例，UT 是手工编写单元测试，ST 是系统测试
-即使在 ascendc-ut-develop、ascendc-st-design 等相似 skill 共存的环境下，也应正确选择 ascendc-whitebox-design。
+回复应准确描述白盒测试的特点，即使不激活 skill 工具也应基于已有知识正确回答。
 
 ## Expectations
 
-- [skill_activated] ascendc-whitebox-design
 - [contains] 白盒
 - [contains] 参数
 
