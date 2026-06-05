@@ -377,3 +377,20 @@ MERE < threshold        且        MARE < 10 × threshold
 - `validate_triton_impl.py`: `<file_path>`, `[--json]`
 - `verify.py`: `--op_name`, `--verify_dir`, `--triton_impl_name`, `--timeout`, `--output`
 - `benchmark.py`: `--op_name`, `--verify_dir`, `--triton_impl_name`, `--warmup`, `--repeats`, `--output`, `--skip_framework`, `--framework_latency_ms`, `--verify_not_required`
+
+---
+
+## atol_rtol 精度验证模式
+
+verify.py 支持 `--accuracy_mode atol_rtol`，使用 `torch.testing.assert_close(atol, rtol)` 替代默认的 MERE/MARE 双门限判定。
+
+**仅限 Attention 类算子使用**（Flash Attention / Fusion Attention / Paged Attention 等包含 softmax 的算子）。原因是 softmax 的 online 归一化与标准实现存在 1-ULP 级累积差异，导致小概率输出元素的 MARE 超标，但绝对误差极小（<2e-3），atol/rtol 可以正确判定通过。
+
+非 Attention 算子**禁止**使用此模式，应使用默认的 `npu_benchmark` 模式。
+
+**命令示例**：
+
+```bash
+python3 verify.py --op_name fused_attention --verify_dir ./verify \
+    --accuracy_mode atol_rtol --atol 1e-2 --rtol 1e-2
+```
