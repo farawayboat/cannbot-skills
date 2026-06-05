@@ -5,6 +5,7 @@
 | 版本 | 修订内容 | 修订时间 | 修订人(gitId) |
 |-----|---------|---------|-------|
 | v1.0 | 初始版本：详细设计 | 2026-06-05 | Architect |
+| v1.1 | 修复 DESIGN-API-2 HIGH 问题：移除 §3.5 CopyL12L0B 的 `LoadDataTrait{transposed=true}`，改为 ZN→ZN NORMAL routing（不带 trait）；补充说明 transB=true 的物理转置由 GM→L1 层 DNExt→ZN 格式转换完成；同步修正 §2.3 数据流图、§3.3 关键设计决策、§3.5 API 映射表、§3.6 API 验证记录、§3.7 数据流设计、§5.2 精度风险表中相关描述 | 2026-06-05 | Architect |
 
 ---
 
@@ -138,7 +139,7 @@ GM (Global Memory / HBM)
 L1 (512 KB, 双缓冲 ping-pong)
   │  [A0|B0] | [A1|B1]
   │
-  │ CopyL12L0A (A NZ→NZ) / CopyL12L0B (B ZN→ZN, LoadDataTrait{transposed=true})
+  │ CopyL12L0A (A NZ→NZ) / CopyL12L0B (B ZN→ZN NORMAL)  // transB=true 的转置由 GM→L1 层完成
   ▼
 L0A (64 KB, 隐式 ping-pong)    L0B (64 KB, 隐式 ping-pong)
   │                              │
@@ -303,7 +304,7 @@ Params params{problemShape, mmadParams, l1Params, schedulerParams, qbmmParams};
 | `NDExtLayoutPtn` | false |
 | `DNExtLayoutPtn` | true |
 
-> **关键设计决策**：transB=true 时，B 的 GM 入口使用 `DNExtLayoutPtn`（列主序），GM shape 为 `(N, K)`。tensor_api routing 表将 DNExt GM → ZN L1 的搬运路径派发到 `CopyGmToCbufMultiDN2Zn`，随路完成 ND→ZN 格式转换。L1→L0B 的 `CopyL12L0B` 使用 `LoadDataTrait{transposed=true}`，在 ZN→ZN 的 routing 中派发到 TRANS 系实现（`LoadDataL12L0BZN2ZN3510` 的 trans 变体），完成 B^T 的物理转置加载。**无需额外 Vector 端转置操作**。
+> **关键设计决策**：transB=true 时，B 的 GM 入口使用 `DNExtLayoutPtn`（列主序），GM shape 为 `(N, K)`。tensor_api routing 表将 DNExt GM → ZN L1 的搬运路径派发到 `CopyGmToCbufMultiDN2Zn`，**随路完成列主序到 ZN 分形的格式转换，这即是 transB=true 的物理转置实现**。L1→L0B 的 `CopyL12L0B` 仅做 ZN→ZN NORMAL 拷贝（不带任何 LoadDataTrait），因为 B 数据在 L1 中已是 ZN 分形格式的转置数据。**无需额外 Vector 端转置操作或 LoadDataTrait**。
 
 ### 3.4 BlockMmad 流水设计
 
@@ -359,7 +360,7 @@ L1 (512 KB):
 | GM→L1 搬运 A | `Copy(CopyGM2L1{})` | `Copy(atom, dstTensorAL1, srcGmBlockA)` | ✅ DAV_3510 | dst=NZLayoutPtn, src=NDExtLayoutPtn → routing: `CopyGmToCbufMultiND2Nz` |
 | GM→L1 搬运 B | `Copy(CopyGM2L1{})` | `Copy(atom, dstTensorBL1, srcGmBlockB)` | ✅ DAV_3510 | dst=ZNLayoutPtn, src=DNExtLayoutPtn → routing: `CopyGmToCbufMultiDN2Zn` |
 | L1→L0A 加载 A | `Copy(CopyL12L0A{})` | `Copy(atom, dstTensorAL0, srcTensorBlockAL1)` | ✅ DAV_3510 | dst=NZ, src=NZ, transposed=false → routing: `LoadDataL12L0ANZ2NZ3510` (NORMAL) |
-| L1→L0B 加载 B | `Copy(CopyL12L0B{}).with(LoadDataTrait{transposed=true})` | `Copy(atom, dstTensorBL0, srcTensorBlockBL1)` | ✅ DAV_3510 | dst=ZN, src=ZN, transposed=true → routing: TRANS 系 (`LoadDataL12L0BZN2ZN3510` trans 变体) |
+| L1→L0B 加载 B | `Copy(CopyL12L0B{})` | `Copy(atom, dstTensorBL0, srcTensorBlockBL1)` | ✅ DAV_3510 | dst=ZN, src=ZN, transposed=false → routing: NORMAL (`LoadDataL12L0BZN2ZN3510`)；transB=true 的物理转置由 GM→L1 层 DNExt→ZN 格式转换完成，L1→L0B 仅需 ZN→ZN NORMAL 拷贝 |
 | MMAD 累加 | `Mmad(MmadAtom<MmadTraits<MmadOperation>>{}.with(params))` | `Mmad(atom, dstL0C, srcAL0, srcBL0)` | ✅ DAV_3510 | dst=L0C, fm=L0A, filter=L0B, bias=INVALID → routing: `Mmad3510` (不带 bias) |
 | L0C→GM 写回 | `Copy(CopyL0C2GM{})` | `Copy(atom, dstGmC, srcTensorL0C, FixpipeParams{FINAL_ACCUMULATION})` | ✅ DAV_3510 | Fixpipe 一条龙：fp32→bf16 cast + ND 写回 |
 
@@ -388,7 +389,7 @@ L1 (512 KB):
 |---------|-------------|---------|------|
 | `CopyGM2L1` | `tensor_api_user_guide.md` §2.4 + §3.1 | ✅ 已验证 | routing 表确认 NDExt→NZ 和 DNExt→ZN 组合在 DAV_3510 上合法 |
 | `CopyL12L0A` | `tensor_api_user_guide.md` §2.4 + §3.2 | ✅ 已验证 | NZ→NZ NORMAL 模式 (transposed=false) 合法 |
-| `CopyL12L0B` (transposed) | `tensor_api_user_guide.md` §2.4 + §3.2 | ✅ 已验证 | ZN→ZN TRANS 模式 (LoadDataTrait{transposed=true}) 合法，routing: `LoadDataL12L0BZN2ZN3510` trans 变体 |
+| `CopyL12L0B` (NORMAL) | `tensor_api_user_guide.md` §2.4 + §3.2 | ✅ 已验证 | ZN→ZN NORMAL 模式合法（routing: `LoadDataL12L0BZN2ZN3510`）；不带 LoadDataTrait；transB=true 的转置已在 GM→L1 层 DNExt→ZN 完成 |
 | `Mmad` | `tensor_api_user_guide.md` §2.5 + §3.4 | ✅ 已验证 | L0C/L0A/L0B/INVALID → `Mmad3510` (不带 bias)；bf16+fp32 L0C 累加合法 |
 | `CopyL0C2GM` (Fixpipe) | `tensor_api_user_guide.md` §2.4 + §3.3 | ✅ 已验证 | Fixpipe fp32→bf16 cast + ND 写回合法；`FixpipeParams{FINAL_ACCUMULATION}` 为末次写回标志 |
 | `MakeMemPtr` | `tensor_api_user_guide.md` §2.1 | ✅ 已验证 | offset 为字节偏移；Location::L1/L0A/L0B/L0C/GM 均在 DAV_3510 上可用 |
@@ -413,7 +414,7 @@ L1 (512 KB):
 1. CopyGM2L1: GM(A_block) → L1(tensorAL1, NZLayoutPtn)    // A 行主序 → NZ 分形
 2. CopyGM2L1: GM(B_block) → L1(tensorBL1, ZNLayoutPtn)    // B 列主序 → ZN 分形
 3. CopyL12L0A: L1(tensorAL1) → L0A(tensorAL0, NZLayoutPtn) // A NZ→NZ, transposed=false
-4. CopyL12L0B: L1(tensorBL1) → L0B(tensorBL0, ZNLayoutPtn) // B ZN→ZN, transposed=true
+4. CopyL12L0B: L1(tensorBL1) → L0B(tensorBL0, ZNLayoutPtn) // B ZN→ZN NORMAL, 不带 LoadDataTrait（transB=true 的转置已在 GM→L1 层完成）
 5. Mmad: L0A(tensorAL0) × L0B(tensorBL0) → L0C(tensorL0C)  // fp32 累加, cmatrixInitVal
 6. CopyL0C2GM: L0C(tensorL0C) → GM(gmBlockC)               // Fixpipe fp32→bf16
 ```
@@ -542,7 +543,7 @@ HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT = 262144 / 2 = 131072 bytes
 | L0C 偏移计算错误 | HIGH | `HALF_L0C_SIZE` 多除 `sizeof(L0CType)` 导致 ping-pong 半区重叠 | 严格遵守 `HALF_L0C_SIZE = L0C_SIZE / 2`，禁止再除 sizeof |
 | cmatrixInitVal 时序错误 | HIGH | 首拍未置 true 导致 Fixpipe 写回全 0 | 公式 `(iter0==0 && iter1==0)` 严格执行 |
 | BLOCK_CUBE_L0C 误算 | HIGH | fp32 时 `32/sizeof=8` 导致 fixpipe stride 减半 | 恒硬编码 16，禁止用 `32/sizeof(L0CType)` 推导 |
-| transB Layout 与 trans 标志不匹配 | HIGH | 硬编码 DNExt 导致非 transB=true 场景出错 | 当前版本限定 transB=true，Layout 固定为 DNExtLayoutPtn + LoadDataTrait{transposed=true} |
+| transB Layout 与 trans 标志不匹配 | HIGH | 硬编码 DNExt 导致非 transB=true 场景出错 | 当前版本限定 transB=true，Layout 固定为 DNExtLayoutPtn；L1→L0B 使用 ZN→ZN NORMAL 拷贝（不带 LoadDataTrait），转置由 GM→L1 层 DNExt→ZN 完成 |
 | bf16 累加精度损失 | MED | K 很大时 bf16→bf16 累加误差累积 | L0C 已默认 fp32 累加，Fixpipe cast bf16 输出；大 K (>2K) 可启用 `dbL0c=2` |
 | 用户传入非法 transA/transB | MED | ACLNN 接口层校验拦截 | 返回 ACLNN_ERR_PARAM_INVALID (161002) |
 
@@ -631,4 +632,4 @@ HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT = 262144 / 2 = 131072 bytes
 
 ---
 
-*详细设计文档版本: v1.0 | 生成时间: 2026-06-05 | 执行者: Architect Agent (scene: design)*
+*详细设计文档版本: v1.1 | 生成时间: 2026-06-05 | 执行者: Architect Agent (scene: design)*
