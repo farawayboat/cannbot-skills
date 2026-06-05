@@ -44,12 +44,12 @@ from typing import Any
 try:
     import yaml
 except ImportError:
-    print(json.dumps({
+    print(json.dumps({  # noqa: G.LOG.02
         "level": "error",
         "rule": "ENV",
         "msg": "PyYAML is required. Install with: pip install pyyaml",
-    }))
-    sys.exit(2)
+    }), file=sys.stderr)
+    sys.exit(2)  # noqa: G.ERR.11
 
 
 SKIP_DIRS = {".git", "node_modules", ".opencode", ".claude", ".claude-plugin", "asc-devkit"}
@@ -109,8 +109,9 @@ class DependencyValidator:
         self.referenced_skills: set[str] = set()
         self.referenced_agents: set[str] = set()
 
-    def _emit(self, level: str, rule: str, msg: str, file: str = "") -> None:
-        self.findings.append({"level": level, "rule": rule, "msg": msg, "file": file})
+    # =====================================================================
+    # Public methods
+    # =====================================================================
 
     def load_marketplace(self) -> bool:
         if not self.marketplace_path.exists():
@@ -130,35 +131,6 @@ class DependencyValidator:
             elif cat == "development":
                 self.development_teams[name] = plugin
         return True
-
-    def _discover_init_sh_renames(self) -> dict[str, str]:
-        """Scan init.sh files for symlink rename mappings.
-
-        Parses patterns like:
-            ln -sfn "$(realpath "$SCRIPT_DIR/workflow")" "$CONFIG_ROOT/skills/ops-registry-invoke-workflow"
-
-        Returns dict mapping installed_name -> source_dir_relative_to_team.
-        """
-        renames: dict[str, str] = {}
-        ln_pattern = re.compile(
-            r'ln\s+-sfn\s+.*?SCRIPT_DIR/([\w-]+).*?skills/([\w-]+)'
-        )
-        for root, dirs, files in os.walk(self.repo_root):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-            if _is_inside_nested_git_repo(Path(root), self.repo_root):
-                dirs.clear()
-                continue
-            if "init.sh" in files:
-                init_sh = Path(root) / "init.sh"
-                try:
-                    content = init_sh.read_text(encoding="utf-8", errors="replace")
-                except OSError:
-                    continue
-                for m in ln_pattern.finditer(content):
-                    src_dir = m.group(1)
-                    installed_name = m.group(2)
-                    renames[installed_name] = str(Path(root) / src_dir)
-        return renames
 
     def discover_skills(self) -> None:
         """Discover all top-level SKILL.md files in the repository.
@@ -215,15 +187,13 @@ class DependencyValidator:
         """Discover all agent .md files (flat layout: agents/<name>.md)."""
         for root, dirs, files in os.walk(self.repo_root):
             dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-            if _is_inside_nested_git_repo(Path(root), self.repo_root):
+            root_path = Path(root)
+            if _is_inside_nested_git_repo(root_path, self.repo_root):
                 dirs.clear()
                 continue
-            if Path(root).name == "agents":
-                for f in files:
-                    if f.endswith(".md") and f != "AGENTS.md":
-                        agent_name = f[:-3]
-                        agent_path = Path(root) / f
-                        self.all_agent_files[agent_name] = agent_path
+            if not self._is_agent_dir(root_path):
+                continue
+            self._register_agent_files(root_path, files)
 
     def validate_marketplace_skills_paths(self) -> None:
         """DG-01: Validate skills paths in marketplace.json exist on disk."""
@@ -257,26 +227,6 @@ class DependencyValidator:
                         f"(referenced by team '{team_name}')",
                         str(self.marketplace_path.relative_to(self.repo_root)),
                     )
-
-    def _discover_plugin_json_files(self) -> list[tuple[Path, dict]]:
-        """Discover all plugin.json files in the repository.
-        Returns list of (plugin_json_path, parsed_data) tuples.
-        """
-        results: list[tuple[Path, dict]] = []
-        for root, dirs, files in os.walk(self.repo_root):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-            if _is_inside_nested_git_repo(Path(root), self.repo_root):
-                dirs.clear()
-                continue
-            plugin_json = Path(root) / ".claude-plugin" / "plugin.json"
-            if not plugin_json.exists():
-                continue
-            try:
-                plugin = json.loads(plugin_json.read_text(encoding="utf-8"))
-                results.append((plugin_json, plugin))
-            except (json.JSONDecodeError, OSError):
-                continue
-        return results
 
     def validate_plugin_agents_paths(self) -> None:
         """DG-03: Validate agent paths in plugin.json files exist on disk."""
@@ -361,38 +311,10 @@ class DependencyValidator:
                         str(agent_path.relative_to(self.repo_root)),
                     )
 
-    def _collect_marketplace_skill_names(self) -> set[str]:
-        """Collect all skill names declared in marketplace skill packages."""
-        names: set[str] = set()
-        for pkg in self.skill_packages.values():
-            source = pkg.get("source", "")
-            for skill_rel in pkg.get("skills", []):
-                names.add(skill_rel.lstrip("./").split("/")[-1])
-        return names
-
     def detect_orphaned_skills(self) -> None:
         """DG-07: Detect skills not referenced by any agent, team, or marketplace package."""
         marketplace_skills = self._collect_marketplace_skill_names()
-        plugin_json_agents_skills: set[str] = set()
-        for team_name, team in self.development_teams.items():
-            source = team.get("source", "")
-            if not source:
-                continue
-            team_dir = self.repo_root / source.lstrip("./")
-            plugin_json = team_dir / ".claude-plugin" / "plugin.json"
-            if not plugin_json.exists():
-                continue
-            try:
-                plugin = json.loads(plugin_json.read_text(encoding="utf-8"))
-            except (json.JSONDecodeError, OSError):
-                continue
-            for agent_rel in plugin.get("agents", []):
-                agent_path = team_dir / agent_rel.lstrip("./")
-                if agent_path.exists():
-                    fm, _ = _parse_frontmatter(agent_path)
-                    for s in fm.get("skills", []):
-                        if isinstance(s, str):
-                            plugin_json_agents_skills.add(s)
+        plugin_json_agents_skills = self._collect_all_plugin_agent_skills()
 
         all_referenced = self.referenced_skills | marketplace_skills | plugin_json_agents_skills
         for skill_name in sorted(self.all_skill_names):
@@ -405,25 +327,7 @@ class DependencyValidator:
 
     def detect_orphaned_agents(self) -> None:
         """DG-08: Detect agents not referenced by any plugin.json."""
-        plugin_referenced_agents: set[str] = set()
-
-        for root, dirs, files in os.walk(self.repo_root):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-            if _is_inside_nested_git_repo(Path(root), self.repo_root):
-                dirs.clear()
-                continue
-            if ".claude-plugin" in dirs and "plugin.json" in []:
-                pass
-            plugin_json = Path(root) / ".claude-plugin" / "plugin.json"
-            if not plugin_json.exists():
-                continue
-            try:
-                plugin = json.loads(plugin_json.read_text(encoding="utf-8"))
-            except (json.JSONDecodeError, OSError):
-                continue
-            for agent_rel in plugin.get("agents", []):
-                agent_name = Path(agent_rel).stem
-                plugin_referenced_agents.add(agent_name)
+        plugin_referenced_agents = self._collect_plugin_referenced_agents()
 
         for agent_name in sorted(self.all_agent_files.keys()):
             if agent_name not in plugin_referenced_agents:
@@ -492,13 +396,20 @@ class DependencyValidator:
         error_count = sum(1 for f in self.findings if f["level"] == "error")
         return 1 if error_count > 0 else 0
 
+    # =====================================================================
+    # Private methods
+    # =====================================================================
+
+    def _emit(self, level: str, rule: str, msg: str, file: str = "") -> None:
+        self.findings.append({"level": level, "rule": rule, "msg": msg, "file": file})
+
     def _output_findings(self) -> None:
         for f in self.findings:
-            print(json.dumps(f, ensure_ascii=False))
+            print(json.dumps(f, ensure_ascii=False))  # noqa: G.LOG.02
 
         error_count = sum(1 for f in self.findings if f["level"] == "error")
         warn_count = sum(1 for f in self.findings if f["level"] == "warn")
-        print(json.dumps({
+        print(json.dumps({  # noqa: G.LOG.02
             "summary": {
                 "errors": error_count,
                 "warnings": warn_count,
@@ -509,20 +420,128 @@ class DependencyValidator:
             }
         }, ensure_ascii=False))
 
+    def _discover_init_sh_renames(self) -> dict[str, str]:
+        """Scan init.sh files for symlink rename mappings.
+
+        Parses patterns like:
+            ln -sfn "$(realpath "$SCRIPT_DIR/workflow")" "$CONFIG_ROOT/skills/ops-registry-invoke-workflow"
+
+        Returns dict mapping installed_name -> source_dir_relative_to_team.
+        """
+        renames: dict[str, str] = {}
+        ln_pattern = re.compile(
+            r'ln\s+-sfn\s+.*?SCRIPT_DIR/([\w-]+).*?skills/([\w-]+)'
+        )
+        for root, dirs, files in os.walk(self.repo_root):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            if _is_inside_nested_git_repo(Path(root), self.repo_root):
+                dirs.clear()
+                continue
+            if "init.sh" in files:
+                init_sh = Path(root) / "init.sh"
+                try:
+                    content = init_sh.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                for m in ln_pattern.finditer(content):
+                    src_dir = m.group(1)
+                    installed_name = m.group(2)
+                    renames[installed_name] = str(Path(root) / src_dir)
+        return renames
+
+    def _discover_plugin_json_files(self) -> list[tuple[Path, dict]]:
+        """Discover all plugin.json files in the repository.
+        Returns list of (plugin_json_path, parsed_data) tuples.
+        """
+        results: list[tuple[Path, dict]] = []
+        for root, dirs, _ in os.walk(self.repo_root):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            if _is_inside_nested_git_repo(Path(root), self.repo_root):
+                dirs.clear()
+                continue
+            plugin_json = Path(root) / ".claude-plugin" / "plugin.json"
+            if not plugin_json.exists():
+                continue
+            try:
+                plugin = json.loads(plugin_json.read_text(encoding="utf-8"))
+                results.append((plugin_json, plugin))
+            except (json.JSONDecodeError, OSError):
+                continue
+        return results
+
+    def _collect_marketplace_skill_names(self) -> set[str]:
+        """Collect all skill names declared in marketplace skill packages."""
+        names: set[str] = set()
+        for pkg in self.skill_packages.values():
+            for skill_rel in pkg.get("skills", []):
+                names.add(skill_rel.lstrip("./").split("/")[-1])
+        return names
+
+    def _is_agent_dir(self, root_path: Path) -> bool:
+        """Check if the given directory is an agents/ directory."""
+        return root_path.name == "agents"
+
+    def _register_agent_files(self, root_path: Path, files: list[str]) -> None:
+        """Register all agent .md files found in the given directory."""
+        for f in files:
+            if f.endswith(".md") and f != "AGENTS.md":
+                agent_name = f[:-3]
+                agent_path = root_path / f
+                self.all_agent_files[agent_name] = agent_path
+
+    def _collect_plugin_agent_skills(self, team_dir: Path, plugin: dict) -> set[str]:
+        """Collect skill names from agent frontmatter within a plugin's agents list."""
+        skills: set[str] = set()
+        for agent_rel in plugin.get("agents", []):
+            agent_path = team_dir / agent_rel.lstrip("./")
+            if not agent_path.exists():
+                continue
+            fm, _ = _parse_frontmatter(agent_path)
+            for s in fm.get("skills", []):
+                if isinstance(s, str):
+                    skills.add(s)
+        return skills
+
+    def _collect_all_plugin_agent_skills(self) -> set[str]:
+        """Collect all skill names referenced by agents across all plugins."""
+        all_skills: set[str] = set()
+        for _, team in self.development_teams.items():
+            source = team.get("source", "")
+            if not source:
+                continue
+            team_dir = self.repo_root / source.lstrip("./")
+            plugin_json = team_dir / ".claude-plugin" / "plugin.json"
+            if not plugin_json.exists():
+                continue
+            try:
+                plugin = json.loads(plugin_json.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                continue
+            all_skills |= self._collect_plugin_agent_skills(team_dir, plugin)
+        return all_skills
+
+    def _collect_plugin_referenced_agents(self) -> set[str]:
+        """Collect all agent names referenced by any plugin.json."""
+        referenced: set[str] = set()
+        for _, plugin in self._discover_plugin_json_files():
+            for agent_rel in plugin.get("agents", []):
+                referenced.add(Path(agent_rel).stem)
+        return referenced
+
 
 def main() -> None:
     if len(sys.argv) < 2:
-        print(json.dumps({
+        print(json.dumps({  # noqa: G.LOG.02
             "level": "error",
             "rule": "DG-ENV",
             "msg": "Usage: dependency_validator.py <repo_root>",
-        }))
-        sys.exit(2)
+        }), file=sys.stderr)
+        sys.exit(2)  # noqa: G.ERR.11
 
     repo_root = sys.argv[1]
     validator = DependencyValidator(repo_root)
     exit_code = validator.run_all_validations()
-    sys.exit(exit_code)
+    sys.exit(exit_code)  # noqa: G.ERR.11
 
 
 if __name__ == "__main__":
