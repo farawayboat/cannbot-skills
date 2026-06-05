@@ -12,7 +12,14 @@ eval_mode: text
 
 ## Prompt
 
-请介绍 ascendc-ut-develop 技能中，为 ops-math 仓的 Add 算子开发 op_api 层单元测试的完整流程。请特别说明：op_api 层 UT 使用哪些核心组件（如 TensorDesc、ScalarDesc、OP_API_UT 宏）、用例的编写顺序（TDD）、以及覆盖率目标。不需要执行任何操作，只需要介绍知识。
+请介绍 ascendc-ut-develop 技能为 ops-math 仓的 Add 算子开发 op_api 层单元测试的完整工作流程。请依次介绍以下 6 个方面：
+1. 入口参数有哪些（算子名称、仓库类型、芯片架构、测试模块、使用模式）
+2. 强制前置步骤（问卷确认参数、创建 TODO.md、创建临时目录）
+3. 主流程 Step 1 到 Step 5 各步骤概述
+4. op_api 层 UT 使用的核心组件（如 TensorDesc、ScalarDesc、OP_API_UT 宏）
+5. 用例的 TDD 编写顺序（异常用例、正常用例、边界用例）
+6. 覆盖率目标（行覆盖率和函数覆盖率的具体数值）
+不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
