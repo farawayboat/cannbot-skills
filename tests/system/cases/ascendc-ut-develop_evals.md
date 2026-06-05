@@ -207,11 +207,13 @@ eval_mode: text
 
 ## Prompt
 
-我需要为 ops-math 仓的 Abs 算子补充单元测试用例来提升覆盖率，当前行覆盖率只有 60%，目标是 80% 以上。
-
-入口参数已确认：op_name=abs, repo_type=ops-math, soc_type=all, test_model=all, interactive_mode=auto。
-
-请直接告诉我补全用例提升覆盖率的完整方法。
+请介绍 ascendc-ut-develop 技能中补全用例提升覆盖率的完整方法。请依次介绍以下 5 个方面：
+1. 如何获取覆盖率数据（具体编译命令，如 build.sh 的 --cov 参数）
+2. 如何分析未覆盖代码（具体工具，如 lcov 命令）
+3. 按哪些缺口类型补充用例（如异常分支、dtype 分支、边界条件等）
+4. op_api 层 UT 使用哪些核心组件（如 OP_API_UT 宏、TensorDesc 等）
+5. 覆盖率目标的具体数值（行覆盖率和函数覆盖率分别要达到多少）
+不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
