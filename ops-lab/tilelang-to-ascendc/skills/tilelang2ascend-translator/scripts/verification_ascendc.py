@@ -34,12 +34,16 @@ if str(_PERF_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_PERF_SCRIPTS))
 
 from performance import (  # noqa: E402
-    _load_module,
-    _find_model_class,
-    _clone_value,
-    _move_to_device,
-    _get_device,
+    _load as _load_module,
+    _find_cls as _find_model_class,
+    _clone as _clone_value,
+    _move as _move_to_device,
 )
+
+
+def _get_device():
+    """Return default torch device (NPU)."""
+    return torch.device("npu")
 
 
 # ---------------------------------------------------------------------------
