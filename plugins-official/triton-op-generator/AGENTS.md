@@ -47,14 +47,26 @@ Phase 6: 会话导出          (session.jsonl + session.md)
 
 ## Phase 0: 参数确认
 
-从用户输入中提取硬件架构 `arch`。若用户未明确指定，通过 `npu-smi info -m` 自动检测（解析映射表而非主表格）。若检测失败，使用默认值 `ascend910b1`。
+从用户输入中提取硬件架构 `arch`。若用户未明确指定，通过 `npu-smi info` 自动检测。若检测失败，使用默认值 `ascend910b1`。
 
-### GPU Kernel 模式自动检测
+### 输入模式检测
 
-当用户提供的算子描述文件满足以下任一条件时，进入 **GPU Kernel 输入模式**：
+按以下优先级判定输入模式：
+
+**优先级 1：标准算子任务（Mode A）**
+当用户**同时提供** PyTorch 标杆实现和 GPU Triton kernel 代码时，**必须走 Mode A**：
+- PyTorch 标杆作为 `Model` 进行精度验证（更可靠）
+- GPU Triton kernel 作为**参考实现**，附加传入 Phase 2（sketch 设计）和 Phase 3（代码生成），辅助理解已有算法结构和 Triton API 用法，加速 Ascend 适配
+- 若同时提供了 `vllm_gpu_perf.csv`，在报告中额外输出 Ascend/GPU 延迟对比
+
+**优先级 2：GPU Kernel 输入模式（Mode B）**
+当用户仅提供 GPU Triton kernel（无 PyTorch 标杆）且满足以下任一条件时进入：
 1. 文件路径含 `GPU Kernel`等类似关键词
 2. 文件内容包含 `@triton.jit`（即这是一个 GPU Triton kernel，而非 PyTorch Model）
 3. 用户显式提供了 `gpu_perf_csv` 或 GPU 的`pt_file` 路径
+
+**优先级 3：标准算子任务（Mode A）**
+普通 PyTorch 实现文件，无 GPU kernel 相关特征时，走标准 Mode A 流程。
 
 **路径推导规则**（必须通过 bash 工具探测确认）：
 - `op_name` = 描述文件名去掉 `.py` 后缀
@@ -137,7 +149,7 @@ python3 -c "import datetime,random; ts=datetime.datetime.now().strftime('%Y%m%d_
 
 调用 `triton-op-designer` skill，设计算法草图。
 
-**传入**：`op_name`、`task_desc`（任务文件完整内容）、`arch`、`user_requirements`（如有）。
+**传入**：`op_name`、`task_desc`（任务文件完整内容）、`arch`、`user_requirements`（如有）、`gpu_kernel_ref`（优先级 1 场景下用户提供的 GPU Triton kernel 源码，如有）。
 
 **产出**：`{工作目录}/sketch.txt`。
 
@@ -169,7 +181,7 @@ while iteration < max_iterations:
     调用 triton-op-coding skill
 
     首次 (iteration == 0):
-      传入: op_name, task_desc, arch, sketch, user_requirements
+      传入: op_name, task_desc, arch, sketch, user_requirements, gpu_kernel_ref（如有）
     重试 (iteration > 0):
       传入: 上述 + previous_code + verifier_error + conductor_suggestion
 
