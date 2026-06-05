@@ -1,0 +1,80 @@
+summary:
+  level: L1
+  strategy: manual_design_based_on_spec_yaml
+  operator: matmul_bf16
+  total_cases: 25
+  description: "L1功能/精度/性能用例 — 覆盖各种shape、值域、极端输入、边界条件"
+
+shape_coverage:
+  minimal_shapes:
+    - "[1,1] × [1,1] → [1,1]"        # 最小矩阵
+    - "[1,16] × [16,16] → [1,16]"    # 向量×矩阵
+    - "[16,1] × [1,1] → [16,1]"      # 矩阵×向量
+  small_aligned_shapes:
+    - "[16,16] × [16,16] → [16,16]"
+    - "[32,32] × [32,32] → [32,32]"
+    - "[64,64] × [64,64] → [64,64]"
+    - "[128,128] × [128,128] → [128,128]"
+    - "[256,256] × [256,256] → [256,256]"
+  medium_aligned_shapes:
+    - "[16,256] × [32,256] → [16,32]"
+    - "[48,80] × [96,80] → [48,96]"
+    - "[256,512] × [512,512] → [256,512]"
+  large_aligned_shapes:
+    - "[512,1024] × [1024,1024] → [512,1024]"
+    - "[1024,1024] × [1024,1024] → [1024,1024]"
+    - "[2048,2048] × [2048,2048] → [2048,2048]"
+  non_aligned_shapes:
+    - "[8,13] × [5,13] → [8,5]"      # 非对齐尺寸
+    - "[7,9] × [11,9] → [7,11]"      # 非对齐尺寸
+  large_K_shapes:
+    - "[16,4096] × [16,4096] → [16,16]"  # 大K验证累加精度
+    - "[1,4096] × [1,4096] → [1,1]"      # 大K向量乘
+
+value_range_coverage:
+  normal_ranges:
+    - "[-1, 1] × [-1, 1]"
+    - "[-100, 100] × [-100, 100]"
+    - "[-10, -2] × [-10, -2]"
+  small_ranges:
+    - "[-0.01, 0.01] × [-0.01, 0.01]"
+    - "[-0.001, 0.001] × [-0.001, 0.001]"
+    - "[0.001, 0.001] × [-1, 1]"  # 极小A值验证累加精度
+  large_ranges:
+    - "[-3.38e+38, 3.38e+38] × [-3.38e+38, 3.38e+38]"
+  extreme_values:
+    - "[0, 0] × [0, 0]"             # 全零 → zero_propagation invariant
+    - "[nan] × [-1, 1]"             # A含NaN → produces_nan
+    - "[-1, 1] × [nan]"             # B含NaN → produces_nan
+    - "[inf] × [-1, 1]"             # A含Inf
+    - "[-1, 1] × [inf]"             # B含Inf
+
+extreme_inputs_coverage:
+  zero_propagation:
+    - "L1_010: A全零+B全零 → C全零 (spec.yaml extreme_inputs[全零])"
+    - "L1_024: 大尺寸全零 → C全零"
+  nan_propagation:
+    - "L1_011: A含NaN → C含NaN (spec.yaml extreme_inputs[含NaN])"
+    - "L1_012: B含NaN → C含NaN"
+  fp32_accumulator_verification:
+    - "L1_013: [16,4096]×[16,4096] 小值A → 验证fp32累加 (spec.yaml extreme_inputs[K维很大])"
+    - "L1_014: [1,4096]×[1,4096] 小值A → 验证fp32累加"
+  inf_handling:
+    - "L1_015: A含inf → 验证inf传播"
+    - "L1_016: B含inf → 验证inf传播"
+
+precision_coverage:
+  metric: max_relative
+  rtol: 7.81e-03       # spec.yaml numerical_tolerance.per_dtype.bfloat16.rtol
+  atol: 7.81e-03       # spec.yaml numerical_tolerance.per_dtype.bfloat16.atol
+
+spec_mapping:
+  dtype_policy.supported_combinations: "所有L1用例使用bf16组合"
+  outputs[].shape_rule: "C.shape = [A.shape[0], B.shape[0]]"
+  boundary_conditions[rank=2标准矩阵乘法]: "L1_009覆盖 [3,4]×[5,4]→[3,5]"
+  extreme_inputs[含NaN]: "L1_011/L1_012覆盖"
+  extreme_inputs[全零]: "L1_010/L1_024覆盖"
+  extreme_inputs[K维很大]: "L1_013/L1_014覆盖"
+  numerical_tolerance.per_dtype: "rtol=7.81e-03, atol=7.81e-03"
+  math_semantics.reference_oracle: "torch.matmul (A.float() @ B.T.float())"
+  determinism: "L1_010全零确定性验证"

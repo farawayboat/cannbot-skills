@@ -1,0 +1,7 @@
+testcase_name,api_name,tensor_view_shapes,tensor_dtypes,scalar_dtypes,attributes,output_tensor_indexes,precision_tolerances,absolute_precision,input_data_ranges,scalar_data_ranges,tensor_list_distribution,error_type
+aclnnMatmulBf16_L2_001,aclnnMatmulBf16,"((3,4,),(5,6,),(3,5,),)","('bfloat16','bfloat16','bfloat16',)","('bool','bool',)","{""transA"": false, ""transB"": true}","(2,)","","","((-1,1,),(-1,1,),)",,,shape_mismatch
+aclnnMatmulBf16_L2_002,aclnnMatmulBf16,"((3,0,),(5,0,),(3,5,),)","('bfloat16','bfloat16','bfloat16',)","('bool','bool',)","{""transA"": false, ""transB"": true}","(2,)","","","((-1,1,),(-1,1,),)",,,shape_mismatch
+aclnnMatmulBf16_L2_003,aclnnMatmulBf16,"((3,4,),(5,4,),(3,5,),)","('bfloat16','bfloat16','bfloat16',)","('bool','bool',)","{""transA"": true, ""transB"": true}","(2,)","","","((-1,1,),(-1,1,),)",,,attribute_value_out_of_range
+aclnnMatmulBf16_L2_004,aclnnMatmulBf16,"((3,4,),(5,4,),(3,5,),)","('bfloat16','bfloat16','bfloat16',)","('bool','bool',)","{""transA"": false, ""transB"": false}","(2,)","","","((-1,1,),(-1,1,),)",,,attribute_value_out_of_range
+aclnnMatmulBf16_L2_005,aclnnMatmulBf16,"((3,4,),(5,4,),(3,5,),)","('float16','float16','bfloat16',)","('bool','bool',)","{""transA"": false, ""transB"": true}","(2,)","","","((-1,1,),(-1,1,),)",,,dtype_not_supported
+aclnnMatmulBf16_L2_006,aclnnMatmulBf16,"((3,4,),(5,4,),(3,5,),)","('float32','float32','bfloat16',)","('bool','bool',)","{""transA"": false, ""transB"": true}","(2,)","","","((-1,1,),(-1,1,),)",,,dtype_not_supported

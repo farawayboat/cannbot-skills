@@ -1,0 +1,57 @@
+aclnn_name: "aclnnMatmulBf16"
+
+parameters:
+# ── Tensor 输入 ──
+# A: 左矩阵，shape [M,K]，dtype bfloat16，不做转置(transA=false)
+- name: A
+  type: aclTensor
+  required: true
+  io_type: input
+  format: ["ND"]
+  dimensions: [2]
+  dtype_with_ranges:
+    - dtype: "bfloat16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [-1, 1], [1, 2], [2, 10], [10, 100], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-0.01, 0.01], [-100, 100], [0, 0], ["+0", "+0"], ["-0", "-0"], [-0.000030517578125, 0.000030517578125], ["inf", "inf"], ["-inf", "-inf"], ["nan", "nan"], [-3.38e+38, 3.38e+38]]
+
+# B: 右矩阵，shape [N,K]，dtype bfloat16，内部做转置(transB=true)
+- name: B
+  type: aclTensor
+  required: true
+  io_type: input
+  format: ["ND"]
+  dimensions: [2]
+  dtype_with_ranges:
+    - dtype: "bfloat16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [-1, 1], [1, 2], [2, 10], [10, 100], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-0.01, 0.01], [-100, 100], [0, 0], ["+0", "+0"], ["-0", "-0"], [-0.000030517578125, 0.000030517578125], ["inf", "inf"], ["-inf", "-inf"], ["nan", "nan"], [-3.38e+38, 3.38e+38]]
+
+# ── Scalar 属性 ──
+# transA: 仅支持 false（当前版本限定）；true为L2异常用例
+- name: transA
+  type: aclScalar
+  required: true
+  io_type: input
+  is_enum: true
+  dtype_with_values:
+    - dtype: "bool"
+      value: [false, true]  # false=正常值, true=L2异常（报错ACLNN_ERR_PARAM_INVALID）
+
+# transB: 仅支持 true（当前版本限定）；false为L2异常用例
+- name: transB
+  type: aclScalar
+  required: true
+  io_type: input
+  is_enum: true
+  dtype_with_values:
+    - dtype: "bool"
+      value: [true, false]  # true=正常值, false=L2异常（报错ACLNN_ERR_PARAM_INVALID）
+
+# ── Tensor 输出 ──
+# C: 输出矩阵，shape [M,N]，dtype bfloat16
+- name: C
+  type: aclTensor
+  required: true
+  io_type: output
+  format: ["ND"]
+  dimensions: [2]
+  dtype_with_ranges:
+    - dtype: "bfloat16"

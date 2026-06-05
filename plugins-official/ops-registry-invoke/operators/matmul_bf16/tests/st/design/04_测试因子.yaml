@@ -1,0 +1,143 @@
+A:
+  type: aclTensor
+  factors:
+    A.exist:
+    - true
+    A.format:
+    - ND
+    A.dimensions:
+    - 2
+    A.dtype:
+    - bfloat16
+    A.value_range_bfloat16:
+    - - 0
+      - 0.001
+    - - 0.001
+      - 0.01
+    - - 0.01
+      - 1
+    - - -1
+      - 1
+    - - 1
+      - 2
+    - - 2
+      - 10
+    - - 10
+      - 100
+    - - -0.001
+      - 0
+    - - -0.01
+      - -0.001
+    - - -1
+      - -0.01
+    - - -2
+      - -1
+    - - -10
+      - -2
+    - - -0.01
+      - 0.01
+    - - -100
+      - 100
+    - - 0
+      - 0
+    - - "+0"
+      - "+0"
+    - - "-0"
+      - "-0"
+    - - -3.0517578125e-05
+      - 3.0517578125e-05
+    - - "inf"
+      - "inf"
+    - - "-inf"
+      - "-inf"
+    - - "nan"
+      - "nan"
+    - - -3.38e+38
+      - 3.38e+38
+B:
+  type: aclTensor
+  factors:
+    B.exist:
+    - true
+    B.format:
+    - ND
+    B.dimensions:
+    - 2
+    B.dtype:
+    - bfloat16
+    B.value_range_bfloat16:
+    - - 0
+      - 0.001
+    - - 0.001
+      - 0.01
+    - - 0.01
+      - 1
+    - - -1
+      - 1
+    - - 1
+      - 2
+    - - 2
+      - 10
+    - - 10
+      - 100
+    - - -0.001
+      - 0
+    - - -0.01
+      - -0.001
+    - - -1
+      - -0.01
+    - - -2
+      - -1
+    - - -10
+      - -2
+    - - -0.01
+      - 0.01
+    - - -100
+      - 100
+    - - 0
+      - 0
+    - - "+0"
+      - "+0"
+    - - "-0"
+      - "-0"
+    - - -3.0517578125e-05
+      - 3.0517578125e-05
+    - - "inf"
+      - "inf"
+    - - "-inf"
+      - "-inf"
+    - - "nan"
+      - "nan"
+    - - -3.38e+38
+      - 3.38e+38
+transA:
+  type: aclScalar
+  factors:
+    transA.exist:
+    - true
+    transA.dtype:
+    - bool
+    transA.value:
+    - false
+    - true
+transB:
+  type: aclScalar
+  factors:
+    transB.exist:
+    - true
+    transB.dtype:
+    - bool
+    transB.value:
+    - true
+    - false
+C:
+  type: aclTensor
+  factors:
+    C.exist:
+    - true
+    C.format:
+    - ND
+    C.dimensions:
+    - 2
+    C.dtype:
+    - bfloat16
