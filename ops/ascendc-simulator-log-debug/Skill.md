@@ -1,8 +1,7 @@
 ---
 name: ascendc-ttklog-debug
 description: |
-  当用户提到"算子调试"、"日志分析"、"越界问题"、"同步问题"、
-  "dump日志"、"mte日志"、"ub日志"、"寄存器日志"时触发此技能。
+  当用户提到"算子日志分析"时触发此技能。
 
   该技能用于通过 ttk 仿真日志定位 AscendC 算子的同步问题和越界问题，支持对 VEC_SCOPE(寄存器)内进行 debug。
   必需依赖：python3, bash。可选依赖：llvm-objdump（仅寄存器分析需要）。
