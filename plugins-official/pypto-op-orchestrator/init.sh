@@ -24,72 +24,6 @@ err()  { echo -e "  ${RED}✗${NC}${DIM} $*${NC}"; }
 info() { echo -e "  ${DIM}${CYAN}→${NC}${DIM} $*${NC}"; }
 step() { echo -e "${DIM}$*${NC}"; }
 
-# Safe install config file with backup and conflict handling.
-# $1 = generated temp file path
-# $2 = target file path
-# $3 = display name
-# $4 = install level (global/project)
-safe_install_file() {
-    local tmpfile="$1"
-    local target="$2"
-    local name="$3"
-    local level="$4"
-
-    # Idempotency: skip if identical
-    if [ -e "$target" ] && diff -q "$tmpfile" "$target" > /dev/null 2>&1; then
-        info "$name already up to date"
-        rm -f "$tmpfile"
-        return 0
-    fi
-
-    # Backup existing file before overwriting
-    if [ -e "$target" ] || [ -L "$target" ]; then
-        local backup
-        backup="${target}.bak.$(date +%Y%m%d_%H%M%S)"
-        cp -a "$target" "$backup"
-        warn "$name already exists, backed up to $(basename "$backup")"
-
-        # Interactive prompt for global mode
-        if [ "$level" = "global" ] && [ -t 0 ] && [ -t 1 ]; then
-            echo ""
-            echo -e "  ${BOLD}${YELLOW}⚠  $name 存在自定义内容，请选择操作：${NC}"
-            echo -e "    ${BOLD}[O]${NC} 覆盖      - 用插件内容替换（原内容已备份）"
-            echo -e "    ${BOLD}[M]${NC} 合并      - 插件内容置顶，保留原自定义内容"
-            echo -e "    ${BOLD}[S]${NC} 跳过      - 保持现有文件不变"
-            printf "  ${BOLD}${CYAN}→${NC} ${BOLD}请输入选择 [O/M/S]:${NC} "
-            read -r choice < /dev/tty
-            case "$choice" in
-                [Mm]*)
-                    cat "$tmpfile" > "${target}.new"
-                    echo "" >> "${target}.new"
-                    echo "<!-- === User custom content below === -->" >> "${target}.new"
-                    echo "" >> "${target}.new"
-                    cat "$target" >> "${target}.new"
-                    mv "${target}.new" "$target"
-                    ok "$name (merged with backup)"
-                    rm -f "$tmpfile"
-                    return 0
-                    ;;
-                [Ss]*)
-                    info "$name skipped (backup preserved)"
-                    rm -f "$tmpfile"
-                    return 0
-                    ;;
-                *) ;; # default: overwrite
-            esac
-        fi
-    fi
-
-    # Overwrite (default for project mode or non-interactive)
-    mv "$tmpfile" "$target"
-    if [ "$level" = "global" ]; then
-        ok "$name (absolute paths for global mode)"
-    else
-        ok "$name (absolute paths for project mode)"
-    fi
-}
-
-
 # Detect TRAE variant and return appropriate config root.
 # Detect TRAE variant by scanning global config directories.
 # Sets global: TRAE_VARIANT=(ide|plugin|cli|unknown)
@@ -111,7 +45,7 @@ VERSION="1.0.0"
 # --- Plugin-specific filters ---
 EXCLUDED_SKILL=""
 # Skill whitelist (space-separated list) - references shared ops
-INCLUDED_SKILLS="pypto-intent-understand pypto-api-explore pypto-op-design pypto-op-develop pypto-precision-debug pypto-op-perf-tune pypto-golden-generate"
+INCLUDED_SKILLS="pypto-intent-understand pypto-api-explore pypto-op-design pypto-op-develop pypto-precision-debug pypto-precision-compare pypto-op-perf-tune pypto-golden-generate"
 # Agent whitelist (shell pattern) - uses local agents/
 INCLUDED_AGENT_PATTERN="pypto-op-*"
 
@@ -138,7 +72,7 @@ Usage: init.sh [level] [tool] [install_path]
 
 Arguments:
   level        - Installation level: "project" (default) or "global"
-  tool         - Target tool: "opencode" (default), "claude", "trae", "cursor", or "copilot"
+  tool         - Target tool: "opencode" (default), "claude", "trae", or "cursor"
   install_path - Project-level installation directory (default: current working directory)
 
 Options:
@@ -162,15 +96,12 @@ Installation paths (CANNBot brand):
   Trae Plugin:  .marscode/{skills,agents}/   + AGENTS.md in project root
   Trae CLI:     .traecli/{skills,agents}/    + AGENTS.md in project root
   Cursor:       .cursor/{skills,agents}/     + AGENTS.md in project root
-  Copilot:      .github/{skills,agents}/      + AGENTS.md in project root (project)
-                ~/.copilot/{skills,agents}/   + AGENTS.md (global)
 
 After installation, launch directly:
   OpenCode: opencode
   Claude:   claude
   Trae:     通过 CLI 或 IDE 启动
   Cursor:   通过 Cursor IDE 启动
-  Copilot:  通过 GitHub Copilot CLI / IDE 启动
 EOF
 }
 
@@ -188,7 +119,7 @@ for arg in "$@"; do
     case "$arg" in
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
-        opencode|claude|trae|cursor|copilot)   TOOL="$arg" ;;
+        opencode|claude|trae|cursor)   TOOL="$arg" ;;
     esac
 done
 
@@ -196,7 +127,7 @@ done
 if [ $# -gt 0 ]; then
     last_arg="${!#}"
     case "$last_arg" in
-        --help|global|project|opencode|claude|trae|cursor|copilot) ;;
+        --help|global|project|opencode|claude|trae|cursor) ;;
         *) INSTALL_PATH="$last_arg" ;;
     esac
 fi
@@ -205,7 +136,7 @@ fi
 if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$HOME/.config/opencode"
-    elif [ "$TOOL" = "trae" ] && [ "$LEVEL" = "project" ]; then
+    elif [ "$TOOL" = "trae" ]; then
         detect_trae_variant
         case "$TRAE_VARIANT" in
             plugin) CONFIG_ROOT="$HOME/.marscode" ;;
@@ -214,8 +145,6 @@ if [ "$LEVEL" = "global" ]; then
         esac
     elif [ "$TOOL" = "cursor" ]; then
         CONFIG_ROOT="$HOME/.cursor"
-    elif [ "$TOOL" = "copilot" ]; then
-        CONFIG_ROOT="$HOME/.copilot"
     else
         CONFIG_ROOT="$HOME/.claude"
     fi
@@ -240,8 +169,6 @@ else
         esac
     elif [ "$TOOL" = "cursor" ]; then
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.cursor"
-    elif [ "$TOOL" = "copilot" ]; then
-        CONFIG_ROOT="$CONFIG_ROOT_BASE/.github"
     else
         CONFIG_ROOT="$CONFIG_ROOT_BASE/.claude"
     fi
@@ -264,7 +191,7 @@ echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
 echo ""
 
-if [ "$TOOL" = "trae" ] && [ "$LEVEL" = "project" ]; then
+if [ "$TOOL" = "trae" ]; then
     case "$TRAE_VARIANT" in
         ide)
             info "Detected: TRAE IDE (.trae-cn / .trae)"
@@ -441,7 +368,7 @@ if [ "$TOOL" = "opencode" ]; then
     step1_summary="${step1_summary}agents(${agent_count})"
     ok "Linked: $step1_summary"
 else
-    # Claude/Trae/Cursor/Copilot: create directories (per-item symlinks handled in Step 3)
+    # Claude/Trae/Cursor: create directories (per-item symlinks handled in Step 3)
     mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
     ok "Prepared: skills/, agents/, rules/"
 fi
@@ -464,15 +391,19 @@ if [ "$TOOL" = "opencode" ]; then
         ok "AGENTS.md already in project directory"
     else
         if [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+            [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
             PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
             ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
-            tmpfile=$(mktemp)
             sed \
               -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
               -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
               -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
-              "$config_src" > "$tmpfile"
-            safe_install_file "$tmpfile" "$config_target" "AGENTS.md" "$LEVEL"
+              "$config_src" > "$config_target"
+            if [ "$LEVEL" = "global" ]; then
+                ok "AGENTS.md (absolute paths for global mode)"
+            else
+                ok "AGENTS.md (absolute paths for project mode)"
+            fi
         else
             ln -sf "$config_src" "$config_target"
             ok "AGENTS.md"
@@ -488,21 +419,21 @@ elif [ "$TOOL" = "claude" ]; then
     if [ "$config_src" = "$config_target" ]; then
         info "$(basename "$config_target") already at target location"
     elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
         ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
-        tmpfile=$(mktemp)
         sed \
           -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
           -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
           -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
-          "$config_src" > "$tmpfile"
-        safe_install_file "$tmpfile" "$config_target" "CLAUDE.md" "$LEVEL"
-    else
-        if [ -e "$config_target" ] && [ ! -L "$config_target" ]; then
-            backup="${config_target}.bak.$(date +%Y%m%d_%H%M%S)"
-            cp -a "$config_target" "$backup"
-            warn "CLAUDE.md already exists, backed up to $(basename "$backup")"
+          "$config_src" > "$config_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "CLAUDE.md (absolute paths for global mode)"
+        else
+            ok "CLAUDE.md (absolute paths for project mode)"
         fi
+    else
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         ln -sf "$config_src" "$config_target"
         ok "CLAUDE.md"
     fi
@@ -516,21 +447,21 @@ else
     if [ "$config_src" = "$config_target" ]; then
         info "$(basename "$config_target") already at target location"
     elif [ "$LEVEL" = "global" ] || { [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; }; then
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
         ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
-        tmpfile=$(mktemp)
         sed \
           -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
           -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
           -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
-          "$config_src" > "$tmpfile"
-        safe_install_file "$tmpfile" "$config_target" "AGENTS.md" "$LEVEL"
-    else
-        if [ -e "$config_target" ] && [ ! -L "$config_target" ]; then
-            backup="${config_target}.bak.$(date +%Y%m%d_%H%M%S)"
-            cp -a "$config_target" "$backup"
-            warn "AGENTS.md already exists, backed up to $(basename "$backup")"
+          "$config_src" > "$config_target"
+        if [ "$LEVEL" = "global" ]; then
+            ok "AGENTS.md (absolute paths for global mode)"
+        else
+            ok "AGENTS.md (absolute paths for project mode)"
         fi
+    else
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
         ln -sf "$config_src" "$config_target"
         ok "AGENTS.md"
     fi
@@ -544,7 +475,7 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/ agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Claude/Trae/Cursor/Copilot: create per-skill discovery symlinks (with filter, from shared ops)
+    # Claude/Trae/Cursor: create per-skill discovery symlinks (with filter, from shared ops)
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills (only whitelist items)
@@ -754,9 +685,6 @@ elif [ "$TOOL" = "trae" ]; then
   echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 softmax 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
 elif [ "$TOOL" = "cursor" ]; then
   echo -e "  ${CYAN}1.${NC} 通过 Cursor IDE 启动${NC}"
-  echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 softmax 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
-elif [ "$TOOL" = "copilot" ]; then
-  echo -e "  ${CYAN}1.${NC} 通过 GitHub Copilot CLI / IDE 启动${NC}"
   echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 softmax 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
 else
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}claude${NC}"

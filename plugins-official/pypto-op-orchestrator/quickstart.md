@@ -75,19 +75,6 @@ bash init.sh global cursor      # 全局级
 
 安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
 
-### Copilot
-
-**首选：init.sh 脚本**
-
-```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
-cd cannbot-skills/plugins-official/pypto-op-orchestrator
-bash init.sh project copilot    # 项目级
-bash init.sh global copilot     # 全局级
-```
-
-安装后在项目根目录生成 `.github/` 目录（项目级）或 `~/.copilot/` 目录（全局级），AGENTS.md 自动注入 VS Code Copilot 上下文。
-
 ### 在其他目录执行
 
 `init.sh` 支持通过完整路径调用，无需先 `cd` 到插件目录。第三个参数指定目标项目路径，省略则安装到当前目录：
@@ -207,6 +194,8 @@ CANNBot 通过 `.orchestrator_state.json` 维护全局状态，支持：
 | 中断后继续 | 再次输入算子名，自动从上次中断处续跑 |
 | 失败后重试 | 输入"继续开发 {算子名}"，从失败阶段恢复 |
 | 查看状态 | 查看 `custom/{op}/.orchestrator_state.json` |
+
+> 状态文件由 `state_transition` 工具（OpenCode 运行时由 `.opencode/plugins/pypto-state-transition.ts` 提供）原子更新，禁止直接 write/edit。门禁校验、重试计数与 `BLOCKED_*` 终止态均由该工具维护。
 
 ## 五、常见问题
 
