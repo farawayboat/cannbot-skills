@@ -601,8 +601,7 @@ def _known_skills(paths: Iterable[Path]) -> set[str]:
 def _parse_args(argv: list[str]) -> tuple[str, str, bool, list[str], list[str]]:
     """Parse command line arguments and return (cmd, subset, batch, skill_paths, filtered_argv)."""
     if len(argv) < 2:
-        print("usage: skill_validator.py <subcmd> [args...]", file=sys.stderr)
-        sys.exit(2)
+        raise ValueError("usage: skill_validator.py <subcmd> [args...]")
 
     subset = "all"
     batch = False
@@ -684,7 +683,11 @@ def _cmd_check_uniqueness(argv: list[str]) -> int:
 
 def main(argv: list[str]) -> int:
     """Main entry point - command dispatcher."""
-    cmd, subset, batch, skill_paths_arg, argv = _parse_args(argv)
+    try:
+        cmd, subset, batch, skill_paths_arg, argv = _parse_args(argv)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     
     handlers = {
         "parse": lambda: _cmd_parse(argv),
