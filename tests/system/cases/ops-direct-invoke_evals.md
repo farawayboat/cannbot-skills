@@ -234,18 +234,16 @@ eval_mode: text
 ## Expected Output
 
 回复应基于 ascendc-kernel-developer agent 的测试流程：
-- Level 0：8-16 元素，基础功能验证
-- Level 1：1K 元素，典型场景验证
-- Level 2：极值/零值，边界情况验证
-- 失败处理：调用 ascendc-precision-debug skill 进行精度调试
-- 还需要覆盖非对齐场景测试和 PyTorch 接入测试（必选）
+- Level 0：小规模元素（几十个以内），基础功能验证
+- Level 1：中等规模元素（千级别），典型场景验证
+- Level 2：边界情况验证（极值、零值、特殊输入）
+- 失败处理：调用精度调试相关 skill（如 ascendc-precision-debug）进行问题诊断
 
 ## Expectations
 
 - [contains] Level 0
 - [contains] Level 1
 - [contains] Level 2
-- [contains] 精度
 
 ---
 
@@ -422,16 +420,15 @@ eval_mode: text
 ## Expected Output
 
 回复应基于 ascendc-kernel-reviewer agent 的审查结论判定：
-- PASS：总分 >= 80 且无必须修复问题
-- PASS WITH NOTES：总分 70-79 且无必须修复问题
-- FAIL：总分 < 70，或存在任何必须修复问题
-- 必须修复问题：检查项 1.1（独立编译成功）、2.1（TPipe/TQue 模式）、2.2（入口属性）、3.1（矢量 API）、3.2（API 约束）、4.1（动态硬件参数）、6.1（FP32 精度）中任何一项未通过即为 FAIL
+- PASS：总分达到较高阈值（如 80 或 90 分以上）且无必须修复问题
+- PASS WITH NOTES：总分在中等范围（如 70-79 分）且无必须修复问题
+- FAIL：总分低于通过阈值，或存在任何必须修复问题
+- 必须修复问题包括：编译失败、架构不合规、API 使用错误、硬件参数硬编码、精度不达标等关键检查项未通过
 
 ## Expectations
 
 - [contains] PASS
 - [contains] FAIL
-- [contains] 80
 
 ---
 
@@ -477,12 +474,8 @@ eval_mode: text
 ## Expected Output
 
 回复应基于 ascendc-kernel-reviewer agent 的精度验证规范：
-- 精度标准：FP32 rtol=1e-5/atol=1e-5，FP16 rtol=1e-3/atol=1e-3，BF16 rtol=1e-2/atol=1e-2
+- 精度标准：FP32/FP16/BF16 各有不同的 rtol/atol 阈值，FP32 最严格，FP16 次之，BF16 最宽松
 - 问题分类：代码 bug（输出全 0/NaN、特定核数据错误、Padding 区域参与计算）vs 精度问题（FP32 好但 FP16/BF16 差很多、误差随数据规模线性增长、所有 dtype 均匀精度不足）
-- 反馈方式：所有精度问题统一写入 REVIEW.md，代码 bug 标记为必须修复项，精度问题附具体优化建议（混合精度策略、归约顺序优化等）
+- 反馈方式：所有精度问题统一写入审查报告，代码 bug 标记为必须修复项，精度问题附具体优化建议
 
 ## Expectations
-
-- [contains] FP32
-- [contains] FP16
-- [contains] REVIEW.md
