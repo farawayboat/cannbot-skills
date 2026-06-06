@@ -1,5 +1,5 @@
 ---
-name: ascendc-ttklog-debug
+name: ascendc-simulator-log-debug
 description: |
   当用户提到"算子日志分析"时触发此技能。
 
