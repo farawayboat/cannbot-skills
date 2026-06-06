@@ -598,54 +598,106 @@ def _known_skills(paths: Iterable[Path]) -> set[str]:
     return names
 
 
-def main(argv: list[str]) -> int:
+def _parse_args(argv: list[str]) -> tuple[str, str, bool, list[str], list[str]]:
+    """Parse command line arguments and return (cmd, subset, batch, skill_paths, filtered_argv)."""
     if len(argv) < 2:
         print("usage: skill_validator.py <subcmd> [args...]", file=sys.stderr)
-        return 2
+        sys.exit(2)
 
-    # Parse optional --subset flag from argv.
     subset = "all"
+    batch = False
+    skill_paths_arg: list[str] = []
     filtered: list[str] = []
+    
     for a in argv:
         if a.startswith("--subset="):
             subset = a.split("=", 1)[1]
+        elif a == "--batch":
+            batch = True
+        elif a.startswith("--skill-paths="):
+            skill_paths_arg.extend(a.split("=", 1)[1].split(","))
         else:
             filtered.append(a)
-    argv = filtered
+    
+    return filtered[1], subset, batch, skill_paths_arg, filtered
 
-    cmd = argv[1]
 
-    if cmd == "parse":
-        fm, _body, err = parse_frontmatter(Path(argv[2]))
-        out = {"frontmatter": fm, "error": err}
-        print(json.dumps(out, ensure_ascii=False))
-        return 0
+def _cmd_parse(argv: list[str]) -> int:
+    """Handle parse command."""
+    fm, _body, err = parse_frontmatter(Path(argv[2]))
+    out = {"frontmatter": fm, "error": err}
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
 
-    if cmd == "validate-skill":
+
+def _cmd_validate_skill(argv: list[str], subset: str, batch: bool) -> int:
+    """Handle validate-skill command."""
+    if batch:
+        for f in argv[2:]:
+            print(f"FILE:{f}")
+            validate_skill(Path(f), subset=subset)
+    else:
         validate_skill(Path(argv[2]), subset=subset)
-        return 0
+    return 0
 
-    if cmd == "validate-agent":
+
+def _cmd_validate_agent(argv: list[str], subset: str, batch: bool, skill_paths_arg: list[str]) -> int:
+    """Handle validate-agent command."""
+    if batch:
+        skill_paths = [Path(p) for p in skill_paths_arg]
+        known = _known_skills(skill_paths) if skill_paths else None
+        for f in argv[2:]:
+            print(f"FILE:{f}")
+            validate_agent(Path(f), known, subset=subset)
+    else:
         skill_paths = [Path(p) for p in argv[3:]]
         known = _known_skills(skill_paths) if skill_paths else None
         validate_agent(Path(argv[2]), known, subset=subset)
-        return 0
+    return 0
 
-    if cmd == "validate-team":
+
+def _cmd_validate_team(argv: list[str], subset: str, batch: bool, skill_paths_arg: list[str]) -> int:
+    """Handle validate-team command."""
+    if batch:
+        skill_paths = [Path(p) for p in skill_paths_arg]
+        known = _known_skills(skill_paths) if skill_paths else None
+        for f in argv[2:]:
+            print(f"FILE:{f}")
+            validate_team(Path(f), known, subset=subset)
+    else:
         skill_paths = [Path(p) for p in argv[3:]]
         known = _known_skills(skill_paths) if skill_paths else None
         validate_team(Path(argv[2]), known, subset=subset)
-        return 0
+    return 0
 
-    if cmd == "check-uniqueness":
-        if len(argv) < 4:
-            print("usage: skill_validator.py check-uniqueness <kind> <path...>", file=sys.stderr)
-            return 2
-        kind = argv[2]
-        paths = [Path(p) for p in argv[3:]]
-        check_uniqueness(kind, paths)
-        return 0
 
+def _cmd_check_uniqueness(argv: list[str]) -> int:
+    """Handle check-uniqueness command."""
+    if len(argv) < 4:
+        print("usage: skill_validator.py check-uniqueness <kind> <path...>", file=sys.stderr)
+        return 2
+    kind = argv[2]
+    paths = [Path(p) for p in argv[3:]]
+    check_uniqueness(kind, paths)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    """Main entry point - command dispatcher."""
+    cmd, subset, batch, skill_paths_arg, argv = _parse_args(argv)
+    
+    handlers = {
+        "parse": lambda: _cmd_parse(argv),
+        "validate-skill": lambda: _cmd_validate_skill(argv, subset, batch),
+        "validate-agent": lambda: _cmd_validate_agent(argv, subset, batch, skill_paths_arg),
+        "validate-team": lambda: _cmd_validate_team(argv, subset, batch, skill_paths_arg),
+        "check-uniqueness": lambda: _cmd_check_uniqueness(argv),
+    }
+    
+    handler = handlers.get(cmd)
+    if handler:
+        return handler()
+    
     print(f"unknown subcommand: {cmd}", file=sys.stderr)
     return 2
 

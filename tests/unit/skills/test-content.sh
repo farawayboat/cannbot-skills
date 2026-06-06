@@ -55,10 +55,11 @@ echo ""
 # ============================================
 print_section_header "Test: Skill Content (S-CON-01 to S-CON-09, S-STR-13)"
 
+# Collect files for batch validation
+batch_files=()
 for skill in $SKILLS_TO_TEST; do
     [ -z "$skill" ] && continue
 
-    # In incremental mode, check if this skill should be tested
     if is_incremental_mode && ! should_test_skill "$skill"; then
         print_skip "$skill: Not in changed list"
         ((skip_count++)) || true
@@ -73,12 +74,17 @@ for skill in $SKILLS_TO_TEST; do
         continue
     fi
 
-    if validate_skill_content "$skill_file"; then
-        ((pass_count++)) || true
-    else
-        ((fail_count++)) || true
-    fi
+    batch_files+=("$skill_file")
 done
+
+if [ ${#batch_files[@]} -gt 0 ]; then
+    batch_output=$(validate_skills_content_batch "${batch_files[@]}" 2>&1) || true
+    echo "$batch_output"
+    pass_count=$(echo "$batch_output" | grep -c '\[PASS\]' || echo 0)
+    fail_count=$(echo "$batch_output" | grep -c '\[FAIL\]' || echo 0)
+    [[ "$pass_count" =~ ^[0-9]+$ ]] || pass_count=0
+    [[ "$fail_count" =~ ^[0-9]+$ ]] || fail_count=0
+fi
 
 echo ""
 
