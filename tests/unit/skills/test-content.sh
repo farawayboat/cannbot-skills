@@ -4,18 +4,19 @@
 # =============================================================================
 # Validates content quality for all skills.
 # Rules tested (all via skill_validator.py validate-skill --subset=content):
+#   Aligned with Agent Skills / OpenCode / Claude Code specifications.
 #   error level (blocking):
 #     S-CON-01: name matches directory name
 #     S-CON-02: description contains trigger keywords (skipped if disable-model-invocation)
 #     S-CON-03: description contains trigger conditions
 #   warn level (advisory):
-#     S-CON-04: contains actionable instructions (code blocks, numbered steps)
-#     S-CON-05: contains error handling / troubleshooting section
-#     S-CON-06: contains examples / scenario section
-#     S-CON-07: long files link to references/ (progressive disclosure)
-#     S-CON-08: description follows three-segment structure
+#     S-CON-04: contains step-by-step instructions (Agent Skills spec)
+#     S-CON-05: contains error handling / edge cases section (Agent Skills spec)
+#     S-CON-06: contains examples / usage section (Agent Skills spec)
+#     S-CON-07: long files link to supporting files (progressive disclosure, ≤500 lines)
+#     S-CON-08: description includes What + When (Agent Skills spec two-segment)
 #     S-CON-09: no anti-pattern phrases in description
-#     S-STR-13: body word count under limit
+#     S-CON-10: file references kept one level deep (Agent Skills spec)
 #
 # Supports incremental testing via INCREMENTAL_SKILLS environment variable.
 # =============================================================================

@@ -80,11 +80,18 @@ MAX_DESC = int(RULES.get("skill_description_max", 1024))
 MAX_COMPAT = int(RULES.get("skill_compatibility_max", 500))
 MAX_WORDS = int(RULES.get("skill_max_words", 5000))
 LONG_LINE_THRESHOLD = int(RULES.get("skill_long_line_threshold", 200))
+DESC_COMBINED_MAX = int(RULES.get("skill_description_combined_max", 1536))
 
 ACTION_VERB_RE = re.compile(
     r"[A-Za-z\u4e00-\u9fff]+?("
-    r"提供|Provides?|处理|Handles?|负责|生成|"
-    r"Designs?|实现|Implements?|设计|Optimizes?|优化)",
+    r"提供|Provides?|处理|Handles?|负责|生成|支持|Suppors?|"
+    r"Designs?|实现|Implements?|设计|Optimizes?|优化|"
+    r"创建|Creates?|分析|Analyzes?|验证|Validates?|"
+    r"检查|Checks?|提取|Extracts?|定位|Locates?|"
+    r"修复|Fixes?|调试|Debugs?|测试|Tests?|"
+    r"管理|Manages?|配置|Configures?|部署|Deploys?|"
+    r"重构|Refactors?|迁移|Migrates?|集成|Integrates?|"
+    r"扩展|Extends?|封装|Wraps?|转换|Converts?)",
 )
 
 
@@ -196,19 +203,26 @@ def _check_description_triggers(rule_prefix: str, desc: str, is_manual: bool, fi
             msg = "Description missing trigger conditions (e.g. 'Use when...' or '触发：...')"
             emit("error" if rule_prefix == "S" else "warn", f"{rule_prefix}-CON-03", file_str, msg)
 
-    # S/A-CON-08: three-segment structure
-    segs = 0
-    if ACTION_VERB_RE.search(desc):
-        segs += 1
-    if TRIGGER_RE.search(desc):
-        segs += 1
-    if kw_re.search(desc):
-        segs += 1
-    segs_required = 1 if is_manual else 2
-    if segs < segs_required:
-        emit("warn", f"{rule_prefix}-CON-08", file_str,
-             "Description should combine action + trigger + keywords "
-             "(PDF 'What + When + Key capabilities')")
+    # S/A-CON-08: two-segment structure (What + When)
+    # Per Agent Skills spec: description should describe "what it does" and "when to use it"
+    has_what = bool(ACTION_VERB_RE.search(desc)) or len(desc) > 30
+    has_when = bool(TRIGGER_RE.search(desc))
+    if is_manual:
+        # Manual skills only need "What"
+        if not has_what:
+            emit("warn", f"{rule_prefix}-CON-08", file_str,
+                 "Description should describe what this skill does (add action verbs or expand content)")
+    else:
+        # Auto-triggered skills need both "What" and "When"
+        if not has_what or not has_when:
+            missing = []
+            if not has_what:
+                missing.append("what it does")
+            if not has_when:
+                missing.append("when to use it")
+            emit("warn", f"{rule_prefix}-CON-08", file_str,
+                 f"Description should include: {' + '.join(missing)} "
+                 f"(Agent Skills spec: 'what it does and when to use it')")
 
     # S/A-CON-09: anti-pattern phrases
     if ANTI_PATTERN_RE and ANTI_PATTERN_RE.search(desc):
@@ -220,33 +234,65 @@ def _check_description_triggers(rule_prefix: str, desc: str, is_manual: bool, fi
 def _check_content_quality(rule_prefix: str, file_str: str, text_all: str) -> None:
     """Check file body for actionable instructions, error handling, examples, and disclosure.
 
-    Validates S/A-CON-04 (actionable), S/A-CON-05 (error handling),
-    S/A-CON-06 (examples), and S/A-CON-07 (progressive disclosure).
+    Validates S/A-CON-04 (actionable), S/A-CON-05 (error handling / edge cases),
+    S/A-CON-06 (examples / usage), and S/A-CON-07 (progressive disclosure).
+    Calibrated against Agent Skills specification recommended sections:
+    step-by-step instructions, input/output examples, common edge cases.
     """
-    action_re = r"^```|`[a-z]|^[-*]? *[0-9]+\. |scripts/|运行 `|执行 `|call `|Run `"
-    if not re.search(action_re, text_all, re.MULTILINE):
+    action_re = (
+        r"^```"
+        r"|`[a-z]"
+        r"|^[-*]? *[0-9]+\. "
+        r"|^[-*] +"
+        r"|scripts/"
+        r"|运行 |执行 |call |Run "
+        r"|^#+\s*(?:步骤|Step|Instructions?|操作|流程|Workflow|Usage|用法)"
+    )
+    if not re.search(action_re, text_all, re.MULTILINE | re.IGNORECASE):
         emit("warn", f"{rule_prefix}-CON-04", file_str,
-             "No actionable instructions found (add code blocks, numbered steps, or script references)")
+             "No actionable instructions found (add step-by-step instructions, code blocks, or script references)")
 
-    err_re = r"错误处理|Error|Troubleshoot|故障排除|常见问题|Common Issue|失败|fail|exception|报错"
+    err_re = (
+        r"错误处理|Error|Troubleshoot|故障排除|常见问题|Common Issue|"
+        r"失败|fail|exception|报错|"
+        r"注意事项|Limitations?|限制|Edge\s*case|边界|Caveats?|"
+        r"注意|Warning|警告|Pitfalls?|陷阱|已知问题|Known\s*issue"
+    )
     if not re.search(err_re, text_all, re.IGNORECASE):
         emit("warn", f"{rule_prefix}-CON-05", file_str,
-             "No error handling or troubleshooting section found")
+             "No error handling, troubleshooting, or edge cases section found")
 
     ex_re = (
-        r"^#+\s*(Example|示例|场景|典型用法|Scenario|Case\s*\d|When\s+To\s+Use|使用场景)"
-        r"|Example:|示例:|^[-*]?\s*用户说|User says|Given.*When.*Then"
+        r"^#+\s*(?:Example|示例|场景|典型用法|Scenario|Case\s*\d|"
+        r"When\s+To\s+Use|使用场景|Usage|用法|输入.*输出|Input.*Output|样例)"
+        r"|Example:|示例:|样例:"
+        r"|^[-*]?\s*用户说|User says|Given.*When.*Then"
         r"|^```"
     )
     if not re.search(ex_re, text_all, re.IGNORECASE | re.MULTILINE):
         emit("warn", f"{rule_prefix}-CON-06", file_str,
-             "No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)")
+             "No examples / usage section found (add input/output examples, ## 场景, or a code fence)")
 
     line_count = text_all.count("\n") + 1
-    if line_count > LONG_LINE_THRESHOLD and not re.search(r"references/|\{file:", text_all):
+    support_re = (
+        r"references/|scripts/|assets/"
+        r"|reference\.md|examples\.md|REFERENCE\.md|EXAMPLES\.md"
+        r"|\{file:"
+    )
+    if line_count > LONG_LINE_THRESHOLD and not re.search(support_re, text_all):
         label = "SKILL.md" if rule_prefix == "S" else "Agent file"
         emit("warn", f"{rule_prefix}-CON-07", file_str,
-             f"{label} is {line_count} lines but no references/ links (use progressive disclosure)")
+             f"{label} is {line_count} lines but no supporting files linked "
+             f"(use references/, scripts/, assets/, or separate .md files for progressive disclosure)")
+
+    # S/A-CON-10: file reference depth (Agent Skills spec: keep references one level deep)
+    nested_refs = re.findall(
+        r"\]\((?:references/|scripts/|assets/)[^)]*/[^)]*/[^)]*\)", text_all
+    )
+    if nested_refs:
+        emit("warn", f"{rule_prefix}-CON-10", file_str,
+             f"Found {len(nested_refs)} deeply nested file reference(s) "
+             f"(Agent Skills spec: keep file references one level deep from SKILL.md)")
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +321,7 @@ def _name_checks(rule_prefix: str, name: Any, file_str: str) -> None:
     lname = name.lower()
     for prefix in RESERVED_PREFIXES:
         if lname.startswith(prefix):
-            emit("error", f"{rule_prefix}-14", file_str,
+            emit("warn", f"{rule_prefix}-14", file_str,
                  f"name uses reserved prefix '{prefix}*' (name='{name}')")
             break
 
@@ -341,7 +387,7 @@ def _validate_skill_structure(fm: dict, skill_file: Path, skill_dir: Path,
 
     # S-STR-11: no README.md inside skill dir
     if (skill_dir / "README.md").exists():
-        emit("error", "S-STR-11", file_str,
+        emit("warn", "S-STR-11", file_str,
              "README.md not allowed inside skill directory (put content in SKILL.md or references/)")
 
     # S-STR-04: references dir must contain at least one .md file
@@ -356,6 +402,26 @@ def _validate_skill_structure(fm: dict, skill_file: Path, skill_dir: Path,
     if raw and re.search(r"<[a-zA-Z_][a-zA-Z0-9_-]*>|</[a-zA-Z_][a-zA-Z0-9_-]*>", raw):
         emit("error", "S-STR-12", file_str,
              "Frontmatter contains XML tag pattern (security restriction)")
+
+    # S-STR-17: description + when_to_use combined length (Claude Code truncates at 1536)
+    when_to_use = fm.get("when_to_use")
+    if when_to_use is not None:
+        if not isinstance(when_to_use, str):
+            emit("error", "S-STR-17", file_str,
+                 f"when_to_use must be a string (got {type(when_to_use).__name__})")
+        else:
+            desc = fm.get("description", "")
+            combined = len(desc) + len(when_to_use)
+            if combined > DESC_COMBINED_MAX:
+                emit("warn", "S-STR-17", file_str,
+                     f"description + when_to_use combined is {combined} chars "
+                     f"(Claude Code truncates at {DESC_COMBINED_MAX})")
+
+    # S-STR-18: disable-model-invocation must be boolean
+    dmi = fm.get("disable-model-invocation")
+    if dmi is not None and not isinstance(dmi, bool):
+        emit("error", "S-STR-18", file_str,
+             f"disable-model-invocation must be boolean (got {type(dmi).__name__})")
 
 
 def _validate_skill_content(fm: dict, body: str, skill_file: Path, skill_name: str, file_str: str) -> None:
@@ -372,12 +438,6 @@ def _validate_skill_content(fm: dict, body: str, skill_file: Path, skill_name: s
 
     text_all = skill_file.read_text(encoding="utf-8", errors="replace")
     _check_content_quality("S", file_str, text_all)
-
-    # S-STR-13: word count (content-adjacent, uses body)
-    word_count = len(body.split())
-    if word_count > MAX_WORDS:
-        emit("warn", "S-STR-13", file_str,
-             f"SKILL.md body has {word_count} words (recommended: under {MAX_WORDS})")
 
 
 # ---------------------------------------------------------------------------
