@@ -208,6 +208,8 @@ CANNBot 通过 `.orchestrator_state.json` 维护全局状态，支持：
 | 失败后重试 | 输入"继续开发 {算子名}"，从失败阶段恢复 |
 | 查看状态 | 查看 `custom/{op}/.orchestrator_state.json` |
 
+> 状态文件由 `state_transition` 工具（OpenCode 运行时由 `.opencode/plugins/pypto-state-transition.ts` 提供）原子更新，禁止直接 write/edit。门禁校验、重试计数与 `BLOCKED_*` 终止态均由该工具维护。
+
 ## 五、常见问题
 
 ### Q: 如何查看帮助信息？
