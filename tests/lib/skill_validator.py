@@ -603,12 +603,18 @@ def main(argv: list[str]) -> int:
         print("usage: skill_validator.py <subcmd> [args...]", file=sys.stderr)
         return 2
 
-    # Parse optional --subset flag from argv.
+    # Parse optional flags from argv.
     subset = "all"
+    batch = False
+    skill_paths_arg: list[str] = []
     filtered: list[str] = []
     for a in argv:
         if a.startswith("--subset="):
             subset = a.split("=", 1)[1]
+        elif a == "--batch":
+            batch = True
+        elif a.startswith("--skill-paths="):
+            skill_paths_arg.extend(a.split("=", 1)[1].split(","))
         else:
             filtered.append(a)
     argv = filtered
@@ -622,19 +628,38 @@ def main(argv: list[str]) -> int:
         return 0
 
     if cmd == "validate-skill":
-        validate_skill(Path(argv[2]), subset=subset)
+        if batch:
+            for f in argv[2:]:
+                print(f"FILE:{f}")
+                validate_skill(Path(f), subset=subset)
+        else:
+            validate_skill(Path(argv[2]), subset=subset)
         return 0
 
     if cmd == "validate-agent":
-        skill_paths = [Path(p) for p in argv[3:]]
-        known = _known_skills(skill_paths) if skill_paths else None
-        validate_agent(Path(argv[2]), known, subset=subset)
+        if batch:
+            skill_paths = [Path(p) for p in skill_paths_arg]
+            known = _known_skills(skill_paths) if skill_paths else None
+            for f in argv[2:]:
+                print(f"FILE:{f}")
+                validate_agent(Path(f), known, subset=subset)
+        else:
+            skill_paths = [Path(p) for p in argv[3:]]
+            known = _known_skills(skill_paths) if skill_paths else None
+            validate_agent(Path(argv[2]), known, subset=subset)
         return 0
 
     if cmd == "validate-team":
-        skill_paths = [Path(p) for p in argv[3:]]
-        known = _known_skills(skill_paths) if skill_paths else None
-        validate_team(Path(argv[2]), known, subset=subset)
+        if batch:
+            skill_paths = [Path(p) for p in skill_paths_arg]
+            known = _known_skills(skill_paths) if skill_paths else None
+            for f in argv[2:]:
+                print(f"FILE:{f}")
+                validate_team(Path(f), known, subset=subset)
+        else:
+            skill_paths = [Path(p) for p in argv[3:]]
+            known = _known_skills(skill_paths) if skill_paths else None
+            validate_team(Path(argv[2]), known, subset=subset)
         return 0
 
     if cmd == "check-uniqueness":
