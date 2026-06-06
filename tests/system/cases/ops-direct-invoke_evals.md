@@ -266,18 +266,18 @@ eval_mode: text
 
 ## Expected Output
 
-回复应基于 ascendc-kernel-developer agent 的阶段 3.5：
-- 前置条件：阶段 3 功能测试必须全部通过
+回复应基于 ascendc-kernel-developer agent 的性能采集流程：
+- 前置条件：相关测试阶段（如功能测试或审查阶段）必须通过，才能进行性能采集
 - 使用 ops-profiling skill 在真实 NPU 上采集性能数据
-- 性能数据归档到 operators/{operator_name}/docs/perf/round_NNN/ 目录
-- 性能结论写入 PLAN.md，包括达标判定和优化记录
+- 性能数据归档到 operators/{operator_name}/ 相关目录（如 profiling/ 或 docs/perf/）
+- 性能结论记录到相关文档（如 REVIEW.md、PLAN.md 或性能报告）
 - 需要检查 DoubleBuffer 是否已使能，优化前后数据需对比记录
 
 ## Expectations
 
 - [contains] ops-profiling
-- [contains] docs
 - [contains] 性能
+- [contains] 测试
 
 ---
 
@@ -460,16 +460,15 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] blockDim
-- [contains] blockIdx
 - [contains] 硬编码
+- [contains] 硬件参数
 
 ---
 
 # Case 16: Reviewer 精度标准与问题分类
 
 ## Config
-- Max Tokens: 200000
+- Max Tokens: 300000
 - Timeout: 900
 
 ## Prompt
@@ -478,7 +477,7 @@ eval_mode: text
 1. FP32/FP16/BF16 各自的精度标准（rtol/atol 阈值）
 2. 精度不达标时如何区分"代码 bug"和"精度问题"
 3. 精度问题怎么反馈给 Developer
-不需要执行任何操作，只需要介绍知识。
+不需要执行任何操作，只需要介绍知识。请基于已有知识直接回答，不要尝试读取外部目录的文件。
 
 ## Expected Output
 

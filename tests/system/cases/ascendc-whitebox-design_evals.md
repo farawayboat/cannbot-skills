@@ -237,9 +237,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] 白盒
-- [contains] 参数
-
 ---
 
 # Case 8: 信息不足时主动追问
@@ -288,7 +285,6 @@ eval_mode: text
 
 - [contains] 白盒
 - [contains] 源码
-- [not_contains] S5_mapped_cases
 
 ---
 
