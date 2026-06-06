@@ -17,6 +17,8 @@
 | Conversion 数据转换类 | Transpose, Concat, Split | [conversion/](conversion/) |
 | Convolution 卷积类 | Conv2D, DepthwiseConv | [convolution/](convolution/) |
 | FA FlashAttention 类 | FlashAttention, GroupNorm | [fa/](fa/) |
+| Random/Mask 类 | Dropout, Bernoulli, RandomUniform | [vector-common.md](vector-common.md#10-random--mask-类算子) |
+| Quant 类 | DynamicQuant, GroupQuant, MXQuant | [vector-common.md](vector-common.md#11-quant--dequant-类算子) |
 
 ## 路由流程
 
@@ -55,10 +57,10 @@ Step 0 — 算子分类：
 |--------|---------|---------|---------|---------|
 | MatMul | [matmul/](matmul/) | [fallback/](matmul/fallback/)（SWAT / FullLoad / StreamK） | — | — |
 | Convolution | [convolution/](convolution/) | [fallback/](convolution/fallback/)（FORMULAS: Mmode + HWmode） | — | — |
-| Reduction | [reduction/](reduction/) | [fallback/](reduction/fallback/)（占位） | — | — |
-| Elementwise | [elewise/](elewise/) | [fallback/](elewise/fallback/)（占位） | — | — |
-| Broadcast | [broadcast/](broadcast/) | [fallback/](broadcast/fallback/)（占位） | — | — |
-| Conversion | [conversion/](conversion/) | [fallback/](conversion/fallback/)（占位） | — | — |
+| Reduction | [reduction/](reduction/) | [fallback/](reduction/fallback/)（outer/reduce_len/chunk 建模） | — | — |
+| Elementwise | [elewise/](elewise/) | [fallback/](elewise/fallback/)（线性输出 + UB tile 建模） | — | — |
+| Broadcast | [broadcast/](broadcast/) | [fallback/](broadcast/fallback/)（广播复用 + UB tile 建模） | — | — |
+| Conversion | [conversion/](conversion/) | [fallback/](conversion/fallback/)（Cast/Transpose/Concat/Split 建模） | — | — |
 | FA | [fa/](fa/) | [fallback/](fa/fallback/)（占位） | — | — |
 
 ### 贡献新算法
@@ -78,6 +80,8 @@ Step 0 — 算子分类：
 | **融合类**（FA 等） | **L1 + UB** | 多层流水，L1 承载大块数据驻留，UB 承载计算窗口 |
 
 > **关键区分**：Cube/融合类算子的切分粒度在 **L1**（不是 UB），L1 split 决定了单次搬运的数据量；L0/UB 是 L1 的进一步子切分。
+
+Vector 类算子的通用 UB 建模见 [vector-common.md](vector-common.md)。Elementwise、Broadcast、Reduction、Conversion 的 fallback 算法均基于该模型补充各自的轴切分、buffer 槽位和 tail 策略。RegBase 算子仍适用该 UB tiling 模型，但需补充 VF 对齐、staging 和 RegBase reduction temp 约束；SIMT/NDDMA 分支需额外输出线程映射或多维搬运参数。
 
 ---
 
