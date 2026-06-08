@@ -145,7 +145,7 @@ class GateChecker:
                 encoding='utf-8',
                 errors='replace',
                 env=env,
-                timeout=1200,
+                timeout=self._resolve_eval_timeout(target_names, target_flag),
                 cwd=str(self.test_skill_dir / "scripts"),
             )
             if proc.returncode == 0:
@@ -155,8 +155,31 @@ class GateChecker:
                 logger.error(proc.stderr[-2000:])
             return False
         except subprocess.TimeoutExpired:
-            logger.error("%s 评测执行超时 (1200s)", report_prefix)
+            logger.error("%s 评测执行超时 (%ds)", report_prefix, self._resolve_eval_timeout(target_names, target_flag))
             return False
+
+    def _resolve_eval_timeout(self, target_names: List[str], target_flag: str) -> int:
+        """从 evals.md 中读取指定 eval_id 的 Timeout 配置，若无配置则默认 1200s。"""
+        if not self.eval_id or not target_names:
+            return 1200
+        from evals_parser import parse_evals_md
+
+        for name in target_names:
+            evals_path = self.evals_cases_dir / f"{name}_evals.md"
+            if not evals_path.exists():
+                continue
+            try:
+                data = parse_evals_md(evals_path)
+                if not data:
+                    continue
+                for e in data.get("evals", []):
+                    if str(e.get("id")) == str(self.eval_id):
+                        t = e.get("timeout")
+                        if t and isinstance(t, (int, float)):
+                            return int(t)
+            except Exception:
+                continue
+        return 1200
 
     def run_skills_eval(self, skill_names: List[str]) -> bool:
         """一次 pytest 运行所有 skill 的 eval 用例，生成一份统一 HTML 报告"""

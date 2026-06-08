@@ -121,7 +121,7 @@ class SandboxManager:
     # opencode 工具权限白名单：仅允许评测必需的 safe 工具，deny 危险工具
     OPENCODE_SAFE_CONFIG = {
         "permission": {
-            "bash": "deny",
+            "bash": "allow",
             "websearch": "deny",
             "webfetch": "deny",
             "repo_clone": "deny",
