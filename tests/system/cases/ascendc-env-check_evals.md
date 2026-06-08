@@ -201,5 +201,3 @@ skill_name: ascendc-env-check
 - [contains] Python
 - [contains] 脚本
 - [contains] --json
-
-
