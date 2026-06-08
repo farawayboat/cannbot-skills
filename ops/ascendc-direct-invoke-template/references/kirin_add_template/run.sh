@@ -123,6 +123,8 @@ echo "INFO: compile op on ${RUN_MODE} succeed!"
 rm -rf input/*.bin output/*.bin
 python3 scripts/gen_data.py
 
+SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
+export LD_PRELOAD="${SCRIPT_DIR}/ext_lib/libstdc++.so.6.0.34"
 if   [ $_SOC_VERSION"x" = "KirinX90x" ] || [ $_SOC_VERSION"x" = "Kirin9030x" ]; then
 #kirin dependent libascendcl already in simulator/${_SOC_VERSION}/lib
      ./${FILE_NAME}_${RUN_MODE}

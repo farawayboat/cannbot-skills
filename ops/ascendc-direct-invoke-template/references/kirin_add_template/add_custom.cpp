@@ -15,85 +15,89 @@
  */
 
 #include "kernel_operator.h"
-
-constexpr int32_t TOTAL_LENGTH = 8 * 2048;                            // total length of data
-constexpr int32_t USE_CORE_NUM = 1;                                   // num of core used
-constexpr int32_t BLOCK_LENGTH = TOTAL_LENGTH / USE_CORE_NUM;         // length computed of each core
-constexpr int32_t TILE_NUM = 8;                                       // split data into 8 tiles for each core
-constexpr int32_t BUFFER_NUM = 2;                                     // tensor num for each queue
-constexpr int32_t TILE_LENGTH = BLOCK_LENGTH / TILE_NUM / BUFFER_NUM; // seperate to 2 parts, due to double buffer
+#include "add_custom_tiling.h"
 
 class KernelAdd {
 public:
     __aicore__ inline KernelAdd() {}
-    __aicore__ inline void Init(GM_ADDR x, GM_ADDR y, GM_ADDR z)
+    __aicore__ inline void Init(GM_ADDR x, GM_ADDR y, GM_ADDR z,
+                                const __gm__ AddTilingData* tiling)
     {
-        xGm.SetGlobalBuffer((__gm__ half *)x + BLOCK_LENGTH * AscendC::GetBlockIdx(), BLOCK_LENGTH);
-        yGm.SetGlobalBuffer((__gm__ half *)y + BLOCK_LENGTH * AscendC::GetBlockIdx(), BLOCK_LENGTH);
-        zGm.SetGlobalBuffer((__gm__ half *)z + BLOCK_LENGTH * AscendC::GetBlockIdx(), BLOCK_LENGTH);
-        pipe.InitBuffer(inQueueX, BUFFER_NUM, TILE_LENGTH * sizeof(half));
-        pipe.InitBuffer(inQueueY, BUFFER_NUM, TILE_LENGTH * sizeof(half));
-        pipe.InitBuffer(outQueueZ, BUFFER_NUM, TILE_LENGTH * sizeof(half));
+        this->tiling = tiling;
+        uint32_t blockIdx = AscendC::GetBlockIdx();
+        if (blockIdx < tiling->blockNum - 1) {
+            total = tiling->numPerCore;
+            tileNum = total / TILE_LENGTH;
+            tailTileElementNum = TILE_LENGTH;
+        } else {
+            total = tiling->tailNumLastCore;
+            tileNum = (total + TILE_LENGTH - 1) / TILE_LENGTH;
+            tailTileElementNum = total - TILE_LENGTH * (tileNum - 1);
+        }
+
+        xGm.SetGlobalBuffer((__gm__ half *)x + blockIdx * tiling->numPerCore, total);
+        yGm.SetGlobalBuffer((__gm__ half *)y + blockIdx * tiling->numPerCore, total);
+        zGm.SetGlobalBuffer((__gm__ half *)z + blockIdx * tiling->numPerCore, total);
+
+        pipe.InitBuffer(inQueueX, DOUBLE_BUFFER, TILE_LENGTH * sizeof(half));
+        pipe.InitBuffer(inQueueY, DOUBLE_BUFFER, TILE_LENGTH * sizeof(half));
+        pipe.InitBuffer(outQueueZ, DOUBLE_BUFFER, TILE_LENGTH * sizeof(half));
     }
+
     __aicore__ inline void Process()
     {
-        int32_t loopCount = TILE_NUM * BUFFER_NUM;
-        for (int32_t i = 0; i < loopCount; i++) {
-            CopyIn(i);
-            Compute(i);
-            CopyOut(i);
+        for (uint32_t i = 0; i < tileNum; i++) {
+            uint32_t count = (i == tileNum - 1) ? tailTileElementNum : TILE_LENGTH;
+            CopyIn(i, count);
+            Compute(count);
+            CopyOut(i, count);
         }
     }
 
 private:
-    __aicore__ inline void CopyIn(int32_t progress)
+    __aicore__ inline void CopyIn(int32_t progress, uint32_t count)
     {
         AscendC::LocalTensor<half> xLocal = inQueueX.AllocTensor<half>();
         AscendC::LocalTensor<half> yLocal = inQueueY.AllocTensor<half>();
-        AscendC::DataCopy(xLocal, xGm[progress * TILE_LENGTH], TILE_LENGTH);
-        AscendC::DataCopy(yLocal, yGm[progress * TILE_LENGTH], TILE_LENGTH);
+        AscendC::DataCopy(xLocal, xGm[progress * TILE_LENGTH], count);
+        AscendC::DataCopy(yLocal, yGm[progress * TILE_LENGTH], count);
         inQueueX.EnQue(xLocal);
         inQueueY.EnQue(yLocal);
     }
-    __aicore__ inline void Compute(int32_t progress)
+    __aicore__ inline void Compute(uint32_t count)
     {
         AscendC::LocalTensor<half> xLocal = inQueueX.DeQue<half>();
         AscendC::LocalTensor<half> yLocal = inQueueY.DeQue<half>();
         AscendC::LocalTensor<half> zLocal = outQueueZ.AllocTensor<half>();
-        AscendC::Add(zLocal, xLocal, yLocal, TILE_LENGTH);
+        AscendC::Add(zLocal, xLocal, yLocal, count);
         outQueueZ.EnQue<half>(zLocal);
         inQueueX.FreeTensor(xLocal);
         inQueueY.FreeTensor(yLocal);
     }
-    __aicore__ inline void CopyOut(int32_t progress)
+    __aicore__ inline void CopyOut(int32_t progress, uint32_t count)
     {
         AscendC::LocalTensor<half> zLocal = outQueueZ.DeQue<half>();
-        AscendC::DataCopy(zGm[progress * TILE_LENGTH], zLocal, TILE_LENGTH);
+        AscendC::DataCopy(zGm[progress * TILE_LENGTH], zLocal, count);
         outQueueZ.FreeTensor(zLocal);
     }
 
 private:
     AscendC::TPipe pipe;
+    const __gm__ AddTilingData* tiling;
     AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueX, inQueueY;
     AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueueZ;
     AscendC::GlobalTensor<half> xGm;
     AscendC::GlobalTensor<half> yGm;
     AscendC::GlobalTensor<half> zGm;
+
+    uint32_t total;
+    uint32_t tileNum;
+    uint32_t tailTileElementNum;
 };
 
-extern "C" __global__ __aicore__ void add_custom(GM_ADDR x, GM_ADDR y, GM_ADDR z)
+extern "C" __global__ __aicore__ void add_custom(GM_ADDR x, GM_ADDR y, GM_ADDR z, GM_ADDR tiling)
 {
     KernelAdd op;
-    op.Init(x, y, z);
+    op.Init(x, y, z, (__gm__ AddTilingData*)tiling);
     op.Process();
 }
-
-// 向main.cpp暴露的调用接口
-#ifndef ASCENDC_CPU_DEBUG
-// call of kernel function
-void add_custom_do(uint32_t blockDim, void *l2ctrl, void *stream, uint8_t *x, uint8_t *y, uint8_t *z)
-{
-    add_custom<<<blockDim, l2ctrl, stream>>>(x, y, z);
-}
-#endif
-

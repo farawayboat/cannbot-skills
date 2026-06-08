@@ -5,7 +5,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 # Ascend C Kernel 直调工程
 
-本 skill 提供三条独立样例，使用流程固定：**先按算子类型路由到对应模板，再按模板内 `[MODIFY]` 注释改造**。
+本 skill 提供三条独立样例，使用流程固定：**先按算子类型路由到对应模板，再按模板内 `[MODIFY]` 注释改造**。如为端侧Kirin开发算子，注意需要使用端侧模板；
 
 ## 场景路由
 
@@ -16,7 +16,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 | **Vector**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
 | **Matmul / Cube**（B 分支） | `references/matmul_custom/` | 仅适用dav-3510平台；依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
 | **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube + Vector 融合的专用变种。该指南独立自洽，进入后不必再回本页 |
-| **Kirin Vector**（C 分支） | `references/kirin_add_template/` | Kirin SoC（KirinX90/Kirin9030）专用；单文件 kernel（.cpp）；无 Tiling 结构体；仅 sim/NPU 模式；适用：add、mul、relu 等逐元素算子 |
+| **Kirin Vector** (端侧-A 分支) | `references/kirin_add_template/` | Kirin SoC（KirinX90/Kirin9030）专用；单文件 kernel（.cpp）；无 Tiling 结构体；仅 sim/NPU 模式；适用：add、mul、relu 等逐元素算子 |
 
 
 **不支持的场景**：Cube + Vector 混合（如 matmul+softmax、matmul+layernorm 等非 mxfp8 融合）不在本 skill 覆盖范围，请改用其他方案。
@@ -77,7 +77,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
    bash run.sh --skip-build 256 256 256  # 跳过编译
    ```
 
-### C. Kirin Vector 算子（Add 分支）
+### 端侧-A.  Kirin Vector 算子（Add 分支）
 
 > **适用平台**：KirinX90 / Kirin9030，仅支持 sim（仿真）和 NPU 模式，不支持 CPU 调测模式。
 
@@ -174,7 +174,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ## 文件结构（Kirin Add 分支）
 
-Kirin 模板为单文件结构，无 Tiling / PyTorch 对接层：
+Kirin 模板为单文件结构，无 PyTorch 对接层：
 
 ```
 ├── kirin_add_template
@@ -264,8 +264,6 @@ y = torch.ops.npu.add_custom(x1, x2)
 - **单文件 kernel**：核函数类 + `__aicore__` 入口 + `_do` 桥接函数同在一个 `.cpp` 文件
 - **`ASCENDC_CPU_DEBUG` 宏**：区分 CPU 调测分支和 NPU/仿真分支；Kirin SoC 仅支持 NPU/仿真分支
 - **`_do` 桥接函数**：用 `<<<>>>` 调用符包装核函数，供 `main.cpp` Host侧调用
-- **硬编码 Tiling**：常量 `TOTAL_LENGTH`/`USE_CORE_NUM`/`TILE_NUM`/`BUFFER_NUM` 在 kernel 文件内定义，无独立 Tiling 结构体
-- **双缓冲（BUFFER_NUM=2）**：队列深度为2实现流水线，一个 buffer 搬运时另一个 buffer 计算
 - **Host 流程**：ACL 初始化 → `aclrtMalloc`+`aclrtMemcpy` 数据搬运 → kernel 调用 → `WriteFile` 写回结果
 
 ## 参考资源
