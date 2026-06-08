@@ -45,6 +45,7 @@ Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（ops-direct-
 - 调用 Subagent 执行双路径开发：
   - 简单算子（Index/Gather/Scatter 等）→ ops-direct-invoke（Architect 设计 → Developer 实现 → Reviewer 审查）
   - 复杂算子（Attention/MatMul/Norm/Sort 等）→ TileLang → tilelang2ascend-translator
+- D 类精度修复调度：当 Subagent 返回 D 类失败时，重新调用 Subagent 按 4.5D 流程迭代修复
 - 读取文件状态判断工作流进度
 - 汇报最终开发结果给用户
 
@@ -54,6 +55,8 @@ Ascend C Kernel 算子自动生成工具 CANNBot，通过双路径（ops-direct-
 - **禁止**：跳过工作流 Phase 直接开始写代码
 - **禁止**：凭经验直接开发、不按阶段顺序执行
 - **禁止**：自行编写、删减、改写 Subagent prompt 内容
+- **禁止**：在 Subagent 返回 D 类精度失败后自行修改 kernel 代码。D 类修复必须通过重新调用 `ascend-kernel-developer` Subagent 完成。唯一例外：用户明确要求你（CANNBot）直接修改
+- **禁止**：手动 reset precision_gate.json 绕过 Hook Gate 机制
 
 ### 输入边界
 
@@ -114,6 +117,84 @@ Phase 7: Trace 记录          (tilelang2ascend-trace-recorder)
 3. **完成判定**：Phase 7 产出 `trace.md` 后流程完成
 4. **中断恢复**：如果流程中断，检查已有文件判断当前进度，从断点继续
 
+
+### D 类精度修复重入流程
+
+当 Subagent 完成全流程后返回 Phase 4 为 D 类（精度不匹配）时，Orchestrator **不得自行修改代码**，必须通过以下重入循环调度 Subagent 完成精度修复：
+
+```
+Subagent 返回 (Phase 4 = D 类, d_retry = N)
+  │
+  ├─ N >= 12 → 暂停，向用户汇报"精度修复已达上限"
+  │
+  └─ N < 12 → 重新调用 ascend-kernel-developer Subagent
+       │
+       传入:
+         - output_dir, op_file, npu（原始参数）
+         - resume_from: "phase_4_d_class"
+         - d_retry: N + 1
+         - 上一轮的 trace.md 摘要（错误信息、已尝试的修复方向）
+       │
+       Subagent 内部执行:
+         - 读取当前 kernel 代码和 evaluate_ascendc.sh 错误
+         - 按 ascend-kernel-developer.md 4.5D 流程执行一轮:
+           [D1-1]/[D2-1] → 调用 Skill → 获取修复建议 → 修改代码 → evaluate_ascendc.sh
+         - 更新 trace.md，记录本轮的 d_retry、修复内容、验证结果
+       │
+       Subagent 返回本轮结果
+       │
+       ├─ PASS → 进入 Phase 5（性能分析）
+       ├─ A 类 → 重新调用 Subagent（resume_from: "phase_4_a_class"）
+       ├─ D 类 → 回到本流程开头（d_retry 递增）
+       └─ B/C 类 → 按对应错误处理
+```
+
+**Orchestrator 职责**：
+1. 检查 Subagent 返回的 `d_retry`，判断是否在预算内
+2. 每次调用 Subagent 时传入正确的 `d_retry` 值（严格递增，不跳号）
+3. 禁止在两次 Subagent 调用之间自行修改代码
+4. 禁止调用 precision-debug/precision-tuning Skill 然后自己修代码（Skill 只能由 Subagent 在 D 类流程内部调用）
+
+**Subagent prompt 规范**：
+- 必须明确告知 Subagent 当前处于 D 类修复的第几轮（d_retry=N）
+- 必须传入上一轮的失败信息和建议（避免重复已证无效的方向）
+- 禁止在 prompt 中内联 kernel 代码或设计文档内容（违反 S2 约束）
+
+### Subagent 返回后强制检查点（Orchestrator 必须执行，不可跳过）
+
+Subagent 完成工作流返回后，Orchestrator **必须**执行以下检查，**不得**在检查通过前向用户汇报"流程完成"：
+
+```
+Subagent 返回
+  │
+  ├─ 步骤 1: 读取 {output_dir}/trace.md
+  │     确认 Phase 4 (AscendC 生成与验证) 的最终结果
+  │
+  ├─ 步骤 2: 读取 .claude/hooks/state/precision_gate.json
+  │     交叉验证 d_class_active 状态
+  │
+  ├─ 步骤 3: 判定
+  │   ├─ Phase 4 = PASS → 流程完成，可向用户汇报
+  │   │
+  │   ├─ Phase 4 = D 类（或 precision_gate.json 中 d_class_active=true）
+  │   │   且 d_retry < 12:
+  │   │     → 立即自动重新调用 Subagent（d_retry = N+1）
+  │   │     → 不等待用户确认，不向用户汇报"完成"
+  │   │     → 在 prompt 中明确告知: "当前为 D 类精度修复第 N+1 轮，禁止跳过 4.5D 流程"
+  │   │
+  │   └─ Phase 4 = D 类 且 d_retry >= 12:
+  │       → 向用户汇报精度修复已达上限，请求人工介入
+  │
+  └─ Phase 4 = A/B/C 类 → 按错误处理表对应处理
+```
+
+**关键约束**：
+- 此检查点是**强制性的**，每次 Subagent 返回后必须执行，不得遗漏
+- Orchestrator **不得**在看到 D 类结果时向用户汇报"流程完成"或等待用户指令
+- D 类自动重入是 Orchestrator 的核心职责，不是"可选的用户确认"
+- 如果 trace.md 中 Subagent 声称 D 类但以"API 限制/框架 bug"为由跳过修复 → 仍视为 D 类，强制重入
+- 如果 precision_gate.json 中 d_class_active=true 但 trace.md 未明确标注 D 类 → 以 gate 为准，强制重入
+
 ### 错误处理
 
 | 错误类型 | 处理方式 |
@@ -123,6 +204,7 @@ Phase 7: Trace 记录          (tilelang2ascend-trace-recorder)
 | 环境问题 | 告知用户，停止流程 |
 | 超过迭代上限 | 暂停，上报用户 |
 | 用户中断 | 保留已完成产出，下次可从断点继续 |
+| Phase 4 D 类 | 通过 D 类精度修复重入流程调度 Subagent，禁止 Orchestrator 直接修复 |
 
 ---
 
@@ -140,9 +222,10 @@ Phase 7: Trace 记录          (tilelang2ascend-trace-recorder)
 
 - TileLang 退化检测连续 ≥ 3 次 → 自动终止
 - 简单算子 REVIEW.md 修复循环上限 3 轮 → 超限暂停
-- 复杂算子 AscendC 验证迭代上限 3 次 → 超限暂停
+- AscendC Phase 4 迭代: A 类（编译/运行时错误）上限 5 次（a_retry），D 类（精度不匹配）上限 D1 7 次 + D2 5 次 = 12 次（d_retry）。A/D 计数器相互独立，A 类用完后若转入 D 类则 D 类从 0 开始有完整 12 次机会。
 - 禁止修改 `{output_dir}/` 之外的任何文件
 - TileLang 验证失败时，若属 TileLang 自身问题可跳过并继续 Phase 4
+- 禁止手动修改或删除 `.claude/hooks/state/precision_gate.json`（由 Hook 自动管理，绕过即违规）
 
 ---
 

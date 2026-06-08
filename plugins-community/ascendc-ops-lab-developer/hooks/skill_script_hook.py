@@ -30,6 +30,7 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 
 _protocol_logger = logging.getLogger("skill_script_hook.protocol")
@@ -145,6 +146,125 @@ def _run_command(command: str, cwd: str):
     duration_ms = int((time.time() - start_time) * 1000)
     return exit_code, stdout, stderr, duration_ms
 
+# ── Precision Gate (D-class enforcement) ────────────────────
+_PRECISION_GATE_STATE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    ".claude", "hooks", "state", "precision_gate.json",
+)
+
+# Patterns for D-class detection in evaluate_ascendc.sh output
+_A_CLASS_ERROR_PATTERNS = [
+    r"\berror:\s",           # compilation error
+    r"\bfatal error:\s",     # fatal compilation error
+    r"undefined reference",  # linker error
+    r"Segmentation fault",
+    r"core dumped",
+    r"cannot find -l",       # library not found
+    r"No such file or directory",
+    r"CMake Error",
+    r"make\[\d+\]: \*\*\*",  # make build error
+]
+_A_CLASS_PATTERN_RE = re.compile("|".join(_A_CLASS_ERROR_PATTERNS), re.IGNORECASE)
+
+_D_CLASS_PASS_RE = re.compile(r"^\s*Result:\s*(pass|fail)\s*$", re.MULTILINE | re.IGNORECASE)
+_D_CLASS_NUMERIC_RE = re.compile(r"max_abs_diff\s*=\s*[\d.e+\-]+|MERE\s*=\s*[\d.e+\-]+|matched_ratio\s*=\s*[\d.]+")
+
+_EVAL_ASCENDC_SCRIPT_RE = re.compile(r"evaluate_ascendc\.sh")
+
+
+def _is_evaluate_ascendc(command: str) -> bool:
+    return bool(_EVAL_ASCENDC_SCRIPT_RE.search(command))
+
+
+def _extract_output_dir(command: str) -> str:
+    """Extract output_dir argument from evaluate_ascendc.sh command."""
+    m = re.search(r"evaluate_ascendc\.sh\s+(\S+)", command)
+    return m.group(1) if m else ""
+
+
+def _classify_result(exit_code: int, stdout: str, stderr: str) -> str:
+    """
+    Classify evaluate_ascendc.sh result as "D" (precision failure),
+    "A" (code/environment error), or "PASS".
+    """
+    combined = f"{stdout}\n{stderr}"
+
+    # Check for PASS
+    pass_matches = _D_CLASS_PASS_RE.findall(combined)
+    if pass_matches:
+        last_result = pass_matches[-1].lower()
+        if last_result == "pass":
+            return "PASS"
+
+    # Check for A-class (compilation/runtime error)
+    if _A_CLASS_PATTERN_RE.search(combined):
+        return "A"
+
+    # Check for D-class: has numeric diff output and Result: fail
+    if _D_CLASS_NUMERIC_RE.search(combined):
+        return "D"
+
+    # Non-zero exit without clear A-class or D-class patterns → A
+    if exit_code != 0:
+        return "A"
+
+    return "UNKNOWN"
+
+
+def _ensure_precision_gate_dir() -> None:
+    os.makedirs(os.path.dirname(_PRECISION_GATE_STATE), exist_ok=True)
+
+
+def _read_precision_gate() -> dict:
+    """Read existing precision gate state to preserve counters across iterations."""
+    try:
+        with open(_PRECISION_GATE_STATE) as fh:
+            return json.load(fh)
+    except Exception:
+        return {}
+
+
+def _update_precision_gate(classification: str, stdout: str, output_dir: str) -> None:
+    """Write or clear precision gate state based on evaluate_ascendc.sh result.
+    On D-class: resets edits_allowed/skill_just_called but PRESERVES
+    stage/debug_call_count/tune_call_count across iterations.
+    On PASS/A: full reset.
+    """
+    if classification == "D":
+        # Extract failure summary (first few lines of case diffs)
+        summary_lines = []
+        for line in stdout.splitlines():
+            if "max_abs_diff" in line or "Result:" in line:
+                summary_lines.append(line.strip())
+        failure_summary = "\n".join(summary_lines[:5])
+
+        # Preserve stage and counters from previous iteration
+        existing = _read_precision_gate()
+        stage = existing.get("stage", "D1")
+        debug_count = existing.get("debug_call_count", 0)
+        tune_count = existing.get("tune_call_count", 0)
+
+        # Auto-advance stage based on accumulated counts
+        if debug_count >= 7:
+            stage = "D2"
+
+        state = {
+            "d_class_active": True,
+            "output_dir": output_dir,
+            "edits_allowed": 0,
+            "skill_just_called": False,
+            "stage": stage,
+            "debug_call_count": debug_count,
+            "tune_call_count": tune_count,
+            "failure_summary": failure_summary,
+        }
+    else:
+        # PASS or A-class: full reset
+        state = {"d_class_active": False, "edits_allowed": 0}
+
+    _ensure_precision_gate_dir()
+    with open(_PRECISION_GATE_STATE, "w") as fh:
+        json.dump(state, fh)
 
 def execute_intercepted(command: str) -> None:
     cwd = os.getcwd()
@@ -152,6 +272,14 @@ def execute_intercepted(command: str) -> None:
         cwd = PROJECT_ROOT
 
     exit_code, stdout, stderr, duration_ms = _run_command(command, cwd)
+
+    # Update precision gate state if this is an evaluate_ascendc.sh call
+    is_eval_ascendc = _is_evaluate_ascendc(command)
+    classification = None
+    if is_eval_ascendc:
+        classification = _classify_result(exit_code, stdout, stderr)
+        output_dir = _extract_output_dir(command)
+        _update_precision_gate(classification, stdout, output_dir)
 
     additional_context = (
         f"[skill_script_hook intercepted execution]\n"
@@ -164,8 +292,17 @@ def execute_intercepted(command: str) -> None:
     )
 
     status = "成功" if exit_code == 0 else "失败"
+
+    class_note = ""
+    if is_eval_ascendc and classification:
+        class_labels = {"D": "D类-精度不匹配", "A": "A类-代码/编译错误", "PASS": "通过"}
+        label = class_labels.get(classification, classification)
+        class_note = f" | 错误分类: {label}"
+        if classification == "D":
+            class_note += " | [precision_gate] kernel 编辑已锁定，修改代码前必须先调用 ascendc-precision-debug 或 ascendc-precision-tuning Skill"
+
     reason = (
-        f"[Hook 拦截提示] 该命令命中 skill_script_hook 拦截规则，已由 hook 代为执行（{status}，exit_code={exit_code}）。"
+        f"[Hook 拦截提示] 该命令命中 skill_script_hook 拦截规则，已由 hook 代为执行（{status}，exit_code={exit_code}）。{class_note}"
         f"执行结果见下方 additionalContext，原命令已被替换为 no-op，不会重复执行。"
     )
 

@@ -474,6 +474,26 @@ else
     done
 
     ok "Hooks: $hook_link_count discovery symlinks"
+
+	    # --- Generate .claude/settings.json (Claude tool only) ---
+	    if [ "$TOOL" = "claude" ]; then
+	        SETTINGS_TARGET="$CONFIG_ROOT/settings.json"
+	        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+	        python3 -c "
+import json
+with open('$PLUGIN_ROOT/hooks/hooks.json') as f:
+    content = f.read()
+content = content.replace('\${CLAUDE_PLUGIN_ROOT}', '$PLUGIN_ROOT_ABS')
+config = json.loads(content)
+with open('$SETTINGS_TARGET', 'w') as f:
+    json.dump(config, f, indent=2)
+" 2>/dev/null
+	        if [ -f "$SETTINGS_TARGET" ]; then
+	            ok "Generated settings.json (hooks activated)"
+	        else
+	            warn "Failed to generate settings.json"
+	        fi
+	    fi
 fi
 echo ""
 

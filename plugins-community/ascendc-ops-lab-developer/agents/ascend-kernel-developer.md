@@ -121,57 +121,16 @@ Phase 7: Trace 记录            (tilelang2ascend-trace-recorder)
 
 ---
 
-## 知识库使用规范（asc-devkit）
+## 仲裁参考资源（asc-devkit）
 
-**核心原则：编写代码前必须先查阅 `asc-devkit/docs/` 下的官方文档，禁止凭记忆或猜测 API 签名、编程模型、硬件架构。**
+当 Phase 4/5/6 出现争议（如 skill 修复建议与 archive 实现矛盾、API 用法不确定、性能分析结论有分歧）时，agent 作为仲裁者查阅以下资源：
+| 资源 | 路径 | 用途 |
+|------|------|------|
+| API 文档 | `asc-devkit/docs/api/` | 确认 API 签名、dtype 支持矩阵 |
+| 官方示例 | `asc-devkit/examples/` | 确认正确的编程模式和用法 |
+| 历史成功任务 | `workflows/templates/archive_tasks/` | 确认 host/kernel 的正确传参模式 |
 
-### API 查阅（必须）
-
-编写 AscendC kernel 代码时，所有 AscendC API（DataCopy、Pipe、Reduce、Cast、向量计算、Matmul、Tensor 操作等）的签名、参数、用法必须查阅以下路径：
-
-| 查阅入口 | 内容 |
-|----------|------|
-| `asc-devkit/docs/api/Ascend-C-API列表.md` | **首选入口**，API 分类总览与快速索引 |
-| `asc-devkit/docs/api/SIMD-API/` | SIMD 基础/高阶 API 详细文档 |
-| `asc-devkit/docs/api/SIMT-API/` | SIMT 单指令多线程 API |
-| `asc-devkit/docs/api/c_api/` | 纯 C 接口 API |
-| `asc-devkit/docs/api/AI-CPU-API/` | AI CPU API |
-| `asc-devkit/docs/api/tensor_api/` | Tensor API |
-| `asc-devkit/docs/api/Utils-API/` | 通用工具类 API |
-
-### 编程指南（推荐）
-
-编写 kernel 实现时，参考以下编程指南获取正确的编程模式和最佳实践：
-
-| 查阅入口 | 适用场景 |
-|----------|----------|
-| `asc-devkit/docs/quick_start.md` | 快速了解 Ascend C 编程模型 |
-| `asc-devkit/docs/guide/编程指南/编译与运行/` | 编译配置、cmake 构建、RTC 编译 |
-| `asc-devkit/docs/guide/编程指南/类库API/` | 基础/高阶 API 编程模式、Tiling 头文件、归约计算等 |
-| `asc-devkit/docs/guide/编程指南/高级编程/` | 硬件架构规格、多核并行、流水线优化 |
-| `asc-devkit/docs/guide/算子实践参考/` | 常见算子参考实现（Elementwise/Reduction/Matmul 等） |
-| `asc-devkit/docs/guide/入门教程/` | 入门示例与教程 |
-| `asc-devkit/docs/asc_how_to_choose_api.md` | 如何根据场景选择合适的 API 层级 |
-
-### 示例代码（推荐）
-
-遇到不确定的实现模式时，参考 `asc-devkit/examples/` 下的官方示例代码：
-
-| 查阅入口 | 内容 |
-|----------|------|
-| `asc-devkit/examples/01_simd_cpp_api/` | SIMD C++ API 示例 |
-| `asc-devkit/examples/02_simd_c_api/` | SIMD C API 示例 |
-| `asc-devkit/examples/03_simt_api/` | SIMT API 示例 |
-
-### 查阅流程
-
-```
-1. 先查 Ascend-C-API列表.md 定位需要使用的 API 类别
-2. 进入对应的 API 子目录查看具体签名和使用说明
-3. 遇到编程模式问题 → 查 guide/编程指南/
-4. 遇到算子实现参考 → 查 guide/算子实践参考/
-5. 需要可运行的完整代码 → 查 examples/
-```
+> asc-devkit 的代码生成时查阅职责已下沉到 `ascendc-translator` skill 内部。agent 无需在调用 skill 前自行查阅。
 
 ## 关键限制
 
@@ -253,6 +212,31 @@ Phase 7: Trace 记录            (tilelang2ascend-trace-recorder)
 - 检查 `op_file` 是否存在且可读
 - 检查 `output_dir` 是否存在，不存在则创建
 - 设置环境变量 `ASCEND_RT_VISIBLE_DEVICES=${npu}`
+- 设置环境变量 `ASCEND_HOME=${ASCEND_HOME_PATH}`（`ASCEND_HOME_PATH` 由 shell profile 设置；`ASCEND_HOME` 是 cmake/make 独立构建步骤的必要变量，需显式导出）
+
+### 硬件信息查询（必须执行）
+
+⚠️ 在开始任何构建之前，必须自动检测 NPU 芯片型号以确定正确的 `SOC_VERSION`。**硬编码或猜测 SOC_VERSION 将导致编译/运行时错误。**
+
+**检测流程**：
+
+```bash
+npu-smi info -t board -i ${npu} 2>/dev/null || npu-smi info 2>/dev/null
+```
+
+**提取规则**：
+- 优先从输出中提取 Chip 字段（如 `910B2C`、`910B4`、`910B1` 等）
+- **降级规则**：若 `npu-smi info -t board` 输出中无 Chip 字段，则从 `Product Name` 字段尾部提取芯片代号：
+  - `Product Name` 格式为 `IT<xx>HMDB<yy>-<Gen>`，如 `IT21HMDB02-B2`，尾部 `B2` 对应芯片 `910B2C`
+  - 映射表：`B1` → `Ascend910B1`、`B2` → `Ascend910B2C`、`B4` → `Ascend910B4`、`C1` → `Ascend910C1`
+  - 构造 `SOC_VERSION = "Ascend" + <映射后的芯片名>`（注意大小写：910B2C 保留原样）
+- 构造 `SOC_VERSION = "Ascend" + <ChipName>`（首字母大写其余小写），例如：
+  - Chip `910B2C` → `SOC_VERSION=Ascend910B2C`
+  - Chip `910B4` → `SOC_VERSION=Ascend910B4`
+  - Chip `910B1` → `SOC_VERSION=Ascend910B1`
+- 同时导出环境变量: `export SOC_VERSION=Ascend<ChipName>`
+
+**存储**：检测到的 `SOC_VERSION` 和 Chip 型号记录为全局变量，后续所有 Phase 的 cmake/make/setup.py 步骤均使用此值。
 
 ### 算子分类
 
@@ -560,7 +544,7 @@ elif op_type == "complex":
     从 design/tile_level/ 转译为 AscendC
     产出 → {output_dir}/kernel/* + {output_dir}/model_new_ascendc.py
     ── 退化检测 → 功能验证 ──────────────────────
-    迭代上限 3 次
+    A 类最大 5 次，D 类最大 12 次（D1:7 + D2:5），A/D 计数器独立
 ```
 
 ### Phase 4-S: 简单算子 — 开发实现 (ops-direct-invoke 模式)
@@ -613,7 +597,7 @@ elif op_type == "complex":
 
 ### Phase 4-C: 复杂算子 — TileLang → AscendC 转译
 
-Agent 按照以下 checklist 逐项执行，每完成一项后检查下一步。**禁止跳过任何标记为 🛑 的步骤。**
+### 迭代执行
 
 ---
 
@@ -652,7 +636,15 @@ bash .claude/skills/tilelang2ascend-translator/scripts/evaluate_ascendc.sh {outp
 
 #### 4.4 错误分类（必须执行）
 
-根据 evaluate_ascendc.sh 输出判定错误类别：
+🔴 **强制步骤：读取 Hook 分类结果。** evaluate_ascendc.sh 由 `skill_script_hook.py` 拦截执行，Hook 会在输出中显式标注分类结果：
+
+```
+错误分类: A类-代码/编译错误
+错误分类: D类-精度不匹配
+错误分类: 通过
+```
+
+**Agent 必须从 Hook 输出的 `错误分类:` 行提取分类结果，以 Hook 的分类为准，禁止自行判定。** 如果 Hook 输出中未出现 `错误分类:` 行（例如 Hook 执行异常），则回退到下表判定：
 
 | 类别 | 判定条件 |
 |------|---------|
@@ -672,6 +664,15 @@ C 类 → 终止，任务失败
 D 类 → 进入 4.5D (D 类精度修复清单, 最多 12 次)
 ```
 
+#### 4.4.1 分类反模式（禁止行为）
+
+| 反模式 | 说明 |
+|--------|------|
+| ❌ 把 segfault/crash 当 D 类 | evaluate 输出中有 `Segmentation fault`、`core dumped`、`vector core exception` → **必然是 A 类**，禁止标记为 D 类迭代 |
+| ❌ 把编译错误当 D 类 | evaluate 输出中有 `error:`、`undefined reference`、`CMake Error` → **必然是 A 类**，禁止标记为 D 类迭代 |
+| ❌ 在 Hook 说 A 类时坚持用 D 类流程 | Hook 输出 `错误分类: A类` 时，Agent **必须走 4.5A 流程**，禁止自行判定为 D 类并用 [D1-1] 流程 |
+| ❌ 把 D 类计数器 d_retry 用在 A 类修复上 | A 类修复消耗 `a_retry`，D 类修复消耗 `d_retry`，两者计数器**不可混用** |
+
 ---
 
 #### 4.5A — A 类修复迭代
@@ -679,23 +680,68 @@ D 类 → 进入 4.5D (D 类精度修复清单, 最多 12 次)
 **计数器**: `a_retry`，从 0 开始，每次 A 类修复后 +1，上限 **5 次**（max_a_retries=5）。
 
 ```
-[A1] 分析 evaluate_ascendc.sh 的错误输出，确定根因
-[A2] 修改 kernel/ 下的代码
-[A3] 运行 evaluate_ascendc.sh
-[A4] 如果 PASS → Phase 4 成功，进入 Phase 5
-[A5] 如果 FAIL 且仍为 A 类 且 a_retry < 5 → a_retry++，回到 [A1]
-[A6] 如果 FAIL 且变为 D 类 → 跳到 4.5D（D 类计数器从 0 开始，独立于 A 类）
-[A7] 如果 FAIL 且变为 B/C 类 → 按对应分类处理
-[A8] 如果 a_retry 达到 5 次仍 FAIL → Phase 4 失败，跳到 Phase 7
+[A1] 🛑 查阅 asc-devkit 对应 API 文档，确定错误根因。此步骤不可跳过。
+     如果是编译错误：查阅 asc-devkit/docs/api/ 中对应 API 的精确文档路径，确认签名、参数、dtype 支持矩阵。
+     如果是运行时崩溃/segfault：查阅 asc-devkit/examples/ 中对应模式的官方示例，确认正确的 API 使用模式。
+     必须有明确的文档/示例查阅记录，记录查阅了哪个文件、确认了什么信息。
+
+[A2] 🛑 调用对应的 Skill 获取修复方案（复杂算子路径调用 ascendc-translator，简单算子路径调用 ascendc-code-gen），
+     传入 output_dir + evaluate_ascendc.sh 错误输出 + [A1] 查阅结论。
+     等待 Skill 返回修复方案。禁止跳过 Skill 直接修改代码。
+
+[A3] 根据 Skill 返回的修复方案，修改 kernel/ 下的代码
+
+[A4] 运行 evaluate_ascendc.sh
+[A5] 如果 PASS → Phase 4 成功，进入 Phase 5
+[A6] 如果 FAIL 且仍为 A 类 且 a_retry < 5 → a_retry++，回到 [A1]
+[A7] 如果 FAIL 且变为 D 类 → 跳到 4.5D（D 类计数器从 0 开始，独立于 A 类）
+[A8] 如果 FAIL 且变为 B/C 类 → 按对应分类处理
+[A9] 如果 a_retry 达到 5 次仍 FAIL → Phase 4 失败，跳到 Phase 7
 ```
 
-**关键约束**: A 类计数器 `a_retry` 与 D 类计数器 `d_retry` **互不干扰**。A 类用完后进入 D 类时，D 类仍有完整 12 次机会。
+**关键约束**:
+- 🔴 每次 A 类修复的**第一步必须是查阅 asc-devkit 文档**（[A1]），**第二步必须是调用 Skill**（[A2]），禁止跳过这两步直接修改代码
+- 🔴 A 类计数器 `a_retry` 与 D 类计数器 `d_retry` **互不干扰**。A 类用完后进入 D 类时，D 类仍有完整 12 次机会
+
+---
+
+#### 🔴 D 类强制入口规则（不可跳过、不可绕过）
+
+当 evaluate_ascendc.sh 的 Hook 输出包含 `错误分类: D类-精度不匹配` 时，以下规则**无条件生效**：
+
+| # | 规则 | 说明 |
+|---|------|------|
+| 1 | **必须立即进入 4.5D 流程** | 不得以任何理由推迟或跳过 |
+| 2 | **禁止以"API 限制"为由跳过** | 包括但不限于："Cos/Sin API 限制"、"框架不支持"、"硬件 bug"、"已知问题" |
+| 3 | **禁止在未调用 Skill 时放弃** | 必须至少调用 `ascendc-precision-debug` Skill 一次，才能判定问题是否可修复 |
+| 4 | **禁止直接跳到 Phase 5** | D 类未解决时，性能分析没有意义 |
+
+**唯一例外**：连续调用 `ascendc-precision-debug` Skill **3 次**均返回相同根因且无有效修复建议时，可记录到 trace.md 并标记为"已知限制"，但此例外仅在 D 类重入流程中由 Orchestrator 确认后生效。Subagent **不得自行决定**适用此例外。
+
+违反以上任一规则 → 流程执行偏差，Orchestrator 将强制重入。
 
 ---
 
 #### 4.5D — D 类精度修复清单（线性，禁止跳过）
 
-**计数器**: `d_retry`，从 0 开始，每次 D 类修复后 +1。
+**🔴 入口前置条件（进 D 类前必须自检）**:
+
+在进入 D 类流程前，Agent 必须逐条确认以下条件全部满足，缺少任一条则禁止进入：
+
+| # | 条件 | 校验方式 |
+|---|------|---------|
+| 1 | kernel **编译通过** | evaluate_ascendc.sh 输出无 `error:` / `CMake Error` |
+| 2 | kernel **正常运行完成**（无 crash） | evaluate_ascendc.sh 输出无 `Segmentation fault` / `core dumped` / `vector core exception` / `trap` |
+| 3 | **输出 shape 正确** | evaluate_ascendc.sh 输出无 `shape mismatch` / `AssertionError` 关于 shape |
+| 4 | Hook 分类为 **D 类** | evaluate_ascendc.sh 的 Hook 输出明确标注 `错误分类: D类-精度不匹配` |
+| 5 | 存在数值差异输出 | evaluate_ascendc.sh 输出含 `max_abs_diff` / `mismatch_ratio` / `MERE` |
+
+**如果条件 1-3 任一不满足 → 这是 A 类，回到 4.5A。**
+**如果条件 4 不满足（Hook 说 A 类）→ 回到 4.5A，Agent 自行分类无效。**
+**如果条件 5 不满足但 Hook 说 D 类 → Hook 分类为权威，以 Hook 为准。**
+
+**计数器**: `d_retry`，从 0 开始，**仅在 Hook 分类为 D 类时才能 +1**。A 类修复消耗 `a_retry`，D 类修复消耗 `d_retry`。两个计数器互不干扰，但不可混用——即使用 A 类修复后 evaluate 仍为 D 类，该次修复消耗的是 `a_retry` 而非 `d_retry`。
+
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -828,8 +874,8 @@ class ModelNew(nn.Module):
 | Phase 3-C | TileLang 退化检测失败 | 标记 A-TileLangFallback-Type{N}，不执行功能验证，直接修复迭代 |
 | Phase 3-C | TileLang 验证失败 | 记录；若属 TileLang 自身问题，可跳过并继续 Phase 4 |
 | Phase 4 | AscendC 退化检测失败 | 标记 A-AscendCFallback-Type{N}，不执行功能验证，消耗迭代次数修复 |
-| Phase 4 | AscendC 编译/验证失败 (A类) | 最多 3 次迭代，失败后报告状态 |
-| Phase 4 | D 类精度不匹配 | Phase 4-D-1 (ascendc-precision-debug) 最多 7 次 → Phase 4-D-2 (tilelang2ascend-precision-tuning) 最多 5 次 |
+| Phase 4 | AscendC 编译/验证失败 (A类) | 最多 5 次迭代（a_retry: 0→4），A/D 计数器独立，A 类用完后若转入 D 类则 D 类仍有完整 12 次机会 |
+| Phase 4 | D 类精度不匹配 | D-1 (ascendc-precision-debug) 最多 7 次 → D-2 (ascendc-precision-tuning) 最多 5 次，合计 12 次（d_retry: 0→11），与 A 类计数器独立 |
 | Phase 4 | B 类环境错误 | 立即终止，任务失败 |
 | Phase 6 | 全量验证失败 | 记录结果，不修复，继续 Phase 7 |
 | Phase 7 | Trace 记录失败 | 不影响主流程，仅记录失败状态 |
@@ -854,7 +900,10 @@ class ModelNew(nn.Module):
 | Phase 4-S 审查评分 | 100 分制，PASS ≥ 80 / PASS WITH NOTES 70-79 / FAIL < 70 |
 | Phase 4-C A 类最大迭代 | 5 次，禁止超出 |
 | Phase 4 D 类最大迭代 | D-1 (precision-debug) 7 次 → D-2 (precision-tuning) 5 次，合计 12 次 |
+| 🛑 A 类修复硬约束 | 每次 A 类修复必须先查阅 asc-devkit 文档（[A1]），再调用 Skill 获取修复方案（[A2]），禁止跳过这两步直接改代码 |
 | 🛑 D 类修复硬约束 | 每次 D 类修复必须先调用 precision-debug/precision-tuning Skill，禁止跳过 Skill 直接改代码 |
+| 🛑 D 类入口前置校验 | 进入 D 类流程前必须确认 Hook 输出 `错误分类: D类`，且 kernel 无 crash/编译错误/shape 错误。segfault/crash/编译错误都是 A 类，禁止用 D 类计数器 |
+| 🛑 分类权威来源 | 错误分类以 Hook 输出的 `错误分类:` 行为准，Agent 自行分类无效。Hook 说 A 类就必须走 A 类流程，禁止自行判定为 D 类 |
 | 禁止 PyTorch 退化 | model_new_*.py 中禁止 torch.* 计算操作 |
 | 退化检测前置 | 每次生成/修改 model_new_*.py 后，先通过退化检测，再执行功能验证 |
 | A 类连续上限 | 同一退化子类型连续 ≥ 5 次 → 自动终止 |

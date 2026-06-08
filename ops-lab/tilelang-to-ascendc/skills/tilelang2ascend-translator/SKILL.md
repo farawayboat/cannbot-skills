@@ -59,44 +59,161 @@ argument-hint: >
 ```
 
 ## Skill 参考资料
-本 skill 提供以下参考资料（位于 `@references/` 目录）：
+本 skill 提供以下参考资料：
 - `@references/dsl2Ascendc.md` — TileLang 转 AscendC 指南
 - `@references/TileLang-AscendC-API-Mapping.md` — TileLang 与 AscendC API 映射表
-- `asc-devkit/docs/` — AscendC 知识库目录
 - `@references/AscendCVerification.md` — AscendC 验证指南
 - `@scripts/evaluate_ascendc.sh` — AscendC 评测脚本
+- `workflows/templates/archive_tasks/` — 历史成功任务，host/kernel 完整参考实现（**编译/运行时错误时优先查阅**）
+
+### 🛑 官方文档目录（asc-devkit，强制查阅）
+
+以下所有路径相对于 `asc-devkit/` 根目录。**编写/修改任何 kernel 代码前，必须先查阅对应的官方文档。禁止凭记忆或猜测 API 签名、参数、dtype 支持矩阵。**
+
+| 查阅入口 | 内容 | 何时查阅 |
+|----------|------|---------|
+| `asc-devkit/docs/api/Ascend-C-API列表.md` | API 分类总览与快速索引 | 每次代码生成前 |
+| `asc-devkit/docs/api/SIMD-API/基础API/Memory矢量计算/类型转换/Cast.md` | Cast API 签名与 dtype 支持 | 使用 Cast 时 |
+| `asc-devkit/docs/api/SIMD-API/基础数据结构/GlobalTensor/GlobalTensor简介.md` | GlobalTensor 完整 API | 使用 GlobalTensor 时 |
+| `asc-devkit/docs/api/SIMD-API/基础数据结构/LocalTensor/LocalTensor简介.md` | LocalTensor 完整 API | 使用 LocalTensor 时 |
+| `asc-devkit/docs/guide/算子实践参考/SIMD算子实现/矢量编程/基础矢量算子.md` | CopyIn→Compute→CopyOut 标准范式 | 每次代码生成前 |
+| `asc-devkit/docs/guide/算子实践参考/SIMD算子实现/矢量编程/TBuf的使用.md` | UB 临时缓冲区管理 | 分配 TBuf 时 |
+| `asc-devkit/docs/guide/算子实践参考/SIMD算子实现/融合算子编程/` | 多步计算融合模式 | 融合算子时 |
+| `asc-devkit/examples/01_simd_cpp_api/` | 官方 SIMD C++ 示例 | API 用法不确定时 |
+| `workflows/templates/archive_tasks/rms_norm/` | EXEC_KERNEL_CMD 正确传参模式 | 编写 op_host 时 |
 
 除非用户明确指定其他目录，否则默认使用传入的 `output_dir` 作为当前任务目录。
 其他任务目录可以作为参考实现。
 
+---
+
+## 🛑 步骤 0: 查阅官方文档（每次代码生成/修改前强制执行）
+
+**在 Edit/Write 任何 `kernel/` 下的代码文件之前，必须完成以下查阅步骤。此步骤不可跳过。**
+
+```
+0.1 阅读标准范式:
+    asc-devkit/docs/guide/算子实践参考/SIMD算子实现/矢量编程/基础矢量算子.md
+    → 确认 CopyIn→Compute→CopyOut 的完整流水线模式
+
+0.2 阅读 EXEC_KERNEL_CMD 正确模式:
+    workflows/templates/archive_tasks/rms_norm/kernel/op_host/rms_norm.cpp
+    → 确认: 所有 tiling 参数必须是独立标量左值，禁止传 struct 指针
+    → 确认: blockDim = usedCoreNum（多核统一分发），禁止 host 侧逐核循环
+
+0.3 逐个查阅要使用的 API 文档:
+    根据算子计算逻辑，列出所有将使用的 AscendC API，然后**逐个**查阅以下精确路径的文档。
+    ⚠️ 每个 API 必须确认: ① 模板参数（类型/非类型）② 函数参数（个数/类型）③ dtype 支持矩阵 ④ work buffer 需求。
+    **禁止凭记忆或猜测 API 签名**。
+
+    ── 数据搬运 ──
+    - DataCopyPad → asc-devkit/docs/api/SIMD-API/基础API/Memory数据搬运/DataCopyPad(ISASI).md
+      ⚠️ 签名两态: GM→UB 4参(dst,src,cp,pp), UB→GM 3参(dst,src,cp)
+    - DataCopy → asc-devkit/docs/api/SIMD-API/基础API/Memory数据搬运/DataCopy/DataCopy.md
+
+    ── 类型转换 ──
+    - Cast → asc-devkit/docs/api/SIMD-API/基础API/Memory矢量计算/类型转换/Cast.md
+      ⚠️ 确认 bfloat16→float32 和 float32→bfloat16 的 RoundMode 参数
+
+    ── 矢量计算 (Memory) ──
+    - Mul → asc-devkit/docs/api/SIMD-API/基础API/Memory矢量计算/基础算术/Mul.md
+    - Add → asc-devkit/docs/api/SIMD-API/基础API/Memory矢量计算/基础算术/Add.md
+    - Sub → asc-devkit/docs/api/SIMD-API/基础API/Memory矢量计算/基础算术/Sub.md
+    - Rsqrt → asc-devkit/docs/api/SIMD-API/基础API/Memory矢量计算/基础算术/Rsqrt.md
+
+    ── 标量计算 (Reg) ──
+    - Muls → asc-devkit/docs/api/SIMD-API/基础API/Reg矢量计算/基础算术/Muls-27.md
+    - Adds → asc-devkit/docs/api/SIMD-API/基础API/Reg矢量计算/基础算术/Adds-28.md
+    - Rsqrt (scalar) → 与矢量 Rsqrt 同族，查阅基础算术目录
+
+    ── 高阶 API ──
+    - ReduceSum → asc-devkit/docs/api/SIMD-API/高阶API/归约操作/ReduceSum接口/ReduceSum-90.md
+      ⚠️ 模板: <T, pattern, isReuseSource>, 参数: (dst,src,workBuf,srcShape[],srcInnerPad)
+      ⚠️ GetReduceSumMaxMinTmpSize → 同目录 GetReduceSumMaxMinTmpSize.md
+    - Broadcast → asc-devkit/docs/api/SIMD-API/高阶API/张量变换/Broadcast.md
+      ⚠️ 模板: <T, dim, axis, isReuseSource>, dim∈{1,2}, axis∈{0,1}
+    - Cos → asc-devkit/docs/api/SIMD-API/高阶API/数学计算/Cos接口/Cos.md
+      ⚠️ GetCosMaxMinTmpSize → 同目录 GetCosMaxMinTmpSize.md
+    - Sin → asc-devkit/docs/api/SIMD-API/高阶API/数学计算/Sin接口/Sin.md
+      ⚠️ GetSinMaxMinTmpSize → 同目录 GetSinMaxMinTmpSize.md
+
+    ── 同步控制 ──
+    - PipeBarrier → asc-devkit/docs/api/SIMD-API/基础API/同步控制/核内同步/PipeBarrier(ISASI).md
+      ⚠️ 确认 PIPE_MTE2/PIPE_MTE3/PIPE_V/PIPE_ALL 各 barrier 的放置位置规则
+
+    📋 **查阅完成后，在思考中列出 API 签名清单**:
+    对每个 API 记录:
+    - 完整模板参数 (如 ReduceSum<float, AscendC::Pattern::Reduce::AR, false>)
+    - 完整函数参数名和类型
+    - work buffer 需求 (需要/不需要, 如需要则列出 GetXxxMaxMinTmpSize 的查阅结果)
+    - dtype 约束
+
+0.4 查阅 TBuf 用法:
+    asc-devkit/docs/guide/算子实践参考/SIMD算子实现/矢量编程/TBuf的使用.md
+    → 确认 UB 临时缓冲区的正确分配模式
+
+0.5 🛑 验证所有 work buffer 尺寸（运行时正确性铁律）:
+    对于每个使用 TBuf<uint8_t> 作为 work buffer 传入的 API，**必须在 host 端通过对应的
+    GetXxxMaxMinTmpSize 计算正确尺寸，禁止在 kernel 中硬编码 work buffer 大小**。
+
+    │ Work Buffer 使用者 │ 尺寸获取 API (host 端调用) │ API 文档 │
+    │-------------------│---------------------------│---------│
+    │ ReduceSum         │ GetReduceSumMaxMinTmpSize │ asc-devkit/docs/api/SIMD-API/高阶API/归约操作/ReduceSum接口/GetReduceSumMaxMinTmpSize.md │
+    │ ReduceMax         │ GetReduceMaxMaxMinTmpSize │ asc-devkit/docs/api/SIMD-API/高阶API/归约操作/ReduceMax接口/GetReduceMaxMaxMinTmpSize.md │
+    │ ReduceMin         │ GetReduceMinMaxMinTmpSize │ asc-devkit/docs/api/SIMD-API/高阶API/归约操作/ReduceMin接口/GetReduceMinMaxMinTmpSize.md │
+    │ Cos               │ GetCosMaxMinTmpSize       │ asc-devkit/docs/api/SIMD-API/高阶API/数学计算/Cos接口/GetCosMaxMinTmpSize.md │
+    │ Sin               │ GetSinMaxMinTmpSize       │ asc-devkit/docs/api/SIMD-API/高阶API/数学计算/Sin接口/GetSinMaxMinTmpSize.md │
+    │ SinCos            │ GetSinCosMaxMinTmpSize    │ asc-devkit/docs/api/SIMD-API/高阶API/数学计算/SinCos接口/GetSinCosMaxMinTmpSize.md │
+    │ Broadcast         │ GetBroadCastMaxMinTmpSize │ asc-devkit/docs/api/SIMD-API/高阶API/张量变换/GetBroadCastMaxMinTmpSize.md │
+
+    **验证步骤 (每次编写 kernel 前强制执行)**:
+    a. 列出本算子所有使用 work buffer 的 API
+    b. 逐一查阅上表中对应的 GetXxxMaxMinTmpSize 文档
+    c. 确认每个 API 的 work buffer 最小/最大尺寸计算方法
+    d. 在 host 端 tiling 函数中调用 GetXxxMaxMinTmpSize，将结果作为 tiling 参数传入 kernel
+    e. kernel 中 InitBuffer 的 work buffer 尺寸必须来自 tiling 参数，**禁止**硬编码为固定值
+    f. 在思考中记录: 每个 work buffer 的计算结果和对应的 API 名称
+
+    ⚠️ 本步骤为**运行时正确性硬性要求**。硬编码 work buffer 尺寸 < 实际所需最小值
+       会导致 vector core timeout (507034) / UB 内存违例等运行时错误。
+
+⚠️ 未完成以上 0.1-0.5 全部步骤前，禁止进入步骤 1 编写代码。
+   查阅完成后，在思考中明确列出已查阅的文档路径及其关键约束。
+```
+
+---
+
 ## 流程
-执行以下各步骤前，必须先阅读对应的参考文档，再开始实现、验证与迭代。
+执行以下各步骤前，必须先完成 **步骤 0 的 asc-devkit 查阅**，再开始实现、验证与迭代。
 
-1. `TileLang 转译成 AscendC`
-   将 `{output_dir}/design/tile_level/` 下的 TileLang 设计转译为对应的 AscendC 实现。生成以下文件：
-   - `{output_dir}/kernel/op_host/<op_name>.cpp` — Host 端 (tiling 计算 + kernel launch)
-   - `{output_dir}/kernel/op_kernel/<op_name>.cpp` — Device 端 (CopyIn → Compute → CopyOut)
-   - `{output_dir}/kernel/ops.h` — 算子函数声明
-   - `{output_dir}/kernel/register.cpp` — torch.ops.npu.* 注册
-   - `{output_dir}/kernel/setup.py` — whl 打包配置
-   - `{output_dir}/kernel/CMakeLists.txt` — CMake 编译配置
-   - `{output_dir}/kernel/utils/kernel_common.h` — CopyTiling 等公共工具
-   参考文档：`@references/dsl2Ascendc.md`
-   **实施转译前必须先阅读 `@references/TileLang-AscendC-API-Mapping.md`，逐一确认每个 TileLang API 对应的 AscendC API 映射关系，再根据映射查阅 `@references/AscendC_knowledge/` 下的具体 API 文档。禁止跳过 Mapping 直接编写 AscendC 代码。**
+### 步骤 1: TileLang 转译成 AscendC
 
-   **op_host/<op_name>.cpp** 模式：
-   - include `torch_kernel_helper.h` + `tiling/platform/platform_ascendc.h`
-   - 使用平台 API 获取 `GetCoreNumAiv()` 和 `GetCoreMemSize(UB)`
-   - Block 级 tiling: Cache Line 512B 对齐，formerNum/formerLength/tailNum/tailLength
-   - UB 级 tiling: bufferCoefficient 推导，32B 对齐 tileLength
-   - `EXEC_KERNEL_CMD` 所有参数必须为**左值**（具名变量），禁止传入临时变量/右值/字面量。`double` 先转 `float` 局部变量，`bool` 用 `int64_t` 替代，表达式先赋给局部变量再传入
+将 `{output_dir}/design/tile_level/` 下的 TileLang 设计转译为对应的 AscendC 实现。生成以下文件：
+- `{output_dir}/kernel/op_host/<op_name>.cpp` — Host 端 (tiling 计算 + kernel launch)
+- `{output_dir}/kernel/op_kernel/<op_name>.cpp` — Device 端 (CopyIn → Compute → CopyOut)
+- `{output_dir}/kernel/ops.h` — 算子函数声明
+- `{output_dir}/kernel/register.cpp` — torch.ops.npu.* 注册
+- `{output_dir}/kernel/setup.py` — whl 打包配置
+- `{output_dir}/kernel/CMakeLists.txt` — CMake 编译配置
+- `{output_dir}/kernel/utils/kernel_common.h` — CopyTiling 等公共工具
+参考文档：`@references/dsl2Ascendc.md`
+**🛑 实施转译前必须先完成步骤 0 的全部查阅，然后阅读 `@references/TileLang-AscendC-API-Mapping.md` 逐一确认 API 映射。禁止跳过 Mapping 直接编写 AscendC 代码。**
 
-   **op_kernel/<op_name>.cpp** 模式：
-   - template class `Kernel<OpName>` 含 Init/Process/CopyIn/Compute/CopyOut
-   - BUFFER_NUM = 2 (double buffer)
-   - DataCopyPad 用于 GM↔UB 搬运
-   - FP16/BF16 升精度到 FP32 计算
-   - 整核/尾核偏移和尾块对齐处理
+**op_host/<op_name>.cpp** 模式：
+- include `torch_kernel_helper.h` + `tiling/platform/platform_ascendc.h`
+- 使用平台 API 获取 `GetCoreNumAiv()` 和 `GetCoreMemSize(UB)`
+- Block 级 tiling: Cache Line 512B 对齐，formerNum/formerLength/tailNum/tailLength
+- UB 级 tiling: bufferCoefficient 推导，32B 对齐 tileLength
+- **🛑 EXEC_KERNEL_CMD 传参铁律**: 所有 tiling 参数必须是**独立标量左值**，**禁止传 struct 指针**。参照 `workflows/templates/archive_tasks/rms_norm/kernel/op_host/rms_norm.cpp` 的正确模式
+- blockDim = usedCoreNum（多核统一分发），kernel 内部通过 `GetBlockIdx()` 计算工作范围
+- `EXEC_KERNEL_CMD` 所有参数必须为**左值**（具名变量），禁止传入临时变量/右值/字面量。`double` 先转 `float` 局部变量，`bool` 用 `int64_t` 替代，表达式先赋给局部变量再传入
+
+**op_kernel/<op_name>.cpp** 模式：
+- template class `Kernel<OpName>` 含 Init/Process/CopyIn/Compute/CopyOut
+- BUFFER_NUM = 2 (double buffer)；如算子需要在循环中同时持有多个 queue tensor，需相应增大 BUFFER_NUM
+- DataCopyPad 用于 GM↔UB 搬运
+- FP16/BF16 升精度到 FP32 计算
+- 整核/尾核偏移和尾块对齐处理
 
    **ops.h** 模式：
    ```cpp
@@ -118,23 +235,108 @@ argument-hint: >
    }
    ```
 
-2. `编写 model_new_ascendc.py + 编译验证`
-   编写 `{output_dir}/model_new_ascendc.py`，直接 `import <op_name>`（whl 包的 `__init__.py` 内部调用 `torch.ops.load_library()`，import 即完成注册）：
-   - forward() 中调用 `torch.ops.npu.<op_name>(...)`
+### 步骤 2: 编写 model_new_ascendc.py + 编译验证
 
-   示例：
-   ```python
-   import torch
-   import torch.nn as nn
+编写 `{output_dir}/model_new_ascendc.py`，采用**双路径加载**模式：
+- 优先 `import <op_name>_ext`（whl 安装后自动触发 TORCH_LIBRARY 注册）
+- 失败回退 `torch.ops.load_library()` 直加载 `kernel/build/<op_name>_ext*.so`
+- forward() 中调用 `torch.ops.npu.<op_name>(...)`
 
-   import <op_name>  # registers torch.ops.npu.<op_name>
+示例：
+```python
+import sys
+from pathlib import Path
 
-   class ModelNew(nn.Module):
-       def forward(self, x, ...):
-           ...
-           return torch.ops.npu.<op_name>(x, ...)
-   ```
+import torch
+import torch.nn as nn
 
-   **禁止**在 model_new_ascendc.py 中使用 `torch.*` / `F.*` 计算算子。
-   然后调用 `@scripts/evaluate_ascendc.sh {output_dir}` 编译并验证（内部 cmake + make + whl 安装）；如果结果不正确，继续迭代修改直到通过验证。迭代次数上限为 3 次，若 3 次迭代后仍未通过验证，停止迭代并报告当前状态。若 TileLang 表达与真实执行语义存在偏差，应以设计意图和参考实现为准完成 AscendC 落地。
-   参考文档：`@references/AscendCVerification.md`
+_KERNEL_BUILD = Path(__file__).resolve().parent / "kernel" / "build"
+_LIB_PATTERN = str(_KERNEL_BUILD / "<op_name>_ext*")
+
+try:
+    import <op_name>_ext  # noqa: F401 — whl path
+except ImportError:
+    # Fallback: direct .so loading
+    if _LIB_PATTERN not in "".join(sys.path):
+        import glob as _glob
+        _libs = _glob.glob(_LIB_PATTERN)
+        if _libs:
+            torch.ops.load_library(_libs[0])
+
+class ModelNew(nn.Module):
+    def forward(self, x, ...):
+        ...
+        return torch.ops.npu.<op_name>(x, ...)
+```
+
+**禁止**在 model_new_ascendc.py 中使用 `torch.*` / `F.*` 计算算子。
+然后调用 `@scripts/evaluate_ascendc.sh {output_dir}` 编译并验证（内部 cmake + make + whl 安装）。
+
+---
+
+### 步骤 3: 错误修复迭代
+
+迭代上限为 **5 次**（与 ascend-kernel-developer Phase 4.5A 对齐）。每次修复前必须执行以下步骤：
+
+#### 🛑 3.0 修复前查阅（每次修复强制执行，不可跳过）
+
+**根据错误类型，查阅对应的 asc-devkit 文档或历史案例：**
+
+| 错误类型 | 必须查阅 |
+|---------|---------|
+| **编译错误: API 签名不匹配** | `asc-devkit/docs/api/Ascend-C-API列表.md` → 定位 API → 查阅该 API 的独立 .md 文档确认正确签名 |
+| **编译错误: 类型不匹配** | `asc-devkit/docs/api/SIMD-API/基础API/Memory矢量计算/类型转换/Cast.md` 确认 dtype 支持矩阵 |
+| **编译错误: GlobalTensor/LocalTensor** | `asc-devkit/docs/api/SIMD-API/基础数据结构/` 下对应简介.md |
+| **运行时 vector core exception / UB 违例** | ① `asc-devkit/docs/guide/算子实践参考/.../TBuf的使用.md` 检查 buffer 大小<br>② `workflows/templates/archive_tasks/rms_norm/` 对比 EXEC_KERNEL_CMD 传参模式<br>③ 检查是否有 struct 指针被传给 `EXEC_KERNEL_CMD`（常见根因） |
+| **运行时 hang/死锁** | 检查 TQue BUFFER_NUM 是否足够（循环中同时持有的 queue tensor 数量 + 1） |
+| **运行时 vector core timeout (507034)** | 🛑 这是硬件级别的 core 挂起错误。按顺序排查:<br>① **work buffer 尺寸**: 检查所有 API 的 work buffer (ReduceSum/Cos/Sin/Broadcast) 是否通过 GetXxxMaxMinTmpSize 正确计算 — 硬编码不足是最常见根因<br>② **Buffer 总溢出**: 计算所有 InitBuffer 分配的总 UB 字节数，确认不超过 GetCoreMemSize(UB)<br>③ **PipeBarrier 配对**: 每个 GM→UB (MTE2) 后必须有 PIPE_MTE2 barrier; 每个 V 计算块结束后必须有 PIPE_V barrier; 每个 UB→GM (MTE3) 前必须有 PIPE_V barrier<br>④ **循环边界**: 检查所有循环的边界类型一致性 (int32_t vs int64_t)，确认不会因类型不匹配导致死循环<br>⑤ **隔离法**: 将 kernel 逐步简化为 identity copy，每次恢复一个操作，定位触发 timeout 的具体 API<br>⑥ **参考历史**: 查阅 workflows/templates/archive_tasks/ 中相似规模的融合算子，对比 work buffer 计算方式 |
+| **精度不匹配 (MERE/MARE 超标)** | 调用 `ascendc-precision-debug` skill（见步骤 4） |
+
+**⚠️ 在查阅完成并在思考中列出根因分析之前，禁止 Edit/Write 任何 kernel 代码。**
+
+#### 3.1 分析错误输出，结合查阅结论确定根因
+#### 3.2 修改 kernel/ 下的代码
+#### 3.3 运行 evaluate_ascendc.sh
+#### 3.4 如果 PASS → 完成，退出
+#### 3.5 如果 FAIL 且迭代次数 < 5 → 回到 3.0
+#### 3.6 如果 FAIL 且达到 5 次 → 进入步骤 4 (精度 skill 深度诊断)
+
+---
+
+### 步骤 4: 精度 Skill 深度诊断（步骤 3 耗尽后）
+
+当步骤 3 的 5 次迭代无法解决时，按以下顺序调用精度 skill：
+
+```
+4.1 🛑 调用 Skill "ascendc-precision-debug"，传入 output_dir + 错误输出
+    等待返回诊断结论和修复建议。此步骤不可跳过。
+
+4.2 根据建议修改 kernel/ 代码，运行 evaluate_ascendc.sh
+
+4.3 如果仍 FAIL 且连续失败 < 7 次 → 回到 4.1
+
+4.4 如果 7 次后仍 FAIL → 
+    🛑 调用 Skill "ascendc-precision-tuning"，传入 output_dir + 错误输出
+    等待返回取证→审计→修复分析。此步骤不可跳过。
+
+4.5 根据建议修改 kernel/ 代码，运行 evaluate_ascendc.sh
+
+4.6 如果仍 FAIL 且连续失败 < 5 次 → 回到 4.4
+
+4.7 如果所有步骤耗尽仍 FAIL → 报告当前状态，记录 trace
+```
+
+## 精度验证标准
+
+**五类决策矩阵**（由 `verification_ascendc.py` 自动判定）：
+
+| 类别 | 触发条件 | 判定标准 |
+|---|---|---|
+| 非计算类 | `ASCENDC_NON_COMPUTE=1` | view-as-int 二进制完全一致（含 NaN bit pattern） |
+| bool 输出 | 输出 dtype 为 bool | `torch.equal` 严格相等 |
+| 整数计算类 | 输入最高精度为 int 且输出为 int | `|actual − golden| == 0` |
+| 量化计算类 | 输入最高精度为 float 且输出为 int | `|actual − golden| <= 1` |
+| 浮点计算类 | 输出为 float 类型 | 三项 AND 判定（max_error_cap + matched_ratio ≥ 0.9 + MERE < rel_threshold） |
+
+- **输入类型自动推断**：从实际输入 tensor 中取最高精度 dtype 分类为 float / int / no_tensor。
+- **浮点三项判定**：① 100% 元素满足 `|diff| <= atol + rtol * |golden|`；② 分桶 matched_ratio ≥ 0.9（小值域绝对误差 / 正常域相对误差）；③ MERE（均值相对误差）< 阈值。三项全部通过才算通过。

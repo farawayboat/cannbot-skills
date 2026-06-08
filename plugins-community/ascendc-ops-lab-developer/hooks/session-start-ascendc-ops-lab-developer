@@ -8,8 +8,28 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
 
-CANNBotSessionStart for ascendc-ops-lab-developer
-
-# 不添加额外的 session start 逻辑
-# 当前仅作为占位 hook，后续可扩展环境检查等功能
 echo "[ascendc-ops-lab-developer] Session started."
+
+# Precision Gate 中断恢复检查
+GATE_FILE="${CLAUDE_PLUGIN_ROOT}/.claude/hooks/state/precision_gate.json"
+if [ -f "$GATE_FILE" ]; then
+    D_CLASS_ACTIVE=$(python3 -c "import json; d=json.load(open('$GATE_FILE')); print(d.get('d_class_active', False))" 2>/dev/null)
+    if [ "$D_CLASS_ACTIVE" = "True" ]; then
+        OUTPUT_DIR=$(python3 -c "import json; d=json.load(open('$GATE_FILE')); print(d.get('output_dir', 'unknown'))" 2>/dev/null)
+        STAGE=$(python3 -c "import json; d=json.load(open('$GATE_FILE')); print(d.get('stage', 'D1'))" 2>/dev/null)
+        DEBUG_COUNT=$(python3 -c "import json; d=json.load(open('$GATE_FILE')); print(d.get('debug_call_count', 0))" 2>/dev/null)
+        TUNE_COUNT=$(python3 -c "import json; d=json.load(open('$GATE_FILE')); print(d.get('tune_call_count', 0))" 2>/dev/null)
+        TOTAL=$((DEBUG_COUNT + TUNE_COUNT))
+        echo ""
+        echo "╔══════════════════════════════════════════════════════════════╗"
+        echo "║  [Precision Gate] D 类精度失败待处理                          ║"
+        echo "╠══════════════════════════════════════════════════════════════╣"
+        echo "║  output_dir : $OUTPUT_DIR"
+        echo "║  stage      : $STAGE (debug=$DEBUG_COUNT, tune=$TUNE_COUNT, total=$TOTAL/12)"
+        echo "║  状态       : 上一轮 Subagent 返回 D 类精度不匹配              ║"
+        echo "║  Orchestrator 必须: 立即重新调用 ascend-kernel-developer     ║"
+        echo "║                  Subagent 进入 D 类精度修复流程                ║"
+        echo "╚══════════════════════════════════════════════════════════════╝"
+        echo ""
+    fi
+fi
