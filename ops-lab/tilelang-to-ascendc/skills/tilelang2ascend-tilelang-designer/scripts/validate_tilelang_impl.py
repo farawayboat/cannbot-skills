@@ -40,7 +40,7 @@ _ASCENDC_SCRIPTS = (
 )
 if str(_ASCENDC_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_ASCENDC_SCRIPTS))
-from validate_ascendc_impl import (  # noqa: E402
+from validate_ascendc_impl import (
     ALLOWED_TORCH_FUNCS,
     ALLOWED_TENSOR_METHODS,
     ALLOWED_BUILTIN_FUNCS,

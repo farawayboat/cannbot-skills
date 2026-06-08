@@ -33,7 +33,7 @@ _PERF_SCRIPTS = (
 if str(_PERF_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_PERF_SCRIPTS))
 
-from kernel_perf import (  # noqa: E402
+from kernel_perf import (
     _load as _load_module,
     _find_cls as _find_model_class,
     _clone as _clone_value,

@@ -48,7 +48,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import torch_npu  # noqa: F401
+import torch_npu
 
 
 logger = logging.getLogger(__name__)

@@ -32,7 +32,7 @@ _ASCENDC_SCRIPTS = (
 if str(_ASCENDC_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_ASCENDC_SCRIPTS))
 
-from verification_ascendc import (  # noqa: E402
+from verification_ascendc import (
     _load_module,
     _find_model_class,
     _clone_value,
