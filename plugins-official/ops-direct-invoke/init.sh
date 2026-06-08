@@ -142,19 +142,29 @@ Arguments:
   install_path - Project-level installation directory (default: current working directory)
 
 Options:
-  --help  - Show this help message
+  --help                - Show this help message
+  --dynamic-workflow    - (Claude Code only) Additionally install the dynamic
+                          Workflow JS script (workflows/cannbot-ops-direct-invoke.js)
+                          to .claude/workflows/ so that Claude Code's Workflow tool
+                          can drive the full Step 1-7 pipeline by name.
+                          Default: not installed; the legacy prose-driven flow
+                          (CLAUDE.md / AGENTS.md) remains the only entry point.
+                          Refusing with non-zero exit if combined with any tool
+                          other than "claude" (other tools do not support Workflow).
 
 Examples:
-  init.sh                              # Project-level, OpenCode
-  init.sh project opencode             # Project-level, OpenCode
-  init.sh global claude                # Global-level, Claude Code
-  init.sh project claude               # Project-level, Claude Code
-  init.sh project trae                 # Project-level, Trae
-  init.sh project cursor               # Project-level, Cursor
-  init.sh project copilot              # Project-level, Copilot
-  init.sh global copilot               # Global-level, Copilot
-  init.sh project opencode /path/to/proj  # Project-level, OpenCode, custom path
-  init.sh project trae /path/to/proj      # Project-level, Trae, custom path
+  init.sh                                       # Project-level, OpenCode
+  init.sh project opencode                      # Project-level, OpenCode
+  init.sh global claude                         # Global-level, Claude Code
+  init.sh project claude                        # Project-level, Claude Code (prose flow)
+  init.sh project claude --dynamic-workflow     # Project-level, Claude Code + dynamic Workflow
+  init.sh global   claude --dynamic-workflow    # Global-level,  Claude Code + dynamic Workflow
+  init.sh project trae                          # Project-level, Trae
+  init.sh project cursor                        # Project-level, Cursor
+  init.sh project copilot                       # Project-level, Copilot
+  init.sh global   copilot                      # Global-level,  Copilot
+  init.sh project opencode /path/to/proj        # Project-level, OpenCode, custom path
+  init.sh project trae     /path/to/proj        # Project-level, Trae, custom path
 
 Installation paths (CANNBot brand):
   OpenCode: .opencode/{skills,agents}/     + AGENTS.md in project root
@@ -177,6 +187,7 @@ EOF
 
 LEVEL="project"
 TOOL="opencode"
+DYNAMIC_WORKFLOW=0
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$SCRIPT_DIR"
@@ -187,8 +198,9 @@ SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../ops" && pwd)"
 
 for arg in "$@"; do
     case "$arg" in
-        --help)            show_help; exit 0 ;;
-        global|project)    LEVEL="$arg" ;;
+        --help)             show_help; exit 0 ;;
+        --dynamic-workflow) DYNAMIC_WORKFLOW=1 ;;
+        global|project)     LEVEL="$arg" ;;
         opencode|claude|trae|cursor|copilot)   TOOL="$arg" ;;
     esac
 done
@@ -197,9 +209,19 @@ done
 if [ $# -gt 0 ]; then
     last_arg="${!#}"
     case "$last_arg" in
-        --help|global|project|opencode|claude|trae|cursor|copilot) ;;
+        --help|--dynamic-workflow|global|project|opencode|claude|trae|cursor|copilot) ;;
         *) INSTALL_PATH="$last_arg" ;;
     esac
+fi
+
+# --dynamic-workflow is Claude-only — refuse early before any side effects.
+if [ $DYNAMIC_WORKFLOW -eq 1 ] && [ "$TOOL" != "claude" ]; then
+    echo ""
+    err "--dynamic-workflow 仅在 tool=claude 时支持（当前 tool=$TOOL）。"
+    err "动态 Workflow JS 脚本依赖 Claude Code 的 Workflow 工具，其它 CLI 暂不提供该能力。"
+    err "请改用： init.sh ${LEVEL} claude --dynamic-workflow [install_path]"
+    err "或：     去掉 --dynamic-workflow 后用 $TOOL 装散文形态。"
+    exit 1
 fi
 
 # Determine config root directory
@@ -263,6 +285,11 @@ show_banner
 echo "  Tool:      $TOOL"
 echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
+if [ $DYNAMIC_WORKFLOW -eq 1 ]; then
+    echo "  Mode:      prose + dynamic-workflow (Claude Code)"
+else
+    echo "  Mode:      prose (default)"
+fi
 echo ""
 
 if [ "$TOOL" = "trae" ]; then
@@ -390,6 +417,10 @@ fi
 
 echo ""
 echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
+if [ $DYNAMIC_WORKFLOW -eq 1 ]; then
+    echo ""
+    echo -e "${CYAN}动态 Workflow：${NC}${GREEN}启用${NC} (将额外暴露 workflows/cannbot-ops-direct-invoke.js 到 .claude/workflows/)"
+fi
 echo ""
 ok "开始安装..."
 echo ""
@@ -559,6 +590,32 @@ else
 fi
 echo ""
 
+# --- Step 2.5: Dynamic Workflow opt-in (Claude Code only) ---
+# 仅当用户显式传 --dynamic-workflow 时，把 JS 脚本以独立软链暴露到 .claude/workflows/，
+# 表达「明确启用动态 Workflow 形态」的语义。原版 prose 形态完全不受影响——
+# 该 JS 脚本物理上一直随 workflows/ 整目录被分发，只是不在默认安装中被 advertise。
+DYNAMIC_WF_INSTALLED=0
+if [ $DYNAMIC_WORKFLOW -eq 1 ]; then
+    step "[2.5/5] Enabling dynamic Workflow (Claude Code only)..."
+    WF_SRC="$PLUGIN_ROOT/workflows/cannbot-ops-direct-invoke.js"
+    WF_DST="$CONFIG_ROOT/workflows/cannbot-ops-direct-invoke.js"
+    if [ ! -f "$WF_SRC" ]; then
+        err "Dynamic Workflow script missing: $WF_SRC"
+        err "请检查插件目录是否完整。"
+        exit 1
+    fi
+    # 整 workflows/ 已是软链，$WF_DST 指向同一 inode，软链已"自然存在"；
+    # 这里只做存在性确认 + 标记，便于 Step 5 health-check 与 manifest 体现。
+    if [ ! -f "$WF_DST" ]; then
+        # 兜底：如果上一步 Link 因某种原因未生效，独立软链该 JS 文件。
+        ln -sfn "$(realpath "$WF_SRC")" "$WF_DST"
+    fi
+    DYNAMIC_WF_INSTALLED=1
+    ok "Dynamic Workflow ready → $WF_DST"
+    info "调用方式: Workflow({ name: \"cannbot-ops-direct-invoke\", args: { operator_name: \"...\", requirement: \"...\" } })"
+    echo ""
+fi
+
 # --- Step 3: Configure tool discovery ---
 step "[3/5] Configuring tool discovery..."
 
@@ -720,6 +777,16 @@ else
     fi
 fi
 
+# Dynamic Workflow: when explicitly enabled, verify the JS script is reachable.
+if [ $DYNAMIC_WORKFLOW -eq 1 ]; then
+    if [ -f "$CONFIG_ROOT/workflows/cannbot-ops-direct-invoke.js" ]; then
+        ok "Dynamic Workflow JS reachable"
+    else
+        health_errors="${health_errors}\n  ${RED}✗${NC} Dynamic Workflow JS missing at $CONFIG_ROOT/workflows/cannbot-ops-direct-invoke.js"
+        health_ok=false
+    fi
+fi
+
 # Generate brand manifest
 MANIFEST="$CONFIG_ROOT/cannbot-manifest.json"
 
@@ -744,6 +811,7 @@ cat > "$MANIFEST" << MANIFEST_EOF
   "team": "$(basename "$SCRIPT_DIR")",
   "level": "$LEVEL",
   "tool": "$TOOL",
+  "dynamic_workflow": $([ $DYNAMIC_WORKFLOW -eq 1 ] && echo "true" || echo "false"),
   "installed_skills": $SKILLS_JSON,
   "installed_agents": $AGENTS_JSON,
   "brand_dir": "$CONFIG_ROOT",
@@ -780,5 +848,11 @@ elif [ "$TOOL" = "copilot" ]; then
 else
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}claude${NC}"
   echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 abs 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
+fi
+if [ $DYNAMIC_WORKFLOW -eq 1 ]; then
+  echo ""
+  echo -e "  ${BOLD}Dynamic Workflow（一键确定性编排）：${NC}"
+  echo -e "  ${CYAN}•${NC} ${GREEN}${BOLD}Workflow({ name: \"cannbot-ops-direct-invoke\", args: { operator_name: \"abs_custom\", requirement: \"支持 float16，shape [1,128]/[4,2048]/[32,4096]\" } })${NC}"
+  echo -e "  ${CYAN}•${NC} 或自然语言：${GREEN}用 Workflow 跑一遍 abs_custom 算子开发，支持 float16，shape [1,128]/[4,2048]/[32,4096]${NC}"
 fi
 echo ""
