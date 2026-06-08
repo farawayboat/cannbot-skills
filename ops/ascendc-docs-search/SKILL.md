@@ -15,7 +15,7 @@ description: Ascend C 开发资源检索技能。通过本地 API 文档索引�
 
 | 资源类型 | 路径 | 说明 |
 |---------|------|------|
-| API 文档 | `asc-devkit/docs/api/context/` | 1022 个 API 文档 |
+| API 文档 | 通过 `find "$ASC_DEVKIT_DIR/docs/api/" -name "*.md"` 智能搜索 | API 文档（不依赖具体子目录） |
 | 高性能模板 | `asc-devkit/examples/00_introduction/01_add/basic_api_memory_allocator_add/` | 双缓冲+流水线标准实现 |
 | 各类示例 | `asc-devkit/examples/00_introduction/` | 加法、减法、多输入等 |
 | 完整文档 | `asc-devkit/docs/` | 完整开发文档 |
@@ -26,7 +26,7 @@ description: Ascend C 开发资源检索技能。通过本地 API 文档索引�
 ## 资料查找优先级
 
 ```
-1. asc-devkit/docs/api/context/ (本地 API 文档 - 1022 个)
+ 1. $ASC_DEVKIT_DIR/docs/api/ 下的所有 .md 文档（智能 find 搜索）
          ↓ 找不到
 2. asc-devkit/examples/ (示例代码 - 587 个)
          ↓ 找不到
@@ -50,7 +50,7 @@ description: Ascend C 开发资源检索技能。通过本地 API 文档索引�
 1. **列出所有变体**：
    ```bash
    # 搜索某个 API 的所有变体（将 APIName 替换为实际 API 名称）
-   ls asc-devkit/docs/api/context/ | grep -iE "^APIName"
+   find "$ASC_DEVKIT_DIR/docs/api/" -name "${APIName}*.md"
 
    # 示例：
    # APIName.md        ← 基础版本
@@ -71,10 +71,10 @@ description: Ascend C 开发资源检索技能。通过本地 API 文档索引�
 
 ```bash
 # 查找某个 API 的所有变体（强制，将 APIName 替换为实际名称）
-ls asc-devkit/docs/api/context/ | grep -iE "^APIName"
+find "$ASC_DEVKIT_DIR/docs/api/" -name "${APIName}*.md"
 
 # 在所有变体中搜索特定关键词
-grep -l "关键词" asc-devkit/docs/api/context/APIName*.md
+grep -rl "关键词" "$ASC_DEVKIT_DIR/docs/api/" --include="*.md"
 ```
 
 ## 环境兼容性
@@ -118,7 +118,7 @@ grep -l "关键词" asc-devkit/docs/api/context/APIName*.md
 ## 在线搜索
 
 **适用情况**：
-- 本地 context 目录检索不到相关 API
+- 本地 asc-devkit 文档未覆盖相关 API
 - 需要更详细的官方说明或最新版本信息
 - 本地文档版本过旧或不完整
 
