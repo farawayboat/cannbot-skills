@@ -16,7 +16,7 @@ Phase 3: 设计表达            (分支)
 Phase 4: AscendC 生成与验证   (分支)
   ├─ 简单算子: 开发实现 + 代码审查 + 修复循环 (ops-direct-invoke: 渐进式开发 + REVIEW.md + 最多3轮修复)
   └─ 复杂算子: 转译          (tilelang2ascend-translator + 退化检测 + 迭代)
-Phase 5: 性能分析            (tilelang2ascend-performance-analyzer)
+Phase 5: 性能分析            (ops-profiling --compare 模式)
 Phase 6: 全量验证
 Phase 7: Trace 记录          (tilelang2ascend-trace-recorder)
 ```
@@ -91,42 +91,27 @@ CANNBot 会自动调度 ascend-kernel-developer 按 7 Phase 流程执行：
 7. 全量用例验证
 8. 生成 trace.md 记录完整过程
 
-#### 场景二：Benchmark 批量评测
+#### 场景二：批量性能测试
 
-适用于批量评测算子的生成效果，支持单 NPU 串行或多 NPU 并行执行。
+适用于对多个已生成算子进行批量性能对比测试，支持单 NPU 串行或多 NPU 并行执行。
 
 **操作步骤**：
 
-1. 进入 plugins-community/ascendc-ops-lab-developer 目录，执行批量调度脚本：
+1. 确保每个算子目录下已有 `model.py`、`model_new_ascendc.py` 和测试用例文件
+2. 执行批量测试脚本：
 
-**单 NPU 串行模式**：
 ```bash
-bash workflows/scripts/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/NPUKernelBench \
-    --level 1 \
-    --range 1-30 \
-    --npu 0 \
-    --output /path/to/output
-```
-
-**多 NPU 并行模式**（推荐）：
-```bash
-bash workflows/scripts/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/NPUKernelBench \
-    --level 1 \
-    --range 1-30 \
-    --npu-list "0,1,2,3,4,5" \
-    --output /path/to/output
+bash .claude/skills/ops-profiling/scripts/msprof_profile_run.sh --batch \
+    --base-dir /path/to/output_performance \
+    --max-jobs 7 \
+    --device-start 1
 ```
 
 **参数说明**：
-- `--benchmark-dir`: Benchmark 根目录路径（必填）
-- `--level`: Level 编号，如 1, 2, 3（必填）
-- `--range`: 算子范围，如 `1-30`（与 `--ids` 二选一）
-- `--ids`: 指定算子编号列表，逗号分隔，如 `3,7,15`（与 `--range` 二选一）
-- `--npu`: 单 NPU 设备 ID，如 0（默认 0，与 `--npu-list` 互斥）
-- `--npu-list`: 多 NPU 列表，逗号分隔，如 `0,1,2,3,4,5`（与 `--npu` 互斥，优先级更高）
-- `--output`: 输出目录（必填）
+- `--base-dir`: 包含多个算子输出子目录的根目录（必填）
+- `--max-jobs`: 最大并发数（默认 7）
+- `--device-start`: 起始 NPU 设备 ID（默认 1）
+- `--warm-up`: 预热次数（默认 3）
 
 ### 产出物示例
 
@@ -159,7 +144,7 @@ bash workflows/scripts/run_benchmark_ascendc.sh \
 | `tilelang2ascend-tilelang-designer` | TileLang kernel 设计表达 | 复杂算子 |
 | `tilelang2ascend-translator` | TileLang→AscendC 转译 | 复杂算子 |
 | `tilelang2ascend-operator-project-init` | Kernel 工程初始化 | 所有 |
-| `tilelang2ascend-performance-analyzer` | 性能测试分析 | 所有 |
+| `ops-profiling` | 性能测试分析（--compare 模式） | 所有 |
 | `tilelang2ascend-trace-recorder` | 执行记录生成 | 所有 |
 
 ## 四、常见问题

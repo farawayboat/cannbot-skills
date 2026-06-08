@@ -9,7 +9,7 @@ skills:
   - ascendc-tiling-design
   - tilelang2ascend-case-simplifier
   - tilelang2ascend-operator-project-init
-  - tilelang2ascend-performance-analyzer
+  - ops-profiling
   - ascendc-precision-debug
   - tilelang2ascend-precision-tuning
   - tilelang2ascend-tilelang-designer
@@ -105,7 +105,7 @@ Phase 3: 设计表达            (分支)
 Phase 4: AscendC 生成与验证   (分支)
   ├─ 简单算子: 开发实现 + 代码审查 + 修复循环 (ops-direct-invoke: 渐进式开发 + REVIEW.md + 最多3轮修复)
   └─ 复杂算子: 转译          (tilelang2ascend-translator + 退化检测 + 迭代)
-Phase 5: 性能分析            (tilelang2ascend-performance-analyzer)
+Phase 5: 性能分析            (ops-profiling --compare 模式)
 Phase 6: 全量验证            (恢复全量用例、验证、修复)
 Phase 7: Trace 记录          (tilelang2ascend-trace-recorder)
 ```

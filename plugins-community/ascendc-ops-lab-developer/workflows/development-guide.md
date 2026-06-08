@@ -24,7 +24,7 @@ ascend-kernel-developer Subagent
     ├── Phase 4: AscendC 生成与验证（分支）
     │     ├─ 简单: ops-direct-invoke 开发实现 + 代码审查 + 修复循环（3轮上限）
     │     └─ 复杂: AscendC 转译 (tilelang2ascend-translator) ← 迭代循环（3轮上限）
-    ├── Phase 5: 性能分析 (tilelang2ascend-performance-analyzer)
+    ├── Phase 5: 性能分析 (ops-profiling --compare 模式)
     ├── Phase 6: 全量验证
     └── Phase 7: Trace 记录 (tilelang2ascend-trace-recorder)
 ```

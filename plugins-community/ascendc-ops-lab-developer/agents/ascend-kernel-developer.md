@@ -9,7 +9,7 @@ skills:
   - tilelang2ascend-operator-project-init
   - tilelang2ascend-translator
   - tilelang2ascend-case-simplifier
-  - tilelang2ascend-performance-analyzer
+  - ops-profiling
   - ascendc-precision-debug
   - tilelang2ascend-precision-tuning
   - tilelang2ascend-tilelang-designer
@@ -49,7 +49,7 @@ Phase 3: 设计表达              (分支)
 Phase 4: AscendC 生成与验证    (分支)
   ├─ 简单算子: 开发实现 + 代码审查 + 修复循环 (ops-direct-invoke: 渐进式开发 + REVIEW.md + 最多3轮修复)
   └─ 复杂算子: TileLang→AscendC 转译 (tilelang2ascend-translator + 退化检测 + 迭代)
-Phase 5: 性能分析              (tilelang2ascend-performance-analyzer)
+Phase 5: 性能分析              (ops-profiling --compare 模式)
 Phase 6: 全量用例验证
 Phase 7: Trace 记录            (tilelang2ascend-trace-recorder)
 ```
@@ -69,8 +69,8 @@ Phase 7: Trace 记录            (tilelang2ascend-trace-recorder)
 | 构建脚本 | `.claude/skills/tilelang2ascend-translator/scripts/build_ascendc.py` | AscendC kernel 编译 |
 | 验证脚本 | `.claude/skills/tilelang2ascend-translator/scripts/verification_ascendc.py` | AscendC 正确性验证 |
 | 验证脚本 | `.claude/skills/tilelang2ascend-tilelang-designer/scripts/verification_tilelang.py` | TileLang 正确性验证 |
-| 性能测试 | `.claude/skills/tilelang2ascend-performance-analyzer/script/performance.py` | 性能对比测试 |
-| 批处理 | `batch_run_performance.sh` | 批量性能测试 |
+| 性能测试 | `msprof_profile_run.sh --compare` | 性能对比测试（--compare 模式） |
+| 批处理 | `msprof_profile_run.sh --batch` | 批量性能测试 |
 
 ### Hook 行为
 
@@ -184,7 +184,7 @@ Phase 7: Trace 记录            (tilelang2ascend-trace-recorder)
 - `tilelang2ascend-tilelang-designer`：BlockLevelDesign.md、TileLangAscendProgrammingGuide.md、TileLangDebug.md、evaluate_tilelang.sh
 - `tilelang2ascend-translator`：dsl2Ascendc.md、TileLang-AscendC-API-Mapping.md、AscendC_knowledge/、AscendCVerification.md、evaluate_ascendc.sh
 - `tilelang2ascend-operator-project-init`：templates/ascend-kernel/（完整项目模板）、scripts/detect_ascend_kernel_project.sh
-- `tilelang2ascend-performance-analyzer`：performance.py
+- `ops-profiling`：msprof_profile_run.sh --compare / msprof_perf_summary.py --compare
 - `tilelang2ascend-trace-recorder`：evaluate_tilelang.sh、evaluate_ascendc.sh
 - `ascendc-precision-debug`：SKILL.md（快速决策树 + 数据搬运排查 + 症状定位）、references/、scripts/
 - `tilelang2ascend-precision-tuning`：SKILL.md（构造式审计方法论 + 症状-原因速查表 + 常见陷阱速查 + 诊断模式）、references/(precision_knowledge_base.json, decomposition_examples/)、scripts/(precision_forensics.py, precision_gate.py, precision_knowledge.py)
@@ -589,7 +589,7 @@ elif op_type == "complex":
 #### 4-S.4 性能验收
 
 1. 编译通过且审查 PASS 后，进行性能数据采集
-2. 使用 `tilelang2ascend-performance-analyzer` skill 采集性能数据
+2. 使用 `ops-profiling` skill（--compare 模式）采集性能数据
 3. 性能数据归档到 `{output_dir}/performance.json`
 4. 达标判定：加速比 ≥ 0.6x PyTorch reference → 达标
 
@@ -817,7 +817,7 @@ class ModelNew(nn.Module):
 
 ## Phase 5: 性能分析
 
-调用 `tilelang2ascend-performance-analyzer` skill，对已通过正确性验证的算子实现进行性能测试。
+调用 `ops-profiling` skill（--compare 模式），对已通过正确性验证的算子实现进行性能测试。
 
 **前置条件**：
 - `{output_dir}/model.py` 已存在（必有）
@@ -825,8 +825,8 @@ class ModelNew(nn.Module):
 - `{output_dir}/model_new_tilelang.py` 若存在，默认不纳入性能测试；只有用户明确要求时才测试
 
 **流程**：
-1. **调用 performance-analyzer skill**：传入 `output_dir` 目录路径
-2. **执行性能测试**：默认测试 `reference` 和 `ascendc`，使用 `@script/performance.py` 进行对比测试；只有用户明确要求时才额外纳入 `tilelang`
+1. **调用 ops-profiling skill（--compare 模式）**：传入 `output_dir` 目录路径
+2. **执行性能测试**：默认测试 `reference` 和 `ascendc`，使用 `msprof_profile_run.sh --compare` 或 `msprof_perf_summary.py --compare` 进行对比测试；只有用户明确要求时才额外纳入 `tilelang`
 3. **获取性能报告**：记录各实现的耗时和加速比
 
 **产出**：性能分析报告，`performance.json`，记录每个 case 的加速比

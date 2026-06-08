@@ -53,7 +53,6 @@ INTERCEPTED_PATTERNS = [
     (_SH_INTERP, r"evaluate_tilelang\.sh"),
     (_SH_INTERP, r"evaluate_ascendc\.sh"),
     (_PY_INTERP, r"performance\.py"),
-    (_SH_INTERP, r"batch_run_performance\.sh"),
     (_PY_INTERP, r"build_ascendc\.py"),
     (_PY_INTERP, r"verification_ascendc\.py"),
     (_PY_INTERP, r"verification_tilelang\.py"),
