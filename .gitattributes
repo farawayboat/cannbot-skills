@@ -6,14 +6,11 @@
 *.h   text eol=lf
 *.hpp text eol=lf
 *.hh  text eol=lf
-
 # Python
 *.py text eol=lf
-
 # Shell scripts
 *.sh   text eol=lf
 *.bash text eol=lf
-
 # Documentation & config
 *.md   text eol=lf
 *.yaml text eol=lf
@@ -23,19 +20,16 @@
 *.txt  text eol=lf
 *.cfg  text eol=lf
 *.ini  text eol=lf
-
 # Web
 *.js   text eol=lf
 *.ts   text eol=lf
 *.css  text eol=lf
 *.html text eol=lf
 *.svg  text eol=lf
-
 # CMake & Docker
 CMakeLists.txt text eol=lf
 *.cmake text eol=lf
 Dockerfile text eol=lf
-
 # Binary files
 *.png  binary
 *.jpg  binary
@@ -50,3 +44,4 @@ Dockerfile text eol=lf
 *.tar  binary
 *.gz   binary
 *.whl  binary
+plugins-official/ops-registry-invoke/operators/matmul_bf16/docs/matmul_bf16_session_full.json filter=lfs diff=lfs merge=lfs -text
