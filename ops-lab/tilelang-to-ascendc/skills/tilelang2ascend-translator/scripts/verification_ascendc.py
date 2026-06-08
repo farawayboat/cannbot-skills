@@ -54,8 +54,8 @@ REQUIRED_MATCHED_RATIO = 0.9
 
 # allclose 判定阈值 (atol, rtol)：|actual - golden| <= atol + rtol * |golden|
 ALLCLOSE_TOLS_STR = {
-    "float32":  (1e-3, 2**(-13)),  # 2**(-13)=1.220703125e-4
-    "float16":  (9e-2, 2**(-10)),  # 2**(-10)=9.765625e-4
+    "float32": (1e-3, 2**(-13)),  # 2**(-13)=1.220703125e-4
+    "float16": (9e-2, 2**(-10)),  # 2**(-10)=9.765625e-4
     "bfloat16": (1e-1, 2**(-7)),   # 2**(-7)=7.8125e-3
 }
 ALLCLOSE_DEFAULT_TOLS = ALLCLOSE_TOLS_STR["float32"]
@@ -80,12 +80,12 @@ def _build_dtype_rank():
         torch.float32: 90,
         torch.float16: 80,
         torch.bfloat16: 70,
-        torch.int64:   50,
-        torch.int32:   40,
-        torch.int16:   30,
-        torch.int8:    20,
-        torch.uint8:   20,
-        torch.bool:    10,
+        torch.int64: 50,
+        torch.int32: 40,
+        torch.int16: 30,
+        torch.int8: 20,
+        torch.uint8: 20,
+        torch.bool: 10,
     }
     for name in ("float8_e4m3fn", "float8_e4m3", "float8_e5m2fn", "float8_e5m2"):
         dt = getattr(torch, name, None)
@@ -136,11 +136,11 @@ def _infer_input_type(inputs):
         input_type = "int" if _is_int_like_dtype(top_dtype) else "float"
         return input_type, top_dtype
 
-    tensor_lists = [
-        x for x in inputs
-        if isinstance(x, (list, tuple)) and len(x) > 0
-        and all(isinstance(e, torch.Tensor) for e in x)
-    ]
+    tensor_lists = []
+    for x in inputs:
+        if isinstance(x, (list, tuple)) and len(x) > 0 \
+                and all(isinstance(e, torch.Tensor) for e in x):
+            tensor_lists.append(x)
     if tensor_lists:
         top_dtype = tensor_lists[0][0].dtype
         input_type = "int" if _is_int_like_dtype(top_dtype) else "float"
@@ -167,22 +167,22 @@ def _get_limits(data_type):
     | FLOAT8 E5M2  | 2^{-3}                | 2^{-5}            | 2^{-2}        |
     """
     str_to_limits = {
-        "float16":     (2**(-11), 2**(-16), 2**(-10)),
-        "bfloat16":    (2**(-8),  2**(-16), 2**(-7)),
-        "float32":     (2**(-14), 2**(-30), 2**(-13)),
-        "hifloat32":   (2**(-12), 2**(-28), 2**(-11)),
-        "float8_e4m3": (2**(-4),  2**(-6),  2**(-3)),
-        "float8_e5m2": (2**(-3),  2**(-5),  2**(-2)),
-        "fp8_e4m3":    (2**(-4),  2**(-6),  2**(-3)),
-        "fp8_e5m2":    (2**(-3),  2**(-5),  2**(-2)),
+        "float16": (2**(-11), 2**(-16), 2**(-10)),
+        "bfloat16": (2**(-8), 2**(-16), 2**(-7)),
+        "float32": (2**(-14), 2**(-30), 2**(-13)),
+        "hifloat32": (2**(-12), 2**(-28), 2**(-11)),
+        "float8_e4m3": (2**(-4), 2**(-6), 2**(-3)),
+        "float8_e5m2": (2**(-3), 2**(-5), 2**(-2)),
+        "fp8_e4m3": (2**(-4), 2**(-6), 2**(-3)),
+        "fp8_e5m2": (2**(-3), 2**(-5), 2**(-2)),
     }
     if isinstance(data_type, str):
         return str_to_limits.get(data_type.lower(), (2**(-14), 2**(-30), 2**(-13)))
 
     dtype_limits_map = {
-        torch.float16:  (2**(-11), 2**(-16), 2**(-10)),
-        torch.bfloat16: (2**(-8),  2**(-16), 2**(-7)),
-        torch.float32:  (2**(-14), 2**(-30), 2**(-13)),
+        torch.float16: (2**(-11), 2**(-16), 2**(-10)),
+        torch.bfloat16: (2**(-8), 2**(-16), 2**(-7)),
+        torch.float32: (2**(-14), 2**(-30), 2**(-13)),
     }
 
     float8_e4m3 = getattr(torch, 'float8_e4m3fn', None) or getattr(torch, 'float8_e4m3', None)
@@ -212,9 +212,9 @@ def _get_allclose_tols(data_type):
         return ALLCLOSE_TOLS_STR.get(data_type.lower(), ALLCLOSE_DEFAULT_TOLS)
 
     dtype_map = {
-        torch.float16:  ALLCLOSE_TOLS_STR["float16"],
+        torch.float16: ALLCLOSE_TOLS_STR["float16"],
         torch.bfloat16: ALLCLOSE_TOLS_STR["bfloat16"],
-        torch.float32:  ALLCLOSE_TOLS_STR["float32"],
+        torch.float32: ALLCLOSE_TOLS_STR["float32"],
     }
     return dtype_map.get(data_type, ALLCLOSE_DEFAULT_TOLS)
 
@@ -222,6 +222,54 @@ def _get_allclose_tols(data_type):
 # ---------------------------------------------------------------------------
 # NPU Benchmark 三项精度判定
 # ---------------------------------------------------------------------------
+
+def _build_accuracy_metrics(matched_ratio, max_abs_diff, mere, rel_thr, sv_thr, sv_err,
+                            atol, rtol, allclose_violation_count, total_finite,
+                            matched_count, small_count, normal_count,
+                            allclose_ok, ratio_ok, mere_ok):
+    """构建精度验证的 metrics 字典。"""
+    return {
+        "matched_ratio": matched_ratio,
+        "max_abs_diff": max_abs_diff,
+        "MERE": mere,
+        "rel_threshold": rel_thr,
+        "small_value_threshold": sv_thr,
+        "small_value_error": sv_err,
+        "atol": atol,
+        "rtol": rtol,
+        "max_error_cap_violation_count": allclose_violation_count,
+        "required_matched_ratio": REQUIRED_MATCHED_RATIO,
+        "total_finite": total_finite,
+        "matched_count": matched_count,
+        "small_count": small_count,
+        "normal_count": normal_count,
+        "checks": {
+            "max_error_cap": allclose_ok,
+            "required_matched_ratio": ratio_ok,
+            "MERE": mere_ok,
+        },
+    }
+
+
+def _format_accuracy_message(is_pass, matched_ratio, mere, rel_thr, small_count,
+                              normal_count, allclose_violation_count, total_finite,
+                              atol, rtol, max_abs_diff, allclose_ok, ratio_ok, mere_ok):
+    """构建精度验证的通过/失败消息。"""
+    mere_str = f"{mere:.6g}" if mere is not None else "n/a"
+    if is_pass:
+        return (
+            f"allclose_ok, matched_ratio={matched_ratio:.6f} "
+            f"(req>={REQUIRED_MATCHED_RATIO}), MERE={mere_str} "
+            f"(rel_thr={rel_thr:.3e}), small={small_count}, normal={normal_count}"
+        )
+    return (
+        f"max_error_cap_violations={allclose_violation_count}/{total_finite} "
+        f"(atol={atol:.6e}, rtol={rtol:.6e}, max_abs_diff={max_abs_diff:.6e}, ok={allclose_ok}), "
+        f"matched_ratio={matched_ratio:.6f} (req>={REQUIRED_MATCHED_RATIO}, ok={ratio_ok}), "
+        f"MERE={mere_str} (rel_thr={rel_thr:.6e}, ok={mere_ok}); "
+        f"small_count={small_count}, normal_count={normal_count}"
+    )
+
 
 def _check_accuracy_npu_benchmark(golden, actual, data_type):
     """执行 NPU Benchmark 精度验证（三项判定）。
@@ -272,111 +320,48 @@ def _check_accuracy_npu_benchmark(golden, actual, data_type):
     normal_count = int(normal_mask.sum().item())
     small_count = int(small_mask.sum().item())
     if total_finite > 0:
-        MERE = rel_err.mean().item()
-        mere_ok = MERE < rel_thr
+        mere = rel_err.mean().item()
+        mere_ok = mere < rel_thr
     else:
-        MERE = None
+        mere = None
         mere_ok = True
 
     ratio_ok = matched_ratio >= REQUIRED_MATCHED_RATIO
     is_pass = allclose_ok and ratio_ok and mere_ok
 
-    metrics = {
-        "matched_ratio": matched_ratio,
-        "max_abs_diff": max_abs_diff,
-        "MERE": MERE,
-        "rel_threshold": rel_thr,
-        "small_value_threshold": sv_thr,
-        "small_value_error": sv_err,
-        "atol": atol,
-        "rtol": rtol,
-        "max_error_cap_violation_count": allclose_violation_count,
-        "required_matched_ratio": REQUIRED_MATCHED_RATIO,
-        "total_finite": total_finite,
-        "matched_count": matched_count,
-        "small_count": small_count,
-        "normal_count": normal_count,
-        "checks": {
-            "max_error_cap": allclose_ok,
-            "required_matched_ratio": ratio_ok,
-            "MERE": mere_ok,
-        },
-    }
-
-    if is_pass:
-        mere_str = f"{MERE:.6g}" if MERE is not None else "n/a"
-        return True, metrics, (
-            f"allclose_ok, matched_ratio={matched_ratio:.6f} "
-            f"(req>={REQUIRED_MATCHED_RATIO}), MERE={mere_str} "
-            f"(rel_thr={rel_thr:.3e}), small={small_count}, normal={normal_count}"
-        )
-    else:
-        mere_str = f"{MERE:.6e}" if MERE is not None else "n/a"
-        return False, metrics, (
-            f"max_error_cap_violations={allclose_violation_count}/{total_finite} "
-            f"(atol={atol:.6e}, rtol={rtol:.6e}, max_abs_diff={max_abs_diff:.6e}, ok={allclose_ok}), "
-            f"matched_ratio={matched_ratio:.6f} (req>={REQUIRED_MATCHED_RATIO}, ok={ratio_ok}), "
-            f"MERE={mere_str} (rel_thr={rel_thr:.6e}, ok={mere_ok}); "
-            f"small_count={small_count}, normal_count={normal_count}"
-        )
+    metrics = _build_accuracy_metrics(
+        matched_ratio, max_abs_diff, mere, rel_thr, sv_thr, sv_err,
+        atol, rtol, allclose_violation_count, total_finite,
+        matched_count, small_count, normal_count,
+        allclose_ok, ratio_ok, mere_ok)
+    msg = _format_accuracy_message(
+        is_pass, matched_ratio, mere, rel_thr, small_count,
+        normal_count, allclose_violation_count, total_finite,
+        atol, rtol, max_abs_diff, allclose_ok, ratio_ok, mere_ok)
+    return is_pass, metrics, msg
 
 
 # ---------------------------------------------------------------------------
 # 非计算类：二进制完全一致比对
 # ---------------------------------------------------------------------------
 
-def _compare_binary_exact(lhs, rhs, path):
-    """非计算类：二进制完全一致比对。
+def _view_int_dtype(dt):
+    """将浮点/复数 dtype 映射为相同位宽的整型 dtype（用于 bit-exact 比较）。"""
+    if dt in (torch.float64, torch.complex64):
+        return torch.int64
+    if dt in (torch.float32,):
+        return torch.int32
+    if dt in (torch.float16, torch.bfloat16):
+        return torch.int16
+    for name in ("float8_e4m3fn", "float8_e4m3", "float8_e5m2fn", "float8_e5m2"):
+        fp8 = getattr(torch, name, None)
+        if fp8 is not None and dt == fp8:
+            return torch.int8
+    return None
 
-    - 浮点 dtype：通过 view-as-int 比较底层 bit pattern，可识别 NaN payload 差异
-    - 整型 / bool：直接 torch.equal
-    - 复数：实部/虚部分别 view-as-int 比较
 
-    Returns:
-        (ok, message)
-    """
-    fw = lhs.contiguous().detach().cpu()
-    impl = rhs.contiguous()
-    if isinstance(impl, torch.Tensor):
-        impl = impl.detach().cpu()
-    else:
-        return False, f"{path}: non-tensor impl output (type={type(impl).__name__})"
-
-    if fw.shape != impl.shape:
-        return False, f"{path}: shape mismatch: ref={tuple(fw.shape)}, cand={tuple(impl.shape)}"
-    if fw.dtype != impl.dtype:
-        return False, f"{path}: dtype mismatch: ref={fw.dtype}, cand={impl.dtype}"
-
-    def _view_int_dtype(dt):
-        if dt in (torch.float64, torch.complex64):
-            return torch.int64
-        if dt in (torch.float32,):
-            return torch.int32
-        if dt in (torch.float16, torch.bfloat16):
-            return torch.int16
-        for name in ("float8_e4m3fn", "float8_e4m3", "float8_e5m2fn", "float8_e5m2"):
-            fp8 = getattr(torch, name, None)
-            if fp8 is not None and dt == fp8:
-                return torch.int8
-        return None
-
-    if fw.dtype.is_complex:
-        fw_real_bits = torch.view_as_real(fw)
-        impl_real_bits = torch.view_as_real(impl)
-        view_dt = _view_int_dtype(torch.float32) if fw.dtype == torch.complex64 else torch.int64
-        equal = torch.equal(fw_real_bits.view(view_dt), impl_real_bits.view(view_dt))
-    elif fw.dtype.is_floating_point:
-        view_dt = _view_int_dtype(fw.dtype)
-        if view_dt is None:
-            return False, f"{path}: unsupported float dtype for bit-exact: {fw.dtype}"
-        equal = torch.equal(fw.view(view_dt), impl.view(view_dt))
-    else:
-        equal = torch.equal(fw, impl)
-
-    if equal:
-        return True, f"{path}: bit-exact matched"
-
-    # 构建详细错误信息
+def _build_bit_mismatch_detail(fw, impl):
+    """构建 bit-exact 不匹配时的详细错误信息。"""
     if fw.dtype.is_floating_point and not fw.dtype.is_complex:
         view_dt = _view_int_dtype(fw.dtype)
         fw_bits = fw.view(view_dt).flatten()
@@ -409,7 +394,48 @@ def _compare_binary_exact(lhs, rhs, path):
             detail += (
                 f"    [{idx}]: ref={fw_flat[idx].item()}, cand={impl_flat[idx].item()}\n"
             )
+    return violation_count, detail
 
+
+def _compare_binary_exact(lhs, rhs, path):
+    """非计算类：二进制完全一致比对。
+
+    - 浮点 dtype：通过 view-as-int 比较底层 bit pattern，可识别 NaN payload 差异
+    - 整型 / bool：直接 torch.equal
+    - 复数：实部/虚部分别 view-as-int 比较
+
+    Returns:
+        (ok, message)
+    """
+    fw = lhs.contiguous().detach().cpu()
+    impl = rhs.contiguous()
+    if isinstance(impl, torch.Tensor):
+        impl = impl.detach().cpu()
+    else:
+        return False, f"{path}: non-tensor impl output (type={type(impl).__name__})"
+
+    if fw.shape != impl.shape:
+        return False, f"{path}: shape mismatch: ref={tuple(fw.shape)}, cand={tuple(impl.shape)}"
+    if fw.dtype != impl.dtype:
+        return False, f"{path}: dtype mismatch: ref={fw.dtype}, cand={impl.dtype}"
+
+    if fw.dtype.is_complex:
+        fw_real_bits = torch.view_as_real(fw)
+        impl_real_bits = torch.view_as_real(impl)
+        view_dt = _view_int_dtype(torch.float32) if fw.dtype == torch.complex64 else torch.int64
+        equal = torch.equal(fw_real_bits.view(view_dt), impl_real_bits.view(view_dt))
+    elif fw.dtype.is_floating_point:
+        view_dt = _view_int_dtype(fw.dtype)
+        if view_dt is None:
+            return False, f"{path}: unsupported float dtype for bit-exact: {fw.dtype}"
+        equal = torch.equal(fw.view(view_dt), impl.view(view_dt))
+    else:
+        equal = torch.equal(fw, impl)
+
+    if equal:
+        return True, f"{path}: bit-exact matched"
+
+    violation_count, detail = _build_bit_mismatch_detail(fw, impl)
     return False, (
         f"{path}: bit-exact mismatch, {violation_count}/{fw.numel()} elements differ "
         f"(dtype={fw.dtype}){detail}"
@@ -548,22 +574,8 @@ def _tensor_diff_summary(lhs: torch.Tensor, rhs: torch.Tensor):
     return _int_diff_summary(lhs, rhs, lhs.numel())
 
 
-def _compare_tensors(lhs, rhs, path, input_type=None, non_compute=False):
-    """Compare two tensors using NPU Benchmark precision standards.
-
-    决策矩阵（non_compute=False 时）：
-        | 输出 dtype | 输入类型    | 类别        | 判定                    |
-        |-----------|------------|------------|------------------------|
-        | bool      | 任意        | bool 输出   | torch.equal            |
-        | int       | int        | 整数计算类   | |                                 diff| == 0              |
-        | int       | float      | 量化类      | |                                 diff| <= 1              |
-        | int       | no_tensor  | 整数计算类   | |                                 diff| == 0              |
-        | float     | 任意        | 浮点计算类   | NPU Benchmark 三项判定  |
-    """
-    if lhs.shape != rhs.shape:
-        return False, f"{path}: shape mismatch: ref={tuple(lhs.shape)}, cand={tuple(rhs.shape)}"
-
-    # NaN 检查
+def _check_nan_inf(lhs, rhs, path):
+    """检查 NaN / Inf 一致性。返回 (ok, message)，ok=False 表示不匹配。"""
     actual_nan = torch.isnan(lhs)
     golden_nan = torch.isnan(rhs)
     if (actual_nan ^ golden_nan).any():
@@ -574,7 +586,6 @@ def _compare_tensors(lhs, rhs, path, input_type=None, non_compute=False):
             f"cand={impl_nan_count}/{rhs.numel()}"
         )
 
-    # Inf 检查
     actual_inf = torch.isinf(lhs)
     golden_inf = torch.isinf(rhs)
     if (actual_inf ^ golden_inf).any():
@@ -590,12 +601,125 @@ def _compare_tensors(lhs, rhs, path, input_type=None, non_compute=False):
         if not torch.equal(actual_sign, golden_sign):
             return False, f"{path}: Inf sign mismatch"
 
-    finite_mask = torch.isfinite(lhs) & torch.isfinite(rhs)
-    finite_count = finite_mask.sum().item()
+    return True, ""
+
+
+def _compare_int_tensors(lhs_finite, rhs_finite, path, input_type,
+                          finite_count, total_numel):
+    """整型输出比较：按 input_type 分流为量化类 / 整数计算类。"""
+    # input_type == "float" → 量化类 (|diff|<=1)
+    if input_type == "float":
+        diff = (lhs_finite.to(torch.int64) - rhs_finite.to(torch.int64)).abs()
+        violation_count = int((diff > 1).sum().item())
+        if violation_count == 0:
+            return True, (
+                f"{path}: quant matched (fp->int, |diff|<=1, "
+                f"{finite_count}/{total_numel} finite)"
+            )
+        max_diff = int(diff.max().item())
+        violation_idx = torch.where(diff > 1)[0]
+        num_to_show = min(10, len(violation_idx))
+        detail = f", first {num_to_show} quant violations:\n"
+        for i in range(num_to_show):
+            idx = violation_idx[i].item()
+            detail += (
+                f"    [{idx}]: ref={lhs_finite[idx].item()}, "
+                f"cand={rhs_finite[idx].item()}, |diff|={diff[idx].item()}\n"
+            )
+        return False, (
+            f"{path}: quant mismatch (fp->int, |diff|<=1), "
+            f"{violation_count}/{diff.numel()} violations, max_abs_diff={max_diff}"
+            f"{detail}"
+        )
+
+    # 整数计算类：先用 LSB tolerance，否则严格相等
+    tol = INT_LSB_TOLERANCE.get(lhs_finite.dtype) \
+        if lhs_finite.dtype == rhs_finite.dtype else None
+    if tol is not None:
+        diff = (rhs_finite.to(torch.int32) - lhs_finite.to(torch.int32)).abs()
+        max_abs = diff.max().item() if diff.numel() else 0
+        if max_abs <= tol:
+            return True, (
+                f"{path}: int matched within ±{tol} LSB "
+                f"(max_abs_diff={max_abs}, dtype={lhs_finite.dtype}, "
+                f"{finite_count}/{total_numel} finite)"
+            )
+        return False, f"{path}: {_tensor_diff_summary(lhs_finite, rhs_finite)}"
+    if torch.equal(lhs_finite, rhs_finite):
+        return True, (
+            f"{path}: int matched (strict, {finite_count}/{total_numel} finite)"
+        )
+    return False, f"{path}: {_tensor_diff_summary(lhs_finite, rhs_finite)}"
+
+
+def _compare_bool_tensors(lhs_finite, rhs_finite, finite_count, total_numel, path):
+    """Compare bool tensors with strict element-wise equality."""
+    if torch.equal(lhs_finite, rhs_finite):
+        return True, f"{path}: bool matched ({finite_count}/{total_numel} finite)"
+    diff_idx = torch.where(lhs_finite != rhs_finite)[0]
+    violation_count = int(diff_idx.numel())
+    num_to_show = min(10, violation_count)
+    detail = f", first {num_to_show} mismatches:\n"
+    for i in range(num_to_show):
+        idx = diff_idx[i].item()
+        detail += f"    [{idx}]: ref={lhs_finite[idx].item()}, cand={rhs_finite[idx].item()}\n"
+    return False, (
+        f"{path}: bool mismatch, {violation_count}/{lhs_finite.numel()} elements differ"
+        f"{detail}"
+    )
+
+
+def _compare_complex_tensors(lhs, rhs, path):
+    """Compare complex tensors: run NPU Benchmark 3 checks on real/imag parts separately."""
+    passed_r, metrics_r, _msg_r = _check_accuracy_npu_benchmark(rhs.real, lhs.real, rhs.real.dtype)
+    passed_i, metrics_i, _msg_i = _check_accuracy_npu_benchmark(rhs.imag, lhs.imag, rhs.imag.dtype)
+    passed = passed_r and passed_i
+    if passed:
+        return True, (
+            f"{path}: matched, "
+            f"MR(real={metrics_r['matched_ratio']:.6f}, imag={metrics_i['matched_ratio']:.6f}), "
+            f"MERE(real={metrics_r['MERE']:.6g}, imag={metrics_i['MERE']:.6g}), "
+            f"allclose_ok(real={metrics_r['checks']['max_error_cap']}, "
+            f"imag={metrics_i['checks']['max_error_cap']})"
+        )
+    return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
+
+
+def _compare_float_tensors(lhs_finite, rhs_finite, lhs, finite_count, total_numel, path):
+    """Compare float tensors using NPU Benchmark 3 checks."""
+    if rhs_finite.dtype != lhs_finite.dtype:
+        rhs_finite = rhs_finite.to(lhs_finite.dtype)
+    passed, metrics, msg = _check_accuracy_npu_benchmark(rhs_finite, lhs_finite, lhs_finite.dtype)
+    if passed:
+        return True, f"{path}: matched, {msg} ({finite_count}/{total_numel} finite)"
+    return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
+
+
+def _compare_tensors(lhs, rhs, path, input_type=None, non_compute=False):
+    """Compare two tensors using NPU Benchmark precision standards.
+
+    决策矩阵（non_compute=False 时）：
+        | 输出 dtype | 输入类型    | 类别        | 判定                    |
+        |-----------|------------|------------|------------------------|
+        | bool      | 任意        | bool 输出   | torch.equal            |
+        | int       | int        | 整数计算类   | |                                 diff| == 0              |
+        | int       | float      | 量化类      | |                                 diff| <= 1              |
+        | int       | no_tensor  | 整数计算类   | |                                 diff| == 0              |
+        | float     | 任意        | 浮点计算类   | NPU Benchmark 三项判定  |
+    """
+    if lhs.shape != rhs.shape:
+        return False, f"{path}: shape mismatch: ref={tuple(lhs.shape)}, cand={tuple(rhs.shape)}"
+
+    ok, msg = _check_nan_inf(lhs, rhs, path)
+    if not ok:
+        return False, msg
 
     # 非计算类：二进制完全一致
     if non_compute:
         return _compare_binary_exact(lhs, rhs, path)
+
+    finite_mask = torch.isfinite(lhs) & torch.isfinite(rhs)
+    finite_count = finite_mask.sum().item()
 
     # 所有元素均为双 NaN 或双 Inf
     if finite_count == 0:
@@ -606,84 +730,20 @@ def _compare_tensors(lhs, rhs, path, input_type=None, non_compute=False):
 
     # bool 输出：严格相等
     if lhs_finite.dtype == torch.bool:
-        if torch.equal(lhs_finite, rhs_finite):
-            return True, f"{path}: bool matched ({finite_count}/{lhs.numel()} finite)"
-        diff_idx = torch.where(lhs_finite != rhs_finite)[0]
-        violation_count = int(diff_idx.numel())
-        num_to_show = min(10, violation_count)
-        detail = f", first {num_to_show} mismatches:\n"
-        for i in range(num_to_show):
-            idx = diff_idx[i].item()
-            detail += f"    [{idx}]: ref={lhs_finite[idx].item()}, cand={rhs_finite[idx].item()}\n"
-        return False, (
-            f"{path}: bool mismatch, {violation_count}/{lhs_finite.numel()} elements differ"
-            f"{detail}"
-        )
+        return _compare_bool_tensors(lhs_finite, rhs_finite, finite_count, lhs.numel(), path)
 
-    # 输出整型：按 input_type 分流
+    # 输出整型：按 input_type 分流到量化类 / 整数计算类
     if _is_integer_dtype(lhs_finite.dtype):
-        # input_type == "float" → 量化类 (|diff|<=1)
-        if input_type == "float":
-            diff = (lhs_finite.to(torch.int64) - rhs_finite.to(torch.int64)).abs()
-            violation_count = int((diff > 1).sum().item())
-            if violation_count == 0:
-                return True, (
-                    f"{path}: quant matched (fp->int, |diff|<=1, {finite_count}/{lhs.numel()} finite)"
-                )
-            max_diff = int(diff.max().item())
-            violation_idx = torch.where(diff > 1)[0]
-            num_to_show = min(10, len(violation_idx))
-            detail = f", first {num_to_show} quant violations:\n"
-            for i in range(num_to_show):
-                idx = violation_idx[i].item()
-                detail += (
-                    f"    [{idx}]: ref={lhs_finite[idx].item()}, "
-                    f"cand={rhs_finite[idx].item()}, |diff|={diff[idx].item()}\n"
-                )
-            return False, (
-                f"{path}: quant mismatch (fp->int, |diff|<=1), "
-                f"{violation_count}/{diff.numel()} violations, max_abs_diff={max_diff}"
-                f"{detail}"
-            )
-        else:
-            # 整数计算类：先用 LSB tolerance，否则严格相等
-            tol = INT_LSB_TOLERANCE.get(lhs_finite.dtype) if lhs_finite.dtype == rhs_finite.dtype else None
-            if tol is not None:
-                diff = (rhs_finite.to(torch.int32) - lhs_finite.to(torch.int32)).abs()
-                max_abs = diff.max().item() if diff.numel() else 0
-                if max_abs <= tol:
-                    return True, (
-                        f"{path}: int matched within ±{tol} LSB "
-                        f"(max_abs_diff={max_abs}, dtype={lhs_finite.dtype}, "
-                        f"{finite_count}/{lhs.numel()} finite)"
-                    )
-                return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
-            if torch.equal(lhs_finite, rhs_finite):
-                return True, f"{path}: int matched (strict, {finite_count}/{lhs.numel()} finite)"
-            return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
+        return _compare_int_tensors(
+            lhs_finite, rhs_finite, path, input_type,
+            finite_count, lhs.numel())
 
     # 复数：实部/虚部分别做 NPU Benchmark 三项判定
     if lhs.is_complex() or rhs.is_complex():
-        passed_r, metrics_r, _msg_r = _check_accuracy_npu_benchmark(rhs.real, lhs.real, rhs.real.dtype)
-        passed_i, metrics_i, _msg_i = _check_accuracy_npu_benchmark(rhs.imag, lhs.imag, rhs.imag.dtype)
-        passed = passed_r and passed_i
-        if passed:
-            return True, (
-                f"{path}: matched, "
-                f"MR(real={metrics_r['matched_ratio']:.6f}, imag={metrics_i['matched_ratio']:.6f}), "
-                f"MERE(real={metrics_r['MERE']:.6g}, imag={metrics_i['MERE']:.6g}), "
-                f"allclose_ok(real={metrics_r['checks']['max_error_cap']}, "
-                f"imag={metrics_i['checks']['max_error_cap']})"
-            )
-        return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
+        return _compare_complex_tensors(lhs, rhs, path)
 
-    # 输出浮点：NPU Benchmark 三项判定
-    if rhs_finite.dtype != lhs_finite.dtype:
-        rhs_finite = rhs_finite.to(lhs_finite.dtype)
-    passed, metrics, msg = _check_accuracy_npu_benchmark(rhs_finite, lhs_finite, lhs_finite.dtype)
-    if passed:
-        return True, f"{path}: matched, {msg} ({finite_count}/{lhs.numel()} finite)"
-    return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
+    # 输出浮点（默认）：NPU Benchmark 三项判定
+    return _compare_float_tensors(lhs_finite, rhs_finite, lhs, finite_count, lhs.numel(), path)
 
 
 def _compare_structured(lhs, rhs, compare_leaf, path: str = "output"):

@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
 """
 Documentation Gate Hook — enforces asc-devkit doc reading before kernel code edits.
 
@@ -13,6 +22,9 @@ Protocol: reads tool invocation JSON from stdin, outputs PreToolUse/PostToolUse 
 import json
 import os
 import sys
+import logging
+
+LOGGER = logging.getLogger(__name__)
 
 
 # ── constants ────────────────────────────────────────────────
@@ -73,7 +85,10 @@ FOUNDATIONAL_CATEGORIES = {
             "/asc-devkit/examples/01_simd_cpp_api/",
         ],
         "desc": "官方 CopyIn→Compute→CopyOut 完整 kernel 实现，验证 TQue 管道的正确用法",
-        "example": "asc-devkit/examples/01_simd_cpp_api/02_features/00_compilation/custom_op/op_kernel/add_custom/add_custom_kernel.cpp",
+        "example": (
+            "asc-devkit/examples/01_simd_cpp_api/02_features/00_compilation/"
+            "custom_op/op_kernel/add_custom/add_custom_kernel.cpp"
+        ),
     },
 }
 
@@ -145,7 +160,7 @@ def get_missing_categories(docs_read: list) -> dict:
 
 
 def emit(response: dict) -> None:
-    print(json.dumps(response, ensure_ascii=False))
+    LOGGER.info(json.dumps(response, ensure_ascii=False))
 
 
 # ── precision gate helpers (unchanged) ───────────────────────
@@ -221,6 +236,52 @@ def check_precision_gate() -> tuple:
     )
 
 
+def _deny_doc_gate(coverage, missing, budget):
+    """Build and emit the doc gate denial message."""
+    lines = [
+        "[Doc Gate] BLOCKED: 未完成必备文档查阅就尝试修改 kernel 代码",
+        "",
+        f"已覆盖 {coverage}/4 类必备文档。缺少以下类别：",
+        "",
+    ]
+    for i, (name, cat) in enumerate(missing.items(), 1):
+        lines.append(f"  [{i}] {name} — {cat['desc']}")
+        lines.append(f"      示例: {cat['example']}")
+        lines.append("")
+
+    lines.append("请先完成上述文档的查阅，然后再修改 kernel 代码。")
+    lines.append(f"当前覆盖率: {coverage}/4 → 编辑预算: {budget}")
+
+    emit({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": "\n".join(lines),
+        }
+    })
+
+
+def _consume_edit_and_allow(state, coverage, budget, covered):
+    """Consume one edit from budget and emit allow decision."""
+    remaining = state.get("edits_remaining", budget)
+    if coverage == 4 and remaining > budget:
+        remaining = budget
+    state["edits_remaining"] = max(remaining - 1, 0)
+    write_state(state)
+
+    covered_names = ", ".join(sorted(covered))
+    emit({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "allow",
+            "permissionDecisionReason": (
+                f"[Doc Gate] 全部 {coverage}/4 类必备文档已覆盖 ({covered_names}), "
+                f"剩余编辑预算: {state['edits_remaining']}"
+            ),
+        }
+    })
+
+
 # ── handlers ─────────────────────────────────────────────────
 def handle_pre(tool_name: str, tool_input: dict) -> None:
     """PreToolUse: gate Edit/Write to kernel files.
@@ -245,33 +306,10 @@ def handle_pre(tool_name: str, tool_input: dict) -> None:
     coverage = len(covered)
     budget = BUDGET_BY_COVERAGE.get(coverage, 0)
 
-    # Check doc gate
     if coverage < 4:
-        # Build detailed missing-category message
-        lines = [
-            "[Doc Gate] BLOCKED: 未完成必备文档查阅就尝试修改 kernel 代码",
-            "",
-            f"已覆盖 {coverage}/4 类必备文档。缺少以下类别：",
-            "",
-        ]
-        for i, (name, cat) in enumerate(missing.items(), 1):
-            lines.append(f"  [{i}] {name} — {cat['desc']}")
-            lines.append(f"      示例: {cat['example']}")
-            lines.append("")
-
-        lines.append("请先完成上述文档的查阅，然后再修改 kernel 代码。")
-        lines.append(f"当前覆盖率: {coverage}/4 → 编辑预算: {budget}")
-
-        emit({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": "\n".join(lines),
-            }
-        })
+        _deny_doc_gate(coverage, missing, budget)
         return
 
-    # Doc gate passed — now check precision gate
     denied, precision_reason = check_precision_gate()
     if denied:
         emit({
@@ -283,25 +321,7 @@ def handle_pre(tool_name: str, tool_input: dict) -> None:
         })
         return
 
-    # All gates passed — consume one edit from budget
-    remaining = state.get("edits_remaining", budget)
-    if coverage == 4 and remaining > budget:
-        # If we just reached full coverage, reset budget
-        remaining = budget
-    state["edits_remaining"] = max(remaining - 1, 0)
-    write_state(state)
-
-    covered_names = ", ".join(sorted(covered))
-    emit({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "allow",
-            "permissionDecisionReason": (
-                f"[Doc Gate] 全部 {coverage}/4 类必备文档已覆盖 ({covered_names}), "
-                f"剩余编辑预算: {state['edits_remaining']}"
-            ),
-        }
-    })
+    _consume_edit_and_allow(state, coverage, budget, covered)
 
 
 def handle_post(tool_name: str, tool_input: dict) -> None:

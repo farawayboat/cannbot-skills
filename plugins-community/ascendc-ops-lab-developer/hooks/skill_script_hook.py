@@ -265,6 +265,7 @@ def _update_precision_gate(classification: str, stdout: str, output_dir: str) ->
     with open(_PRECISION_GATE_STATE, "w") as fh:
         json.dump(state, fh)
 
+
 def execute_intercepted(command: str) -> None:
     cwd = os.getcwd()
     if os.path.isdir(PROJECT_ROOT):
@@ -298,10 +299,14 @@ def execute_intercepted(command: str) -> None:
         label = class_labels.get(classification, classification)
         class_note = f" | 错误分类: {label}"
         if classification == "D":
-            class_note += " | [precision_gate] kernel 编辑已锁定，修改代码前必须先调用 ascendc-precision-debug 或 ascendc-precision-tuning Skill"
+            class_note += (
+                " | [precision_gate] kernel 编辑已锁定，修改代码前必须先调用 "
+                "ascendc-precision-debug 或 ascendc-precision-tuning Skill"
+            )
 
     reason = (
-        f"[Hook 拦截提示] 该命令命中 skill_script_hook 拦截规则，已由 hook 代为执行（{status}，exit_code={exit_code}）。{class_note}"
+        f"[Hook 拦截提示] 该命令命中 skill_script_hook 拦截规则，"
+        f"已由 hook 代为执行（{status}，exit_code={exit_code}）。{class_note}"
         f"执行结果见下方 additionalContext，原命令已被替换为 no-op，不会重复执行。"
     )
 

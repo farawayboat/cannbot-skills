@@ -47,6 +47,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 LOGGER = logging.getLogger(__name__)
@@ -116,12 +117,12 @@ def pick_target_row(rows: List[Dict[str, str]], target_name: Optional[str]) -> O
         for r in rows:
             if r.get("Op Name", "").strip() == target_name:
                 return r
-    ai_core_rows = [
-        r for r in rows
-        if "AI_CORE" in r.get("Task Type", "")
-        or "AIV" in r.get("Task Type", "")
-        or "MIX" in r.get("Task Type", "")
-    ]
+    ai_core_rows = []
+    for r in rows:
+        if "AI_CORE" in r.get("Task Type", "") \
+                or "AIV" in r.get("Task Type", "") \
+                or "MIX" in r.get("Task Type", ""):
+            ai_core_rows.append(r)
     candidates = ai_core_rows or rows
     return max(candidates, key=lambda r: safe_float(r.get("Task Duration(us)")))
 
@@ -227,8 +228,14 @@ def per_core_balance_section(merged: Dict[str, Any], group_dir: str) -> List[str
         g2_avg = statistics.mean(g2)
         gap = abs(g1_avg - g2_avg) / max(g1_avg, g2_avg) * 100.0
         if gap >= 2.0:
-            lines.append(f"  [提示] 前半段 core 均值 {g1_avg:.2f}us vs 后半段 {g2_avg:.2f}us，差距 {gap:.2f}%")
-            lines.append(f"         疑似两簇 (NUMA / L2 slice) 负载偏斜，建议尝试 block swat / 尾轮均衡策略。")
+            lines.append(
+                f"  [提示] 前半段 core 均值 {g1_avg:.2f}us vs 后半段 {g2_avg:.2f}us，"
+                f"差距 {gap:.2f}%"
+            )
+            lines.append(
+                f"         疑似两簇 (NUMA / L2 slice) 负载偏斜，"
+                f"建议尝试 block swat / 尾轮均衡策略。"
+            )
     return lines
 
 
@@ -659,33 +666,29 @@ def _serialize_jsonl_inputs(case):
     return "\n".join(lines)
 
 
-def _generate_wrapper_script(out_dir: Path, case_idx: int, impl: str, seed: int, device_id: int, warmup: int, jsonl_case=None):
-    if impl == "reference":
-        model_file = "model.py"
-        cls_name = "Model"
-    else:
-        model_file = "model_new_ascendc.py"
-        cls_name = "ModelNew"
+@dataclass
+class _WrapperConfig:
+    """封装 _generate_wrapper_script 的参数。"""
+    out_dir: Path
+    case_idx: int
+    impl: str
+    seed: int
+    device_id: int
+    warmup: int
+    jsonl_case: Optional[Dict[str, Any]] = None
 
-    if jsonl_case is not None:
-        inputs_code = _serialize_jsonl_inputs(jsonl_case)
-    else:
-        inputs_code = f"""
-    ref_mod = _load(out_dir / "model.py", "ref_for_inputs")
-    input_groups = getattr(ref_mod, "get_input_groups",
-                           getattr(ref_mod, "get_inputs", lambda: [[]]))()
-    inputs = input_groups[{case_idx}]
-"""
 
-    script = f'''#!/usr/bin/env python3
+def _build_wrapper_script_content(cfg, model_file, cls_name, inputs_code):
+    """Build the wrapper script string from components."""
+    return f'''#!/usr/bin/env python3
 import importlib.util
 import os
 import sys
 import torch
 from pathlib import Path
 
-out_dir = Path("{out_dir}")
-os.environ["ASCEND_RT_VISIBLE_DEVICES"] = "{device_id}"
+out_dir = Path("{cfg.out_dir}")
+os.environ["ASCEND_RT_VISIBLE_DEVICES"] = "{cfg.device_id}"
 sys.path.insert(0, str(out_dir / "kernel" / "build"))
 sys.path.insert(0, str(out_dir))
 
@@ -710,9 +713,13 @@ def _move(v):
     return v
 inputs = _move(inputs)
 
-model = cls().to(device).eval() if hasattr(cls, "__init__") and cls.__init__.__code__.co_argcount <= 1 else cls(*inputs).to(device).eval()
+model = (
+    cls().to(device).eval()
+    if hasattr(cls, "__init__") and cls.__init__.__code__.co_argcount <= 1
+    else cls(*inputs).to(device).eval()
+)
 
-for _ in range({warmup}):
+for _ in range({cfg.warmup}):
     with torch.no_grad():
         _ = model(*inputs)
     torch.npu.synchronize()
@@ -721,7 +728,26 @@ with torch.no_grad():
     _ = model(*inputs)
 torch.npu.synchronize()
 '''
-    return script
+
+
+def _generate_wrapper_script(cfg: _WrapperConfig):
+    if cfg.impl == "reference":
+        model_file = "model.py"
+        cls_name = "Model"
+    else:
+        model_file = "model_new_ascendc.py"
+        cls_name = "ModelNew"
+
+    if cfg.jsonl_case is not None:
+        inputs_code = _serialize_jsonl_inputs(cfg.jsonl_case)
+    else:
+        inputs_code = f"""
+    ref_mod = _load(out_dir / "model.py", "ref_for_inputs")
+    input_groups = getattr(ref_mod, "get_input_groups",
+                           getattr(ref_mod, "get_inputs", lambda: [[]]))()
+    inputs = input_groups[{cfg.case_idx}]
+"""
+    return _build_wrapper_script_content(cfg, model_file, cls_name, inputs_code)
 
 
 def _find_msprof_script():
@@ -783,12 +809,12 @@ def _parse_msprof_duration(prof_group_dir: str):
     if not rows:
         return None, None, "empty csv"
 
-    ai_core_rows = [
-        r for r in rows
-        if "AI_CORE" in r.get("Task Type", "")
-        or "AIV" in r.get("Task Type", "")
-        or "MIX" in r.get("Task Type", "")
-    ]
+    ai_core_rows = []
+    for r in rows:
+        if "AI_CORE" in r.get("Task Type", "") \
+                or "AIV" in r.get("Task Type", "") \
+                or "MIX" in r.get("Task Type", ""):
+            ai_core_rows.append(r)
     candidates = ai_core_rows or rows
     target = max(candidates, key=lambda r: float(r.get("Task Duration(us)", 0) or 0))
 
@@ -833,8 +859,8 @@ def pick_idle_npu(default=0):
     return best_id
 
 
-def _report_compare_to_markdown(report: Dict[str, Any]) -> str:
-    lines = []
+def _add_compare_header(lines, report):
+    """Add the header section to the compare markdown report."""
     lines.append("# 性能评估结果")
     lines.append("")
     lines.append(f"- **Operator**: {report['task']}")
@@ -845,54 +871,65 @@ def _report_compare_to_markdown(report: Dict[str, Any]) -> str:
     lines.append(f"- **Timing method**: {report['timing_method']}")
     lines.append("")
 
-    if report.get("per_case"):
-        lines.append("## 性能对比")
+
+def _add_per_case_table(lines, report):
+    """Add the per-case comparison table."""
+    if not report.get("per_case"):
+        return
+    lines.append("## 性能对比")
+    lines.append("")
+    lines.append("| Case | Shape | DType | 自定义算子(us) | 标杆(us) | 加速比 |")
+    lines.append("| ---- | ----- | ----- | ------------- | -------- | -------------- |")
+    for case in report["per_case"]:
+        shape = case.get("shape", "?")
+        dtype = case.get("dtype", "?")
+        ref = case.get("ref_us")
+        asc = case.get("asc_us")
+        sp = case.get("speedup")
+        ref_str = f"{ref:.2f}" if ref is not None else "N/A"
+        asc_str = f"{asc:.2f}" if asc is not None else "N/A"
+        sp_str = f"{sp:.3f}" if sp is not None else "N/A"
+        lines.append(f"| {case['case']} | {shape} | {dtype} | {asc_str} | {ref_str} | {sp_str} |")
+    lines.append("")
+
+
+def _add_summary_section(lines, report):
+    """Add the summary and dtype tables."""
+    if report.get("geomean_speedup") is None:
+        return
+    lines.append("## 全量汇总")
+    lines.append("")
+    lines.append("| 指标 | 值 |")
+    lines.append("| ---- | -- |")
+    lines.append(f"| 用例数 | {report['n_cases_total']} |")
+    lines.append(f"| 平均加速比（>1 表示自定义算子更快） | {report['mean_speedup']:.3f} |")
+    better = sum(1 for c in report.get('per_case', []) if c.get('speedup') and c['speedup'] > 1)
+    worse = sum(1 for c in report.get('per_case', []) if c.get('speedup') and c['speedup'] < 1)
+    lines.append(f"| 自定义算子更优（比值>1） | {better} |")
+    lines.append(f"| 标杆更优（比值<1） | {worse} |")
+    lines.append("")
+
+    dtype_groups = {}
+    for case in report.get("per_case", []):
+        dtype = case.get("dtype", "?")
+        sp = case.get("speedup")
+        if sp is not None:
+            dtype_groups.setdefault(dtype, []).append(sp)
+    if dtype_groups:
+        lines.append("### 按数据类型汇总")
         lines.append("")
-        lines.append("| Case | Shape | DType | 自定义算子(us) | 标杆(us) | 加速比 |")
-        lines.append("| ---- | ----- | ----- | ------------- | -------- | -------------- |")
-        for case in report["per_case"]:
-            shape = case.get("shape", "?")
-            dtype = case.get("dtype", "?")
-            ref = case.get("ref_us")
-            asc = case.get("asc_us")
-            sp = case.get("speedup")
-            ref_str = f"{ref:.2f}" if ref is not None else "N/A"
-            asc_str = f"{asc:.2f}" if asc is not None else "N/A"
-            sp_str = f"{sp:.3f}" if sp is not None else "N/A"
-            lines.append(f"| {case['case']} | {shape} | {dtype} | {asc_str} | {ref_str} | {sp_str} |")
+        lines.append("| DType | 用例数 | 平均加速比 | 自定义算子更优 | 标杆更优 |")
+        lines.append("| ----- | ------ | ------------------- | ------------- | -------- |")
+        for dtype, sps in sorted(dtype_groups.items()):
+            mean_sp = statistics.mean(sps)
+            better = sum(1 for sp in sps if sp > 1)
+            worse = sum(1 for sp in sps if sp < 1)
+            lines.append(f"| {dtype} | {len(sps)} | {mean_sp:.3f} | {better} | {worse} |")
         lines.append("")
 
-    if report.get("geomean_speedup") is not None:
-        lines.append("## 全量汇总")
-        lines.append("")
-        lines.append("| 指标 | 值 |")
-        lines.append("| ---- | -- |")
-        lines.append(f"| 用例数 | {report['n_cases_total']} |")
-        lines.append(f"| 平均加速比（>1 表示自定义算子更快） | {report['mean_speedup']:.3f} |")
-        better = sum(1 for c in report.get('per_case', []) if c.get('speedup') and c['speedup'] > 1)
-        worse = sum(1 for c in report.get('per_case', []) if c.get('speedup') and c['speedup'] < 1)
-        lines.append(f"| 自定义算子更优（比值>1） | {better} |")
-        lines.append(f"| 标杆更优（比值<1） | {worse} |")
-        lines.append("")
 
-        dtype_groups = {}
-        for case in report.get("per_case", []):
-            dtype = case.get("dtype", "?")
-            sp = case.get("speedup")
-            if sp is not None:
-                dtype_groups.setdefault(dtype, []).append(sp)
-        if dtype_groups:
-            lines.append("### 按数据类型汇总")
-            lines.append("")
-            lines.append("| DType | 用例数 | 平均加速比 | 自定义算子更优 | 标杆更优 |")
-            lines.append("| ----- | ------ | ------------------- | ------------- | -------- |")
-            for dtype, sps in sorted(dtype_groups.items()):
-                mean_sp = statistics.mean(sps)
-                better = sum(1 for sp in sps if sp > 1)
-                worse = sum(1 for sp in sps if sp < 1)
-                lines.append(f"| {dtype} | {len(sps)} | {mean_sp:.3f} | {better} | {worse} |")
-            lines.append("")
-
+def _add_analysis_sections(lines, report):
+    """Add the short analysis and deep bottleneck analysis sections."""
     lines.append("## 简短分析")
     lines.append("")
     if report.get("mean_speedup") is not None:
@@ -905,14 +942,27 @@ def _report_compare_to_markdown(report: Dict[str, Any]) -> str:
 
     lines.append("## 深度瓶颈分析")
     lines.append("")
-    lines.append("如需进一步分析性能瓶颈（各流水线利用率、核间负载均衡、主 Bound 判定），可运行：")
+    lines.append(
+        "如需进一步分析性能瓶颈（各流水线利用率、核间负载均衡、主 Bound 判定），"
+        "可运行："
+    )
     lines.append("```bash")
-    lines.append(f"python3 ${{SKILL_PATH}}/scripts/msprof_perf_summary.py {report.get('prof_group_dir', './PROF_GROUP_*')} {report['task']}")
+    lines.append(
+        f"python3 ${{SKILL_PATH}}/scripts/msprof_perf_summary.py "
+        f"{report.get('prof_group_dir', './PROF_GROUP_*')} {report['task']}"
+    )
     lines.append("```")
     lines.append("")
     lines.append("或参考 `ops-profiling/references/optimization_quickref.md` 获取优化建议。")
     lines.append("")
 
+
+def _report_compare_to_markdown(report: Dict[str, Any]) -> str:
+    lines = []
+    _add_compare_header(lines, report)
+    _add_per_case_table(lines, report)
+    _add_summary_section(lines, report)
+    _add_analysis_sections(lines, report)
     return "\n".join(lines)
 
 
@@ -955,117 +1005,40 @@ def _report_compare_to_text(report: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def run_compare_mode(args):
-    """执行对比模式：model.py vs model_new_ascendc.py"""
-    out_dir = Path(args.output_dir).resolve()
-
-    # 设备选择
+def _select_device_id(args):
+    """Select NPU device from CLI arg, env var, or auto-detect."""
     if args.device is not None:
-        device_id = args.device
-        device_src = "cli"
-    elif os.environ.get("ASCEND_RT_VISIBLE_DEVICES"):
-        device_id = int(os.environ["ASCEND_RT_VISIBLE_DEVICES"].split(",")[0])
-        device_src = "env"
-    else:
-        device_id = pick_idle_npu(default=0)
-        device_src = "auto"
-    print(f"[INFO] Using NPU device {device_id} (source={device_src})")
+        return args.device, "cli"
+    if os.environ.get("ASCEND_RT_VISIBLE_DEVICES"):
+        return int(os.environ["ASCEND_RT_VISIBLE_DEVICES"].split(",")[0]), "env"
+    return pick_idle_npu(default=0), "auto"
 
-    # 读取 cases
-    cases, case_source = _load_cases_jsonl(out_dir)
-    if not cases:
-        json_files = sorted(out_dir.glob("*.json"))
-        json_path = next((f for f in json_files if not f.name.endswith(".bak")), None)
-        if json_path:
-            with open(json_path) as f:
-                cases = [json.loads(line) for line in f if line.strip()]
-            case_source = f"json:{json_path.name}"
-    n_cases = len(cases)
-    if case_source:
-        print(f"[INFO] Loaded {n_cases} cases from {case_source}")
 
-    print("=" * 100)
-    print(f"Kernel-level Performance (msprof): {out_dir.name}  "
-          f"(warmup={args.warmup}, repeats={args.repeats}, seed={args.seed})")
-    print("=" * 100)
-    print(f"{'Case':<5} {'Shape':<35} {'dtype':<10} {'Ref(us)':>12} {'Asc(us)':>12} {'Speedup':>10}")
-    print("-" * 100)
+def _measure_one_impl(out_dir, case_idx, impl, args, device_id, jsonl_case):
+    """Measure one implementation (reference/ascendc) with retries.
 
-    rows = []
-    speedups = []
-    ref_times = []
-    asc_times = []
+    Returns (duration_us, error, prof_dir).
+    """
+    prof_dir = None
+    impl_abbr = "ref" if impl == "reference" else "asc"
+    for _ in range(1 + args.retry):
+        wrapper = _generate_wrapper_script(_WrapperConfig(
+            out_dir, case_idx, impl, args.seed, device_id, args.warmup, jsonl_case))
+        tmpdir = f"/tmp/msprof_{impl_abbr}_{out_dir.name}_c{case_idx}"
+        prof_dir, err = _run_msprof_standard(wrapper, tmpdir, args.warmup)
+        if prof_dir:
+            duration, _op_name, parse_err = _parse_msprof_duration(prof_dir)
+            if duration is not None:
+                return duration, None, prof_dir
+            err = parse_err
+        time.sleep(0.5)
+    return None, err, prof_dir
 
-    for idx in range(n_cases):
-        shape, dtype = _extract_shape_dtype_from_jsonl(cases[idx]) if cases else ("?", "?")
-        jsonl_case = cases[idx] if cases else None
 
-        # Reference 测量
-        ref_us = None
-        ref_err = None
-        ref_prof_dir = None
-        for _ in range(1 + args.retry):
-            wrapper = _generate_wrapper_script(out_dir, idx, "reference", args.seed,
-                                               device_id, args.warmup, jsonl_case)
-            prof_dir, err = _run_msprof_standard(wrapper, f"/tmp/msprof_ref_{out_dir.name}_c{idx}", args.warmup)
-            if prof_dir:
-                duration, op_name, parse_err = _parse_msprof_duration(prof_dir)
-                if duration is not None:
-                    ref_us = duration
-                    ref_prof_dir = prof_dir
-                    break
-                ref_err = parse_err
-            else:
-                ref_err = err
-            time.sleep(0.5)
-
-        # AscendC 测量
-        asc_us = None
-        asc_err = None
-        asc_prof_dir = None
-        for _ in range(1 + args.retry):
-            wrapper = _generate_wrapper_script(out_dir, idx, "ascendc", args.seed,
-                                               device_id, args.warmup, jsonl_case)
-            prof_dir, err = _run_msprof_standard(wrapper, f"/tmp/msprof_asc_{out_dir.name}_c{idx}", args.warmup)
-            if prof_dir:
-                duration, op_name, parse_err = _parse_msprof_duration(prof_dir)
-                if duration is not None:
-                    asc_us = duration
-                    asc_prof_dir = prof_dir
-                    break
-                asc_err = parse_err
-            else:
-                asc_err = err
-            time.sleep(0.5)
-
-        if ref_us is not None and asc_us is not None and asc_us > 0:
-            sp = ref_us / asc_us
-            speedups.append(sp)
-            ref_times.append(ref_us)
-            asc_times.append(asc_us)
-            print(f"{idx:<5} {shape:<35} {dtype:<10} {ref_us:>12.2f} {asc_us:>12.2f} {sp:>9.3f}x")
-        else:
-            print(f"{idx:<5} {shape:<35} {dtype:<10} "
-                  f"{'N/A' if ref_us is None else f'{ref_us:.2f}':>12} "
-                  f"{'N/A' if asc_us is None else f'{asc_us:.2f}':>12} "
-                  f"{'N/A':>10}  (ref_err={ref_err}, asc_err={asc_err})")
-
-        rows.append({
-            "case": idx, "shape": shape, "dtype": dtype,
-            "ref_us": ref_us, "asc_us": asc_us,
-            "speedup": (ref_us / asc_us) if (ref_us and asc_us and asc_us > 0) else None,
-            "ref_error": ref_err,
-            "asc_error": asc_err,
-            "ref_prof_dir": ref_prof_dir,
-            "asc_prof_dir": asc_prof_dir,
-        })
-
-        if not args.keep_prof:
-            for d in [ref_prof_dir, asc_prof_dir]:
-                if d and os.path.isdir(d):
-                    shutil.rmtree(d, ignore_errors=True)
-
-    summary = {
+def _compute_compare_summary(out_dir, rows, speedups, ref_times,
+                              asc_times, n_cases, args, device_id, device_src):
+    """Compute the summary statistics dict for compare mode."""
+    return {
         "task": out_dir.name,
         "task_dir": str(out_dir),
         "n_cases_total": n_cases,
@@ -1092,39 +1065,135 @@ def run_compare_mode(args):
         "per_case": rows,
     }
 
-    print("-" * 100)
+
+def _log_and_save_compare_reports(summary, out_dir, speedups, n_cases):
+    """Log summary results and save JSON/log/Markdown reports."""
+    LOGGER.info("-" * 100)
     if speedups:
-        print("--- Speedup ---")
-        print(f"  Geomean : {summary['geomean_speedup']:.2f}x  ← 主指标")
-        print(f"  Mean    : {summary['mean_speedup']:.2f}x")
-        print(f"  Median  : {summary['median_speedup']:.2f}x")
-        print(f"  Min/Max : {summary['min_speedup']:.2f}x / {summary['max_speedup']:.2f}x")
-        print(f"  Valid   : {len(speedups)}/{n_cases}")
-    if ref_times:
-        print("--- Task Duration (us) ---")
-        print(f"  Ref  mean/median/total : {summary['mean_ref_us']:.2f} / {summary['median_ref_us']:.2f} / {summary['total_ref_us']:.2f}")
-        print(f"  Asc  mean/median/total : {summary['mean_asc_us']:.2f} / {summary['median_asc_us']:.2f} / {summary['total_asc_us']:.2f}")
-        print(f"  Total speedup (Σref/Σasc) : {summary['total_speedup']:.2f}x")
-    print("=" * 100)
+        LOGGER.info("--- Speedup ---")
+        LOGGER.info(f"  Geomean : {summary['geomean_speedup']:.2f}x  ← 主指标")
+        LOGGER.info(f"  Mean    : {summary['mean_speedup']:.2f}x")
+        LOGGER.info(f"  Median  : {summary['median_speedup']:.2f}x")
+        LOGGER.info(f"  Min/Max : {summary['min_speedup']:.2f}x / {summary['max_speedup']:.2f}x")
+        LOGGER.info(f"  Valid   : {len(speedups)}/{n_cases}")
+    if summary.get("mean_ref_us") is not None:
+        LOGGER.info("--- Task Duration (us) ---")
+        LOGGER.info(
+            f"  Ref  mean/median/total : {summary['mean_ref_us']:.2f} / "
+            f"{summary['median_ref_us']:.2f} / {summary['total_ref_us']:.2f}"
+        )
+        LOGGER.info(
+            f"  Asc  mean/median/total : {summary['mean_asc_us']:.2f} / "
+            f"{summary['median_asc_us']:.2f} / {summary['total_asc_us']:.2f}"
+        )
+        LOGGER.info(f"  Total speedup (Σref/Σasc) : {summary['total_speedup']:.2f}x")
+    LOGGER.info("=" * 100)
 
     # 保存 JSON 报告
     json_path = out_dir / "performance.json"
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
-    print(f"\n[INFO] JSON report saved to: {json_path}")
+    LOGGER.info(f"\n[INFO] JSON report saved to: {json_path}")
 
     # 保存打屏日志
     log_path = out_dir / "performance.log"
     with open(log_path, "w", encoding="utf-8") as f:
         f.write(_report_compare_to_text(summary))
-    print(f"[INFO] Console report saved to: {log_path}")
+    LOGGER.info(f"[INFO] Console report saved to: {log_path}")
 
     # 保存 Markdown 报告
     md_path = out_dir / "perf_report.md"
     md = _report_compare_to_markdown(summary)
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(md)
-    print(f"[INFO] Markdown report saved to: {md_path}")
+    LOGGER.info(f"[INFO] Markdown report saved to: {md_path}")
+
+
+def _load_compare_cases(out_dir):
+    """Load test cases from jsonl or json files in the output directory."""
+    cases, case_source = _load_cases_jsonl(out_dir)
+    if not cases:
+        json_files = sorted(out_dir.glob("*.json"))
+        json_path = next((f for f in json_files if not f.name.endswith(".bak")), None)
+        if json_path:
+            with open(json_path) as f:
+                cases = [json.loads(line) for line in f if line.strip()]
+            case_source = f"json:{json_path.name}"
+    return cases, case_source
+
+
+def _log_compare_header(out_dir, args):
+    """Log the compare mode header."""
+    LOGGER.info("=" * 100)
+    LOGGER.info(f"Kernel-level Performance (msprof): {out_dir.name}  "
+          f"(warmup={args.warmup}, repeats={args.repeats}, seed={args.seed})")
+    LOGGER.info("=" * 100)
+    LOGGER.info(f"{'Case':<5} {'Shape':<35} {'dtype':<10} {'Ref(us)':>12} {'Asc(us)':>12} {'Speedup':>10}")
+    LOGGER.info("-" * 100)
+
+
+def _run_compare_loop(out_dir, cases, n_cases, args, device_id):
+    """Run the measurement loop over all cases. Returns rows and stats."""
+    rows, speedups, ref_times, asc_times = [], [], [], []
+
+    for idx in range(n_cases):
+        shape, dtype = _extract_shape_dtype_from_jsonl(cases[idx]) if cases else ("?", "?")
+        jsonl_case = cases[idx] if cases else None
+
+        ref_us, ref_err, ref_prof_dir = _measure_one_impl(
+            out_dir, idx, "reference", args, device_id, jsonl_case)
+        asc_us, asc_err, asc_prof_dir = _measure_one_impl(
+            out_dir, idx, "ascendc", args, device_id, jsonl_case)
+
+        if ref_us is not None and asc_us is not None and asc_us > 0:
+            sp = ref_us / asc_us
+            speedups.append(sp)
+            ref_times.append(ref_us)
+            asc_times.append(asc_us)
+            LOGGER.info(f"{idx:<5} {shape:<35} {dtype:<10} {ref_us:>12.2f} {asc_us:>12.2f} {sp:>9.3f}x")
+        else:
+            LOGGER.info(f"{idx:<5} {shape:<35} {dtype:<10} "
+                  f"{'N/A' if ref_us is None else f'{ref_us:.2f}':>12} "
+                  f"{'N/A' if asc_us is None else f'{asc_us:.2f}':>12} "
+                  f"{'N/A':>10}  (ref_err={ref_err}, asc_err={asc_err})")
+
+        rows.append({
+            "case": idx, "shape": shape, "dtype": dtype,
+            "ref_us": ref_us, "asc_us": asc_us,
+            "speedup": (ref_us / asc_us) if (ref_us and asc_us and asc_us > 0) else None,
+            "ref_error": ref_err,
+            "asc_error": asc_err,
+            "ref_prof_dir": ref_prof_dir,
+            "asc_prof_dir": asc_prof_dir,
+        })
+
+        if not args.keep_prof:
+            for d in [ref_prof_dir, asc_prof_dir]:
+                if d and os.path.isdir(d):
+                    shutil.rmtree(d, ignore_errors=True)
+
+    return rows, speedups, ref_times, asc_times
+
+
+def run_compare_mode(args):
+    """执行对比模式：model.py vs model_new_ascendc.py"""
+    out_dir = Path(args.output_dir).resolve()
+
+    device_id, device_src = _select_device_id(args)
+    LOGGER.info(f"[INFO] Using NPU device {device_id} (source={device_src})")
+
+    cases, case_source = _load_compare_cases(out_dir)
+    n_cases = len(cases)
+    if case_source:
+        LOGGER.info(f"[INFO] Loaded {n_cases} cases from {case_source}")
+
+    _log_compare_header(out_dir, args)
+    rows, speedups, ref_times, asc_times = _run_compare_loop(
+        out_dir, cases, n_cases, args, device_id)
+
+    summary = _compute_compare_summary(
+        out_dir, rows, speedups, ref_times, asc_times, n_cases, args, device_id, device_src)
+    _log_and_save_compare_reports(summary, out_dir, speedups, n_cases)
 
 
 # ============================================================================
@@ -1162,9 +1231,123 @@ def _load_performance_json(op_dir: Path) -> Optional[Dict[str, Any]]:
         try:
             with open(perf_json, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception:
-            pass
+        except Exception as e:
+            LOGGER.warning("Failed to load performance.json from %s: %s", op_dir, e)
     return None
+
+
+def _build_batch_md_summary_table(op_results):
+    """Build the batch summary table markdown lines."""
+    md_lines = []
+    if op_results:
+        md_lines.append("## 性能汇总")
+        md_lines.append("")
+        md_lines.append(
+            "| 算子名称 | 用例数 | 有效用例 | 几何平均加速比 | 平均加速比 | 状态 |"
+        )
+        md_lines.append("| -------- | ------ | -------- | -------------- | ---------- | ---- |")
+        for op in op_results:
+            data = op["data"]
+            name = op["name"]
+            n_total = data.get("n_cases_total", 0)
+            n_valid = data.get("n_cases_valid", 0)
+            geo = data.get("geomean_speedup")
+            mean = data.get("mean_speedup")
+            geo_str = f"{geo:.3f}" if geo is not None else "N/A"
+            mean_str = f"{mean:.3f}" if mean is not None else "N/A"
+            status = "✅" if geo is not None and geo > 1 else "⚠️" if geo is not None else "❌"
+            md_lines.append(f"| {name} | {n_total} | {n_valid} | {geo_str} | {mean_str} | {status} |")
+        md_lines.append("")
+    return md_lines
+
+
+def _build_batch_md_per_op_details(op_results):
+    """Build per-operator detail tables in markdown."""
+    md_lines = []
+    for op in op_results:
+        data = op["data"]
+        name = op["name"]
+        md_lines.append(f"## {name}")
+        md_lines.append("")
+        if data.get("per_case"):
+            md_lines.append("| Case | Shape | DType | 自定义算子(us) | 标杆(us) | 加速比 |")
+            md_lines.append("| ---- | ----- | ----- | ------------- | -------- | -------------- |")
+            for case in data["per_case"]:
+                shape = case.get("shape", "?")
+                dtype = case.get("dtype", "?")
+                ref = case.get("ref_us")
+                asc = case.get("asc_us")
+                sp = case.get("speedup")
+                ref_str = f"{ref:.2f}" if ref is not None else "N/A"
+                asc_str = f"{asc:.2f}" if asc is not None else "N/A"
+                sp_str = f"{sp:.3f}" if sp is not None else "N/A"
+                md_lines.append(f"| {case['case']} | {shape} | {dtype} | {asc_str} | {ref_str} | {sp_str} |")
+            md_lines.append("")
+    return md_lines
+
+
+def _build_batch_md_trace_section(trace_rows):
+    """Build trace table section in markdown if rows exist."""
+    if not trace_rows:
+        return []
+    md_lines = [
+        "## Trace 汇总表",
+        "",
+        ("| Level | Problem ID | 算子名称 | 算子类型 | 编译通过 | 精度正确 | "
+         "PyTorch 参考延迟 | 生成AscendC代码延迟 | 加速比 | 最终状态 | "
+         "精度正确 | 性能0.6x pytorch | 性能0.8x pytorch |"),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    md_lines.extend(trace_rows)
+    md_lines.append("")
+    return md_lines
+
+
+def _generate_batch_md_report(args, op_results, trace_rows, base_dir):
+    """Generate and save the batch Markdown report."""
+    md_lines = []
+    md_lines.append("# 📊 算子批量性能汇总报告")
+    md_lines.append("")
+    md_lines.append(f"- **扫描目录**: {base_dir}")
+    md_lines.append(f"- **算子总数**: {len(op_results)}")
+    md_lines.append(f"- **生成时间**: {time.strftime('%Y-%m-%d %H:%M:%S')}")
+    md_lines.append("")
+
+    md_lines.extend(_build_batch_md_summary_table(op_results))
+    md_lines.extend(_build_batch_md_per_op_details(op_results))
+    md_lines.extend(_build_batch_md_trace_section(trace_rows))
+
+    md_path = Path(args.output_md)
+    md_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(md_lines))
+    LOGGER.info("Batch markdown report saved to: %s", md_path)
+
+
+def _generate_batch_json_report(args, op_results, base_dir):
+    """Generate and save the batch JSON summary."""
+    batch_summary = {
+        "base_dir": str(base_dir),
+        "n_operators": len(op_results),
+        "operators": [
+            {
+                "name": op["name"],
+                "n_cases_total": op["data"].get("n_cases_total", 0),
+                "n_cases_valid": op["data"].get("n_cases_valid", 0),
+                "geomean_speedup": op["data"].get("geomean_speedup"),
+                "mean_speedup": op["data"].get("mean_speedup"),
+                "mean_ref_us": op["data"].get("mean_ref_us"),
+                "mean_asc_us": op["data"].get("mean_asc_us"),
+            }
+            for op in op_results
+        ],
+        "generated_at": time.strftime('%Y-%m-%d %H:%M:%S'),
+    }
+    json_path = Path(args.output_json)
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(batch_summary, f, indent=2, ensure_ascii=False)
+    LOGGER.info("Batch JSON summary saved to: %s", json_path)
 
 
 def run_batch_mode(args):
@@ -1172,8 +1355,7 @@ def run_batch_mode(args):
     base_dir = Path(args.batch).resolve()
 
     if not base_dir.is_dir():
-        LOGGER.error("'%s' is not a directory.", base_dir)
-        sys.exit(1)
+        raise ValueError("'%s' is not a directory." % base_dir)
 
     # 收集所有子目录的 performance.json
     op_results = []
@@ -1200,103 +1382,51 @@ def run_batch_mode(args):
 
     LOGGER.info("Found %d operators with performance.json in %s", len(op_results), base_dir)
 
-    # 生成 Markdown 报告
     if args.output_md:
-        md_lines = []
-        md_lines.append("# 📊 算子批量性能汇总报告")
-        md_lines.append("")
-        md_lines.append(f"- **扫描目录**: {base_dir}")
-        md_lines.append(f"- **算子总数**: {len(op_results)}")
-        md_lines.append(f"- **生成时间**: {time.strftime('%Y-%m-%d %H:%M:%S')}")
-        md_lines.append("")
+        _generate_batch_md_report(args, op_results, trace_rows, base_dir)
 
-        # 汇总表
-        if op_results:
-            md_lines.append("## 性能汇总")
-            md_lines.append("")
-            md_lines.append("| 算子名称 | 用例数 | 有效用例 | 几何平均加速比 | 平均加速比 | 状态 |")
-            md_lines.append("| -------- | ------ | -------- | -------------- | ---------- | ---- |")
-            for op in op_results:
-                data = op["data"]
-                name = op["name"]
-                n_total = data.get("n_cases_total", 0)
-                n_valid = data.get("n_cases_valid", 0)
-                geo = data.get("geomean_speedup")
-                mean = data.get("mean_speedup")
-                geo_str = f"{geo:.3f}" if geo is not None else "N/A"
-                mean_str = f"{mean:.3f}" if mean is not None else "N/A"
-                status = "✅" if geo is not None and geo > 1 else "⚠️" if geo is not None else "❌"
-                md_lines.append(f"| {name} | {n_total} | {n_valid} | {geo_str} | {mean_str} | {status} |")
-            md_lines.append("")
-
-        # 详细对比表（每个算子的 per_case）
-        for op in op_results:
-            data = op["data"]
-            name = op["name"]
-            md_lines.append(f"## {name}")
-            md_lines.append("")
-            if data.get("per_case"):
-                md_lines.append("| Case | Shape | DType | 自定义算子(us) | 标杆(us) | 加速比 |")
-                md_lines.append("| ---- | ----- | ----- | ------------- | -------- | -------------- |")
-                for case in data["per_case"]:
-                    shape = case.get("shape", "?")
-                    dtype = case.get("dtype", "?")
-                    ref = case.get("ref_us")
-                    asc = case.get("asc_us")
-                    sp = case.get("speedup")
-                    ref_str = f"{ref:.2f}" if ref is not None else "N/A"
-                    asc_str = f"{asc:.2f}" if asc is not None else "N/A"
-                    sp_str = f"{sp:.3f}" if sp is not None else "N/A"
-                    md_lines.append(f"| {case['case']} | {shape} | {dtype} | {asc_str} | {ref_str} | {sp_str} |")
-                md_lines.append("")
-
-        # trace.md 表格汇总（如果存在）
-        if trace_rows:
-            md_lines.append("## Trace 汇总表")
-            md_lines.append("")
-            md_lines.append("| Level | Problem ID | 算子名称 | 算子类型 | 编译通过 | 精度正确 | "
-                           "PyTorch 参考延迟 | 生成AscendC代码延迟 | 加速比 | 最终状态 | "
-                           "精度正确 | 性能0.6x pytorch | 性能0.8x pytorch |")
-            md_lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
-            for row in trace_rows:
-                md_lines.append(row)
-            md_lines.append("")
-
-        md_path = Path(args.output_md)
-        md_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(md_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(md_lines))
-        LOGGER.info("Batch markdown report saved to: %s", md_path)
-
-    # 生成 JSON 汇总
     if args.output_json:
-        batch_summary = {
-            "base_dir": str(base_dir),
-            "n_operators": len(op_results),
-            "operators": [
-                {
-                    "name": op["name"],
-                    "n_cases_total": op["data"].get("n_cases_total", 0),
-                    "n_cases_valid": op["data"].get("n_cases_valid", 0),
-                    "geomean_speedup": op["data"].get("geomean_speedup"),
-                    "mean_speedup": op["data"].get("mean_speedup"),
-                    "mean_ref_us": op["data"].get("mean_ref_us"),
-                    "mean_asc_us": op["data"].get("mean_asc_us"),
-                }
-                for op in op_results
-            ],
-            "generated_at": time.strftime('%Y-%m-%d %H:%M:%S'),
-        }
-        json_path = Path(args.output_json)
-        json_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(json_path, "w", encoding="utf-8") as f:
-            json.dump(batch_summary, f, indent=2, ensure_ascii=False)
-        LOGGER.info("Batch JSON summary saved to: %s", json_path)
+        _generate_batch_json_report(args, op_results, base_dir)
 
 
 # ============================================================================
 # 主入口
 # ============================================================================
+
+def _run_standard_mode(args):
+    """Execute standard mode: parse PROF_GROUP and generate summary."""
+    group_dir = os.path.abspath(args.prof_group_dir)
+    ops_dir = os.path.abspath(args.ops_dir)
+
+    if not os.path.isdir(group_dir):
+        LOGGER.error("'%s' is not a directory.", group_dir)
+        sys.exit(1)
+    if not os.path.isdir(ops_dir):
+        LOGGER.error("'%s' is not a directory.", ops_dir)
+        sys.exit(1)
+
+    merged = merge_metric_rows(group_dir, args.op_name)
+    if not merged.get("Op Name"):
+        LOGGER.error("no op_summary_*.csv rows discovered under %s", group_dir)
+        sys.exit(1)
+
+    perf_dir = os.path.join(ops_dir, "docs", "perf")
+    round_dir = os.path.join(perf_dir, args.round_name) if args.round_name else find_next_round(perf_dir)
+
+    copied = archive_csvs(group_dir, round_dir)
+    pc_csv = archive_per_core_csv(group_dir, round_dir)
+    if pc_csv:
+        copied.append(os.path.basename(pc_csv))
+    LOGGER.info("Archived %d CSV files to: %s", len(copied), round_dir)
+
+    summary = generate_summary(merged, round_dir, group_dir)
+    summary_path = os.path.join(round_dir, "summary.txt")
+    with open(summary_path, "w", encoding="utf-8") as f:
+        f.write(summary)
+
+    LOGGER.info("Summary written to: %s", summary_path)
+    LOGGER.info("\n%s", summary)
+
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -1331,43 +1461,15 @@ def main():
             parser.error("--compare 模式必须指定 --output-dir")
         run_compare_mode(args)
     elif args.batch:
-        run_batch_mode(args)
+        try:
+            run_batch_mode(args)
+        except ValueError as e:
+            LOGGER.error("%s", e)
+            sys.exit(1)
     else:
-        # 标准模式
         if not args.prof_group_dir or not args.ops_dir:
             parser.error("标准模式需要 prof_group_dir 和 ops_dir 参数")
-
-        group_dir = os.path.abspath(args.prof_group_dir)
-        ops_dir = os.path.abspath(args.ops_dir)
-
-        if not os.path.isdir(group_dir):
-            LOGGER.error("'%s' is not a directory.", group_dir)
-            sys.exit(1)
-        if not os.path.isdir(ops_dir):
-            LOGGER.error("'%s' is not a directory.", ops_dir)
-            sys.exit(1)
-
-        merged = merge_metric_rows(group_dir, args.op_name)
-        if not merged.get("Op Name"):
-            LOGGER.error("no op_summary_*.csv rows discovered under %s", group_dir)
-            sys.exit(1)
-
-        perf_dir = os.path.join(ops_dir, "docs", "perf")
-        round_dir = os.path.join(perf_dir, args.round_name) if args.round_name else find_next_round(perf_dir)
-
-        copied = archive_csvs(group_dir, round_dir)
-        pc_csv = archive_per_core_csv(group_dir, round_dir)
-        if pc_csv:
-            copied.append(os.path.basename(pc_csv))
-        LOGGER.info("Archived %d CSV files to: %s", len(copied), round_dir)
-
-        summary = generate_summary(merged, round_dir, group_dir)
-        summary_path = os.path.join(round_dir, "summary.txt")
-        with open(summary_path, "w", encoding="utf-8") as f:
-            f.write(summary)
-
-        LOGGER.info("Summary written to: %s", summary_path)
-        LOGGER.info("\n%s", summary)
+        _run_standard_mode(args)
 
 
 if __name__ == "__main__":

@@ -237,31 +237,47 @@ def _detect_importlib_extensions(tree):
     return result
 
 
+def _check_torch_ops_npu_call(call_node, result):
+    """Check if an ast.Call node is a standalone torch.ops.npu.<op>(...) invocation."""
+    resolved = _resolve_call_name(call_node)
+    if resolved is None:
+        return
+    if resolved[0] is None:
+        return
+    if not resolved[0].startswith("torch.ops.npu."):
+        return
+    result["torch.ops.npu"] = {
+        "name": "torch.ops.npu", "alias": None,
+        "line": call_node.lineno, "is_placeholder": False,
+        "import_style": "torch_ops_npu_call",
+    }
+
+
+def _check_load_library_call(expr_value, result):
+    """Check if an expression value node is a torch.ops.load_library(...) call."""
+    resolved = _resolve_call_name(expr_value)
+    if resolved is None:
+        return
+    qual, attr = resolved
+    if attr != "load_library":
+        return
+    if qual != "torch.ops" and qual is not None:
+        return
+    result["torch.ops.npu"] = {
+        "name": "torch.ops.npu", "alias": None,
+        "line": expr_value.lineno, "is_placeholder": False,
+        "import_style": "torch_ops_load_library",
+    }
+
+
 def _detect_torch_ops_extensions(tree):
     """检测 torch.ops.load_library 动态注册和 torch.ops.npu.* 直接调用的扩展。"""
     result = {}
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
-            # torch.ops.npu.<op>(...) 调用（在 forward 或模块级别）
-            if isinstance(node, ast.Call):
-                resolved = _resolve_call_name(node)
-                if resolved and resolved[0] and resolved[0].startswith("torch.ops.npu."):
-                    result["torch.ops.npu"] = {
-                        "name": "torch.ops.npu", "alias": None,
-                        "line": node.lineno, "is_placeholder": False,
-                        "import_style": "torch_ops_npu_call",
-                    }
-            continue
-        resolved = _resolve_call_name(node.value)
-        if not resolved:
-            continue
-        qual, attr = resolved
-        if attr == "load_library" and (qual == "torch.ops" or qual is None):
-            result["torch.ops.npu"] = {
-                "name": "torch.ops.npu", "alias": None,
-                "line": node.lineno, "is_placeholder": False,
-                "import_style": "torch_ops_load_library",
-            }
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            _check_load_library_call(node.value, result)
+        elif isinstance(node, ast.Call):
+            _check_torch_ops_npu_call(node, result)
     return result
 
 

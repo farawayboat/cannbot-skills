@@ -213,7 +213,10 @@ def _print_report(report):
 
 def main():
     if len(sys.argv) != 2:
-        logger.error("Usage: python .claude/skills/tilelang2ascend-tilelang-designer/scripts/verification_tilelang.py <op>")
+        logger.error(
+            "Usage: python .claude/skills/tilelang2ascend-tilelang-designer/"
+            "scripts/verification_tilelang.py <op>"
+        )
         logger.error("Result: fail")
         raise SystemExit(1)
 
