@@ -1,0 +1,1 @@
+/home/y00949561/qmm_gelu_claude/cannbot-skills/plugins-official/ops-registry-invoke/AGENTS.md
