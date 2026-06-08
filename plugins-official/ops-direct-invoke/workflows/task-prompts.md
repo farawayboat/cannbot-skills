@@ -193,7 +193,7 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 【参考文档】
 - 编码规范与审查清单：workflows/development-guide.md
-- 算子族特定方法论：见 /ascendc-tiling-design 路由表
+- 算子族特定方法论：*必须在ascendc-tiling-design中查找对应算子类的开发指南
 
 【输出】
 - 算子代码：operators/{operator_name}/
