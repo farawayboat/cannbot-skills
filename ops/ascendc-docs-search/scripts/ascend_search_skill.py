@@ -2,7 +2,7 @@
 import base64
 import json
 import logging
-from urllib.parse import urljoin, quote
+from urllib.parse import urljoin
 
 import requests
 
@@ -15,13 +15,35 @@ class AscendSearchSkill:
 
     def __init__(self, base_url="https://www.hiascend.com"):
         self.base_url = base_url
-        self.search_endpoint = "/ascendgateway/ascendservice/content/search"
-        self.headers = {
-            "x-request-type": "machine",
-            "Content-Type": "application/json",
+        self.search_endpoint = "/ascendgateway/ascendservice/intelligent/search"
+        self._session = requests.Session()
+        self._session.headers.update({
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
             "Referer": base_url,
-            "User-Agent": "Mozilla/5.0 (compatible; AscendSearchSkill/1.0)"
-        }
+        })
+        self._csrf_token = None
+
+    def _ensure_session(self):
+        """获取 session cookie 和 CSRF token
+
+        通过 GET 请求 ascendgateway 路径获取：
+        - ascend_session_id cookie（自动保存在 session 中）
+        - next-token 响应头（用作 x-csrf-token）
+        """
+        if self._csrf_token:
+            return
+
+        init_url = urljoin(self.base_url, "/ascendgateway/ascendservice/commons/currentTime")
+        try:
+            resp = self._session.get(init_url, headers={"x-request-type": "machine"}, timeout=10)
+            token = resp.headers.get("next-token")
+            if not token:
+                raise RuntimeError("未能获取 next-token")
+            self._csrf_token = token
+            logger.info("Session 初始化成功")
+        except requests.exceptions.RequestException as e:
+            logger.error("Session 初始化失败", exc_info=True)
+            raise RuntimeError(f"Session 初始化失败: {e}") from e
 
     def search_documents(self,
                          keyword,
@@ -51,22 +73,31 @@ class AscendSearchSkill:
             return self._error_response("页面大小必须在1到10之间")
 
         params = {
-            "keyword": quote(base64.b64encode(keyword.strip().encode('utf-8')).decode('utf-8')),
+            "keyword": base64.b64encode(keyword.strip().encode('utf-8')).decode('utf-8'),
             "lang": lang,
             "type": doc_type,
             "pageNum": page_num,
             "pageSize": page_size,
             "sort": sort,
-            "ignoreCorrection": str(ignore_correction).lower(),
-            "searchType": str(search_type).lower()
+            "ignoreCorrection": ignore_correction,
+            "searchType": search_type
         }
 
         try:
+            self._ensure_session()
+
             full_url = urljoin(self.base_url, self.search_endpoint)
-            response = requests.get(full_url,
-                                    params=params,
-                                    headers=self.headers,
-                                    timeout=10)
+            headers = {
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "x-request-type": "machine",
+                "x-csrf-token": self._csrf_token,
+                "locale": "zh-cn",
+            }
+            response = self._session.post(full_url,
+                                          json=params,
+                                          headers=headers,
+                                          timeout=10)
             response.raise_for_status()
 
             result_data = response.json()
@@ -134,5 +165,3 @@ class AscendSearchSkill:
     def _error_response(self, message):
         """创建标准错误响应"""
         return {"success": False, "message": message, "data": []}
-    
-    
