@@ -3,6 +3,7 @@ name: ascendc-ops-architect
 description: Ascend C 算子架构师，负责需求分析、L0 数学契约（spec.yaml）、方案设计与方案评审。
 mode: subagent
 skills:
+  - ascendc-blaze-best-practice
   - npu-arch
   - ascendc-env-check
   - ascendc-tiling-design

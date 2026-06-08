@@ -1,0 +1,13 @@
+case_id,case_name,category,error_type,x1_dimensions,x1_dtype,x1_format,x1_shape,x2_dimensions,x2_dtype,x2_format,x2_shape,y_dimensions,y_dtype,y_format,y_shape,expected_error,description
+L2-001,dtype_mismatch_x1_float16,dtype_error,ACLNN_ERR_PARAM_INVALID,2,float16,ND,[32,64],2,bfloat16,ND,[64,32],2,bfloat16,ND,[32,32],161002,x1 dtype not BFLOAT16
+L2-002,dtype_mismatch_x2_float32,dtype_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[32,64],2,float32,ND,[64,32],2,bfloat16,ND,[32,32],161002,x2 dtype not BFLOAT16
+L2-003,dtype_mismatch_y_float16,dtype_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[32,64],2,bfloat16,ND,[64,32],2,float16,ND,[32,32],161002,y dtype not BFLOAT16
+L2-004,k_dim_mismatch_2d,shape_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[32,64],2,bfloat16,ND,[128,32],2,bfloat16,ND,[32,32],161002,K dimension mismatch: x1 K=64 != x2 K=128
+L2-005,m_dim_less_than_16,shape_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[8,64],2,bfloat16,ND,[64,32],2,bfloat16,ND,[8,32],161002,M < 16 violates BLOCK_CUBE alignment
+L2-006,n_dim_less_than_16,shape_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[32,64],2,bfloat16,ND,[64,8],2,bfloat16,ND,[32,8],161002,N < 16 violates BLOCK_CUBE alignment
+L2-007,k_dim_less_than_16,shape_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[32,8],2,bfloat16,ND,[8,32],2,bfloat16,ND,[32,32],161002,K < 16 violates BLOCK_CUBE alignment
+L2-008,k_dim_zero_empty,shape_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[32,0],2,bfloat16,ND,[0,32],2,bfloat16,ND,[32,32],161002,K=0 empty inner product (M/N/K must >= 16)
+L2-009,batch_mismatch_3d,shape_error,ACLNN_ERR_PARAM_INVALID,3,bfloat16,ND,[4,32,64],3,bfloat16,ND,[8,64,32],3,bfloat16,ND,[4,32,32],161002,batch dimension mismatch: x1 B=4 != x2 B=8 (no broadcast)
+L2-010,null_input_x1,null_error,ACLNN_ERR_PARAM_NULLPTR,0,null,ND,null,2,bfloat16,ND,[64,32],2,bfloat16,ND,[32,32],161001,x1 is null pointer
+L2-011,null_input_x2,null_error,ACLNN_ERR_PARAM_NULLPTR,2,bfloat16,ND,[32,64],0,null,ND,null,2,bfloat16,ND,[32,32],161001,x2 is null pointer
+L2-012,dim_mismatch_2d_vs_3d,dim_error,ACLNN_ERR_PARAM_INVALID,2,bfloat16,ND,[32,64],3,bfloat16,ND,[8,64,32],3,bfloat16,ND,[8,32,32],161002,dimension mismatch: 2D x1 vs 3D x2

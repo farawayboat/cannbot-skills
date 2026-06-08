@@ -1,265 +1,265 @@
-# matmul_bf16 方案评审报告（v1.1 重跑）
-
 **状态**: ✅通过
 
-**条款总数**: 12 | 通过: 12 | 发现问题(HIGH): 0 | 需关注(MED): 0
+**条款总数**: 12 | 通过: 12 | 发现问题(HIGH): 0 | 需关注(MED): 0 | 需关注(LOW): 1
 
----
-
-## API 演练记录
-
-> ⚠️ 每处关键 API 均已查阅 `tensor_api_user_guide.md` routing 表 + `matmul_block_mmad.h` 参考模板代码逐参数推导。Blaze 参考文档为纯文本（无 PNG/JPG/SVG 配图），已确认不存在需要逐张读取的内嵌图片。
-
+**API 演练记录**:
 | API | 文档路径 | 已读配图 | 关键参数推导 | 结论 |
 |-----|----------|----------|--------------|------|
-| `CopyGM2L1` (A: NDExt→NZ) | `tensor_api_user_guide.md` §2.4 + §3.1 routing 表 | 无配图（纯文本） | dst=NZLayoutPtn(L1), src=NDExtLayoutPtn(GM) → routing: `CopyGmToCbufMultiND2Nz`；A 行主序 GM→NZ 分形 L1，transA=false 场景；Copy atom=`MakeCopy(CopyGM2L1{})`，dst在前 | ✅ 正确；§3.1 routing 表确认该组合合法（line 391） |
-| `CopyGM2L1` (B: DNExt→ZN) | `tensor_api_user_guide.md` §2.4 + §3.1 routing 表 | 无配图 | dst=ZNLayoutPtn(L1), src=DNExtLayoutPtn(GM) → routing: `CopyGmToCbufMultiDN2Zn`；B 列主序 GM→ZN 分形 L1；**随路完成 DNExt→ZN 格式转换，这是 transB=true 的物理转置实现**（routing 表注释 "B 转置入口"，line 394） | ✅ 正确；转置在 GM→L1 层完成，后续 L1→L0B 不需要额外 transposition trait |
-| `CopyL12L0A` (A: NZ→NZ NORMAL) | `tensor_api_user_guide.md` §2.4 + §3.2 routing 表 + `matmul_block_mmad.h` line 228 | 无配图 | dst=NZ(L0A), src=NZ(L1), CopyMode=NORMAL (transposed=false) → routing: `LoadDataL12L0ANZ2NZ3510`；atom=`MakeCopy(CopyL12L0A{})`，不带 LoadDataTrait | ✅ 正确；A 不转置，L1→L0A NZ→NZ NORMAL；参考代码 line 228 确认不带 trait |
-| `CopyL12L0B` (B: ZN→ZN NORMAL) | `tensor_api_user_guide.md` §2.4 + §3.2 routing 表 + `matmul_block_mmad.h` line 229 | 无配图 | dst=ZN(L0B), src=ZN(L1), CopyMode=NORMAL (transposed=false) → routing: `LoadDataL12L0BZN2ZN3510`；atom=`MakeCopy(CopyL12L0B{})`，**不带 LoadDataTrait**（v1.1 修复关键点）；transB=true 的物理转置已在 GM→L1 层 `CopyGmToCbufMultiDN2Zn` 完成 | ✅ 正确；v1.1 修复后与参考代码一致（line 229 确认不带 trait）；routing 表 §3.2 line 416 确认 ZN→ZN 仅存在 NORMAL 模式，TRANS 模式要求 src=NZ |
-| `Mmad` (不带 bias) | `tensor_api_user_guide.md` §2.5 + §3.4 routing 表 + `matmul_block_mmad.h` line 253-261 | 无配图 | dst=L0C, fm=L0A, filter=L0B, bias=INVALID → routing: `Mmad3510`（不带 bias）；cmatrixInitVal=(iter0==0&&iter1==0)；unitFlag 末次=FINAL_ACCUMULATION(3)；MmadParams{m,n,k,unitFlag,cmatrixInitVal} 字段顺序与 §2.5 一致 | ✅ 正确；bf16 输入 + fp32 L0C 累加合法 |
-| `CopyL0C2GM` (Fixpipe) | `tensor_api_user_guide.md` §2.4 + §3.3 + `matmul_block_mmad.h` line 271-272 | 无配图 | Fixpipe fp32→bf16 cast + ND 写回；atom=`MakeCopy(CopyL0C2GM{})`；dst 在前：`Copy(atom, gmC, tensorL0C, FixpipeParams{FINAL_ACCUMULATION})` | ✅ 正确；FixpipeParams unitFlag=3 标记末次写回 |
-| `MakeMemPtr` | `tensor_api_user_guide.md` §2.1 + `matmul_block_mmad.h` line 87-90 | 无配图 | offset 为**字节偏移**；HALF_L0C_SIZE = L0C_SIZE / 2（不能再除 sizeof(L0CType)）；line 90 确认 `static constexpr uint64_t HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT;` | ✅ 正确；DESIGN §3.8 严格遵循 |
-| `MakeFrameLayout` | `tensor_api_user_guide.md` §2.2 | 无配图 | NDExt/DNExt/NZ/ZN LayoutPattern 在 DAV_3510 routing 表注册；bf16 C0=16；BLOCK_CUBE_L0C 恒硬编码 16（line 96 确认） | ✅ 正确 |
-| `MakeTensor` + Slice | `tensor_api_user_guide.md` §2.3 + `matmul_kernel.h` line 173-178 | 无配图 | Slice(coord, shape) 自动夹断，可安全切尾块；GM B Slice 使用 device 逻辑 shape (K, N) 的坐标空间 | ✅ 正确 |
-| `DNExtLayoutPtn` | `tensor_api_user_guide.md` §1.3 + §5 + `layout_utils.h` line 38-40 | 无配图 | DNExt = "Extended/外层"，列主序；TagToTrans<DNExtLayoutPtn>::value = true；host 存储 (N, K)，device 逻辑 shape (K, N) = B^T | ✅ 正确 |
-| `TagToTrans` | `layout_utils.h` + `tensor_api_user_guide.md` §5 | 无配图 | NDExtLayoutPtn→false (line 33-35)；DNExtLayoutPtn→true (line 38-40)；BlockMmad 用 `TagToTrans<LayoutB>::value` 派生 transB (line 73-74) | ✅ 正确 |
-| `BLOCK_CUBE` / `BLOCK_CUBE_L0C` | `matmul_pattern.md` §2 + `tensor_api_user_guide.md` §1.4 + `matmul_block_mmad.h` line 92-96 | 无配图 | bf16 BLOCK_CUBE=16 (line 92)；BLOCK_CUBE_L0C 恒硬编码 16 (line 96)；禁止用 32/sizeof(L0CType) 推导 | ✅ 正确；DESIGN §3.3 + §3.5 均硬编码 16 |
-| `MatmulTilingSwat` | `matmul_basic.md` §1 + `matmul_custom.cpp` host 侧 line 164-165 | 无配图 | 输出 baseM/baseN/baseK/kL1/usedCoreNum/l0cDB 等；kL1 = baseK × stepK；(baseM+baseN)·kL1·sizeof(bf16)·2 ≤ L1_SIZE | ✅ 正确 |
-| `MatmulKernel` GM Tensor 构造 | `matmul_kernel.h` line 151-161 | 无配图 | layoutA = MakeLayoutA{}(M, K) (NDExt, 行主序)；layoutB = MakeLayoutB{}(K, N) (DNExt, 列主序，device 逻辑 shape)；layoutC = NDExtLayoutPtn(M, N)；Slice 坐标使用 device 逻辑 shape 空间 | ✅ 正确；DESIGN §3.3 "GM shape (N,K) host / device 视图 (K,N)" 描述与代码一致 |
+| CopyGM2L1 (A: NDExt→NZ) | tensor_api_user_guide.md §3.1 Routing 表 | 无配图（纯 Markdown 表格） | dst=NZ, src=NDExt → CopyGmToCbufMultiND2Nz; bf16 C0=16 ✓ | ✅ 正确 |
+| CopyGM2L1 (B: DNExt→ZN) | tensor_api_user_guide.md §3.1 Routing 表 | 同上 | dst=ZN, src=DNExt → CopyGmToCbufMultiDN2Zn; transB=true 默认路径 ✓ | ✅ 正确 |
+| CopyGM2L1 (B: NDExt→ZN) | tensor_api_user_guide.md §3.1 Routing 表 | 同上 | dst=ZN, src=NDExt → CopyGmToCbufMultiND2Zn; transB=false 路径 ✓ | ✅ 正确 |
+| CopyL12L0A (NZ→NZ) | tensor_api_user_guide.md §3.2 Routing 表 + matmul_block_mmad.h L228-236 | 同上 | dst=NZ, src=NZ, LoadDataTrait{transposed=false} → NORMAL → LoadDataL12L0ANZ2NZ3510; 模板代码使用默认 trait（无 .with()），与 DESIGN §3.3.4 描述语义等效 | ✅ 正确（注：DESIGN 描述显式 .with()，模板代码用默认值，等效但风格不一致——LOW） |
+| CopyL12L0B (ZN→ZN, transB=true) | tensor_api_user_guide.md §3.2 + matmul_block_mmad.h L228-244 | 同上 | DESIGN v1.1 §3.3.4 修正后：默认 trait（transposed=false），无 .with() — B L1 恒为 ZN → ZN→ZN NORMAL → LoadDataL12L0BZN2ZN3510；GM→L1 DNExt→ZN 路由已完成列主序→ZN 格式转换，L1→L0B 层无需额外 transpose | ✅ **原 HIGH 问题已修复** |
+| CopyL12L0B (ZN→ZN, transB=false) | tensor_api_user_guide.md §3.1/§3.2 + matmul_block_mmad.h L228-244 | 同上 | DESIGN v1.1 §3.4.4 修正后：B L1 恒为 ZN → ZN→ZN NORMAL（默认 trait，无 .with()）→ LoadDataL12L0BZN2ZN3510；GM→L1 NDExt→ZN (CopyGmToCbufMultiND2Zn) 已处理行主序→ZN 转换。原 "NZ→ZN(TRANS)" 描述已删除 | ✅ **原 MED 问题已修复** |
+| Mmad (bf16×bf16→fp32 L0C) | tensor_api_user_guide.md §2.5/§3.4 | 同上 | MmadParams{curM, curN, baseK, unitFlag, cmatrixInitVal}; dst=L0C, fm=L0A, filter=L0B, bias=INVALID → Mmad3510 不带 bias ✓ | ✅ 正确 |
+| CopyL0C2GM (Fixpipe) | tensor_api_user_guide.md §2.4/§3.3 | 同上 | Copy(MakeCopy(CopyL0C2GM{}), gmC, tensorL0C, FixpipeParams{FINAL_ACCUMULATION}); fp32→bf16 cast 随路 ✓ | ✅ 正确 |
+| MakeMemPtr | tensor_api_user_guide.md §2.1 | 同上 | offset 为字节偏移；PITFALL 已标记 ✓ | ✅ 正确 |
+| MakeFrameLayout | tensor_api_user_guide.md §2.2 + §1.4 | 同上 | C0 速查表 bf16=16 ✓; BLOCK_CUBE_L0C 恒为 16 ✓; NZ/ZN/NDExt/DNExt Pattern 在 DAV_3510 合法 ✓ | ✅ 正确 |
+
+**问题清单**:
+| 条款 ID | 严重度 | 证据(DESIGN位置) | 文档依据 | 修复建议 |
+|---------|--------|------------------|----------|----------|
+| DESIGN-API-2-STYLE | LOW | §3.3.4 CopyL12L0A 条目：声称 `.with(LoadDataTrait{transposed=false})`，但 §3.3.4 CopyL12L0B 条目已修正为"默认 trait，无 .with()" | matmul_block_mmad.h L228-229：CopyL12L0A/B 均使用 `MakeCopy(CopyL12L0A/B{})` 无 .with()，默认 transposed=false | 统一描述风格：建议 CopyL12L0A 也改为"默认 trait（transposed=false），无 .with()"，与 CopyL12L0B 修正后风格一致。二者语义等效，不影响实现正确性 |
 
 ---
 
-## 条款级评审
+## 修复验证摘要
 
-### DESIGN-ALGO-1: 数学公式语义一致
+| 原评审条款 | 原严重度 | 修复内容 | DESIGN v1.1 验证结果 |
+|-----------|---------|---------|---------------------|
+| DESIGN-API-2 | HIGH | CopyL12L0B 修正为 ZN→ZN NORMAL + 默认 trait（transposed=false） | ✅ §3.3.4 CopyL12L0B 条目正确描述 ZN→ZN NORMAL, Routing: LoadDataL12L0BZN2ZN3510；与 tensor_api §3.2 Routing 表和模板代码一致 |
+| DESIGN-API-3 | MED | 删除 "NZ→ZN(TRANS)" 描述 | ✅ §3.4.4 全部为 ZN→ZN NORMAL，无 NZ→ZN(TRANS) 描述 |
+| DESIGN-SPEC-1a | MED | reference_oracle 映射修正到 §1.2+PLAN | ✅ §8 映射修正为"§1.2 算子功能 + PLAN.md 迭代三精度验证" |
+| DESIGN-ALGO-2 | MED | 新增 §5.4 边界条件逐条承接 | ✅ §5.4 含 boundary_conditions[0-5] 和 extreme_inputs[0-2] 逐条表格，每条含 host侧处理/kernel侧行为/ST验证 |
+| DESIGN-API-1 | MED | B L1 恒为 ZN 统一描述 | ✅ §3.3.4 和 §3.4.4 统一描述"B L1 恒为 ZN"，§3.4.4 含详细机制说明 |
+| DESIGN-TIL-3 | LOW | l0cDB 分支纳入模板划分表 | ✅ §3.1 "运行时分支参数"表含 l0cDB=1/2 说明 |
+| DESIGN-BRANCH-1 | LOW | 2D vs 3D 分支显式文档化 | ✅ §3.1 "运行时分支参数"表含 problemShape.b=1/B≥1 说明 |
+| DESIGN-SPEC-1b | LOW | numerical_tolerance 度量说明补充 | ✅ §5.4 "精度容差说明"表含逐元素 rtol/atol 与整体 MARE/MERE 层级差异说明；§8 映射含兼容性论证 |
 
-**状态**: ✓ PASS
+---
 
-| 检查点 | 证据 |
-|--------|------|
-| 公式与 spec.yaml 一致 | DESIGN §1.3 `C[m,n] = Σ_k A[m,k] · B[n,k]` = spec.yaml `math_semantics.formula: C = A @ B^T` ✓ |
-| L0C 累加语义明确 | DESIGN §1.3 "bf16 输入 → fp32 L0C 累加 → Fixpipe cast bf16 输出" = spec.yaml `dtype_policy.accumulator_dtype: float32` ✓ |
-| 参考实现匹配 | DESIGN §1.3 golden `A.float() @ B.T.float()` = spec.yaml `reference_oracle: torch.matmul` ✓ |
-| transB=true 数学语义 | DESIGN §3.3 DNExtLayoutPtn 列主序 → device 逻辑 shape (K, N) = B^T；与公式 `C = A @ B^T` 一致 ✓ |
+## 逐条款评审详情（v1.1 重审）
+
+### DESIGN-ALGO-1: 数学公式语义一致性
+
+**状态**: ✓ 通过
+
+- DESIGN §1.3 公式 `C = A × B` 与 spec `y = np.matmul(x1, x2)` 语义一致 ✓
+- L0C 累加类型 fp32 与 spec `dtype_policy.accumulator_dtype = float32` 一致 ✓
+- 无 bias 与 spec attributes 无 bias 参数一致 ✓
+- transA=false/transB=true 默认配置与 spec attributes 默认值一致 ✓
+- formula 引用所有 input name（x1→A, x2→B） ✓
 
 ### DESIGN-ALGO-2: 边界条件显式承接
 
-**状态**: ✓ PASS
+**状态**: ✓ 通过（原 ⚠ MED，已修复）
 
-| spec boundary/extreme | DESIGN 承接 | 说明 |
-|----------------------|-------------|------|
-| K 维不匹配 → raises_error(shape_mismatch) | §5.2 精度风险 + §7 迭代三 | ACLNN 校验拦截 ✓ |
-| K=0 → raises_error(shape_mismatch) | §7 迭代三 | 不支持空内积 ✓ |
-| transA=true → raises_error(attribute_value_out_of_range) | §3.1 + §5.2 | ACLNN 校验返回 ACLNN_ERR_PARAM_INVALID ✓ |
-| transB=false → raises_error(attribute_value_out_of_range) | §3.1 + §5.2 | ACLNN 校验返回 ACLNN_ERR_PARAM_INVALID ✓ |
-| 标准 matmul → matches_oracle | §3.7 数据流 | K 循环累加 + Fixpipe 写回 ✓ |
-| 非 bf16 dtype → raises_error(dtype_not_supported) | §3.3 dtype 映射 | ACLNN 校验 ✓ |
-| 含 NaN → produces_nan | §7 迭代三 | ST 测试覆盖 ✓ |
-| 全零 → matches_invariant(zero_propagation) | §7 迭代三 | ST 测试覆盖 ✓ |
-| 大 K bf16 → matches_oracle | §7 迭代三 | fp32 L0C 累加验证 ✓ |
-| 非连续 tensor | REQUIREMENTS §5.3 "支持（通过 stride 信息处理）" | DESIGN §2.1 Slice 切分天然支持 stride ✓ |
+DESIGN v1.1 §5.4「边界条件与极端输入处理策略」新增逐条承接表格：
+
+| spec case | §5.4 host 侧处理 | §5.4 kernel 侧行为 | §5.4 ST 验证 | 修复确认 |
+|-----------|------------------|-------------------|-------------|---------|
+| boundary[0]: K维不匹配→报错 | aclnn校验 x1.shape[-1]==x2.shape[-2] → ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec raises_error | ✓ |
+| boundary[1]: K=0→报错 | aclnn校验 M/N/K≥16 → ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec raises_error | ✓ |
+| boundary[2]: rank=2 GEMM | 默认路径 | problemShape.b=1 | spec matches_oracle | ✓ |
+| boundary[3]: rank=3 BMM | aclnn校验 x1.shape[0]==x2.shape[0] | problemShape.b=B | spec matches_oracle | ✓ |
+| boundary[4]: batch维不匹配→报错 | aclnn校验 → ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec raises_error | ✓ |
+| boundary[5]: M/N<16→报错 | aclnn校验 → ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec raises_error | ✓ |
+| extreme[0]: NaN→produces_nan | host不拦截 | 硬件MMAD NaN自然传播 | spec produces_nan | ✓ |
+| extreme[1]: 全零→zero_propagation | host不拦截 | 硬件保证 MMAD累加=0 | spec matches_invariant | ✓ |
+| extreme[2]: 大K→fp32 accumulator | host不拦截 | L0C fp32累加保证精度 | spec matches_oracle | ✓ |
+
+**附注**：§5.4 host 侧使用 "ACLNN_ERROR_SHAPE_MISMATCH" 对应 spec error_code "shape_mismatch" ✓。spec error_codes 还含 "null_input"（null pointer 输入），该错误由 ACLNN 框架层统一处理（operator-specific 代码不涉及），§5.4 未显式列出但不构成设计缺陷。
 
 ### DESIGN-TIL-1: 多核切分均衡
 
-**状态**: ✓ PASS
+**状态**: ✓ 通过
 
-| 检查点 | 证据 |
-|--------|------|
-| Serpentine 调度确保负载均衡 | DESIGN §4.1 "偶数行 N 正向，奇数行 N 反向，相邻行复用 B 侧 L1" ✓ |
-| usedCoreNum 动态获取 | DESIGN §4.1 `usedCoreNum = min(aicNum, ceil(m/baseM) × ceil(n/baseN))` + "GetBlockDim() 动态获取，禁止硬编码" ✓ |
-| MatmulTilingSwat 自动适配 | DESIGN §3.1 "SWAT 流式切分，自动适配不同 shape" ✓ |
-| 禁止硬编码核数 | DESIGN §4.1 + `matmul_custom.cpp` line 227 使用 `tilingData.usedCoreNum` ✓ |
+- M×N 二维 Serpentine 遍历 ✓
+- 核数通过 `tilingData.usedCoreNum` 动态获取（对应 `GetBlockDim()`） ✓
+- `mCoreNum_ = min(WINDOW_LEN=4, mCnt_)` ✓
+- BLOCK_TABLE 均衡调整 ✓
 
-### DESIGN-TIL-2: UB/L1/L0 预算 ≤ 可用容量且显式列表
+### DESIGN-TIL-2: 内存预算验证
 
-**状态**: ✓ PASS (UB N/A)
+**状态**: ✓ 通过（附注）
 
-> 纯 AIC 模板不使用 UB（DESIGN §3.8 "纯 AIC 模板不使用"），无需 UB 预算表。L1/L0A/L0B/L0C 预算在 §3.8 显式列表并通过容量验证。规则 C4 判定：UB 预算表缺失不构成 ❌ 判定（纯 AIC 不使用 UB）。
+- 纯 AIC `__cube__` 算子不使用 UB，DESIGN §3.3.8 显式说明 ✓
+- Cube 内存验证表覆盖 L1/L0A/L0B/L0C ✓
+- L1 半区容量公式 `(baseM+baseN)×kL1×sizeof(bf16)×L1_BUFFER_NUM ≤ L1_SIZE/2` ✓
+- SWAT Tiling 引擎自动保证 L1/L0 预算 ✓
+- L0C 预算 `baseM×baseN×sizeof(float)×l0cDB ≤ 256KB` ✓
 
-| 内存区域 | 容量 | DESIGN 预算公式 | 验证 |
-|---------|------|----------------|------|
-| L1 | 512 KB | `(baseM+baseN) × kL1 × sizeof(bf16) × 2 ≤ 512KB`（总双缓冲） | ✓ 典型 256×256×128: 131072 bytes/半区 ≤ 262144 ✓ |
-| L0A | 64 KB | `baseM × baseK × sizeof(bf16) × 2 ≤ 64KB`（隐式 ping-pong） | ✓ |
-| L0B | 64 KB | `baseN × baseK × sizeof(bf16) × 2 ≤ 64KB`（隐式 ping-pong） | ✓ |
-| L0C | 256 KB | `baseM × baseN × sizeof(fp32) × dbL0c ≤ 256KB` | ✓ 典型 256×256 单缓冲 = 256KB，dbL0c=1 ✓ |
-| UB | 248 KB | 不使用（纯 AIC） | ✓ N/A |
-| BT | 4 KB | 不使用（无 bias） | ✓ N/A |
+**附注**：本算子为纯 Cube 算子（AIV 直接 return），UB 容量验证不适用。Cube 内存层次（L1/L0A/L0B/L0C）预算表已提供，等效于传统 Vector 算子的 UB 预算表角色。
 
-**关键陷阱验证**:
-- HALF_L0C_SIZE = L0C_SIZE / 2，不再除 sizeof(L0CType) ✓（DESIGN §3.8 显式标注；`matmul_block_mmad.h` line 90 确认）
-- BLOCK_CUBE_L0C 恒硬编码 16 ✓（DESIGN §3.3 + §3.5 均标注；line 96 确认）
+### DESIGN-TIL-3: TilingKey 与分支覆盖
 
-### DESIGN-TIL-3: TilingKey 与分支一一对应
+**状态**: ✓ 通过（原 ⚠ LOW，已修复）
 
-**状态**: ✓ PASS
+- Blaze/tensor_api 算子不使用 TilingKey 多实例化模式，仅有 1 个 Kernel 入口 ✓
+- transB 分支通过 host 侧 `if (transB)` 选择 LayoutB 实例化 ✓
+- **v1.1 新增**：§3.1 "运行时分支参数"表含 l0cDB=1/2 分支说明 ✓
+  - l0cDB=1 → FINAL_ACCUMULATION unitFlag + 硬件串行
+  - l0cDB=2 → M_FIX/FIX_M 三段显式握手
+  - 两套机制不能混用（§4.2 已显式说明）
+- **v1.1 新增**：§3.1 "运行时分支参数"表含 2D/3D batch 分支 ✓
+  - problemShape.b=1 → 2D GEMM
+  - problemShape.b≥2 → 3D BMM
+  - 共用同一 Kernel 入口，scheduler 按 batch 维区分
 
-| 检查点 | 证据 |
-|--------|------|
-| 当前版本仅单一组合 | DESIGN §3.1 "当前版本仅支持单一 (transA=false, transB=true) 组合，无需多 TilingKey 分支" ✓ |
-| 无 dtype 分支 | 仅 bfloat16 一种 dtype ✓ |
-| MatmulTilingSwat 自动适配所有 shape | DESIGN §3.1 + §3.2 ✓ |
-| 模板参数明确 | §3.1 表格 "AType=bfloat16_t, BType=bfloat16_t, CType=bfloat16_t, LayoutA=NDExtLayoutPtn, LayoutB=DNExtLayoutPtn" ✓ |
+### DESIGN-API-1: CopyGM2L1 参数验证
 
-### DESIGN-API-1: CopyGM2L1 参数演练
+**状态**: ✓ 通过（原 ✓ 附修正建议，修正已落地）
 
-**状态**: ✓ PASS
+逐参数演练（对照 tensor_api_user_guide §3.1 + §2.4 + matmul_block_mmad.h）：
 
-| API | dst 在前 | 参数单位 | 取值范围 | 平台支持 |
-|-----|---------|---------|---------|---------|
-| `Copy(CopyGM2L1{}, tensorAL1, gmBlockA)` | ✓ dst=NZLayoutPtn L1 在前 | Layout shape 为元素数；Slice 自动夹断尾块 | Slice(coord, shape) 自动夹断 | DAV_3510 routing 表 `CopyGmToCbufMultiND2Nz` (§3.1 line 391) ✓ |
-| `Copy(CopyGM2L1{}, tensorBL1, gmBlockB)` | ✓ dst=ZNLayoutPtn L1 在前 | Layout shape 为元素数；Slice 使用 device 逻辑 shape (K, N) 坐标空间 | Slice(coord, shape) 自动夹断 | DAV_3510 routing 表 `CopyGmToCbufMultiDN2Zn` (§3.1 line 394) ✓ |
+| CopyGM2L1 路径 | dst Pattern | src Pattern | Routing 实现 | DESIGN v1.1 描述 | 验证结果 |
+|---------------|-------------|-------------|-------------|-----------------|---------|
+| A: NDExt→NZ | NZ | NDExt | CopyGmToCbufMultiND2Nz | §3.3.4 ✓ | ✅ |
+| B (transB=true): DNExt→ZN | ZN | DNExt | CopyGmToCbufMultiDN2Zn | §3.3.4 ✓ | ✅ |
+| B (transB=false): NDExt→ZN | ZN | NDExt | CopyGmToCbufMultiND2Zn | §3.3.4 + §3.4.4 ✓（B L1 恒为 ZN 统一描述已落地） | ✅ |
 
-> **关键确认**: B 的 GM→L1 转换 `DNExt→ZN`（routing: `CopyGmToCbufMultiDN2Zn`）**随路完成列主序到 ZN 分形的格式转换，这是 transB=true 的物理转置实现**。routing 表 §3.1 注释为 "B 转置入口"。后续 L1→L0B 不需要额外 transposition trait。
+关键参数：
+- `Copy(atom, dst, src)`：dst 在前 ✓
+- dst/src Pattern 决定 Routing 派发 ✓
+- bf16 C0=16 ✓
 
-### DESIGN-API-2: CopyL12L0A/L0B 参数演练
+### DESIGN-API-2: CopyL12L0A/L0B 参数验证
 
-**状态**: ✓ PASS (v1.1 修复已验证)
+**状态**: ✓ 通过（原 ❌ HIGH，已修复）
 
-> **v1.1 修复摘要**：移除 §3.5 CopyL12L0B 的 `LoadDataTrait{transposed=true}`，改为 ZN→ZN NORMAL routing（不带 trait）；补充说明 transB=true 的物理转置由 GM→L1 层 DNExt→ZN 格式转换完成。此修复与官方 routing 表 + 参考模板代码完全一致。
+**逐参数演练推导（v1.1 修正后）**：
 
-**L1→L0A**:
-| API | 参数 | routing | 参考代码验证 | 结论 |
-|-----|------|---------|-------------|------|
-| `Copy(CopyL12L0A{}, tensorAL0, tensorBlockAL1)` | dst=NZ(L0A), src=NZ(L1), 不带 trait → NORMAL | `LoadDataL12L0ANZ2NZ3510` (§3.2 line 412) | `matmul_block_mmad.h` line 228: `auto copyL12L0A = AscendC::Te::MakeCopy(AscendC::Te::CopyL12L0A{});` 不带 LoadDataTrait | ✅ 正确；A 不转置，NZ→NZ NORMAL |
+1. **CopyL12L0A (transA=false)**：
+   - DESIGN v1.1 §3.3.4：`.with(LoadDataTrait{transposed=false})` → NZ→NZ NORMAL → LoadDataL12L0ANZ2NZ3510
+   - tensor_api §3.2 Routing：NZ→NZ, NORMAL, transposed=false → LoadDataL12L0ANZ2NZ3510 ✓
+   - 模板代码 (matmul_block_mmad.h L228)：`MakeCopy(CopyL12L0A{})` 无 .with()，使用默认 transposed=false ✓
+   - **结论**：DESIGN 描述语义正确，与 Routing 表和模板代码一致
+   - **风格小差异**：DESIGN 描述显式 `.with()`，但模板代码使用默认值（无 .with()）；与已修正的 CopyL12L0B 描述风格（"默认 trait，无 .with()"）不一致 → LOW 观察项，不影响正确性
 
-**L1→L0B**（上次 HIGH 问题已修复）:
-| API | 参数 | routing | 参考代码验证 | 结论 |
-|-----|------|---------|-------------|------|
-| `Copy(CopyL12L0B{}, tensorBL0, tensorBlockBL1)` | dst=ZN(L0B), src=ZN(L1), **不带 LoadDataTrait** → NORMAL | `LoadDataL12L0BZN2ZN3510` (§3.2 line 416) | `matmul_block_mmad.h` line 229: `auto copyL12L0B = AscendC::Te::MakeCopy(AscendC::Te::CopyL12L0B{});` **不带任何 LoadDataTrait** | ✅ 正确；v1.1 修复后与参考代码一致 |
+2. **CopyL12L0B (transB=true)** — **✅ 修复确认**：
+   - DESIGN v1.1 §3.3.4：默认 trait（transposed=false），无 .with() — B L1 恒为 ZN → ZN→ZN NORMAL → Routing: LoadDataL12L0BZN2ZN3510；GM→L1 路由（DNExt→ZN / NDExt→ZN）已完成格式转换，L1→L0B 层无需额外 transpose
+   - tensor_api §3.2 Routing 表验证：ZN→ZN 仅支持 NORMAL (transposed=false) → LoadDataL12L0BZN2ZN3510 ✓
+   - 模板代码 (matmul_block_mmad.h L229)：`MakeCopy(CopyL12L0B{})` 无 .with() ✓
+   - B L1 恒为 ZN (L114-115: `MakeLayoutBL1 = FrameLayoutFormat<ZNLayoutPtn, Int<BLOCK_CUBE>>`) ✓
+   - **结论**：DESIGN v1.1 描述与 Routing 表和模板代码完全一致 ✓
 
-**根因确认**: transB=true 的物理转置已在 GM→L1 层由 `CopyGmToCbufMultiDN2Zn`（DNExt→ZN）完成。L1 中 B 数据已是 ZN 分形格式的转置数据，L1→L0B 只需 ZN→ZN NORMAL 拷贝。routing 表 §3.2 确认 ZN→ZN 仅存在 NORMAL 模式（transposed=false），TRANS 模式要求 src=NZ（即 NZ→ZN 组合，routing `LoadDataL12L0BNZ2ZN3510`）。若强行加 `LoadDataTrait{transposed=true}`，routing 表查找将失败（`static_assert: data format not supported`）。
+3. **CopyL12L0B (transB=false)** — **✅ 修复确认**：
+   - DESIGN v1.1 §3.4.4：B L1 恒为 ZN → ZN→ZN NORMAL（默认 trait，无 .with()）→ Routing: LoadDataL12L0BZN2ZN3510
+   - 原 "NZ→ZN(TRANS)" 描述已删除 ✓
+   - §3.4.4 含完整机制说明："GM→L1 路由已完成格式转换，L1→L0B 层无需额外 transpose" ✓
+   - GM→L1 NDExt→ZN (CopyGmToCbufMultiND2Zn) 已处理行主序→ZN 转换 ✓
+   - **结论**：DESIGN v1.1 描述正确 ✓
 
-### DESIGN-API-3: Mmad / CopyL0C2GM 参数演练
+### DESIGN-API-3: Mmad / CopyL0C2GM 参数验证
 
-**状态**: ✓ PASS
+**状态**: ✓ 通过
 
-| API | 参数推导 | 参考代码验证 | 结论 |
-|-----|---------|-------------|------|
-| `Mmad(MmadAtom<...>{}.with(params), tensorL0C, tensorAL0, tensorBL0)` | dst=L0C, fm=L0A, filter=L0B, bias=INVALID → `Mmad3510`（不带 bias）；cmatrixInitVal=(iter0==0&&iter1==0)；unitFlag 末次=FINAL_ACCUMULATION(3)；MmadParams 字段顺序 {m,n,k,unitFlag,cmatrixInitVal} 与 §2.5 一致 | `matmul_block_mmad.h` line 253-261 确认参数顺序 | ✅ 正确 |
-| `Copy(MakeCopy(CopyL0C2GM{}), gmC, tensorL0C, FixpipeParams{FINAL_ACCUMULATION})` | Fixpipe fp32→bf16 cast + ND 写回；dst 在前 | line 271-272 确认调用方式 | ✅ 正确 |
+逐参数演练：
 
-**关键常量验证**:
-- BLOCK_CUBE = 16（bf16） ✓（line 92 确认）
-- BLOCK_CUBE_L0C = 16（恒硬编码，禁止 32/sizeof 推导） ✓（line 96 确认）
-- MmadParams 字段顺序: {m, n, k, unitFlag, cmatrixInitVal} ✓（与 §2.5 一致；line 253-258 确认）
+1. **Mmad**：
+   - DESIGN 声称：MmadParams{curM, curN, baseK, unitFlag, cmatrixInitVal} ✓
+   - tensor_api §2.5 签名：MmadParams{m, n, k, unitFlag, cmatrixInitVal} ✓
+   - cmatrixInitVal 时序：首拍 `(iter0==0 && iter1==0)` → true ✓
+   - unitFlag：末次 K 迭代 → FINAL_ACCUMULATION=3 ✓
+   - 不带 bias：dst=L0C, fm=L0A, filter=L0B, bias=INVALID → Mmad3510 ✓
 
-### DESIGN-BRANCH-1: 分支场景覆盖表完备
+2. **CopyL0C2GM (Fixpipe)**：
+   - DESIGN 声称：Copy(MakeCopy(CopyL0C2GM{}), gmC, tensorL0C, FixpipeParams{FINAL_ACCUMULATION}) ✓
+   - tensor_api §2.4 签名：Copy(atom, dst, src, fixpipeParams) ✓
+   - fp32→bf16 cast 随路完成 ✓
+   - BLOCK_CUBE_L0C=16 恒硬编码 ✓（PITFALL 已标记）
 
-**状态**: ✓ PASS
+### DESIGN-BRANCH-1: 分支场景覆盖表
 
-| 检查点 | 证据 |
-|--------|------|
-| 单一模板覆盖所有当前场景 | DESIGN §3.1 "仅支持 (transA=false, transB=true)" ✓ |
-| ACLNN 校验非法组合 | DESIGN §5.2 "ACLNN 接口层校验 transA/transB/dtype/shape" ✓ |
-| 无 dtype 分支缺失 | 仅 bfloat16 ✓ |
-| transA=true 拦截 | `matmul_custom.cpp` line 146-148 throw 拦截 ✓ |
-| transB 路径选择 | `matmul_custom.cpp` line 225-231 根据 transB 选择 LayoutB 实例化 ✓ |
+**状态**: ✓ 通过（原 ⚠ LOW，已修复）
 
-### DESIGN-REQ-1: REQUIREMENTS §4 每条规格均被承接
+- §3.1 模板划分表覆盖 transB=true (DNExt) / transB=false (NDExt) ✓
+- transA=true 显式标注为不支持（launcher throw） ✓
+- **v1.1 新增**：§3.1 "运行时分支参数"表含 l0cDB=1/2 分支 ✓
+- **v1.1 新增**：§3.1 "运行时分支参数"表含 2D/3D (problemShape.b) 分支 ✓
 
-**状态**: ✓ PASS
+### DESIGN-REQ-1: 需求承接核查
 
-| REQUIREMENTS §4 规格 | DESIGN 承接位置 | 一致性 |
-|----------------------|----------------|--------|
-| bf16 输入/输出 | §3.3 dtype 映射 (AType/BType/CType=bfloat16_t) | ✓ |
-| transA=false, transB=true 限定 | §3.1 模板划分 + §3.3 Layout (layoutA=NDExt, LayoutB=DNExt) + §3.5 API 映射 (CopyL12L0B ZN→ZN NORMAL) | ✓ |
-| A=[M,K], B=[N,K] shape | §3.2 TilingData + §3.7 数据流 + §3.3 "GM shape (N,K) host / device 视图 (K,N)" | ✓ |
-| C=[M,N] bf16 输出 | §1.2 算子功能 + §3.3 dtype 映射 (CType=bfloat16_t) | ✓ |
-| 无 bias | §3.5 API 映射 (Mmad 无 bias 参数，bias=INVALID) | ✓ |
-| L0C fp32 累加 | §3.3 (L0CType=float) + §3.5 (MMAD fp32 累加) | ✓ |
-| MERE < 0.00781 / MARE < 0.0781 | §5.2 + §8 spec 一致性映射 | ✓ |
-| 非 bf16 dtype 报错 | §5.2 "ACLNN 接口层校验" + §8 boundary_conditions 承接 | ✓ |
-| 空 tensor 不支持 | §7 迭代三覆盖 | ✓ |
-| 非连续 tensor 支持 | §2.1 Slice 天然支持 stride | ✓ |
+**状态**: ✓ 通过
+
+REQUIREMENTS §4 每条规格的承接路径：
+
+| REQUIREMENTS §4 规格 | DESIGN 承接位置 | 状态 |
+|---------------------|----------------|------|
+| §4.1 算子名称 matmul_bf16 | §1.1 基本信息 | ✓ |
+| §4.1 数学公式 C=A×B | §1.3 数学公式 | ✓ |
+| §4.2 输入 x1 (M,K)/(B,M,K) BF16 ND | §1.3 + §3.3.4 API | ✓ |
+| §4.2 输入 x2 (K,N)/(B,K,N) BF16 DN | §1.3 + §3.3.4 API | ✓ |
+| §4.2 输出 y (M,N)/(B,M,N) BF16 ND | §1.3 + §2.3 运行视图 | ✓ |
+| §4.3 bfloat16 only | §1.1 支持数据类型 | ✓ |
+| §4.4 bf16 精度 (MERE<0.00781) | §5.4 精度容差 + §8 spec 映射 + PLAN 精度验证 | ✓ |
+
+**附注**：DESIGN §9 需求追溯表覆盖 REQUIREMENTS 全部章节 ✓
 
 ### DESIGN-SPEC-1: spec.yaml 一致性映射
 
-**状态**: ✓ PASS
+**状态**: ✓ 通过（原 ⚠ MED，已修复）
 
-> DESIGN §8 包含「spec.yaml 一致性映射」章节，逐项列出 spec-owned 字段在 DESIGN 中的承接位置。
+DESIGN v1.1 §8 包含「spec.yaml 一致性映射」章节 ✓。逐项核对：
 
-**最易误用 5 字段重点核对**:
+| spec 字段 | DESIGN v1.1 映射 | 一致性 | 修复确认 |
+|-----------|-----------------|--------|---------|
+| op.category=contraction | §1.1 算子类别=Contraction | ✓ | — |
+| op.paradigms=[Contraction] | §1.1 算子范式=Cube | ✓ | Cube 为实现术语，Contraction 为范式标准术语 |
+| supported_chips=[Ascend950PR,Ascend950DT] | §1.1 目标芯片 | ✓ | — |
+| inputs[0].x1 dtype=[bf16] | §1.3 + §3.3.3 AType=bfloat16_t | ✓ | — |
+| inputs[1].x2 dtype=[bf16] | §1.3 + §3.3.3 BType=bfloat16_t | ✓ | — |
+| attributes transpose_a=false | §3.1 transA=false 锁定 | ✓ | — |
+| attributes transpose_b=true | §3.1 transB=true 默认 DNExt | ✓ | — |
+| outputs[0].y shape_rule/dtype_rule | §1.3 + §2.3 | ✓ | — |
+| dtype_policy.supported_combinations | §1.1 + §3.3.3 | ✓ | — |
+| dtype_policy.accumulator_dtype=float32 | §1.1 L0C累加=float32 | ✓ | — |
+| broadcast=no_broadcast | §1.3 不支持广播 | ✓ | — |
+| math_semantics.formula | §1.3 C=A×B | ✓ | — |
+| **math_semantics.reference_oracle** | **§1.2 算子功能 + PLAN.md 迭代三精度验证** | **✓** | **原"§4.4"映射不存在章节，已修正** |
+| math_semantics.invariants.zero_propagation | §5.4 extreme[1] 逐条承接 | ✓ | — |
+| numerical_stability.fp32_accumulator | §1.1 + §3.3.7 | ✓ | — |
+| **numerical_tolerance.bf16={rtol:2e-2,atol:2e-2}** | **§5.4 精度容差说明 + §8 映射含兼容性论证** | **✓** | **原度量差异未说明，已补充：spec rtol=2e-2 为逐元素最大相对容差(metric=max_relative)，MARE=0.0781 为 REQUIREMENTS 整体最大相对误差阈值；二者层级不同但兼容** |
+| **boundary_conditions[0-5]** | **§5.4 边界条件逐条承接表格** | **✓** | **原泛指"ST覆盖"，已逐条显式承接** |
+| **extreme_inputs[0-2]** | **§5.4 极端输入逐条承接表格** | **✓** | **原泛指"ST覆盖"，已逐条显式承接** |
+| determinism.required=true | §1.1 + §4.1 | ✓ | — |
 
-| 易误用 5 字段 | spec.yaml 值 | DESIGN 承接 | 一致性 |
-|--------------|-------------|-------------|--------|
-| `dtype_policy.supported_combinations` | {a:bf16, b:bf16} → {c:bf16} | §3.3 AType/BType/CType 全 bfloat16_t | ✓ |
-| `outputs[].shape_rule` | c.shape=(a.shape[0], b.shape[0])=[M,N] | §1.2 "输出 C shape [M, N]" | ✓ |
-| `outputs[].dtype_rule` | c.dtype=a.dtype=bfloat16 | §3.3 CType=bfloat16_t | ✓ |
-| `numerical_tolerance.per_dtype` | bf16 {rtol:7.81e-3, atol:7.81e-3, metric:max_relative} | §5.2 "MERE < 0.00781 + MARE < 0.0781 双门" | ✓ rtol=MERE threshold；MARE 为 ST 聚合指标 |
-| `boundary_conditions[]` | 6 case (K mismatch / K=0 / transA=true / transB=false / standard matmul / non-bf16) | §5.2 + §7 迭代三全覆盖 | ✓ |
+**5 个最易误用字段核查**：
+1. `dtype_policy.supported_combinations` → ✓ 仅 bf16 单组合，显式枚举
+2. `outputs[].shape_rule` → ✓ numpy_expr 与 DESIGN §1.3 一致
+3. `numerical_tolerance.per_dtype` → ✓ §5.4 含完整度量说明（逐元素 rtol vs 整体 MARE 层级差异）
+4. `boundary_conditions[]` → ✓ §5.4 逐条承接（6 case 含 host/kernel/ST 三列）
+5. `extreme_inputs[]` → ✓ §5.4 逐条承接（3 case 含 host/kernel/ST 三列）
 
-**其余 spec-owned 字段**:
-- `op.category: contraction` → §1.1 ✓
-- `op.paradigms: [Contraction]` → §1.1 ✓
-- `op.platform_constraints.supported_chips: [Ascend950PR, Ascend950DT]` → §1.1 ✓
-- `op.error_codes: [shape_mismatch, dtype_not_supported, attribute_value_out_of_range]` → §5.2 (ACLNN 校验返回 ACLNN_ERR_PARAM_INVALID 161002) ✓
-- `inputs[0].name: a, dtype_set: [bfloat16], shape: [M, K]` → §1.2 + §3.3 ✓
-- `inputs[1].name: b, dtype_set: [bfloat16], shape: [N, K]` → §1.2 + §3.3 ✓
-- `attributes[0]: transA (bool, default=false)` → §3.1 + §3.3 ✓
-- `attributes[1]: transB (bool, default=true)` → §3.1 + §3.3 ✓
-- `math_semantics.formula` → §1.3 ✓
-- `math_semantics.reference_oracle` → §1.3 ✓
-- `math_semantics.invariants: zero_propagation` → §5.2 + §7 ✓
-- `numerical_stability.techniques: fp32_accumulator (AP-007)` → §3.3 + §3.5 ✓
-- `extreme_inputs[]` → §7 ✓
-- `determinism.required: true` → §4.1 ✓
-- `broadcast.kind: explicit (no_broadcast)` → §1.2 ✓
-- `shape_constraints.global_constraints: a.shape[1]==b.shape[1]` → §1.2 ✓
+### DESIGN-PERF-1: 流水线与 DoubleBuffer 论证
 
-### DESIGN-PERF-1: 流水线拆分与 DoubleBuffer 论证
+**状态**: ✓ 通过
 
-**状态**: ✓ PASS
-
-| 检查点 | 证据 |
-|--------|------|
-| L1 双缓冲 (L1_BUFFER_NUM=2) | DESIGN §3.4 三级 ping-pong 机制 + §4.2 流水线设计 ✓ |
-| L0 隐式 ping-pong | DESIGN §3.4 "L0A/L0B 隐式 ping-pong (M↔MTE1)" ✓ |
-| L0C 单/双缓冲可选 | DESIGN §3.4 "l0cDB ∈ {1, 2}" ✓ |
-| 性能预留论证 | DESIGN §4.2 "L1 stage 可从 2 扩展到 4" + "A_FULL_LOAD_MODE 预留" ✓ |
-| Serpentine 调度优化 B 侧 L1 命中 | §4.1 "让相邻行复用 B 侧 L1" ✓ |
-
----
-
-## 问题清单
-
-> 上次 HIGH 问题 DESIGN-API-2 已修复（v1.1），本次重跑无新发现问题。
-
-| 条款 ID | 严重度 | 证据(DESIGN位置) | 文档依据 | 修复建议 |
-|---------|--------|------------------|----------|----------|
-| (无) | — | — | — | — |
+- 三级 ping-pong 流水设计完整 ✓：
+  - L1: L1_BUFFER_NUM=2, MTE1↔MTE2 ✓
+  - L0A/L0B: 隐式 ping-pong, M↔MTE1 ✓
+  - L0C: l0cDB∈{1,2}, Fixpipe 内部 ✓
+- DoubleBuffer 论证：L1 双缓冲提升 MTE2/CUBE overlap ✓
+- L0C 两套同步机制不混用 ✓（§4.2 显式说明）
+- PITFALL 标记完整 ✓：
+  - MakeMemPtr<L1,T> offset 必须字节偏移 ✓
+  - HALF_L0C_SIZE 不能除 sizeof(L0CType) ✓
+  - BLOCK_CUBE_L0C 恒为 16 ✓
+  - cmatrixInitVal 首拍=true ✓
+- 未来优化方向合理 ✓（A_FULL_LOAD, L1 stage 4）
 
 ---
 
-## 补充说明
+## 评审结论
 
-### 1. UB 预算表（规则 C4 判定）
+DESIGN v1.1 已完整修复原评审全部 8 项问题（1 HIGH + 4 MED + 3 LOW）。核心 HIGH 问题（CopyL12L0B Routing 描述与 tensor_api Routing 表及模板代码不一致）已修正为正确描述（ZN→ZN NORMAL + 默认 trait + B L1 恒为 ZN），经文档（tensor_api §3.2 Routing 表）和代码（matmul_block_mmad.h L114-115, L228-229）双重验证确认一致。
 
-纯 AIC 模板 (`__aicore__ __cube__`) 不使用 UB（AIV 端直接 return），DESIGN §3.8 显式标注 "UB | 248 KB | Vector 工作区 | 纯 AIC 模板不使用"。L1/L0A/L0B/L0C 预算已在 §3.8 显式列表并通过容量验证。**UB 预算表缺失不构成 ❌ 判定**。
+新增 §5.4「边界条件与极端输入处理策略」逐条承接 spec.yaml 全部 6 个 boundary_condition 和 3 个 extreme_input，含 host 侧校验逻辑、kernel 侧行为、ST 验证三列，彻底解决了原评审 DESIGN-ALGO-2 和 DESIGN-SPEC-1 的泛指问题。
 
-### 2. GM B tensor shape 语义
+§3.1 新增「运行时分支参数」表覆盖 l0cDB 和 2D/3D 分支，解决了原评审 DESIGN-TIL-3 和 DESIGN-BRANCH-1 的缺失问题。
 
-DESIGN §3.3 称 "GM shape (N,K)，device 视图 (K,N) = B^T"。参考模板 `matmul_kernel.h` line 152 中 GM B tensor 构造为 `MakeLayoutB{}(K, N)`，即 device 侧 tensor_api 逻辑 shape 为 (K, N)。host 文件存储 (N, K) 列主序数据，DNExtLayoutPtn 正确解释该存储顺序。描述语义正确。开发阶段建议明确注释 "MakeFrameLayout<DNExtLayoutPtn>(K, N) 构造 device 逻辑 shape，对应 host (N, K) 物理存储"。
+§8 spec.yaml 一致性映射中 reference_oracle、boundary_conditions、extreme_inputs、numerical_tolerance 四项映射均修正到位。
 
-### 3. cmatrixInitVal 与 unitFlag
+**唯一残留观察**（LOW，不阻塞）：§3.3.4 CopyL12L0A 条目描述风格（显式 `.with(LoadDataTrait{transposed=false})`）与已修正的 CopyL12L0B 条目风格（"默认 trait，无 .with()"）不一致，二者语义等效但描述风格不同。建议开发阶段统一为后者风格以保持一致性。
 
-DESIGN §3.4 + §3.7 严格遵循 `(iter0==0 && iter1==0)` → true / `FINAL_ACCUMULATION` 末次写回公式，与 `tensor_api_user_guide.md` §2.5 + `matmul_pattern.md` §4.1 一致。`matmul_block_mmad.h` line 251 确认 `bool mmadCmatrixInitVal = (iter0 == 0 && iter1 == 0);`。
-
-### 4. B_FULL_LOAD_MODE 不可用
-
-DESIGN §3.1 正确注明 "B_FULL_LOAD_MODE 不可用"，与 `matmul_pattern.md` §0 NOTE 一致。`common_utils.h` 仅定义 NO_FULL_LOAD=0 / A_FULL_LOAD=1，不存在 B_FULL_LOAD 常量。
-
-### 5. v1.1 修复一致性检查
-
-DESIGN v1.1 修复涉及 6 个章节的同步修正：
-- §2.3 数据流图：CopyL12L0B 标注 "B ZN→ZN NORMAL" ✓
-- §3.3 Layout 配置 + 关键设计决策：DNExt→ZN 随路转置说明 ✓
-- §3.5 API 映射表：CopyL12L0B 行移除 LoadDataTrait{transposed=true} ✓
-- §3.6 API 验证记录：CopyL12L0B 改为 "NORMAL" ✓
-- §3.7 数据流设计：CopyL12L0B 标注 "不带 LoadDataTrait" ✓
-- §5.2 精度风险表：transB 风险描述改为 "ZN→ZN NORMAL 拷贝（不带 LoadDataTrait）" ✓
-
-所有 6 处修正互相一致，与官方 routing 表 §3.2 + 参考模板代码 `matmul_block_mmad.h` line 229 完全吻合。
-
----
-
-*方案评审报告版本: v1.1 (重跑) | 生成时间: 2026-06-05 | 执行者: Architect Agent (scene: design-review)*
+按强制规则 C3（必须输出状态字段），判定 **✅通过**。

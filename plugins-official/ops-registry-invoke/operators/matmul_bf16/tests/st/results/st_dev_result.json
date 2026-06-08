@@ -1,0 +1,3244 @@
+{
+  "status": "✅通过",
+  "summary": {
+    "total": 539,
+    "passed": 539,
+    "failed": 0
+  },
+  "results": [
+    {
+      "case_id": "aclnnMatmulBf16_L0_001",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:759"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_002",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:765"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_003",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:771"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_004",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:777"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_005",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:783"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_006",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:789"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_007",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:795"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_008",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:801"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_009",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:807"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_010",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:813"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_011",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:819"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_012",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:825"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_013",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:831"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_014",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:837"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_015",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:843"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L0_016",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:849"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_001",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:867"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_002",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:874"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_003",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:881"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_004",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:887"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_005",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:893"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_006",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:899"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_007",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:943"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_008",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:949"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_009",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:969"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_010",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:981"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_011",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:993"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_012",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1005"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_013",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1017"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_014",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1029"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_015",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1041"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_016",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1056"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_017",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1061"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_018",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1066"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_019",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1071"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_020",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1076"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_021",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1089"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_022",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1090"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_023",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1091"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_024",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1092"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_025",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1093"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_026",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1094"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_027",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1095"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_028",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1096"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_029",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1097"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_030",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1098"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_031",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1099"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_032",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1100"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_033",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1101"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_034",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1102"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_035",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1103"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_036",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1104"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_037",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1105"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_038",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1106"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_039",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1107"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_040",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1108"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_041",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1109"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_042",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1110"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_043",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1111"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_044",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1112"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_045",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1113"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_046",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1114"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_047",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1115"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_048",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1116"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_049",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1117"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_050",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1118"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_051",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1119"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_052",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1120"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_053",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1121"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_054",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1122"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_055",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1123"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_056",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1124"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_057",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1125"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_058",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1126"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_059",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1127"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_060",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1128"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_061",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1129"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_062",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1130"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_063",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1131"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_064",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1132"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_065",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1133"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_066",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1134"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_067",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1135"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_068",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1136"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_069",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1137"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_070",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1138"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_071",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1139"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_072",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1140"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_073",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1141"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_074",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1142"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_075",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1143"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_076",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1144"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_077",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1145"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_078",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1146"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_079",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1147"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_080",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1148"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_081",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1149"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_082",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1150"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_083",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1151"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_084",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1152"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_085",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1153"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_086",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1154"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_087",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1155"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_088",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1156"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_089",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1157"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_090",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1158"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_091",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1159"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_092",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1160"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_093",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1161"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_094",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1162"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_095",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1163"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_096",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1164"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_097",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1165"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_098",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1166"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_099",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1167"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_100",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1168"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_101",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1169"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_102",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1170"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_103",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1171"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_104",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1172"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_105",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1173"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_106",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1174"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_107",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1175"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_108",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1176"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_109",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1177"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_110",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1178"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_111",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1179"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_112",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1180"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_113",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1181"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_114",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1182"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_115",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1183"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_116",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1184"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_117",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1185"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_118",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1186"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_119",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1187"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_120",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1188"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_121",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1189"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_122",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1190"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_123",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1191"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_124",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1192"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_125",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1193"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_126",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1194"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_127",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1195"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_128",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1196"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_129",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1197"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_130",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1198"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_131",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1199"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_132",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1200"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_133",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1201"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_134",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1202"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_135",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1203"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_136",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1204"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_137",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1205"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_138",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1206"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_139",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1207"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_140",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1208"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_141",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1209"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_142",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1210"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_143",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1211"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_144",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1212"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_145",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1213"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_146",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1214"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_147",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1215"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_148",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1216"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_149",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1217"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_150",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1218"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_151",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1219"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_152",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1220"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_153",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1221"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_154",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1222"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_155",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1223"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_156",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1224"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_157",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1225"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_158",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1226"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_159",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1227"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_160",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1228"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_161",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1229"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_162",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1230"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_163",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1231"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_164",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1232"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_165",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1233"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_166",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1234"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_167",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1235"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_168",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1236"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_169",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1237"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_170",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1238"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_171",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1239"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_172",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1240"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_173",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1241"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_174",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1242"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_175",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1243"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_176",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1244"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_177",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1245"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_178",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1246"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_179",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1247"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_180",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1248"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_181",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1249"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_182",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1250"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_183",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1251"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_184",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1252"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_185",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1253"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_186",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1254"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_187",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1255"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_188",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1256"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_189",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1257"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_190",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1258"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_191",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1259"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_192",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1260"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_193",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1261"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_194",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1262"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_195",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1263"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_196",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1264"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_197",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1265"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_198",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1266"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_199",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1267"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_200",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1268"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_201",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1269"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_202",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1270"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_203",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1271"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_204",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1272"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_205",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1273"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_206",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1274"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_207",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1275"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_208",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1276"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_209",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1277"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_210",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1278"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_211",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1279"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_212",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1280"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_213",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1281"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_214",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1282"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_215",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1283"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_216",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1284"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_217",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1285"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_218",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1286"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_219",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1287"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_220",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1288"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_221",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1289"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_222",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1290"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_223",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1291"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_224",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1292"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_225",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1293"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_226",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1294"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_227",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1295"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_228",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1296"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_229",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1297"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_230",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1298"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_231",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1299"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_232",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1300"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_233",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1301"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_234",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1302"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_235",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1303"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_236",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1304"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_237",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1305"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_238",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1306"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_239",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1307"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_240",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1308"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_241",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1309"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_242",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1310"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_243",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1311"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_244",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1312"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_245",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1313"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_246",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1314"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_247",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1315"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_248",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1316"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_249",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1317"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_250",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1318"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_251",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1319"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_252",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1320"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_253",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1321"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_254",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1322"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_255",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1323"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_256",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1324"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_257",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1325"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_258",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1326"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_259",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1327"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_260",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1328"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_261",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1329"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_262",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1330"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_263",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1331"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_264",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1332"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_265",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1333"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_266",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1334"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_267",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1335"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_268",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1336"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_269",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1337"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_270",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1338"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_271",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1339"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_272",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1340"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_273",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1341"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_274",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1342"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_275",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1343"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_276",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1344"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_277",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1345"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_278",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1346"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_279",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1347"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_280",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1348"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_281",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1349"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_282",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1350"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_283",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1351"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_284",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1352"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_285",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1353"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_286",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1354"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_287",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1355"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_288",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1356"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_289",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1357"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_290",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1358"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_291",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1359"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_292",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1360"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_293",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1361"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_294",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1362"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_295",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1363"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_296",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1364"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_297",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1365"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_298",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1366"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_299",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1367"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_300",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1368"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_301",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1369"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_302",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1370"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_303",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1371"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_304",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1372"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_305",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1373"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_306",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1374"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_307",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1375"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_308",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1376"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_309",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1377"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_310",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1378"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_311",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1379"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_312",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1380"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_313",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1381"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_314",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1382"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_315",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1383"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_316",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1384"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_317",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1385"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_318",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1386"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_319",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1387"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_320",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1388"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_321",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1389"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_322",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1390"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_323",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1391"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_324",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1392"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_325",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1393"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_326",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1394"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_327",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1395"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_328",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1396"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_329",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1397"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_330",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1398"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_331",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1399"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_332",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1400"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_333",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1401"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_334",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1402"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_335",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1403"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_336",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1404"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_337",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1405"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_338",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1406"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_339",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1407"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_340",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1408"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_341",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1409"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_342",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1410"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_343",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1411"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_344",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1412"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_345",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1413"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_346",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1414"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_347",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1415"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_348",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1416"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_349",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1417"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_350",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1418"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_351",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1419"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_352",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1420"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_353",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1421"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_354",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1422"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_355",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1423"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_356",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1424"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_357",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1425"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_358",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1426"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_359",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1427"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_360",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1428"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_361",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1429"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_362",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1430"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_363",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1431"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_364",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1432"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_365",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1433"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_366",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1434"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_367",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1435"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_368",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1436"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_369",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1437"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_370",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1438"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_371",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1439"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_372",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1440"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_373",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1441"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_374",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1442"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_375",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1443"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_376",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1444"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_377",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1445"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_378",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1446"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_379",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1447"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_380",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1448"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_381",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1449"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_382",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1450"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_383",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1451"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_384",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1452"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_385",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1453"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_386",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1454"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_387",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1455"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_388",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1456"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_389",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1457"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_390",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1458"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_391",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1459"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_392",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1460"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_393",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1461"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_394",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1462"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_395",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1463"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_396",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1464"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_397",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1465"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_398",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1466"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_399",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1467"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_400",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1468"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_401",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1469"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_402",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1470"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_403",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1471"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_404",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1472"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_405",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1473"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_406",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1474"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_407",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1475"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_408",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1476"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_409",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1477"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_410",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1478"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_411",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1479"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_412",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1480"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_413",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1481"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_414",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1482"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_415",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1483"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_416",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1484"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_417",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1485"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_418",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1486"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_419",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1487"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_420",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1488"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_421",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1489"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_422",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1490"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_423",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1491"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_424",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1492"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_425",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1493"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_426",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1494"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_427",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1495"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_428",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1496"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_429",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1497"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_430",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1498"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_431",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1499"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_432",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1500"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_433",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1501"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_434",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1502"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_435",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1503"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_436",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1504"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_437",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1505"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_438",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1506"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_439",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1507"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_440",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1508"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_441",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1509"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_442",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1510"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_443",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1511"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_444",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1512"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_445",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1513"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_446",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1514"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_447",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1515"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_448",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1516"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_449",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1517"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_450",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1518"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_451",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1519"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_452",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1520"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_453",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1521"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_454",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1522"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_455",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1523"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_456",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1524"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_457",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1525"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_458",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1526"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_459",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1527"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_460",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1528"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_461",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1529"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_462",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1530"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_463",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1531"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_464",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1532"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_465",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1533"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_466",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1534"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_467",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1535"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_468",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1536"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_469",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1537"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_470",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1538"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_471",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1539"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_472",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1540"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_473",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1541"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_474",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1542"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_475",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1543"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_476",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1544"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_477",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1545"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_478",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1546"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_479",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1547"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_480",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1548"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_481",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1549"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_482",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1550"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_483",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1551"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_484",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1552"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_485",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1553"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_486",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1554"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_487",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1555"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_488",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1556"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_489",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1557"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_490",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1558"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_491",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1559"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_492",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1560"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_493",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1561"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_494",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1562"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_495",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1563"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_496",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1564"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_497",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1565"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_498",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1566"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_499",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1567"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_500",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1568"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_EXT_001",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:913"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_EXT_002",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:919"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_EXT_003",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:925"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_EXT_004",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:931"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_EXT_005",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:937"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_SHAPE_001",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:963"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_SHAPE_002",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:975"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_SHAPE_003",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:987"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_SHAPE_004",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:999"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_SHAPE_005",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1011"
+    },
+    {
+      "case_id": "aclnnMatmulBf16_L1_SHAPE_006",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1023"
+    },
+    {
+      "case_id": "L2-001",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1684"
+    },
+    {
+      "case_id": "L2-002",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1686"
+    },
+    {
+      "case_id": "L2-003",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1688"
+    },
+    {
+      "case_id": "L2-004",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1690"
+    },
+    {
+      "case_id": "L2-005",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1692"
+    },
+    {
+      "case_id": "L2-006",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1694"
+    },
+    {
+      "case_id": "L2-007",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1696"
+    },
+    {
+      "case_id": "L2-008",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1698"
+    },
+    {
+      "case_id": "L2-009",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1700"
+    },
+    {
+      "case_id": "L2-010",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1702"
+    },
+    {
+      "case_id": "L2-011",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1704"
+    },
+    {
+      "case_id": "L2-012",
+      "status": "passed",
+      "route": "st_real",
+      "evidence_source": "tests/st/test_aclnn_matmul_bf16.cpp:1706"
+    }
+  ]
+}

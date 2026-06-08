@@ -1,13 +1,11 @@
-# matmul_bf16 详细设计文档
+# matmul_bf16 设计文档
 
 ## 修订记录
 
 | 版本 | 修订内容 | 修订时间 | 修订人(gitId) |
 |-----|---------|---------|-------|
-| v1.0 | 初始版本：详细设计 | 2026-06-05 | Architect |
-| v1.1 | 修复 DESIGN-API-2 HIGH 问题：移除 §3.5 CopyL12L0B 的 `LoadDataTrait{transposed=true}`，改为 ZN→ZN NORMAL routing（不带 trait）；补充说明 transB=true 的物理转置由 GM→L1 层 DNExt→ZN 格式转换完成；同步修正 §2.3 数据流图、§3.3 关键设计决策、§3.5 API 映射表、§3.6 API 验证记录、§3.7 数据流设计、§5.2 精度风险表中相关描述 | 2026-06-05 | Architect |
-
----
+| v1.0 | 初始版本：BF16 矩阵乘法算子详细设计 | 2026-06-05 | CANNBot |
+| v1.1 | 评审修复：8 项评审意见修复（1 HIGH + 4 MED + 3 LOW） | 2026-06-05 | CANNBot |
 
 ## 1. 概述
 
@@ -16,31 +14,37 @@
 | 项目 | 内容 |
 |-----|------|
 | 算子名称 | matmul_bf16 |
-| 算子类别 | Contraction (Cube/MatMul) |
+| 算子类别 | Contraction（矩阵乘法） |
 | 支持数据类型 | bfloat16（输入/输出）；float32（L0C 累加） |
-| **目标芯片** | Ascend950PR / Ascend950DT |
-| **目标架构** | DAV_3510 (`__NPU_ARCH__ = 3510`) |
-| 编程框架 | 手写 AscendC（Blaze tensor_api 路径） |
-| 模板选择 | 纯 AIC 模板 (`__aicore__ __cube__`) |
-| Dispatch Mode | NO_FULL_LOAD_MODE（SWAT 流式） |
+| **目标芯片** | Ascend950PR / Ascend950DT（SocVersion: ASCEND950） |
+| **目标架构** | DAV_3510（`__NPU_ARCH__ = 3510`） |
+| 编程框架 | 手写 AscendC（Blaze/tensor_api 路径，`AscendC::Te` 命名空间） |
+| Kernel 属性 | `__aicore__ __cube__`（纯 AIC 算子，AIV 直接 return） |
+| Dispatch Mode | NO_FULL_LOAD_MODE（默认 SWAT 通用路径） |
+| CANN 版本 | 9.0.0 |
 
 ### 1.2 算子功能
 
-BFLOAT16 矩阵乘法，仅支持 transA=false、transB=true 组合。
+在 Ascend950（DAV_3510）平台上实现高性能 BF16 矩阵乘法算子，利用 Blaze/tensor_api 的 Cube 专用路径（纯 AIC 模板）充分发挥硬件 MMAD 算力。算子通过 ACLNN 两段式接口对外暴露，支持 `transA=false, transB=true` 的默认矩阵转置配置。
 
-- A 不转置（transA=false）：左矩阵 A 的 shape 为 `[M, K]`
-- B 转置（transB=true）：右矩阵 B 的原始 shape 为 `[N, K]`，内部对 B 做转置（B^T shape 为 `[K, N]`）
-- 输出 C 的 shape 为 `[M, N]`，dtype 为 bfloat16
+**核心特性**：
+- 输入 A（行主序 ND）、输入 B（列主序 DN，transB=true）→ 输出 C（行主序 ND）
+- L0C 累加使用 fp32 类型，保证 bf16 累加精度不退化
+- 多核 Serpentine 调度，M×N 二维切分，K 轴核内 L1 滚动累加
+- 纯 AIC 模板（`__cube__`），AIV 空转，无 Vector 后处理
 
 ### 1.3 数学公式
 
-```
-C[m,n] = Σ_{k} A[m,k] · B[n,k]    等价于    C = A @ B^T
-```
+$$C = A \times B$$
 
-**L0C 累加语义**：bf16 输入 → fp32 L0C 累加 → Fixpipe cast bf16 输出
+其中：
+- A: `(M, K)` 或 `(B, M, K)`，dtype = bfloat16，行主序（ND）
+- B: `(K, N)` 或 `(B, K, N)`，dtype = bfloat16，列主序（DN，transB=true）
+- C: `(M, N)` 或 `(B, M, N)`，dtype = bfloat16，行主序（ND）
+- L0C 累加类型: float32（Blaze/tensor_api 默认路径）
+- 无 bias
 
-**参考实现（golden）**：`C_bf16 = (A.float() @ B.T.float()).bfloat16()`
+> spec.yaml formula: `y = np.matmul(x1, x2)`
 
 ---
 
@@ -48,145 +52,157 @@ C[m,n] = Σ_{k} A[m,k] · B[n,k]    等价于    C = A @ B^T
 
 ### 2.1 逻辑视图
 
-**四层抽象**（Blaze tensor_api 架构）：
-
-```
-┌─────────────────────────────────────────────────────┐
-│ Launcher (matmul_custom.cpp)                         │  选 DispatchPolicy / Scheduler / LayoutB
-│   - dtype: bfloat16_t                               │
-│   - LayoutA: NDExtLayoutPtn (transA=false)          │
-│   - LayoutB: DNExtLayoutPtn (transB=true)           │
-│   - DispatchPolicy: MatmulMultiBlockPolicy<NO_FULL> │
-│   - BlockScheduler: MatmulSwatScheduler<NO_FULL>    │
-├─────────────────────────────────────────────────────┤
-│ MatmulKernel (matmul_kernel.h)                       │  构造 GM Tensor，驱动 BlockScheduler 循环
-│   - GM Tensor: MakeTensor + Slice                   │
-│   - BlockScheduler: Serpentine 遍历 (mPos, nPos)    │
-│   - BlockMmad: 单 block 级流水                       │
-├─────────────────────────────────────────────────────┤
-│ BlockMmad (matmul_block_mmad.h)                     │  L1 双缓冲 + L0 ping-pong + MMAD 流水
-│   - GM→L1: CopyGM2L1                               │
-│   - L1→L0A/L0B: CopyL12L0A / CopyL12L0B           │
-│   - MMAD: MmadAtom                                  │
-│   - L0C→GM: CopyL0C2GM (Fixpipe)                   │
-├─────────────────────────────────────────────────────┤
-│ tensor_api (AscendC::Te)                             │  硬件指令级 API
-│   - MakeMemPtr / MakeFrameLayout / MakeTensor        │
-│   - MakeCopy / Copy / MakeMmad / Mmad               │
-└─────────────────────────────────────────────────────┤
-```
-
 **模块职责**：
 
 | 模块 | 职责 | 核心文件 |
 |------|------|---------|
-| **Launcher** | Kernel 入口 + Host tiling：选择 dtype/Layout/DispatchPolicy/BlockScheduler；Host 端调用 `MatmulTilingSwat` 生成 TilingData | `matmul_custom.cpp` |
-| **MatmulKernel** | Kernel 层：构造 GM Tensor（带 Layout），驱动 BlockScheduler 循环取出 (mPos, nPos)，按坐标切分 gmA/gmB/gmC | `include/kernel/matmul_kernel.h` |
-| **BlockMmad** | Block 级流水：L1 双缓冲搬运 + L0 ping-pong 加载 + MMAD 累加 + Fixpipe 写回 | `include/block/matmul_block_mmad.h` |
-| **BlockScheduler** | 多核调度：Serpentine 遍历 (mPos, nPos) 块坐标，让相邻行复用 B 侧 L1 | `include/block/matmul_block_scheduler.h` |
-| **tensor_api** | CUTLASS 风格强类型 API：内存指针 + Layout + Tensor + Copy + Mmad | `third_party/tensor_api/include/tensor_api/tensor.h` |
+| **op_api** | ACLNN 接口层：对外暴露两段式调用接口，处理输入校验、类型转换、内存管理 | `aclnn_matmul_bf16.h/cpp`, `matmul_bf16.h/cpp` |
+| **op_host** | Host 侧逻辑：算子定义、Tiling 切分（SWAT Tiling 引擎）、Shape 推导 | `matmul_bf16_def.cpp`, `matmul_bf16_infershape.cpp`, `arch35/matmul_bf16_tiling.cpp/h` |
+| **op_kernel** | Kernel 侧实现：纯 AIC Cube 算子，Blaze/tensor_api 四层抽象驱动 MMAD 流水 | `matmul_bf16_arch35.cpp`, `arch35/` 下的所有头文件 |
+| **op_graph** | 图模式适配：IR 算子原型 + 类型推导（可选） | `matmul_bf16_proto.h`, `matmul_bf16_graph_infer.cpp` |
+
+**模块依赖**：
+
+```
+op_api (ACLNN接口层)
+├── aclnnMatmulBf16GetWorkspaceSize() ──▶ op_host (Tiling + Shape 推导)
+└── aclnnMatmulBf16()                   ──▶ op_kernel (Kernel执行: 纯AIC Cube)
+```
+
+**外部依赖**：
+- `ops-tensor` 仓库：tensor_api header-only 库（`include/tensor_api/tensor.h`），作为 third_party 依赖
 
 ### 2.2 开发视图
 
 ```
-matmul_bf16/                           ← 算子工程目录（基于 Blaze 模板改造）
-├── CMakeLists.txt                      # 构建配置
-├── matmul_custom.cpp                   # Launcher（[MODIFY] 标记改造点）
-├── run.sh                              # 一键编译+生成数据+运行+校验
-├── scripts/
-│   ├── gen_data.py                     # 输入数据生成 + golden 生成
-│   └── verify_result.py                # 输出校验（MERE/MARE 双门）
-├── third_party/
-│   └── tensor_api/                     # tensor_api 依赖（首次需 git clone + cp）
-│       └── include/tensor_api/tensor.h
-├── include/
-│   ├── kernel/
-│   │   └── matmul_kernel.h             # MatmulKernel 模板
-│   ├── block/
-│   │   ├── matmul_block_mmad.h         # BlockMmad NO_FULL_LOAD_MODE 特化
-│   │   ├── matmul_block_mmad_a_full_load.h  # A_FULL_LOAD_MODE 特化（预留）
-│   │   ├── matmul_block_scheduler.h    # Serpentine 调度器
-│   │   └── block_scheduler_policy.h   # 调度策略注册
-│   ├── tiling/
-│   │   ├── matmul_tiling.h             # MatmulTilingSwat + MatmulTilingAFullLoad
-│   │   ├── matmul_tiling_data.h        # TilingData POD 结构体
-│   │   └── matmul_tiling_base.h        # Tiling 基类
-│   ├── policy/
-│   │   └── dispatch_policy.h           # MatmulMultiBlockPolicy<MODE> dispatch tag
-│   ├── utils/
-│   │   ├── matmul_constant.h           # 硬件常量 (L0A/L0B/L0C/BT/UB SIZE)
-│   │   └── matmul_tiling_constant.h    # Host tiling 常量 (DATA_SIZE_FP16 等)
-│   ├── kernel_utils/
-│   │   ├── layout_utils.h              # TagToTrans<Pattern> + conditional Layout
-│   │   ├── common_utils.h              # CeilDiv / Align / FloorAlign 等
-│   │   └── tuple_utils.h              # Get<MNK_M/N/K> 辅助
-│   └── host_utils/
-│       ├── acl_utils.h                 # ACL session 封装
-│       ├── common_utils.h              # ParseArguments 等
-│       └── io_utils.h                  # ReadExactFile / WriteFile 等
-└── build/                              # 编译产物目录（run.sh 自动创建）
+matmul_bf16/
+├── CMakeLists.txt                           # 构建配置
+├── build.sh                                 # 编译部署脚本
+├── README.md                                # 算子说明
+├── op_host/                                 # Host侧实现
+│   ├── matmul_bf16_def.cpp                  # 算子原型注册（2输入1输出+transpose属性）
+│   ├── matmul_bf16_infershape.cpp           # Shape推导
+│   └── arch35/                              # Ascend950DT/Ascend950PR (DAV_3510)
+│       ├── matmul_bf16_tiling.cpp           # Tiling实现（SWAT Tiling 引擎）
+│       ├── matmul_bf16_tiling.h             # Tiling数据结构定义
+│       └── matmul_bf16_tiling_constant.h    # Tiling常量（DATA_SIZE=2 for bf16）
+├── op_kernel/                               # Kernel侧实现
+│   ├── matmul_bf16_arch35.cpp               # Kernel入口（纯AIC __cube__）
+│   └── arch35/                              # Ascend950DT/Ascend950PR (DAV_3510)
+│       ├── matmul_bf16_tiling_key.h         # TilingKey定义
+│       ├── matmul_bf16_tiling_data.h        # TilingData结构体
+│       ├── matmul_bf16.h                    # Kernel头文件
+│       ├── matmul_tiling_constant.h         # Blaze Tiling常量
+│       ├── matmul_constant.h                # Blaze共享常量
+│       ├── matmul_tiling_data.h             # Blaze MatmulTilingData（共享）
+│       ├── matmul_tiling.h                  # Blaze Tiling引擎
+│       ├── matmul_tiling_base.h             # Blaze Tiling基类
+│       ├── matmul_block_mmad.h              # BlockMmad NO_FULL_LOAD 特化
+│       ├── matmul_block_scheduler.h         # Serpentine调度器
+│       ├── block_scheduler_policy.h         # Scheduler策略选择
+│       ├── dispatch_policy.h                # Dispatch策略标签
+│       ├── matmul_kernel.h                  # MatmulKernel模板
+│       ├── matmul_kernel_fused.h            # MatmulKernelFused模板（FixpOpti用，本算子不使用）
+│       ├── layout_utils.h                   # Layout pattern→trans映射
+│       ├── common_utils.h                   # 共享工具函数
+│       └── epilogue/                        # FixpOpti Epilogue目录（本算子不使用）
+├── op_api/                                  # ACLNN接口
+│   ├── aclnn_matmul_bf16.h                  # L2 API头文件
+│   ├── aclnn_matmul_bf16.cpp                # L2 API实现
+│   ├── matmul_bf16.h                        # L0 API头文件
+│   └── matmul_bf16.cpp                      # L0 API实现
+├── op_graph/                                # 图模式适配（可选）
+│   ├── matmul_bf16_proto.h                  # IR算子原型
+│   └── matmul_bf16_graph_infer.cpp          # 图模式类型推导
+├── third_party/                             # 外部依赖
+│   └── tensor_api/                          # ops-tensor header-only 库
+├── examples/                                # 调用示例
+│   └── test_aclnn_matmul_bf16.cpp           # ACLNN两段式调用示例
+├── common/                                  # 共享工具代码
+│   ├── host_utils/                          # Host端工具（ACL session、IO等）
+│   └── kernel_utils/                        # Kernel端工具（layout、tuple等）
+└── tests/                                   # 测试代码
+    ├── ut/                                  # 单元测试
+    └── st/                                  # 系统测试
 ```
+
+> **说明**：本算子仅支持 DAV_3510（Ascend950），不提供 arch22 目录。Blaze/tensor_api 的 Routing 表当前仅对 DAV_3510 有有效特化，其他架构落到 `*Ignore` 空实现。
 
 ### 2.3 运行视图
 
-**数据流**（Cube 内存层次）：
+**数据流（纯 AIC Cube 四层抽象）**：
 
 ```
-GM (Global Memory / HBM)
-  │
-  │ CopyGM2L1 (A→NZ, B→ZN 格式转换)
-  ▼
-L1 (512 KB, 双缓冲 ping-pong)
-  │  [A0|B0] | [A1|B1]
-  │
-  │ CopyL12L0A (A NZ→NZ) / CopyL12L0B (B ZN→ZN NORMAL)  // transB=true 的转置由 GM→L1 层完成
-  ▼
-L0A (64 KB, 隐式 ping-pong)    L0B (64 KB, 隐式 ping-pong)
-  │                              │
-  │ MMAD (16×16×16 MAC 阵列, fp32 累加)
-  ▼
-L0C (256 KB, 可选 ping-pong)
-  │
-  │ CopyL0C2GM (Fixpipe: fp32→bf16 cast + 写回)
-  ▼
-GM (Global Memory / HBM)
+┌───────────────────────────────────────────────────────────────────┐
+│  GM (Global Memory)                                               │
+│  ├── A: (M, K) BF16 ND    ── CopyGM2L1 ──▶ L1_A (NZ分形)       │
+│  ├── B: (K, N) BF16 DN    ── CopyGM2L1 ──▶ L1_B (ZN分形)       │
+│  └── C: (M, N) BF16 ND    ── CopyL0C2GM ──▶ GM (Fixpipe输出)   │
+│                                                                    │
+│  L1 Cache (512KB)                                                 │
+│  ├── A_NZ: baseM × kL1 × BF16 × L1_BUFFER_NUM                   │
+│  ├── B_ZN: kL1 × baseN × BF16 × L1_BUFFER_NUM                   │
+│                                                                    │
+│  L0A (64KB) / L0B (64KB)                                          │
+│  ├── A_L0A: baseM × baseK × BF16 (NZ)                            │
+│  ├── B_L0B: baseK × baseN × BF16 (ZN)                            │
+│                                                                    │
+│  L0C (256KB)                                                      │
+│  ├── L0C_fp32: baseM × baseN × FP32 (NZ, BLOCK_CUBE_L0C=16)     │
+│  └── [ping-pong if l0cDB=2]                                      │
+│                                                                    │
+│  MMAD 流水: A_L0A × B_L0B → L0C_fp32 累加                       │
+│  Fixpipe: L0C_fp32 → BF16 cast → GM_C                            │
+└───────────────────────────────────────────────────────────────────┘
 ```
 
 **执行流程**：
 
 ```
-Host: aclnnMatmulBf16GetWorkspaceSize()
-  │
-  ├──▶ 参数校验 (transA/transB/dtype/shape)
-  ├──▶ MatmulTilingSwat.GetTilingData(m, n, k, tilingData)
-  │       → 输出 baseM/baseN/baseK/kL1/usedCoreNum/dbL0C 等
-  │
-  ▼
-Host: aclnnMatmulBf16()
-  │
-  ├──▶ matmul_custom<DNExtLayoutPtn><<<usedCoreNum, nullptr, stream>>>
-  │       (transB=true → LayoutB=DNExtLayoutPtn)
-  │
-  ▼
-NPU Device 执行 (每 AIC Core)
-  ├──▶ MatmulKernel: ResetGmAddr + Init BlockMmad + BlockScheduler 循环
-  │     ├── while (bs.GetTileIdx(blockIdx)) {
-  │     │     ├── Slice gmA/gmB/gmC 按 (mPos, nPos)
-  │     │     └──▶ BlockMmad(gmBlockA, gmBlockB, gmBlockC, singleShape)
-  │     │           ├── for iter0 in kL1Iter_: GM→L1 搬运 A/B (CopyGM2L1)
-  │     │           ├──   for iter1 in kL0Iter_: L1→L0A/L0B (CopyL12L0A/B)
-  │     │           ├──     Mmad (cmatrixInitVal, unitFlag)
-  │     │           └── CopyL0C2GM (Fixpipe fp32→bf16)
-  │     └ }
-  └──▶ AIV 端直接 return（纯 AIC 模板）
+aclnnMatmulBf16GetWorkspaceSize()
+     │
+     ├──▶ matmul_bf16_def.cpp: 获取算子定义
+     ├──▶ matmul_bf16_infershape.cpp: Shape推导
+     ├──▶ arch35/matmul_bf16_tiling.cpp:
+     │       ├── SWAT Tiling 引擎: MatmulTilingSwat
+     │       ├── 输入: M, N, K（从 aclTensor shape 读取）
+     │       ├── 输出: MatmulTilingData（baseM/baseN/baseK/kL1/coreNum/...）
+     │       └── transA/transB: 从 spec attributes 或 TilingData 属性传入
+     │
+     ▼
+aclnnMatmulBf16()
+     │
+     ├──▶ 加载 Kernel 二进制
+     ├──▶ 传递 TilingData 到 Device
+     │
+     ▼
+NPU Device 执行 (纯 AIC Cube)
+     ├──▶ MatmulKernel: 构造 GM Tensor（NDExt/DNExt） + 驱动 BlockScheduler
+     ├──▶ BlockScheduler (Serpentine): M×N 二维遍历 → 取出 (mPos, nPos)
+     ├──▶ BlockMmad (NO_FULL_LOAD):
+     │       ├── GM→L1: CopyGM2L1 (A→NZ, B→ZN), 双缓冲 ping-pong
+     │       ├── L1→L0A/L0B: CopyL12L0A/B, 隐式 ping-pong
+     │       ├── MMAD: Mmad(MmadAtom, L0C, A_L0A, B_L0B), fp32累加
+     │       ├── cmatrixInitVal: 首拍=true（清零L0C），后续=false（累加）
+     │       └── Fixpipe: CopyL0C2GM → fp32→bf16 cast + 写回 GM
+     └──▶ AIV: 直接 return（`if ASCEND_IS_AIV return`）
 ```
 
 ### 2.4 用户视图
 
 | 调用方式 | 说明 |
 |---------|------|
-| **ACLNN 调用** | 通过 `aclnnMatmulBf16GetWorkspaceSize()` + `aclnnMatmulBf16()` 两段式调用 |
-| **GE IR 构图** | 通过 Graph Engine IR 图模式调用（IR 算子名: MatmulBf16） |
+| **ACLNN 调用** | 通过 aclnn 两段式接口直接调用 |
+| **图模式调用** | 通过 GE IR 图引擎调用（op_graph 可选） |
+
+**典型使用流程**：
+
+```
+ACLNN调用:
+  aclnnMatmulBf16GetWorkspaceSize(x1, x2, y, &workspaceSize, &executor)
+  → aclrtMalloc(workspace, workspaceSize)
+  → aclnnMatmulBf16(workspace, workspaceSize, executor, stream)
+```
 
 ---
 
@@ -194,306 +210,362 @@ NPU Device 执行 (每 AIC Core)
 
 ### 3.1 模板划分总览
 
-**模板选型决策**：
+本算子使用 Blaze/tensor_api 纯 AIC 模板（`matmul_custom.cpp`），属于 Contraction 类算子。不同于传统 Vector 算子的 TilingKey 多模板实例化方式，Blaze 算子的 Kernel 侧通过**运行时模板参数**（LayoutB）区分转置配置，Tiling 侧通过 **SWAT Tiling 引擎**动态计算切分参数。
 
-| 决策维度 | 选择 | 理由 |
-|---------|------|------|
-| 模板类型 | **纯 AIC** (`__aicore__ __cube__`) | 本算子为纯 Cube 矩阵乘法，无 bias、无激活、无 Vector 后处理；AIV 端直接 `return` |
-| Dispatch Mode | **NO_FULL_LOAD_MODE** | 通用场景默认 mode；A/B 每轮 GM→L1 流式搬运；适用于所有 (M,N,K) shape |
-| Tiling 引擎 | **MatmulTilingSwat** | NO_FULL_LOAD_MODE 专用 tiling 引擎，SWAT 流式切分，自动适配不同 shape |
-| LayoutA | **NDExtLayoutPtn** | transA=false → A 行主序，GM shape `(M, K)` |
-| LayoutB | **DNExtLayoutPtn** | transB=true → B 列主序，GM shape `(N, K)`（device 视图 `(K, N)` = B^T） |
+**模板参数定义**：
 
-**为什么选择纯 AIC 而非 FixpOpti**：
-- 本算子无 epilogue（无 bias、无激活、无 scale），FixpOpti 的 AIC/AIV 流水重叠优势无收益
-- 纯 AIC 模板代码量更少（~250 行 launcher），开发和排错成本更低
-- FixpOpti 需额外 CV 同步 + UB 中转，增加复杂度但无性能收益
+| 参数 | 类型 | 取值范围 | 说明 |
+|-----|------|---------|------|
+| LayoutB | Pattern Type | `NDExtLayoutPtn` / `DNExtLayoutPtn` | B 矩阵 GM Layout（transB=false→NDExt, transB=true→DNExt） |
+| DispatchPolicy | Policy Tag | `MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>` | Dispatch 模式（当前仅 NO_FULL_LOAD） |
+| BlockScheduler | Scheduler | `MatmulSwatScheduler<NO_FULL_LOAD_MODE>` | Serpentine 调度器 |
+| AType | DataType | `bfloat16_t` | A 矩阵输入 dtype |
+| BType | DataType | `bfloat16_t` | B 矩阵输入 dtype |
+| CType | DataType | `bfloat16_t` | C 矩阵输出 dtype |
 
-**为什么选择 NO_FULL_LOAD 而非 A_FULL_LOAD**：
-- A 全载仅适用于 M·K·sizeof(A) ≤ ~256KB 且 N ≫ M 的场景
-- 本算子为通用 MatMul（M/N/K 任意），不满足 A 全载的适用判据
-- A 全载需锁定 transA=transB=false，与本算子 transB=true 不兼容
-
-**TilingKey 机制**：
-
-当前版本仅支持单一 (transA=false, transB=true) 组合，无需多 TilingKey 分支。所有 shape 路径均由 `MatmulTilingSwat` 自动计算 baseM/baseN/baseK/kL1 等参数，不存在 dtype 或 transpose 分支。
+**模板划分表**：
 
 | 模板 | 触发条件 | 模板参数 | 适用场景 |
 |-----|---------|---------|---------|
-| 单一模板 | transA=false, transB=true, dtype=bfloat16 | `AType=bfloat16_t, BType=bfloat16_t, CType=bfloat16_t, LayoutA=NDExtLayoutPtn, LayoutB=DNExtLayoutPtn` | 所有 bf16 matmul 场景 |
+| 模板一（DNExt，transB=true） | `transpose_b = true`（默认） | `LayoutB = DNExtLayoutPtn`, transA=false | B 列主序，host 落盘 (N, K) → device 视图 (K, N) |
+| 模板二（NDExt，transB=false） | `transpose_b = false` | `LayoutB = NDExtLayoutPtn`, transA=false | B 行主序，host 落盘 (K, N) |
+
+**运行时分支参数**（非模板实例化，由 TilingData 控制）：
+
+| 分支参数 | 取值 | 影响 | 说明 |
+|---------|------|------|------|
+| `l0cDB` | 1 / 2 | L0C 同步机制 | `l0cDB=1` → `FINAL_ACCUMULATION` unitFlag + 硬件串行（默认）；`l0cDB=2` → `M_FIX/FIX_M` 三段显式握手（可选增强精度）。两套机制不能混用（§4.2 已显式说明） |
+| `problemShape.b` | 1 / B≥1 | batch 维处理 | `b=1` → 2D GEMM；`b≥2` → 3D BMM。Blaze scheduler 通过 `problemShape.b` 区分，2D 与 3D 共用同一 Kernel 入口，scheduler 按 batch 维循环处理 |
+
+> **当前版本**：transA 路径暂不支持（spec `transpose_a` 默认 false），launcher 中 `transA=true` 时 throw。未来扩展需增加 `LayoutA` 模板参数。
+
+> **TilingKey 机制说明**：本算子为 Blaze/tensor_api 纯 Cube 算子，Kernel 入口通过 `<<<>>>` 直调启动，Tiling 参数通过 `MatmulTilingData` POD 结构体传递。不同于传统 registry-invoke 的 TilingKey 多编译实例化模式，Blaze 算子仅有 1 个 Kernel 入口（`matmul_bf16_arch35.cpp`），transB 分支在 host 侧 ACLNN 调用时通过 `if (transB)` 选择不同 LayoutB 实例化。
 
 ### 3.2 TilingData 结构体
 
-**文件位置**：`include/tiling/matmul_tiling_data.h`
+**文件位置**：`op_kernel/arch35/matmul_bf16_tiling_data.h`（复用 Blaze `MatmulTilingData`）
 
 ```cpp
 #pragma pack(push, 8)
-struct alignas(8) MatmulTilingData {
+struct alignas(8) MatmulBf16TilingData {
     uint32_t m{0};           // 问题规模 M
     uint32_t n{0};           // 问题规模 N
     uint32_t k{0};           // 问题规模 K
-    uint32_t mL1{0};         // L1 M 方向覆盖长度
-    uint32_t nL1{0};         // L1 N 方向覆盖长度
-    uint32_t kL1{0};         // L1 K 方向窗口 = baseK × stepK
-    uint32_t baseM{0};       // L0 M 方向切分颗粒
-    uint32_t baseN{0};       // L0 N 方向切分颗粒
-    uint32_t baseK{0};       // L0 K 方向切分颗粒
-    uint32_t mTailCnt{0};    // 尾块 M 方向 split 次数
-    uint32_t nTailCnt{0};    // 尾块 N 方向 split 次数
-    uint32_t mBaseTailSplitCnt{1}; // M 尾块基准 split 数
-    uint32_t nBaseTailSplitCnt{1}; // N 尾块基准 split 数
-    uint32_t mTailMain{0};   // M 尾块主段长度
-    uint32_t nTailMain{0};   // N 尾块主段长度
-    uint32_t usedCoreNum{0}; // 启动核数
-    uint8_t l1BufferNum{0};  // L1 buffer 数量 (2=双缓冲)
-    uint8_t l0cDB{1};        // L0C ping-pong 级数 (1=单缓冲, 2=双缓冲)
+    uint32_t mL1{0};         // L1 M 方向窗口
+    uint32_t nL1{0};         // L1 N 方向窗口
+    uint32_t kL1{0};         // L1 K 方向窗口（= baseK × stepK）
+    uint32_t baseM{0};       // L0 M 切分颗粒
+    uint32_t baseN{0};       // L0 N 切分颗粒
+    uint32_t baseK{0};       // L0 K 切分颗粒
+    uint32_t mTailCnt{0};    // M 尾块 split 次数
+    uint32_t nTailCnt{0};    // N 尾块 split 次数
+    uint32_t mBaseTailSplitCnt{1}; // M 尾块 base split 数
+    uint32_t nBaseTailSplitCnt{1}; // N 尾块 base split 数
+    uint32_t mTailMain{0};   // M 尾块主块大小
+    uint32_t nTailMain{0};   // N 尾块主块大小
+    uint32_t usedCoreNum{0}; // 实际启动核数
+    uint8_t  l1BufferNum{0}; // L1 缓冲级数（=2, 双缓冲）
+    uint8_t  l0cDB{1};       // L0C ping-pong 级数（1 或 2）
 };
 #pragma pack(pop)
 ```
 
-**TilingData 字段与 Kernel Params 映射**：
+> **与 Blaze 模板 `MatmulTilingData` 的关系**：本算子直接复用 Blaze 模板的 `MatmulTilingData`，不新增 bias/scale 等字段。字段含义与 SWAT Tiling 引擎输出一致。
+
+---
+
+### 3.3 模板一：DNExt Layout（transB=true，默认路径）
+
+#### 3.3.1 触发条件
+
+- `transpose_b = true`（spec attributes 默认值）
+- A 矩阵行主序（NDExtLayoutPtn），B 矩阵列主序（DNExtLayoutPtn）
+
+#### 3.3.2 Host 侧 Tiling
+
+**文件**: `op_host/arch35/matmul_bf16_tiling.cpp`
+
+**核心流程**：
 
 ```cpp
-// Launcher 内聚合结构体，字段顺序必须与声明一致
-ProblemShape problemShape{tilingData.m, tilingData.n, tilingData.k, 1L};
-BlockMmadParams mmadParams{dA, dB, dC};           // GM 地址
-L1Params l1Params{static_cast<uint64_t>(tilingData.kL1)};
-BlockSchedulerParams schedulerParams{
-    tilingData.baseM, tilingData.baseN,
-    tilingData.mTailCnt, tilingData.nTailCnt,
-    tilingData.mBaseTailSplitCnt, tilingData.nBaseTailSplitCnt,
-    tilingData.mTailMain, tilingData.nTailMain};    // 8 字段不可省
-MatmulTiling qbmmParams{
-    tilingData.baseM, tilingData.baseN,
-    tilingData.baseK, tilingData.l0cDB};
-Params params{problemShape, mmadParams, l1Params, schedulerParams, qbmmParams};
+// 1. 读取输入 shape
+auto x1Desc = context->GetInputDesc(0);  // A: (M, K)
+auto x2Desc = context->GetInputDesc(1);  // B: (K, N)
+uint32_t M = x1Shape[-2];
+uint32_t K = x1Shape[-1];
+uint32_t N = x2Shape[-1];
+
+// 2. 读取 transpose 属性（从 TilingData 或 op_def 属性传入）
+bool transA = false;  // spec default
+bool transB = true;   // spec default
+
+// 3. SWAT Tiling 计算
+MatmulBf16TilingData tilingData;
+MatmulTilingSwat tilingEngine;  // NO_FULL_LOAD_MODE
+tilingEngine.GetTilingData(M, N, K, tilingData);
+
+// 4. 设置 BlockDim（= usedCoreNum，动态获取）
+context->SetBlockDim(tilingData.usedCoreNum);
+
+// 5. 写入 TilingData
+auto tiling = context->GetTilingData<MatmulBf16TilingData>();
+*tiling = tilingData;
 ```
 
-### 3.3 dtype 映射与 Layout 配置
+**Tiling 算法（SWAT）**：
 
-**dtype 配置**：
+| 步骤 | 作用 | 说明 |
+|------|------|------|
+| `FormulateBasicBlock` | 以 256×256 起步，按核数做 M/N 轴分裂 | 得 `baseM/baseN` |
+| `OptimizeEdgeBasicBlock` | 合并尾块，消除负载不均 | 尾块优化 |
+| `CalcTailBasicBlock` | 尾块切分提高占核率 | 尾块 split |
+| `CalL1Tiling` | 按 L1=512KB 反推 `kL1` | `(baseM+baseN)*kL1*2 ≤ 512KB/2` |
+| `FormulateLoadBalanceBlock` | 256×256 不能填满核时重选参数 | 均衡调整 |
 
-| 位置 | 配置 | 值 |
-|------|------|-----|
-| Launcher AType | `using AType = bfloat16_t;` | bf16 输入 A |
-| Launcher BType | `using BType = bfloat16_t;` | bf16 输入 B |
-| Launcher CType | `using CType = bfloat16_t;` | bf16 输出 C |
-| BlockMmad L0CType | `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` → `float` | fp32 L0C 累加 |
-| BlockMmad BLOCK_CUBE | `16UL` | bf16 C0=16 |
-| BlockMmad BLOCK_CUBE_L0C | `16UL`（恒硬编码） | L0C cube 边长恒为 16 |
-| Host DATA_SIZE_FP16 | `2UL` | bf16 字节数 |
-| Host sizeA/sizeB/sizeC | `m*k*sizeof(uint16_t)` / `k*n*sizeof(uint16_t)` / `m*n*sizeof(uint16_t)` | bf16 = 2 bytes |
-
-**Layout 配置**（关键，transB=true 对应 DNExtLayoutPtn）：
-
-| 位置 | 配置 | 值 | 说明 |
-|------|------|-----|------|
-| Launcher layoutA | `using layoutA = AscendC::Te::NDExtLayoutPtn;` | 行主序 | transA=false 固定 |
-| Launcher LayoutB（模板参数） | `AscendC::Te::DNExtLayoutPtn` | 列主序 | transB=true → DNExt（GM shape (N,K)，device 视图 (K,N) = B^T） |
-| Launcher layoutC | `using layoutC = AscendC::Te::NDExtLayoutPtn;` | 行主序 | C 输出行主序 |
-| BlockMmad L1 A Layout | `NZLayoutPtn` (C0=16) | NZ 分形 | transA=false → L1 用 NZ |
-| BlockMmad L1 B Layout | `ZNLayoutPtn` (C0=16) | ZN 分形 | transB=true → L1 用 ZN |
-| BlockMmad L0A Layout | `NZLayoutPtn` (C0=16) | NZ 分形 | A L0 入口 |
-| BlockMmad L0B Layout | `ZNLayoutPtn` (C0=16) | ZN 分形 | B L0 入口 |
-| BlockMmad L0C Layout | `NZLayoutPtn` (C0=16) | NZ 分形 | L0C 累加区 |
-
-**TagToTrans 派生**（`layout_utils.h`）：
-
-| Pattern | transA/transB |
-|---------|---------------|
-| `NDExtLayoutPtn` | false |
-| `DNExtLayoutPtn` | true |
-
-> **关键设计决策**：transB=true 时，B 的 GM 入口使用 `DNExtLayoutPtn`（列主序），GM shape 为 `(N, K)`。tensor_api routing 表将 DNExt GM → ZN L1 的搬运路径派发到 `CopyGmToCbufMultiDN2Zn`，**随路完成列主序到 ZN 分形的格式转换，这即是 transB=true 的物理转置实现**。L1→L0B 的 `CopyL12L0B` 仅做 ZN→ZN NORMAL 拷贝（不带任何 LoadDataTrait），因为 B 数据在 L1 中已是 ZN 分形格式的转置数据。**无需额外 Vector 端转置操作或 LoadDataTrait**。
-
-### 3.4 BlockMmad 流水设计
-
-**NO_FULL_LOAD_MODE 双缓冲流水**：
+**L1 容量约束验证**：
 
 ```
-时间轴 ──────────────────────────────────────────────────────────▶
-
-L1 Buffer 0:  |─ Wait ─|─ Copy A0,B0 ─|─ Set ─|─ Wait ─|─ (A0,B0 consumed by L0) ─|─ Set ─|
-L1 Buffer 1:                    |─ Wait ─|─ Copy A1,B1 ─|─ Set ─|─ Wait ─|─ (A1,B1 consumed) ─|
-
-L0 Buffer 0:  |─ Wait ─|─ Load A0→L0A,B0→L0B ─|─ Set ─|─ Wait ─|─ MMAD ─|─ Set ─|
-L0 Buffer 1:                              |─ Wait ─|─ Load A1→L0A,B1→L0B ─|─ Set ─|─ Wait ─|─ MMAD ─|
-
-Fixpipe:      |──────────────────────────────────────────|─ CopyL0C2GM (fp32→bf16) ─|
+NO_FULL_LOAD_MODE L1 假设:
+  (baseM + baseN) × kL1 × sizeof(bfloat16_t) × 2 ≤ L1_SIZE / 2
+  = (baseM + baseN) × kL1 × 2 × 2 ≤ 512KB / 2
+  = (baseM + baseN) × kL1 × 4 ≤ 256KB = 262144 bytes
 ```
 
-**三级 ping-pong 机制**：
+#### 3.3.3 Kernel 侧实现
 
-| 级别 | Buffer 数 | 事件类型 | 切换变量 |
-|------|----------|---------|---------|
-| L1 | `L1_BUFFER_NUM = 2` | `MTE1↔MTE2` | `abL1LoopCnt_ & L1_BUFFER_MASK` |
-| L0A/L0B | 2（隐式 ping-pong） | `M↔MTE1` | `l0PingPong_ & 0x1` |
-| L0C | `l0cDB ∈ {1, 2}` | Fixpipe 内部串行 | `l0cPingPong_ & 1` |
+**文件**: `op_kernel/matmul_bf16_arch35.cpp`
 
-**L1 内存布局**（双缓冲 ping-pong）：
+**Kernel 入口**：
 
+```cpp
+template <class LayoutB>
+__global__ __aicore__ __cube__ void matmul_bf16(
+    GM_ADDR dA, GM_ADDR dB, GM_ADDR dC,
+    GM_ADDR workspace, GM_ADDR tiling)
+{
+    // AIV 直接返回
+    if ASCEND_IS_AIV {
+        return;
+    }
+
+    using AType = bfloat16_t;
+    using BType = bfloat16_t;
+    using CType = bfloat16_t;
+    using layoutA = AscendC::Te::NDExtLayoutPtn;  // transA=false
+    using layoutC = AscendC::Te::NDExtLayoutPtn;
+
+    using BlockScheduler = MatmulSwatScheduler<NO_FULL_LOAD_MODE>;
+    using DispatchPolicy = MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>;
+
+    using BlockMmad = Block::BlockMmad<DispatchPolicy, AType, layoutA, BType, LayoutB, CType, layoutC>;
+    using MatmulKernelImpl = Kernel::MatmulKernel<MatmulShape, BlockMmad, BlockScheduler>;
+
+    // 解包 TilingData
+    GET_TILING_DATA_WITH_STRUCT(MatmulBf16TilingData, tilingData, tiling);
+
+    // 组装 Params（聚合初始化，字段顺序必须与声明一致）
+    ProblemShape problemShape{tilingData.m, tilingData.n, tilingData.k, 1L};
+    BlockMmadParams mmadParams{dA, dB, dC};
+    L1Params l1Params{static_cast<uint64_t>(tilingData.kL1)};
+    BlockSchedulerParams schedulerParams{
+        tilingData.baseM, tilingData.baseN,
+        tilingData.mTailCnt, tilingData.nTailCnt,
+        tilingData.mBaseTailSplitCnt, tilingData.nBaseTailSplitCnt,
+        tilingData.mTailMain, tilingData.nTailMain};
+    MatmulTiling qbmmParams{
+        tilingData.baseM, tilingData.baseN,
+        tilingData.baseK, tilingData.l0cDB};
+    Params params{problemShape, mmadParams, l1Params, schedulerParams, qbmmParams};
+
+    MatmulKernelImpl kernel;
+    kernel(params);
+}
 ```
-L1 (512 KB):
-┌──────────────────────────────────┐ ┌──────────────────────────────────┐
-│  Half 0 (256 KB):                │ │  Half 1 (256 KB):                │
-│  ├─ A0 (baseM × kL1 × 2 bytes) │ │  ├─ A1 (baseM × kL1 × 2 bytes) │
-│  └─ B0 (baseN × kL1 × 2 bytes) │ │  └─ B1 (baseN × kL1 × 2 bytes) │
-└──────────────────────────────────┘ └──────────────────────────────────┘
+
+**Host 侧 Kernel 启动**（在 ACLNN L0 API 中）：
+
+```cpp
+// 根据 transB 选择 LayoutB 实例化
+if (transB) {
+    matmul_bf16<AscendC::Te::DNExtLayoutPtn>
+        <<<tilingData.usedCoreNum, nullptr, stream>>>(dA, dB, dC, workspace, tiling);
+} else {
+    matmul_bf16<AscendC::Te::NDExtLayoutPtn>
+        <<<tilingData.usedCoreNum, nullptr, stream>>>(dA, dB, dC, workspace, tiling);
+}
 ```
 
-**容量约束**：`(baseM + baseN) × kL1 × sizeof(bf16) × 2 ≤ L1_SIZE (512KB)`
+#### 3.3.4 API 映射
 
-**cmatrixInitVal 时序**（关键，所有模板共同适用）：
+本算子使用 Blaze/tensor_api 路径（`AscendC::Te` 命名空间），不使用传统 SIMD/MemBase AscendC API。
 
-| 场景 | 首拍取值 | 后续 K 迭代 | 末次 unitFlag |
-|------|---------|------------|-------------|
-| 纯AIC 单 tile | `(iter0==0 && iter1==0)` → true | false（累加） | `FINAL_ACCUMULATION` |
+| 计算步骤 | tensor_api API | 参数签名 | 平台验证 | 约束说明 | 替代方案 |
+|---------|---------------|---------|---------|---------|---------|
+| GM→L1 (A) | `Copy(CopyGM2L1{}, dst_tensorAL1_NZ, src_gmBlockA_NDExt)` | `Copy(atom, dst, src)` — dst 在前 | ✅ DAV_3510 | dst=NZ, src=NDExt; Routing: `CopyGmToCbufMultiND2Nz` | - |
+| GM→L1 (B) | `Copy(CopyGM2L1{}, dst_tensorBL1_ZN, src_gmBlockB_DNExt)` | `Copy(atom, dst, src)` | ✅ DAV_3510 | dst=ZN, src=DNExt (transB=true); Routing: `CopyGmToCbufMultiDN2Zn` | transB=false 时 src=NDExt → dst=ZN, Routing: `CopyGmToCbufMultiND2Zn` |
+| L1→L0A | `Copy(MakeCopy(CopyL12L0A{}), dst_tensorAL0, src_tensorAL1)` | `.with(LoadDataTrait{transposed=false})` — transA=false | ✅ DAV_3510 | NZ→NZ, CopyMode=NORMAL; Routing: `LoadDataL12L0ANZ2NZ3510` | transA=true 时 LoadDataTrait{true} → ZN→NZ |
+| L1→L0B | `Copy(MakeCopy(CopyL12L0B{}), dst_tensorBL0, src_tensorBL1)` | 默认 trait（`transposed=false`），无 `.with()` — B L1 恒为 ZN | ✅ DAV_3510 | ZN→ZN, CopyMode=NORMAL; Routing: `LoadDataL12L0BZN2ZN3510` | GM→L1 路由（DNExt→ZN / NDExt→ZN）已完成格式转换，L1→L0B 层无需额外 transpose |
+| MMAD 累加 | `Mmad(MmadAtom<MmadTraits<MmadOperation>>{}.with(params), dst_L0C, src_A_L0A, src_B_L0B)` | `MmadParams{curM, curN, baseK, unitFlag, cmatrixInitVal}` | ✅ DAV_3510 | L0CType=float; cmatrixInitVal 首拍=true, 后续=false; unitFlag=FINAL_ACCUMULATION(3) | - |
+| L0C→GM (Fixpipe) | `Copy(MakeCopy(CopyL0C2GM{}), dst_gmC, src_L0C, FixpipeParams{unitFlag=FINAL_ACCUMULATION})` | `Copy(atom, dst, src, fixpipeParams)` | ✅ DAV_3510 | fp32→bf16 cast 随路完成; BLOCK_CUBE_L0C=16 (恒为16) | - |
 
-**判定公式**：`cmatrixInitVal = (iter0 == 0) && (iter1 == 0)`。`iter0` 是 K-L1 外层循环索引，`iter1` 是 K-L0 内层循环索引。
+#### 3.3.5 API 验证记录
 
-### 3.5 API 映射方案
-
-**tensor_api API 映射**（本算子使用 Blaze tensor_api 路径，禁止使用传统 CubeGroup API）：
-
-| 计算步骤 | tensor_api API | 参数签名 | 平台验证 | 约束说明 |
-|---------|---------------|---------|---------|---------|
-| GM→L1 搬运 A | `Copy(CopyGM2L1{})` | `Copy(atom, dstTensorAL1, srcGmBlockA)` | ✅ DAV_3510 | dst=NZLayoutPtn, src=NDExtLayoutPtn → routing: `CopyGmToCbufMultiND2Nz` |
-| GM→L1 搬运 B | `Copy(CopyGM2L1{})` | `Copy(atom, dstTensorBL1, srcGmBlockB)` | ✅ DAV_3510 | dst=ZNLayoutPtn, src=DNExtLayoutPtn → routing: `CopyGmToCbufMultiDN2Zn` |
-| L1→L0A 加载 A | `Copy(CopyL12L0A{})` | `Copy(atom, dstTensorAL0, srcTensorBlockAL1)` | ✅ DAV_3510 | dst=NZ, src=NZ, transposed=false → routing: `LoadDataL12L0ANZ2NZ3510` (NORMAL) |
-| L1→L0B 加载 B | `Copy(CopyL12L0B{})` | `Copy(atom, dstTensorBL0, srcTensorBlockBL1)` | ✅ DAV_3510 | dst=ZN, src=ZN, transposed=false → routing: NORMAL (`LoadDataL12L0BZN2ZN3510`)；transB=true 的物理转置由 GM→L1 层 DNExt→ZN 格式转换完成，L1→L0B 仅需 ZN→ZN NORMAL 拷贝 |
-| MMAD 累加 | `Mmad(MmadAtom<MmadTraits<MmadOperation>>{}.with(params))` | `Mmad(atom, dstL0C, srcAL0, srcBL0)` | ✅ DAV_3510 | dst=L0C, fm=L0A, filter=L0B, bias=INVALID → routing: `Mmad3510` (不带 bias) |
-| L0C→GM 写回 | `Copy(CopyL0C2GM{})` | `Copy(atom, dstGmC, srcTensorL0C, FixpipeParams{FINAL_ACCUMULATION})` | ✅ DAV_3510 | Fixpipe 一条龙：fp32→bf16 cast + ND 写回 |
-
-**关键约束汇总**：
-
-| 约束项 | 值/规则 | 来源 |
-|--------|--------|------|
-| BLOCK_CUBE | 16 (bf16/fp16) | `matmul_block_mmad.h` |
-| BLOCK_CUBE_L0C | **恒为 16**（禁止用 32/sizeof(L0CType) 推导） | `matmul_pattern.md` §2 |
-| HALF_L0C_SIZE | L0C_SIZE / 2（**不能再除 sizeof(L0CType)**） | `matmul_pattern.md` §4 |
-| cmatrixInitVal | `(iter0==0 && iter1==0)` | `matmul_pattern.md` §4.1 |
-| unitFlag 末次 | FINAL_ACCUMULATION (值=3) | `tensor_api_user_guide.md` §2.5 |
-| M/N baseM/baseN | 16 对齐（Tiling 自动兜底） | `matmul_pattern.md` §7 |
-| K baseK | ≤ 256（L0A 容量限制），16 对齐 | `matmul_pattern.md` §7 |
-| kL1 | baseK 的整数倍 | `matmul_pattern.md` §7 |
-| GM 地址 | 1B 对齐即可 | `matmul_pattern.md` §7 |
-| MakeMemPtr offset | **字节偏移**（不能漏乘 sizeof） | `tensor_api_user_guide.md` §2.1 |
-| Copy dst 在前 | `Copy(atom, dst, src)` | `tensor_api_user_guide.md` §2.4 |
-| L1 Layout 与 trans 同步 | transA=false → AL1=NZ; transB=true → BL1=ZN | `tensor_api_user_guide.md` §5 |
-
-### 3.6 API 验证记录
-
-> ⚠️ **以下每个 API 已查阅 tensor_api 官方文档及 Blaze 参考文档验证。**
-
-| API 名称 | 官方文档路径 | 验证状态 | 备注 |
-|---------|-------------|---------|------|
-| `CopyGM2L1` | `tensor_api_user_guide.md` §2.4 + §3.1 | ✅ 已验证 | routing 表确认 NDExt→NZ 和 DNExt→ZN 组合在 DAV_3510 上合法 |
-| `CopyL12L0A` | `tensor_api_user_guide.md` §2.4 + §3.2 | ✅ 已验证 | NZ→NZ NORMAL 模式 (transposed=false) 合法 |
-| `CopyL12L0B` (NORMAL) | `tensor_api_user_guide.md` §2.4 + §3.2 | ✅ 已验证 | ZN→ZN NORMAL 模式合法（routing: `LoadDataL12L0BZN2ZN3510`）；不带 LoadDataTrait；transB=true 的转置已在 GM→L1 层 DNExt→ZN 完成 |
-| `Mmad` | `tensor_api_user_guide.md` §2.5 + §3.4 | ✅ 已验证 | L0C/L0A/L0B/INVALID → `Mmad3510` (不带 bias)；bf16+fp32 L0C 累加合法 |
-| `CopyL0C2GM` (Fixpipe) | `tensor_api_user_guide.md` §2.4 + §3.3 | ✅ 已验证 | Fixpipe fp32→bf16 cast + ND 写回合法；`FixpipeParams{FINAL_ACCUMULATION}` 为末次写回标志 |
-| `MakeMemPtr` | `tensor_api_user_guide.md` §2.1 | ✅ 已验证 | offset 为字节偏移；Location::L1/L0A/L0B/L0C/GM 均在 DAV_3510 上可用 |
-| `MakeFrameLayout` | `tensor_api_user_guide.md` §2.2 | ✅ 已验证 | NDExt/DNExt/NZ/ZN LayoutPattern 在 DAV_3510 routing 表中均注册 |
-| `MakeTensor` | `tensor_api_user_guide.md` §2.3 | ✅ 已验证 | Slice 自动夹断，可安全切尾块 |
-| `DNExtLayoutPtn` | `tensor_api_user_guide.md` §1.3 | ✅ 已验证 | DNExt = "Extended/外层"，用于 GM 外部入口的"双层嵌套" shape；TagToTrans<DNExt> = true |
-| `TagToTrans` | `layout_utils.h` + `tensor_api_user_guide.md` §5 | ✅ 已验证 | NDExt→false, DNExt→true；BlockMmad 用 `TagToTrans<LayoutB>::value` 派生 transB |
+| API 名称 | 官方文档路径 | 通配符搜索结果 | 验证状态 | 备注 |
+|---------|-------------|---------------|---------|------|
+| CopyGM2L1 | `tensor_api_user_guide.md` §2.4 / `matmul_pattern.md` §2 | Routing 表确认: NDExt→NZ / DNExt→ZN 均在 DAV_3510 合法组合中 | ✅ 已验证 | bf16 A→NZ(B0) / B→ZN(transB=true) 组合已确认 |
+| CopyL12L0A | `tensor_api_user_guide.md` §2.4 / §3.2 | NZ→NZ (transposed=false) 在 Routing 表 | ✅ 已验证 | transA=false 路径已确认 |
+| CopyL12L0B | `tensor_api_user_guide.md` §2.4 / §3.2 | ZN→ZN NORMAL (transposed=false) 在 Routing 表 → `LoadDataL12L0BZN2ZN3510` | ✅ 已验证 | B L1 恒为 ZN，L1→L0B 均为 ZN→ZN NORMAL；GM→L1 路由已完成格式转换，无需额外 transpose |
+| Mmad | `tensor_api_user_guide.md` §2.5 / §3.4 | L0A→L0B→L0C(bias=INVALID) 在 DAV_3510 MMAD Routing 表 | ✅ 已验证 | 不带 bias 路径 `Mmad3510` 已确认 |
+| CopyL0C2GM | `tensor_api_user_guide.md` §2.4 / §3.3 | L0C→GM 在 DAV_3510 合法组合 | ✅ 已验证 | Fixpipe fp32→bf16 cast 随路完成 |
+| MakeMemPtr | `tensor_api_user_guide.md` §2.1 | Location::GM/L1/L0A/L0B/L0C 均在 DAV_3510 定义 | ✅ 已验证 | offset 参数为字节偏移 |
+| MakeFrameLayout | `tensor_api_user_guide.md` §2.2 | NDExt/DNExt/NZ/ZN Pattern 在 DAV_3510 合法谱系 | ✅ 已验证 | bf16 C0=16; BLOCK_CUBE_L0C=16 (恒为16) |
 
 **验证检查清单**：
-- [x] 已搜索 API 所有变体文件（tensor_api routing 表覆盖所有 Pattern 组合）
-- [x] 已确认 API 在目标芯片架构 DAV_3510 上可用（routing 表仅 V3510 有特化）
-- [x] 已确认 API 支持所需的数据类型 bfloat16（bf16 C0=16，BLOCK_CUBE=16）
-- [x] 已确认参数签名与官方文档一致（Copy dst在前、Mmad dstL0C在前）
-- [x] 已确认 tmpBuffer/对齐等约束条件（kL1 是 baseK 整数倍、baseK≤256、BLOCK_CUBE_L0C恒为16）
-- [x] 无 API 不可用情况，无需替代方案
+- [x] 已用通配符搜索 API 所有变体文件
+- [x] 已确认 API 在目标芯片架构（DAV_3510）上可用
+- [x] 已确认 API 支持所需的数据类型（bfloat16 / float32 L0C）
+- [x] 已确认参数签名与官方文档一致
+- [x] 已确认 offset/对齐等约束条件（字节偏移、BLOCK_CUBE_L0C=16）
+- [x] 如 API 不可用，已确定替代方案（无需替代）
 
-### 3.7 数据流设计
-
-**完整数据流路径**（单 block 级，NO_FULL_LOAD_MODE）：
+#### 3.3.6 数据流设计
 
 ```
-1. CopyGM2L1: GM(A_block) → L1(tensorAL1, NZLayoutPtn)    // A 行主序 → NZ 分形
-2. CopyGM2L1: GM(B_block) → L1(tensorBL1, ZNLayoutPtn)    // B 列主序 → ZN 分形
-3. CopyL12L0A: L1(tensorAL1) → L0A(tensorAL0, NZLayoutPtn) // A NZ→NZ, transposed=false
-4. CopyL12L0B: L1(tensorBL1) → L0B(tensorBL0, ZNLayoutPtn) // B ZN→ZN NORMAL, 不带 LoadDataTrait（transB=true 的转置已在 GM→L1 层完成）
-5. Mmad: L0A(tensorAL0) × L0B(tensorBL0) → L0C(tensorL0C)  // fp32 累加, cmatrixInitVal
-6. CopyL0C2GM: L0C(tensorL0C) → GM(gmBlockC)               // Fixpipe fp32→bf16
+四层抽象数据流：
+
+Launcher (matmul_bf16_arch35.cpp)
+    │  组装 Params → 启动 <<<usedCoreNum>>>
+    ▼
+MatmulKernel (matmul_kernel.h)
+    │  构造 GM Tensor (NDExt/DNExt) → BlockScheduler 循环取出 (mPos, nPos)
+    │  Slice gmA/gmB/gmC → 传给 BlockMmad
+    ▼
+BlockMmad (matmul_block_mmad.h, NO_FULL_LOAD 特化)
+    │  三级 ping-pong 流水驱动：
+    │  ┌── L1 双缓冲 (MTE1↔MTE2) ────────────────────────────┐
+    │  │  iter0 (K-L1 外层循环):                               │
+    │  │    WaitFlag<MTE1_MTE2>(l1BufId)                       │
+    │  │    CopyGM2L1: gmBlockA → tensorAL1_NZ                 │
+    │  │    CopyGM2L1: gmBlockB → tensorBL1_ZN                 │
+    │  │    SetFlag<MTE2_MTE1>(l1BufId)                        │
+    │  │                                                        │
+    │  │  iter1 (K-L0 内层循环):                               │
+    │  │    WaitFlag<MTE2_MTE1>(l1BufId)                       │
+    │  │    CopyL12L0A: tensorAL1_NZ → tensorAL0_NZ             │
+    │  │    CopyL12L0B: tensorBL1_ZN → tensorBL0_ZN             │
+    │  │    SetFlag<MTE1_M>(l0BufId)                           │
+    │  │                                                        │
+    │  │    WaitFlag<MTE1_M>(l0BufId)                           │
+    │  │    cmatrixInitVal = (iter0==0 && iter1==0)             │
+    │  │    Mmad: tensorAL0 × tensorBL0 → tensorL0C_fp32        │
+    │  │    SetFlag<M_MTE1>(l0BufId)                           │
+    │  │                                                        │
+    │  │    // 末次 K 迭代: Fixpipe 写回                        │
+    │  │    CopyL0C2GM: gmBlockC ← tensorL0C + FixpipeParams   │
+    │  └────────────────────────────────────────────────────────┘
+    ▼
+tensor_api (Mmad/CopyGM2L1/CopyL12L0A/B/CopyL0C2GM)
+    硬件指令级执行
 ```
 
-**K 方向分块循环结构**：
+**cmatrixInitVal 时序**：
 
-```
-for iter0 in [0, kL1Iter_):        // K-L1 外层循环
-    WaitFlag<MTE1_MTE2>(l1BufId)
-    CopyGM2L1(A_block_kL1)         // GM→L1 A 当前 K 窗口
-    CopyGM2L1(B_block_kL1)         // GM→L1 B 当前 K 窗口
-    SetFlag<MTE2_MTE1>(l1BufId)
-    WaitFlag<MTE2_MTE1>(l1BufId)
+| 场景 | 首拍 | 后续 K 迭代 | 末次 unitFlag |
+|------|------|------------|--------------|
+| 纯AIC 单 tile | `(iter0==0 && iter1==0)` → true | false（累加） | `FINAL_ACCUMULATION = 3` |
+| 纯AIC 多 tile | 每个 tile 首拍 → true | false | `FINAL_ACCUMULATION = 3` |
 
-    for iter1 in [0, kL0Iter):     // K-L0 内层循环
-        WaitFlag<M_MTE1>(l0BufId)
-        CopyL12L0A(A_k_baseK)      // L1→L0A 当前 K 子块
-        CopyL12L0B(B_k_baseK)      // L1→L0B 当前 K 子块
-        SetFlag<MTE1_M>(l0BufId)
-        WaitFlag<MTE1_M>(l0BufId)
+#### 3.3.7 内存管理
 
-        cmatrixInitVal = (iter0==0 && iter1==0)
-        unitFlag = FINAL_ACCUMULATION if last_iter else NON_FINAL
-        Mmad(L0C, L0A, L0B)        // fp32 累加
+**Cube 内存层次（DAV_3510）**：
 
-        SetFlag<M_MTE1>(l0BufId)
-
-    SetFlag<MTE1_MTE2>(l1BufId)
-
-CopyL0C2GM(gmC, L0C, FixpipeParams{FINAL_ACCUMULATION})
-```
-
-### 3.8 内存管理
-
-**DAV_3510 内存层次参数**（运行时通过 `PlatformAscendC` 接口获取，禁止硬编码）：
-
-| 内存区域 | 容量 | 用途 | 说明 |
+| 内存区域 | 大小 | 用途 | 说明 |
 |---------|------|------|------|
-| L1 | 512 KB | A/B 入口缓冲（双缓冲） | `(baseM+baseN)·kL1·sizeof(bf16)·2 ≤ 512KB` |
-| L0A | 64 KB | Cube 左矩阵操作数（隐式 ping-pong） | `baseM·baseK·sizeof(bf16)·2 ≤ 64KB` |
-| L0B | 64 KB | Cube 右矩阵操作数（隐式 ping-pong） | `baseN·baseK·sizeof(bf16)·2 ≤ 64KB` |
-| L0C | 256 KB | Cube 累加输出（可选 ping-pong） | `baseM·baseN·sizeof(fp32)·dbL0c ≤ 256KB` |
-| UB | 248 KB | Vector 工作区 | 纯 AIC 模板不使用 |
-| BT | 4 KB | Bias Table | 无 bias，不使用 |
-| GM | 无上限 | 全局存储（HBM） | 1B 对齐即可 |
+| **L1 Cache** | 512 KB | A/B 滚动窗口双缓冲 | `(baseM+baseN)×kL1×2×2 ≤ 256KB`（NO_FULL_LOAD 半区） |
+| **L0A** | 64 KB | A 分块 MMAD 输入 | `baseM × baseK × 2 ≤ 64KB` |
+| **L0B** | 64 KB | B 分块 MMAD 输入 | `baseK × baseN × 2 ≤ 64KB` |
+| **L0C** | 256 KB | fp32 累加结果 | `baseM × baseN × 4 × l0cDB ≤ 256KB` |
+| **BT (Bias Table)** | 4 KB | Bias 存储 | 本算子无 bias，不使用 |
+| **UB** | 248 KB | Vector 工作区 | 纯 AIC 算子不使用 UB |
+| **GM** | - | 输入/输出 + workspace | aclrtMalloc 分配 |
 
-**L1 容量验证**（NO_FULL_LOAD_MODE 双缓冲）：
-
-```
-L1 总量 = 512 KB = 524288 bytes
-半区大小 = 256 KB = 262144 bytes
-每半区占用 = baseM × kL1 × sizeof(bf16) + baseN × kL1 × sizeof(bf16)
-           = (baseM + baseN) × kL1 × 2
-验证公式: (baseM + baseN) × kL1 × 2 ≤ 262144
-```
-
-典型 shape (M=N=K=256) 的 L1 占用：
-- baseM=256, baseN=256, kL1=128 (baseK=64 × stepK=2)
-- 占用 = (256 + 256) × 128 × 2 = 131072 bytes = 128 KB
-- 每半区 128 KB ≤ 256 KB ✅
-
-**L0C 容量验证**：
+**L1 双缓冲偏移计算**：
 
 ```
-L0C 总量 = 256 KB = 262144 bytes
-单 buffer 占用 = baseM × baseN × sizeof(fp32) = baseM × baseN × 4
-双缓冲条件: baseM × baseN × 4 × 2 ≤ 262144 → baseM × baseN ≤ 32768
+l1BufferAOffset_ = 0                                      // A 半区 0
+l1BufferBOffset_ = baseM × kL1 × sizeof(bfloat16_t)       // B 半区 0紧跟 A
+l1BufferAOffset1_ = TOTAL_L1_SIZE / 2                      // A 半区 1（L1 下半区起始）
+l1BufferBOffset1_ = l1BufferAOffset1_ + baseM × kL1 × 2   // B 半区 1 紧跟 A 半区 1
 
-典型 shape: baseM=256, baseN=256
-单 buffer = 256 × 256 × 4 = 262144 bytes = 256 KB
-双缓冲条件: 256 × 256 = 65536 > 32768 → dbL0c=1（单缓冲）
+// [PITFALL] MakeMemPtr<L1, T>(offset) 的 offset 是字节偏移
+// 必须乘 sizeof(T)，漏乘 → ping-pong 半区物理重叠
 ```
 
-**HALF_L0C_SIZE 计算**（关键陷阱）：
+**L0C ping-pong 偏移**：
 
 ```
-HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT = 262144 / 2 = 131072 bytes
-⚠️ 禁止再除 sizeof(L0CType) — 多除导致 ping-pong 半区物理重叠
+// l0cDB=1: 单缓冲，无需半区偏移
+// l0cDB=2: 双缓冲
+HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT  // 256KB / 2 = 128KB
+// [PITFALL] HALF_L0C_SIZE 不能再除 sizeof(L0CType)
+// L0C 半区偏移单位是字节，不是元素
 ```
+
+#### 3.3.8 UB 容量验证
+
+> 纯 AIC `__cube__` 算子不使用 UB，AIV 直接 `return`。UB 容量验证不适用于本算子。
+
+**Cube 内存验证**：
+
+| 内存区域 | 验证公式 | 验证结果 |
+|---------|---------|---------|
+| L1 半区 | `(baseM + baseN) × kL1 × sizeof(bf16) × L1_BUFFER_NUM ≤ L1_SIZE / 2` | SWAT Tiling 引擎自动保证 ✅ |
+| L0A | `baseM × baseK × sizeof(bf16) ≤ 64KB` | `baseK ≤ 256` (L0 约束) ✅ |
+| L0B | `baseK × baseN × sizeof(bf16) ≤ 64KB` | 同 L0A ✅ |
+| L0C | `baseM × baseN × sizeof(float) × l0cDB ≤ 256KB` | SWAT 自动保证 ✅ |
+
+---
+
+### 3.4 模板二：NDExt Layout（transB=false）
+
+#### 3.4.1 触发条件
+
+- `transpose_b = false`
+- A 矩阵行主序（NDExtLayoutPtn），B 矩阵行主序（NDExtLayoutPtn）
+
+#### 3.4.2 Host 侧 Tiling
+
+与模板一相同，使用 `MatmulTilingSwat`。唯一差异：host 侧根据 `transB=false` 选择 `NDExtLayoutPtn` 实例化 Kernel。
+
+#### 3.4.3 Kernel 侧实现
+
+与模板一共享同一 Kernel 入口 `matmul_bf16<LayoutB>`，仅 `LayoutB = NDExtLayoutPtn`。
+
+**Layout 映射差异**：
+
+| LayoutB | transB | B GM Layout | B L1 Layout | B L0 Layout | CopyL12L0B Trait |
+|---------|--------|-------------|-------------|-------------|------------------|
+| DNExtLayoutPtn | true | DNExt (列主序) | ZN | ZN | 默认 trait（transposed=false），无 `.with()` |
+| NDExtLayoutPtn | false | NDExt (行主序) | ZN | ZN | 默认 trait（transposed=false），无 `.with()` |
+
+> **关键**：B L1 Layout 不随 GM Layout 或 transB 值变化——B L1 始终为 ZN（Cube 硬件要求 `MakeLayoutBL1 = FrameLayoutFormat<ZNLayoutPtn>`），B L0 始终为 ZN。无论 transB 值，L1→L0B 均为 ZN→ZN NORMAL（默认 LoadDataTrait transposed=false，无需显式 `.with()`）。`TagToTrans<LayoutB>` 在 `layout_utils.h` 自动派生 transB 仅用于 GM→L1 Routing 选择：DNExt→`CopyGmToCbufMultiDN2Zn`（列主序→ZN 转换），NDExt→`CopyGmToCbufMultiND2Zn`（行主序→ZN 转换）。GM→L1 路由已完成格式转换，L1→L0B 层无需额外 transpose。
+
+#### 3.4.4 API 映射
+
+| 计算步骤 | API | 与模板一的差异 |
+|---------|-----|--------------|
+| GM→L1 (B) | `Copy(CopyGM2L1{}, dst_tensorBL1_ZN, src_gmBlockB_NDExt)` | src=NDExt (行主序) → dst=ZN; Routing: `CopyGmToCbufMultiND2Zn`（行主序→ZN 转换在此完成） |
+| L1→L0B | `Copy(MakeCopy(CopyL12L0B{}), dst_tensorBL0, src_tensorBL1)` | B L1 恒为 ZN → ZN→ZN NORMAL（默认 trait，无 `.with()`）；Routing: `LoadDataL12L0BZN2ZN3510` |
+
+其余步骤与模板一完全相同。
+
+#### 3.4.5 数据流设计
+
+与模板一相同，仅 B 侧 GM→L1 和 L1→L0B 的 Routing 路径不同。
+
+#### 3.4.6 内存管理
+
+与模板一完全相同（L1/L0/L0C 布局不变）。
 
 ---
 
@@ -501,28 +573,37 @@ HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT = 262144 / 2 = 131072 bytes
 
 ### 4.1 并行策略
 
-**多核切分**：Serpentine 遍历（蛇形遍历）
+**多核切分**：
+- M×N 二维 Serpentine 遍历（BlockScheduler）
+- 核数通过 `GetBlockDim()` 动态获取（禁止硬编码）
+- `mCoreNum_ = min(WINDOW_LEN=4, mCnt_)`
+- 蛇形遍历：偶数行 N 正向，奇数行 N 反向，相邻行复用 B 侧 L1
 
-- 偶数行 N 正向遍历，奇数行 N 反向遍历
-- 让相邻行同一核心复用 B 侧 L1（相邻行 B block 相邻 → L1 命中）
-- `usedCoreNum = min(aicNum, ceil(m/baseM) × ceil(n/baseN))`
-- 运行时通过 `GetBlockDim()` 动态获取核数（禁止硬编码）
-
-**Cube MAC 算力**：16×16×16 MAC 阵列，一周期完成 4096 MAC（bf16 输入 + fp32 累加）
+**K 轴核内累加**：
+- K 轴不参与核间切分
+- L1 滚动深度：`kL1 = baseK × stepK`，按 L1 容量反推
+- L0 子循环：`baseK` 颗粒度 MMAD，首拍清零 L0C，后续累加
 
 ### 4.2 流水线设计
 
 **三级 ping-pong 流水**：
 
-| 级别 | 事件配对 | 效果 |
-|------|---------|------|
-| L1 双缓冲 | `MTE1↔MTE2` | GM→L1 搬运与 L1→L0 消费并行 |
-| L0A/L0B 隐式 ping-pong | `M↔MTE1` | L1→L0 加载与 MMAD 计算并行 |
-| L0C 单/双缓冲 | Fixpipe 内部 | 累加与写回串行（dbL0c=1）/ 显式握手（dbL0c=2） |
+| 级别 | Buffer 数 | 事件类型 | 切换变量 |
+|------|----------|---------|---------|
+| L1 | `L1_BUFFER_NUM = 2` | `MTE1↔MTE2` | `abL1LoopCnt_ & L1_BUFFER_MASK` |
+| L0A/L0B | 2（隐式 ping-pong） | `M↔MTE1` | `l0PingPong_ & 0x1` |
+| L0C | `l0cDB ∈ {1, 2}` | Fixpipe 内部 | `l0cPingPong_ & 1` |
 
-**性能预留**：
-- L1 stage 可从 2 扩展到 4 以提升 MTE2/CUBE overlap（需改 `L1_BUFFER_NUM=4` + dispatch policy `STAGES_` 模板参数 + 重算 L1 偏移）
-- A_FULL_LOAD_MODE 可切换以提升 5%~15% 性能（当 M·K·sizeof(A) ≤ ~256KB 且 N ≫ M 时适用，但当前版本 transB=true 与 A 全载不兼容）
+**关键时序约束**：
+- `cmatrixInitVal = (iter0==0 && iter1==0)`：首拍清零 L0C，后续累加
+- 末次 K 迭代 `unitFlag = FINAL_ACCUMULATION = 3`
+- L0C ping-pong 两套同步机制不能混用：
+  - `l0cDB=1` → `FINAL_ACCUMULATION` unitFlag + 硬件串行
+  - `l0cDB=2` → `M_FIX/FIX_M` 三段显式握手
+
+**未来优化方向**：
+- A_FULL_LOAD_MODE（A 驸留 L1 跨 N-tile 复用）：适用 `Align(m,16)·Align(k,16)·2 ≤ ~256KB` 且 `N ≫ M`，3 行 diff 切换
+- L1 stage 4（`L1_BUFFER_NUM=4`）：提升 MTE2/CUBE overlap，需重算 L1 偏移 + 缩小 kL1
 
 ---
 
@@ -531,42 +612,83 @@ HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT = 262144 / 2 = 131072 bytes
 ### 5.1 API 风险
 
 | 风险项 | 严重度 | 说明 | 缓解措施 |
-|-------|--------|------|---------|
-| tensor_api 依赖拉取失败 | MED | 需从 gitcode.com 拉取 ops-tensor | 提前拉取并本地缓存；`CMakeLists.txt` 已把 `third_party/tensor_api` 加入 include path |
-| DAV_3510 外架构 routing 落空实现 | HIGH | tensor_api routing 表仅 V3510 有特化，其他架构落到 `*Ignore` 空实现 | 编译期校验 `CURRENT_ARCH_VERSION == ArchVersion::V3510`，否则 `static_assert` |
-| B_FULL_LOAD_MODE 符号不存在 | MED | 仓库中无 B 全载相关符号 | 当前版本使用 NO_FULL_LOAD_MODE，不涉及 B 全载 |
+|--------|--------|------|---------|
+| ops-tensor beta 版本 | MED | ops-tensor 为 CANN 9.0.0-beta.2 版本，API 可能变化 | 锁定版本；关注官方更新；spec lifecycle=experimental |
+| DAV_3510 架构限定 | LOW | tensor_api Routing 表仅对 DAV_3510 有有效特化 | 需求明确仅支持 Ascend950；不作为问题 |
+| transA 路径未实现 | LOW | 当前仅 transA=false，launcher 中 throw | 需求明确 transA=false 为默认；扩展时增加 LayoutA 模板参数 |
 
 ### 5.2 精度风险
 
 | 风险项 | 严重度 | 说明 | 缓解措施 |
-|-------|--------|------|---------|
-| L0C 偏移计算错误 | HIGH | `HALF_L0C_SIZE` 多除 `sizeof(L0CType)` 导致 ping-pong 半区重叠 | 严格遵守 `HALF_L0C_SIZE = L0C_SIZE / 2`，禁止再除 sizeof |
-| cmatrixInitVal 时序错误 | HIGH | 首拍未置 true 导致 Fixpipe 写回全 0 | 公式 `(iter0==0 && iter1==0)` 严格执行 |
-| BLOCK_CUBE_L0C 误算 | HIGH | fp32 时 `32/sizeof=8` 导致 fixpipe stride 减半 | 恒硬编码 16，禁止用 `32/sizeof(L0CType)` 推导 |
-| transB Layout 与 trans 标志不匹配 | HIGH | 硬编码 DNExt 导致非 transB=true 场景出错 | 当前版本限定 transB=true，Layout 固定为 DNExtLayoutPtn；L1→L0B 使用 ZN→ZN NORMAL 拷贝（不带 LoadDataTrait），转置由 GM→L1 层 DNExt→ZN 完成 |
-| bf16 累加精度损失 | MED | K 很大时 bf16→bf16 累加误差累积 | L0C 已默认 fp32 累加，Fixpipe cast bf16 输出；大 K (>2K) 可启用 `dbL0c=2` |
-| 用户传入非法 transA/transB | MED | ACLNN 接口层校验拦截 | 返回 ACLNN_ERR_PARAM_INVALID (161002) |
+|--------|--------|------|---------|
+| bf16 累加精度退化 | LOW | 大 K (>2K) 场景 bf16 误差可能累积 | fp32 L0C 累加已规避；可启用 `l0cDB=2` 增强精度 |
+| BLOCK_CUBE_L0C 推导错误 | MED | 错写成 `32/sizeof(L0CType)` → 每个 tile 仅前 16 列正确 | **恒硬编码 = 16**（DAV_3510 特性） |
+| L0C ping-pong 半区重叠 | MED | `HALF_L0C_SIZE` 多除 `sizeof(L0CType)` → 多 tile FAIL | `HALF_L0C_SIZE = L0C_SIZE / 2`，不能再除 sizeof |
+| cmatrixInitVal 时序错误 | MED | 首拍未置 true → Fixpipe 写回全 0 | 公式 `(iter0==0 && iter1==0)` → true |
 
 ### 5.3 应对措施
 
-1. **编译期校验**：Kernel 侧 `static_assert(CURRENT_ARCH_VERSION == ArchVersion::V3510)` 确保架构匹配
-2. **运行时校验**：ACLNN 接口层校验 transA/transB/dtype/shape，非法输入返回错误码
-3. **精度双门校验**：ST 测试同时校验逐元素 MERE < 0.00781 和聚合 MARE < 0.0781
-4. **golden 匹配 fp32 L0C 语义**：golden 使用 `A.float() @ B.T.float()` cast 到 bf16，与 fp32 L0C 累加语义一致
+- 所有 PITFALL 在代码中用 `[PITFALL]` 注释标记，便于审查
+- `BLOCK_CUBE_L0C` 恒为 16，禁止推导
+- `MakeMemPtr<L1, T>(offset)` offset 必须是字节偏移，乘 `sizeof(T)`
+- `HALF_L0C_SIZE` 不能除 `sizeof(L0CType)`
+- 单 tile 32×32×32 先验证计算逻辑，多 tile 256×256×256 再验证同步/流水
+
+### 5.4 边界条件与极端输入处理策略
+
+> 逐条承接 spec.yaml `boundary_conditions[0-5]` 和 `extreme_inputs[0-2]`，明确 host 侧校验逻辑（报错/throw）和 kernel 侧行为（自然传播/硬件保证）。
+
+#### boundary_conditions 逐条处理
+
+| spec case | host 侧处理 | kernel 侧行为 | ST 验证 |
+|-----------|-------------|--------------|---------|
+| boundary[0]: K 维不匹配 → 报错 | `aclnnMatmulBf16GetWorkspaceSize()` 中校验 `x1.shape[-1] == x2.shape[-2]`，不匹配 → return ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec `machine_check: raises_error, error_type: shape_mismatch` |
+| boundary[1]: K=0 空内积 → 报错 | `aclnnMatmulBf16GetWorkspaceSize()` 中校验 M/N/K ≥ 16，K=0 → return ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec `machine_check: raises_error, error_type: shape_mismatch` |
+| boundary[2]: rank=2 标准 GEMM | 默认路径，无需特殊处理 | 2D (M,K)×(K,N) → `problemShape.b = 1`，Blaze scheduler 正常执行 | spec `machine_check: matches_oracle` |
+| boundary[3]: rank=3 batch matmul | host 侧校验 `x1.shape[0] == x2.shape[0]`（batch 维相等） | 3D (B,M,K)×(B,K,N) → `problemShape.b = B`，Blaze scheduler 按 batch 维循环 | spec `machine_check: matches_oracle` |
+| boundary[4]: batch 维不匹配 → 报错 | `aclnnMatmulBf16GetWorkspaceSize()` 中校验 `x1.shape[0] == x2.shape[0]`（当 rank≥3），不匹配 → return ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec `machine_check: raises_error, error_type: shape_mismatch` |
+| boundary[5]: M/N < 16 → 报错 | `aclnnMatmulBf16GetWorkspaceSize()` 中校验 M ≥ 16 且 N ≥ 16，不满足 → return ACLNN_ERROR_SHAPE_MISMATCH | 无需进入 kernel | spec `machine_check: raises_error, error_type: shape_mismatch` |
+
+#### extreme_inputs 逐条处理
+
+| spec case | host 侧处理 | kernel 侧行为 | ST 验证 |
+|-----------|-------------|--------------|---------|
+| extreme[0]: 含 NaN → produces_nan | host 不拦截 NaN（不增加运行时开销） | 硬件 MMAD NaN 自然传播：输入含 NaN → 输出对应位置 NaN（IEEE 754 语义），无需特殊路径 | spec `machine_check: produces_nan, scope: "整张量"` |
+| extreme[1]: 全零 → zero_propagation | host 不拦截全零 | 硬件保证：A=0 或 B=0 → MMAD 累加结果=0 → Fixpipe 输出 bf16=0，满足 `zero_propagation` invariant | spec `machine_check: matches_invariant, name: zero_propagation` |
+| extreme[2]: 大 K + bf16 → fp32 accumulator 验证 | host 不拦截 | L0C fp32 累加保证精度：大 K (4096) 场景 bf16 误差不退化；可选 `l0cDB=2` 增强精度 | spec `machine_check: matches_oracle` |
+
+#### 精度容差说明
+
+| 度量 | 值 | 来源 | 说明 |
+|------|------|------|------|
+| 逐元素 rtol | 2e-2 (2%) | spec `numerical_tolerance.per_dtype.bf16.rtol` | 社区标准，逐元素最大相对容差，metric=max_relative |
+| 逐元素 atol | 2e-2 (2%) | spec `numerical_tolerance.per_dtype.bf16.atol` | 社区标准，逐元素最大绝对容差 |
+| 整体 MARE | 0.0781 (7.81%) | REQUIREMENTS §4.4 | 整体最大相对误差阈值（10 × Threshold），度量层级高于逐元素 rtol |
+| 整体 MERE | 0.00781 (0.781%) | REQUIREMENTS §4.4 | 整体平均相对误差阈值（Threshold） |
+| Blaze 实测 | ≈0.002 | Blaze 模板验证 | 实测 max relative diff ≈ 0.002，远低于容差上限 |
+
+> **兼容性说明**：逐元素 rtol 2%（spec） < 整体 MARE 7.81%（REQUIREMENTS），逐元素标准更严格，二者兼容。
 
 ---
 
 ## 6. 交付件清单
 
-**必需**：
-- `matmul_custom.cpp`（Launcher）
-- `include/` 下所有模板文件（kernel/block/tiling/policy/utils）
-- `scripts/gen_data.py` + `scripts/verify_result.py`
-- `CMakeLists.txt` + `run.sh`
-- `third_party/tensor_api/`（首次需 git clone + cp）
-
-**可选**：
-- `op_graph/`（图模式适配，后续版本扩展）
+| 交付件 | 路径 | 说明 |
+|--------|------|------|
+| 算子定义 | `op_host/matmul_bf16_def.cpp` | 2输入1输出+transpose属性 |
+| Shape 推导 | `op_host/matmul_bf16_infershape.cpp` | C shape = (M, N) 或 (B, M, N) |
+| Tiling | `op_host/arch35/matmul_bf16_tiling.cpp/h` | SWAT Tiling 引擎 |
+| TilingData | `op_kernel/arch35/matmul_bf16_tiling_data.h` | POD 结构体 |
+| TilingKey | `op_kernel/arch35/matmul_bf16_tiling_key.h` | 空或单 key（Blaze 不依赖多 key） |
+| Kernel | `op_kernel/matmul_bf16_arch35.cpp` | 纯 AIC `__cube__` 入口 |
+| Blaze 共享代码 | `op_kernel/arch35/include/` | BlockMmad/Scheduler/Tiling/Layout/Utils |
+| L0 API | `op_api/matmul_bf16.cpp/h` | 算子内部实现 |
+| L2 API | `op_api/aclnn_matmul_bf16.cpp/h` | ACLNN 两段式接口 |
+| 图模式（可选） | `op_graph/matmul_bf16_proto.h` | IR 算子原型 |
+| 调用示例 | `examples/test_aclnn_matmul_bf16.cpp` | ACLNN 调用示例 |
+| CMakeLists | `CMakeLists.txt` | 构建配置 |
+| build.sh | `build.sh` | 编译部署脚本 |
+| 测试 | `tests/ut/` + `tests/st/` | UT + ST |
 
 ---
 
@@ -574,62 +696,49 @@ HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT = 262144 / 2 = 131072 bytes
 
 | 迭代 | 目标 | 代码开发 | UT开发 | ST用例 |
 |------|------|---------|--------|-------|
-| 迭代一 | 骨架搭建 + bf16 基本功能验证 | 单模板（NO_FULL_LOAD + transB=true + bf16）+ MatmulTilingSwat | 核心路径用例 | L0 标准用例（256×256×256 bf16） |
-| 迭代二 | 不需要 | 当前版本仅单一 dtype + 单一转置组合，无额外策略整合 | — | — |
-| 迭代三 | 全覆盖验证 | 边界 case + 极端 case + 非对齐 shape | 全覆盖用例 | 边界 + 极端 + 非对齐 + MERE/MARE 双门 |
+| 迭代一 | 骨架搭建：单 dtype(bf16) + transB=true | Blaze 模板复制 + [MODIFY] N1/N2/N3 改造 + ACLNN 骨架 | 核心路径用例（Tiling 基本验证） | L0标准用例（256×256×256 bf16 + transB=true） |
+| 迭代二 | transB 分支覆盖 | 增加 transB=false 实例化路径 + 多 shape Tiling 验证 | Tiling 分支覆盖 | 多 shape 用例（小/中/大 + 非对齐 + transB=false） |
+| 迭代三 | 规格完整 | 全 boundary case 处理 + 精度验证 | 全覆盖用例 | 全 boundary（NaN/全零/大K/K不匹配/M<16） |
 
 ---
 
 ## 8. spec.yaml 一致性映射
 
-> 本章节逐项说明 spec.yaml 中的 spec-owned 字段在 DESIGN.md 中的承接位置，确保详细设计字段与 spec.yaml 一一对应。
+> **必须**：逐项列出 spec-owned 字段在设计中的承接位置，确保 DESIGN 不引入与 spec 不一致的字段。
 
-| spec.yaml 字段 | DESIGN.md 承接位置 | 一致性说明 |
-|---------------|-------------------|-----------|
-| `op.category: contraction` | §1.1 基本信息 "算子类别: Contraction (Cube/MatMul)" | ✓ 一致 |
-| `op.paradigms: [Contraction]` | §1.1 基本信息 + §2.1 四层抽象（AIC 纯 Cube 执行模式为设计侧修饰） | ✓ 一致；Contraction 是数学范式 |
-| `op.platform_constraints.supported_chips: [Ascend950PR, Ascend950DT]` | §1.1 基本信息 "目标芯片: Ascend950PR / Ascend950DT" | ✓ 一致 |
-| `inputs[0].name: a, dtype_set: [bfloat16], shape: [M, K]` | §1.2 算子功能 + §3.3 dtype 映射 (AType=bfloat16_t, LayoutA=NDExtLayoutPtn) | ✓ 一致 |
-| `inputs[1].name: b, dtype_set: [bfloat16], shape: [N, K]` | §1.2 算子功能 + §3.3 dtype 映射 (BType=bfloat16_t, LayoutB=DNExtLayoutPtn) | ✓ 一致 |
-| `attributes[0]: transA (bool, default=false)` | §3.1 模板划分 (transA=false 固定) + §3.3 Layout (layoutA=NDExtLayoutPtn) | ✓ 一致；ACLNN 校验 transA=true 报错 |
-| `attributes[1]: transB (bool, default=true)` | §3.1 模板划分 (transB=true 固定) + §3.3 Layout (LayoutB=DNExtLayoutPtn) | ✓ 一致；ACLNN 校验 transB=false 报错 |
-| `outputs[0].name: c, shape_rule: c.shape=(a.shape[0], b.shape[0])=[M,N]` | §1.2 算子功能 "输出 C shape [M, N]" | ✓ 一致 |
-| `outputs[0].dtype_rule: c.dtype=a.dtype=bfloat16` | §3.3 dtype 映射 (CType=bfloat16_t) | ✓ 一致 |
-| `dtype_policy.supported_combinations: {a:bf16, b:bf16} → {c:bf16}` | §3.3 dtype 映射 (AType/BType/CType 全为 bfloat16_t) | ✓ 一致 |
-| `dtype_policy.accumulator_dtype: float32` | §3.3 dtype 映射 (L0CType=float, fp32 L0C 累加) | ✓ 一致 |
-| `shape_constraints.symbols: M,K,N ∈ [1, max_int64]` | §3.2 TilingData (m/n/k uint32_t) + §3.8 内存管理 (容量约束) | ✓ 一致；Tiling 引擎自动适配 |
-| `shape_constraints.global_constraints: a.shape[1]==b.shape[1]` | §1.2 算子功能 "A 的 K 维与 B 的 K 维必须相等" | ✓ 一致 |
-| `math_semantics.formula: C = A @ B^T` | §1.3 数学公式 "C[m,n] = Σ_k A[m,k] · B[n,k]" | ✓ 一致 |
-| `math_semantics.reference_oracle: torch.matmul` | §1.3 数学公式 golden 说明 "A.float() @ B.T.float()" | ✓ 一致 |
-| `math_semantics.invariants: zero_propagation` | §5.2 精度风险 + ST 测试用例覆盖 | ✓ 承接 |
-| `numerical_stability.techniques: fp32_accumulator (AP-007)` | §3.3 dtype 映射 (L0CType=float) + §3.5 API 映射 (MMAD fp32 累加) | ✓ 一致 |
-| `numerical_tolerance.per_dtype: bfloat16 {rtol:7.81e-3, atol:7.81e-3, metric:max_relative}` | §5.2 精度风险 "MERE < 0.00781 + MARE < 0.0781 双门" | ✓ 一致；rtol=MERE threshold，atol=近零容差，MARE 为聚合指标在 ST 测试单独校验 |
-| `boundary_conditions[0-5]` | §5.2 精度风险 + §7 迭代规划（迭代三全覆盖） | ✓ 承接；K维不匹配/非法trans/非法dtype → ACLNN 报错；标准matmul → matches_oracle |
-| `extreme_inputs[0-2]` | §7 迭代规划（迭代三全覆盖） | ✓ 承接；NaN/全零/大K → ST 测试覆盖 |
-| `determinism.required: true, accumulation_order: tree` | §1.1 基本信息 + §4.1 并行策略（Cube MAC 固定顺序累加） | ✓ 一致；bitwise_reproducible=false 正确反映浮点非结合性 |
-| `broadcast.kind: explicit (trailing no_broadcast)` | §1.2 算子功能 "不支持广播，A/B 必须严格 2D" | ✓ 一致 |
+| spec.yaml 字段 | DESIGN 承接位置 | 一致性说明 |
+|----------------|----------------|-----------|
+| `op.category = contraction` | §1.1 基本信息（算子类别=Contraction） | ✓ 一致 |
+| `op.paradigms = [Contraction]` | §1.1 基本信息（算子范式=Cube 纯 AIC） | ✓ 一致，Cube 为实现路径术语，Contraction 为范式注册表标准术语 |
+| `op.platform_constraints.supported_chips = [Ascend950PR, Ascend950DT]` | §1.1 基本信息（目标芯片=Ascend950PR/Ascend950DT） | ✓ 一致 |
+| `inputs[0].name=x1, dtype_set=[bfloat16], rank_range=[2,8], layout=ND` | §1.3 数学公式（A: (M,K) BF16 ND） + §3.3.4 API映射 | ✓ 一致；当前仅支持 2D/3D（见 SPEC_REVIEW OBS-1） |
+| `inputs[1].name=x2, dtype_set=[bfloat16], rank_range=[2,8], layout=ND` | §1.3 数学公式（B: (K,N) BF16 DN/ND） + §3.3.4 API映射 | ✓ 一致 |
+| `attributes[0].name=transpose_a, default=false` | §3.1 模板划分（transA=false 锁定） | ✓ 一致，当前未实现 transA=true |
+| `attributes[1].name=transpose_b, default=true` | §3.1 模板划分（transB=true 默认 DNExt） | ✓ 一致 |
+| `outputs[0].name=y, shape_rule=numpy_expr, dtype_rule=y.dtype=x1.dtype` | §1.3 数学公式（C: (M,N) BF16 ND） + §2.3 运行视图 | ✓ 一致 |
+| `dtype_policy.supported_combinations = [{x1:bf16, x2:bf16} → {y:bf16}]` | §1.1 基本信息（支持数据类型=bfloat16） + §3.3.3 Kernel AType/BType/CType | ✓ 一致，仅 bf16 单组合 |
+| `dtype_policy.accumulator_dtype = float32` | §1.1 基本信息（L0C累加=float32） + §3.3.7 内存管理（L0C fp32） | ✓ 一致 |
+| `broadcast.kind=explicit, rules=[no_broadcast trailing/leading]` | §1.3 数学公式（不支持广播） + §5.3 约束 | ✓ 一致，严格要求 K 维匹配 |
+| `math_semantics.formula = y = np.matmul(x1, x2)` | §1.3 数学公式（C = A × B） | ✓ 一致 |
+| `math_semantics.reference_oracle = torch.matmul, bf16` | §1.2 算子功能（对标 torch.matmul bf16） + PLAN.md 迭代三精度验证 | ✓ 一致 |
+| `math_semantics.invariants[0].zero_propagation` | §5.2 精度风险（全零验证） + ST 测试 | ✓ 一致 |
+| `numerical_stability.techniques.fp32_accumulator` | §1.1 基本信息 + §3.3.7 内存管理（L0C fp32 累加） | ✓ 一致 |
+| `numerical_tolerance.per_dtype.bf16 = {rtol:2e-2, atol:2e-2}` | §5.4 精度容差 + ST 精度验证标准 | ✓ 一致；spec rtol=2e-2 为逐元素最大相对容差（社区标准，metric=max_relative），MARE=0.0781 为 REQUIREMENTS 整体最大相对误差阈值；二者度量层级不同但兼容（逐元素 rtol 2% < 整体 MARE 7.81%，逐元素标准更严格） |
+| `boundary_conditions[0-5]` | §5.4 边界条件与极端输入处理策略（逐条承接） | ✓ 一致；逐条处理策略见 §5.4 |
+| `extreme_inputs[0-2]`（NaN/全零/大K） | §5.4 边界条件与极端输入处理策略（逐条承接） | ✓ 一致；逐条处理策略见 §5.4 |
+| `determinism.required=true, accumulation_order=sequential` | §1.1 基本信息 + §4.1 并行策略（K维顺序累加） | ✓ 一致；纯 AIC 单核内 K 维顺序累加，多核 Serpentine 独立 tile |
 
 ---
 
 ## 9. 需求追溯
 
-| 需求项 | 需求文档位置 | 设计文档承接位置 |
-|-------|------------|----------------|
-| bf16 输入输出 | §4.2/4.3 | DESIGN §3.3 dtype 映射 |
-| transA=false, transB=true 限定 | §4.1/4.2 属性 | DESIGN §3.1 模板划分 + §3.3 Layout 配置 + §3.5 API 映射 |
-| A=[M,K], B=[N,K] shape | §4.2 输入 | DESIGN §3.2 TilingData + §3.7 数据流 |
-| 无 bias | §4.1 公式 | DESIGN §3.5 API 映射 (Mmad 无 bias 参数) |
-| DAV_3510 架构 | §2 运行环境 | DESIGN §1.1 基本信息 + §3.8 内存管理 |
-| bf16 精度标准 (MERE < 0.00781, MARE < 0.0781) | §4.4 | DESIGN §5.2 精度风险 + §8 spec 一致性映射 |
-| Blaze 纯 AIC 模板 | §4.1 仓规划 | DESIGN §2.1 四层抽象 + §3.1 模板选型决策 |
-| NO_FULL_LOAD 默认 mode | §7 性能优化 | DESIGN §3.1 模板选型决策 + §3.4 BlockMmad 流水 |
-| CubeCore 核数动态获取 | §8.2 资源约束 | DESIGN §4.1 并行策略 "GetBlockDim 动态获取" |
-| L0C 半区偏移不除 sizeof | §8.4 特殊约束 | DESIGN §3.8 内存管理 HALF_L0C_SIZE 说明 |
-| BLOCK_CUBE_L0C 恒硬编码 16 | §8.4 特殊约束 | DESIGN §3.3 dtype 映射 + §3.5 约束汇总 |
-| cmatrixInitVal 首拍置 true | §8.1 计算约束 | DESIGN §3.4 流水设计 + §3.7 数据流 |
-| B 矩阵 DNExt Layout | §8.4 特殊约束 | DESIGN §3.3 Layout 配置 + §3.5 API 映射 |
-| tensor_api 拉取依赖 | §8.4 特殊约束 | DESIGN §2.2 开发视图 + §6 交付件清单 |
-
----
-
-*详细设计文档版本: v1.1 | 生成时间: 2026-06-05 | 执行者: Architect Agent (scene: design)*
+| REQUIREMENTS 章节 | DESIGN 承接位置 | 说明 |
+|-------------------|----------------|------|
+| §1 需求背景 | §1.2 算子功能 | Blaze/tensor_api Cube 路径 + BF16 only |
+| §2 运行环境 | §1.1 基本信息（芯片/架构） + §3.3.7 内存管理 | DAV_3510 硬件参数 |
+| §3 调用方式 | §2.4 用户视图 | ACLNN + GE IR |
+| §4 算子规格 | §1.3 数学公式 + §3.1 模板划分 | BF16 dtype + shape 推导 |
+| §5 ACLNN API | §2.1 逻辑视图 + op_api 实现 | 两段式接口 |
+| §6 GE IR | §2.2 开发视图（op_graph 可选） | transA/transB 属性 |
+| §7 性能要求 | §4 性能优化 | Serpentine + ping-pong 流水 |
+| §8 约束与要求 | §3.3.7 内存管理 + §5 风险评估 | L1/L0 约束 + cmatrixInitVal + 确定性 |

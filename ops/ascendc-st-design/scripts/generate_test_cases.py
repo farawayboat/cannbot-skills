@@ -1516,7 +1516,8 @@ def _process_single_ttk_case(ctx: TtkProcessContext):
             input_ranges=input_ranges,
             output_shapes=output_shapes,
             output_dtypes=output_dtypes,
-            output_indexes=output_indexes
+            output_indexes=output_indexes,
+            tensor_list_lengths=tensor_list_lengths
         )
 
         if param_type == 'aclTensor':

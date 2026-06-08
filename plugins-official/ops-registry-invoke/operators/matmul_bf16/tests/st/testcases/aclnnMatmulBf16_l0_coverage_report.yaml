@@ -1,38 +1,174 @@
 summary:
   level: L0
-  strategy: manual_design_based_on_spec_yaml
-  operator: matmul_bf16
-  total_cases: 5
-  description: "L0门槛用例 — 核心功能直通，验证 bf16 MatMul 正确性和精度"
-
-shape_coverage:
-  aligned_shapes:
-    - "[16,16] × [16,16] → [16,16]"  # 全16对齐
-    - "[64,64] × [64,64] → [64,64]"  # 中等16对齐
-    - "[128,256] × [256,256] → [128,256]"  # 大尺寸16对齐
-  non_aligned_shapes:
-    - "[3,4] × [5,4] → [3,5]"  # spec.yaml boundary_conditions 标准矩阵乘法
-  mixed_aligned_shapes:
-    - "[32,128] × [64,128] → [32,64]"  # M≠N非对齐
-
-dtype_coverage:
-  supported_combinations:
-    - "bfloat16 × bfloat16 → bfloat16"  # spec.yaml dtype_policy唯一组合
-
-attribute_coverage:
-  transA:
-    valid_value: false  # spec.yaml: 仅支持false
-  transB:
-    valid_value: true   # spec.yaml: 仅支持true
-
-precision_coverage:
-  metric: max_relative
-  rtol: 7.81e-03       # spec.yaml numerical_tolerance.per_dtype.bfloat16.rtol
-  atol: 7.81e-03       # spec.yaml numerical_tolerance.per_dtype.bfloat16.atol
-
-spec_mapping:
-  dtype_policy.supported_combinations: "所有L0用例使用bf16组合"
-  outputs[].shape_rule: "C.shape = [A.shape[0], B.shape[0]]"
-  boundary_conditions[rank=2标准矩阵乘法]: "L0_004覆盖 [3,4]×[5,4]→[3,5]"
-  numerical_tolerance.per_dtype: "rtol=7.81e-03, atol=7.81e-03"
-  math_semantics.reference_oracle: "torch.matmul (A.float() @ B.T.float())"
+  strategy: single_factor_coverage
+  total_factors: 14
+  total_factor_values: 47
+  covered_factor_values: 47
+  uncovered_factor_values: 0
+  coverage_rate: 100.00%
+  minimal_case_count: 47
+details:
+  x1.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    covered_values:
+    - '2'
+    - '3'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.value_range:
+    target_values:
+    - '[-0.001, 0]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-2, -1]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.001]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    covered_values:
+    - '[-0.001, 0]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-2, -1]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.001]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    covered_values:
+    - '2'
+    - '3'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.dtype:
+    target_values:
+    - bfloat16
+    covered_values:
+    - bfloat16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y.dtype:
+    target_values:
+    - bfloat16
+    covered_values:
+    - bfloat16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    covered_values:
+    - '2'
+    - '3'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.dtype:
+    target_values:
+    - bfloat16
+    covered_values:
+    - bfloat16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.value_range:
+    target_values:
+    - '[-0.001, 0]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-2, -1]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.001]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    covered_values:
+    - '[-0.001, 0]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-2, -1]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.001]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%

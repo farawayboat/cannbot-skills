@@ -11,22 +11,24 @@
 | <term>Atlas 推理系列产品</term> | × |
 | <term>Atlas 训练系列产品</term> | × |
 
-> **说明**: 本算子基于 Blaze tensor_api 路径实现，tensor_api routing 表仅在 DAV_3510（Ascend950）架构上有完整特化。其他架构的 routing 表可能落到空实现，因此当前仅支持 Ascend950PR/Ascend950DT。
+> **说明**：本算子基于 Blaze/tensor_api 路径实现，tensor_api 的 Routing 表当前仅对 DAV_3510（Ascend950）提供有效派发。其他架构（DAV_2201 等）的 Routing 表尚未提供有效特化，会落到 `*Ignore` 空实现。因此当前仅支持 Ascend 950PR/Ascend 950DT 产品。
 
 ## 功能说明
 
-- 接口功能：完成 bfloat16 矩阵乘法计算，当前版本仅支持 A 不转置（transA=false）、B 转置（transB=true）的组合，等价于计算 `C = A @ B^T`。
+- 接口功能：完成 bfloat16 矩阵乘法计算（无 bias）。输入矩阵 A 和 B 均为 bfloat16 数据类型，输出矩阵 C 也为 bfloat16。内部使用 fp32 累加保证精度。
 - 计算公式：
 
-  仅支持 transA=false, transB=true 时：
+  $$C = A \times B$$
 
-  $$C_{mn} = \sum_{k} A_{mk} \cdot B_{nk}$$
+  其中 A 为左矩阵（shape: M×K 或 B×M×K），B 为右矩阵（shape: K×N 或 B×K×N），C 为输出矩阵（shape: M×N 或 B×M×N）。
 
-  其中 A 的 shape 为 `[M, K]`（不转置），B 的 shape 为 `[N, K]`（转置前的原始 shape，内部对 B 做转置，即实际参与计算的为 B^T，shape `[K, N]`）。
+  支持转置属性：
+  - transA=false（默认）：A 不转置，shape 为 (M, K)
+  - transB=true（默认）：B 列主序存储，shape 为 (N, K)（即 transB=true 对应 DN 列主序），计算逻辑为 C = A × B^T
 
-  > **重要**: 当前版本不支持其他转置组合。传入 transA=true 或 transB=false 将返回错误码 ACLNN_ERR_PARAM_INVALID。
-
-- 累加精度：L0C 内部累加使用 float32，最终通过 Fixpipe cast 输出为 bfloat16。
+  > **⚠️ 已知限制**：
+  > - **transA=true 不支持**：当前版本仅实现 transA=false 路径，传入 transA=true 将返回 ACLNN_ERR_PARAM_INVALID 错误。
+  > - **transB=false 不支持（registry-invoke 路径）**：opbuild (Bisheng v220) 在 DAV_3510 无法处理 template kernel 或 dual SEL 机制，因此 LayoutB 硬编码为 DNExtLayoutPtn (transB=true)。传入 transB=false 将返回 ACLNN_ERR_PARAM_INVALID 错误。如需 transB=false，请使用 kernel-direct-invoke (<<<>>> 穿刺) 路径。
 
 ## 函数原型
 
@@ -34,11 +36,11 @@
 
 ```cpp
 aclnnStatus aclnnMatmulBf16GetWorkspaceSize(
-  const aclTensor  *A,
-  const aclTensor  *B,
-  const aclScalar  *transA,
-  const aclScalar  *transB,
-  aclTensor        *C,
+  const aclTensor  *x1,
+  const aclTensor  *x2,
+  bool             transposeA,
+  bool             transposeB,
+  const aclTensor  *y,
   uint64_t         *workspaceSize,
   aclOpExecutor    **executor)
 ```
@@ -78,54 +80,54 @@ aclnnStatus aclnnMatmulBf16(
     </tr></thead>
   <tbody>
     <tr>
-      <td>A（aclTensor*）</td>
+      <td>x1（aclTensor*）</td>
       <td>输入</td>
-      <td>表示左矩阵，对应公式中A。当前版本仅支持transA=false，A的shape固定为[M,K]。</td>
-      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>必须为2维Tensor。</li><li>shape必须为[M,K]，其中M为行数，K为列数。</li></ul></td>
+      <td>表示左矩阵A，对应公式中A。</td>
+      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>shape为(M, K)或(B, M, K)，K维度必须与x2的K维度匹配。</li><li>3D输入时batch维必须与x2的batch维相等（不支持广播）。</li><li>M和K维度建议为16的倍数以获得最佳性能。</li></ul></td>
       <td>BFLOAT16</td>
       <td>ND</td>
-      <td>2</td>
-      <td>√</td>
+      <td>2-3</td>
+      <td>×</td>
     </tr>
     <tr>
-      <td>B（aclTensor*）</td>
+      <td>x2（aclTensor*）</td>
       <td>输入</td>
-      <td>表示右矩阵，对应公式中B。当前版本仅支持transB=true，B的shape为转置前的原始shape[N,K]，内部对B做转置后实际参与计算的为B^T（shape[K,N]）。</td>
-      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16，与A的数据类型保持一致。</li><li>必须为2维Tensor。</li><li>shape必须为[N,K]，其中N为行数（对应输出列数），K为列数（必须与A的K维度相等）。</li></ul></td>
+      <td>表示右矩阵B，对应公式中B。</td>
+      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>shape为(K, N)或(B, K, N)，K维度必须与x1的K维度匹配。</li><li>3D输入时batch维必须与x1的batch维相等（不支持广播）。</li><li>K和N维度建议为16的倍数以获得最佳性能。</li></ul></td>
       <td>BFLOAT16</td>
       <td>ND</td>
-      <td>2</td>
-      <td>√</td>
+      <td>2-3</td>
+      <td>×</td>
     </tr>
     <tr>
-      <td>transA（aclScalar*）</td>
+      <td>transposeA（bool）</td>
       <td>输入</td>
-      <td>表示是否对矩阵A进行转置。当前版本仅支持false，传入true将返回错误码ACLNN_ERR_PARAM_INVALID。</td>
-      <td><ul><li>数据类型为BOOL。</li><li>仅支持传入false。</li><li>传入true将报错（错误码161002）。</li></ul></td>
-      <td>BOOL</td>
+      <td>是否转置A矩阵。</td>
+      <td><ul><li>默认值：false。</li><li>**当前仅支持 transposeA=false**，传入 true 将报错。</li></ul></td>
+      <td>bool</td>
       <td>-</td>
       <td>-</td>
       <td>-</td>
     </tr>
     <tr>
-      <td>transB（aclScalar*）</td>
+      <td>transposeB（bool）</td>
       <td>输入</td>
-      <td>表示是否对矩阵B进行转置。当前版本仅支持true，传入false将返回错误码ACLNN_ERR_PARAM_INVALID。</td>
-      <td><ul><li>数据类型为BOOL。</li><li>仅支持传入true。</li><li>传入false将报错（错误码161002）。</li></ul></td>
-      <td>BOOL</td>
+      <td>是否转置B矩阵。</td>
+      <td><ul><li>默认值：true。</li><li>**当前仅支持 transposeB=true**（DNExt列主序），传入 false 将报错。</li><li>transB=true 时B的shape为(N, K)，计算 C = A × B^T。</li></ul></td>
+      <td>bool</td>
       <td>-</td>
       <td>-</td>
       <td>-</td>
     </tr>
     <tr>
-      <td>C（aclTensor*）</td>
+      <td>y（aclTensor*）</td>
       <td>输出</td>
-      <td>表示输出矩阵，对应公式中C。shape为[M,N]，其中M=A.shape[0]，N=B.shape[0]。</td>
-      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>必须为2维Tensor。</li><li>shape必须为[M,N]，其中M为A的行数，N为B转置前的行数。</li></ul></td>
+      <td>表示输出矩阵C，对应公式中C。</td>
+      <td><ul><li>不支持空Tensor。</li><li>数据类型必须为BFLOAT16。</li><li>2D输入: shape为(M, N)；3D输入: shape为(B, M, N)，由x1和x2的shape推导得出。</li></ul></td>
       <td>BFLOAT16</td>
       <td>ND</td>
-      <td>2</td>
-      <td>√</td>
+      <td>2-3</td>
+      <td>×</td>
     </tr>
     <tr>
       <td>workspaceSize（uint64_t*）</td>
@@ -171,27 +173,27 @@ aclnnStatus aclnnMatmulBf16(
     <tr>
       <td>ACLNN_ERR_PARAM_NULLPTR</td>
       <td>161001</td>
-      <td>A、B、C、transA、transB存在空指针。</td>
+      <td>x1、x2、y存在空指针。</td>
     </tr>
     <tr>
       <td rowspan="6">ACLNN_ERR_PARAM_INVALID</td>
       <td rowspan="6">161002</td>
-      <td>A或B的数据类型不在支持的范围之内（仅支持BFLOAT16）。</td>
+      <td>x1或x2的数据类型不是BFLOAT16。</td>
     </tr>
     <tr>
-      <td>A和B的数据类型不匹配（必须同为BFLOAT16）。</td>
+      <td>y的数据类型不是BFLOAT16。</td>
     </tr>
     <tr>
-      <td>A或B的shape维度不在支持的范围之内（仅支持2维）。</td>
+      <td>x1或x2的shape维度不在支持的范围之内（仅支持2D和3D）。</td>
     </tr>
     <tr>
-      <td>A和B的K维度不匹配（A.shape[1]与B.shape[1]必须相等）。</td>
+      <td>x1和x2的K维度不匹配。</td>
     </tr>
     <tr>
-      <td>transA=true（当前版本仅支持transA=false）。</td>
+      <td>transposeA=true（当前不支持transA=true）。</td>
     </tr>
     <tr>
-      <td>transB=false（当前版本仅支持transB=true）。</td>
+      <td>transposeB=false（registry-invoke路径不支持transB=false，仅支持DNExt列主序）。</td>
     </tr>
   </tbody></table>
 
@@ -220,22 +222,182 @@ aclnnStatus aclnnMatmulBf16(
 
 ## 约束说明
 
-- **转置组合约束**: 当前版本仅支持 transA=false, transB=true 组合（等价于 `C = A @ B^T`）。传入 transA=true 或 transB=false 将返回 ACLNN_ERR_PARAM_INVALID 错误码。后续版本可能扩展其他组合。
-- 确定性说明：aclnnMatmulBf16默认确定性实现。Cube MAC 阵列累加顺序固定，相同输入必定产生相同输出。
-- 本算子仅支持 Ascend950PR/Ascend950DT（DAV_3510架构）。其他架构因 tensor_api routing 表未提供有效特化，暂不支持。
-- A 的 shape 固定为 `[M, K]`，B 的 shape 固定为 `[N, K]`（B 为转置前的原始 shape）。A 和 B 均为 2 维 tensor，不支持广播和 batch 维度。
-- A 和 B 的 dtype 必须同为 BFLOAT16，不支持混合精度输入。
-- A.shape[1]（K维度）与 B.shape[1]（K维度）必须相等。
-- M、N、K 建议 16 对齐以获得最佳性能；非对齐场景由 Tiling 引擎自动补齐尾块。
-- 内部累加精度为 float32，输出通过 Fixpipe cast 到 bfloat16。
-- <term>Ascend 950PR/Ascend 950DT</term>：不支持 4:2 稀疏格式。
+- 确定性说明：aclnnMatmulBf16默认确定性实现。
+- <term>Ascend 950PR/Ascend 950DT</term>：
+  - 输入x1、x2和输出y的数据类型必须均为BFLOAT16。
+  - x1的shape最后一维（K）必须等于x2的shape倒数第二维（K）。
+  - M、N、K维度必须≥16（Blaze/tensor_api的BLOCK_CUBE=16对齐要求）。
+  - M、N维度建议为16的倍数以获得最佳性能（尾块自动处理非对齐情况）。
+  - 支持2D GEMM（x1: [M, K], x2: [K, N] → y: [M, N]）和3D BMM（x1: [B, M, K], x2: [B, K, N] → y: [B, M, N]）。
+  - 3D BMM的batch维度不支持广播，x1和x2的batch维必须相等。
+  - 不支持空Tensor、0元素Tensor。
+  - 不支持非连续Tensor（Blaze/tensor_api要求GM地址连续）。
+  - 不支持4:2稀疏（DAV_3510无此能力）。
+  - 内部累加使用fp32类型，最终输出cast回bf16。
+  - **transposeA=true 不支持**：当前版本仅实现 transA=false 路径。
+  - **transposeB=false 不支持（registry-invoke路径）**：opbuild无法处理template/dual SEL，LayoutB硬编码为DNExtLayoutPtn (transB=true)。如需transB=false，请使用kernel-direct-invoke路径。
 
 ## 调用示例
 
-> 示例代码占位，待开发阶段代码完成后补充。
+示例代码如下，仅供参考，具体编译和执行过程请参考 `examples/run.sh` 或[编译与运行样例](../../../docs/context/编译与运行样例.md)。
+
+### 2D GEMM 示例
 
 ```Cpp
-// 示例代码占位，待开发阶段补充
-// 调用时 transA 必须传 false，transB 必须传 true：
-// aclnnMatmulBf16GetWorkspaceSize(A, B, transA_false, transB_true, C, &ws, &exe);
+#include <iostream>
+#include <vector>
+#include "acl/acl.h"
+#include "aclnn_matmul_bf16.h"
+
+#define CHECK_RET(cond, return_expr) \
+    do {                             \
+        if (!(cond)) {               \
+            return_expr;             \
+        }                            \
+    } while (0)
+
+int64_t GetShapeSize(const std::vector<int64_t>& shape)
+{
+    int64_t shapeSize = 1;
+    for (auto i : shape) { shapeSize *= i; }
+    return shapeSize;
+}
+
+static uint16_t FloatToBf16(float f)
+{
+    uint32_t bits;
+    memcpy(&bits, &f, sizeof(float));
+    return static_cast<uint16_t>(bits >> 16);
+}
+
+static float Bf16ToFloat(uint16_t bf16)
+{
+    uint32_t bits = static_cast<uint32_t>(bf16) << 16;
+    float f;
+    memcpy(&f, &bits, sizeof(float));
+    return f;
+}
+
+template <typename T>
+int CreateAclTensor(
+    const std::vector<T>& hostData, const std::vector<int64_t>& shape,
+    void** deviceAddr, aclDataType dataType, aclTensor** tensor)
+{
+    auto size = GetShapeSize(shape) * sizeof(T);
+    auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
+    ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
+
+    std::vector<int64_t> strides(shape.size(), 1);
+    for (int64_t i = shape.size() - 2; i >= 0; i--) {
+        strides[i] = shape[i + 1] * strides[i + 1];
+    }
+    *tensor = aclCreateTensor(
+        shape.data(), shape.size(), dataType, strides.data(), 0,
+        aclFormat::ACL_FORMAT_ND, shape.data(), shape.size(), *deviceAddr);
+    return 0;
+}
+
+int main()
+{
+    // 1. 初始化 ACL
+    int32_t deviceId = 0;
+    aclrtStream stream;
+    aclInit(nullptr);
+    aclrtSetDevice(deviceId);
+    aclrtCreateStream(&stream);
+
+    // 2. 构造输入输出 aclTensor (BF16, ND)
+    //    2D GEMM: A(M,K) × B(K,N) → C(M,N)
+    //    transB=true 时 B 的列主序语义由 L2 层自动处理
+    const int64_t M = 64, K = 64, N = 64;
+    std::vector<int64_t> x1Shape = {M, K};
+    std::vector<int64_t> x2Shape = {K, N};
+    std::vector<int64_t> yShape  = {M, N};
+
+    int64_t x1Size = GetShapeSize(x1Shape);
+    int64_t x2Size = GetShapeSize(x2Shape);
+    int64_t ySize  = GetShapeSize(yShape);
+
+    // 生成 host 侧 BF16 数据（uint16_t 存储 bfloat16）
+    std::vector<uint16_t> x1HostData(x1Size, FloatToBf16(1.0f));
+    std::vector<uint16_t> x2HostData(x2Size, FloatToBf16(1.0f));
+    std::vector<uint16_t> yHostData(ySize, 0);
+
+    aclTensor* x1 = nullptr;
+    void* x1DeviceAddr = nullptr;
+    CreateAclTensor(x1HostData, x1Shape, &x1DeviceAddr, ACL_BF16, &x1);
+
+    aclTensor* x2 = nullptr;
+    void* x2DeviceAddr = nullptr;
+    CreateAclTensor(x2HostData, x2Shape, &x2DeviceAddr, ACL_BF16, &x2);
+
+    aclTensor* y = nullptr;
+    void* yDeviceAddr = nullptr;
+    CreateAclTensor(yHostData, yShape, &yDeviceAddr, ACL_BF16, &y);
+
+    // 3. 第一段接口: 获取 workspace 大小
+    bool transposeA = false;  // 仅支持 false
+    bool transposeB = true;   // 仅支持 true (registry-invoke)
+    uint64_t workspaceSize = 0;
+    aclOpExecutor* executor = nullptr;
+    aclnnStatus ret = aclnnMatmulBf16GetWorkspaceSize(
+        x1, x2, transposeA, transposeB, y, &workspaceSize, &executor);
+    CHECK_RET(ret == ACL_SUCCESS, printf("GetWorkspaceSize failed: %d\n", ret); return ret);
+
+    // 4. 申请 workspace
+    void* workspaceAddr = nullptr;
+    if (workspaceSize > 0) {
+        aclrtMalloc(&workspaceAddr, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
+    }
+
+    // 5. 第二段接口: 执行计算
+    ret = aclnnMatmulBf16(workspaceAddr, workspaceSize, executor, stream);
+    CHECK_RET(ret == ACL_SUCCESS, printf("aclnnMatmulBf16 failed: %d\n", ret); return ret);
+
+    // 6. 同步等待并拷贝结果到 host
+    aclrtSynchronizeStream(stream);
+    std::vector<uint16_t> resultData(ySize, 0);
+    aclrtMemcpy(resultData.data(), ySize * sizeof(uint16_t),
+        yDeviceAddr, ySize * sizeof(uint16_t), ACL_MEMCPY_DEVICE_TO_HOST);
+
+    // 验证: A=1.0, B=1.0 → C[i,j] = K * 1.0 = 64.0
+    float expected = static_cast<float>(K);
+    printf("C[0] = %f (expected %f)\n", Bf16ToFloat(resultData[0]), expected);
+
+    // 7. 释放资源
+    aclDestroyTensor(x1);
+    aclDestroyTensor(x2);
+    aclDestroyTensor(y);
+    aclrtFree(x1DeviceAddr);
+    aclrtFree(x2DeviceAddr);
+    aclrtFree(yDeviceAddr);
+    if (workspaceSize > 0) { aclrtFree(workspaceAddr); }
+    aclrtDestroyStream(stream);
+    aclrtResetDevice(deviceId);
+    aclFinalize();
+    return 0;
+}
 ```
+
+### 3D BMM (Batch MatMul) 示例
+
+```Cpp
+// 3D BMM: A(B,M,K) × B(B,K,N) → C(B,M,N)
+// 仅需将 shape 从 2D 扩展为 3D，其余调用流程完全一致
+
+const int64_t B = 4, M = 64, K = 128, N = 32;
+std::vector<int64_t> x1Shape = {B, M, K};
+std::vector<int64_t> x2Shape = {B, K, N};
+std::vector<int64_t> yShape  = {B, M, N};
+
+// x1/x2/y 的 aclTensor 创建、GetWorkspaceSize、aclnnMatmulBf16 调用
+// 与 2D GEMM 示例完全一致，仅 shape 参数不同
+// 注意: batch 维不支持广播，x1 和 x2 的 B 维必须相等
+```
+
+完整示例代码参见:
+- ACLNN 调用: `examples/test_aclnn_matmul_bf16.cpp`
+- GE IR 调用: `examples/test_geir_matmul_bf16.cpp`
+- 编译运行脚本: `examples/run.sh` (支持 `--eager` 和 `--graph` 两种模式)

@@ -1,0 +1,229 @@
+{
+  "op_name": "matmul_bf16",
+  "platform": "ascend950",
+  "npuarch": "DAV_3510",
+  "groups": ["gemm_2d", "bmm_3d"],
+  "paths": [
+    {
+      "id": "P1",
+      "name": "2D GEMM single-batch matmul",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "batch", "op": "==", "value": 1},
+        {"var": "transpose_b", "op": "==", "value": true},
+        {"var": "M", "op": ">=", "value": 16},
+        {"var": "N", "op": ">=", "value": 16},
+        {"var": "K", "op": ">=", "value": 16}
+      ],
+      "input_variables": ["M", "N", "K", "transpose_b", "batch"],
+      "internal_variables": ["baseM", "baseN", "baseK", "kL1", "kL1Iter", "kL0Iter", "usedCoreNum", "dbL0c", "mBaseTailSplitCnt", "nBaseTailSplitCnt"],
+      "key_instructions": ["MatmulKernel::operator() batch loop (1 iteration)", "BlockScheduler::GetTileIdx serpentine", "BlockMmad::operator() GM→L1→L0→MMAD→L0C→GM"],
+      "source": "matmul_bf16_arch35.cpp:41 → matmul_kernel.h:139 → matmul_block_mmad.h:181"
+    },
+    {
+      "id": "P2",
+      "name": "3D+ BMM multi-batch matmul",
+      "group": "bmm_3d",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "batch", "op": ">=", "value": 2},
+        {"var": "transpose_b", "op": "==", "value": true},
+        {"var": "M", "op": ">=", "value": 16},
+        {"var": "N", "op": ">=", "value": 16},
+        {"var": "K", "op": ">=", "value": 16}
+      ],
+      "input_variables": ["M", "N", "K", "transpose_b", "batch"],
+      "internal_variables": ["baseM", "baseN", "baseK", "kL1", "kL1Iter", "kL0Iter", "usedCoreNum", "dbL0c", "strideA", "strideB", "strideC"],
+      "key_instructions": ["MatmulKernel::operator() batch loop (≥2 iterations)", "ResetGmAddr stride offset", "BlockScheduler::GetTileIdx per-batch reinit", "BlockMmad::operator()"],
+      "source": "matmul_bf16_arch35.cpp:41 → matmul_kernel.h:152 → matmul_kernel.h:163"
+    },
+    {
+      "id": "P3",
+      "name": "AIC-only execution guard",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "ASCEND_IS_AIV", "op": "==", "value": true}
+      ],
+      "input_variables": [],
+      "internal_variables": [],
+      "key_instructions": ["early return on AIV core"],
+      "source": "matmul_bf16_arch35.cpp:46 → matmul_kernel.h:142"
+    },
+    {
+      "id": "P4",
+      "name": "Aligned tiles (M%baseM==0, N%baseN==0)",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"expr": "M % BLOCK_CUBE", "op": "==", "value": 0},
+        {"expr": "N % BLOCK_CUBE", "op": "==", "value": 0},
+        {"expr": "K % BLOCK_CUBE", "op": "==", "value": 0}
+      ],
+      "input_variables": ["M", "N", "K"],
+      "internal_variables": ["baseM", "baseN"],
+      "key_instructions": ["BlockMmad: curM=baseM, curN=baseN (full tile)", "Mmad with aligned dimensions"],
+      "source": "matmul_block_mmad.h:181 → matmul_block_mmad.h:253"
+    },
+    {
+      "id": "P5",
+      "name": "Tail tiles (curM<baseM or curN<baseN)",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"expr": "M % baseM", "op": "!=", "value": 0}
+      ],
+      "input_variables": ["M", "N", "K"],
+      "internal_variables": ["mBaseTailSplitCnt", "mTailMain", "mBaseTailLast"],
+      "key_instructions": ["BlockScheduler::GetBlockShape tail merge", "BlockMmad: curM<baseM (non-full tile)", "Mmad with non-aligned dimensions"],
+      "source": "matmul_block_scheduler.h:135 → matmul_block_mmad.h:253"
+    },
+    {
+      "id": "P6",
+      "name": "K single-pass (kL1Iter=1, kL0Iter=1)",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "K", "op": "<=", "ref": "kL1"},
+        {"var": "kL1", "op": "<=", "ref": "baseK"}
+      ],
+      "input_variables": ["K"],
+      "internal_variables": ["kL1", "baseK"],
+      "key_instructions": ["BlockMmad: single kL1Iter, single kL0Iter", "Mmad FINAL_ACCUMULATION directly"],
+      "source": "matmul_block_mmad.h:192 → matmul_block_mmad.h:249"
+    },
+    {
+      "id": "P7",
+      "name": "K multi-pass L1 loop (kL1Iter>1)",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "K", "op": ">", "ref": "kL1"}
+      ],
+      "input_variables": ["K"],
+      "internal_variables": ["kL1", "kL1Iter"],
+      "key_instructions": ["BlockMmad: kL1Iter>1 iterations", "NON_FINAL_ACCUMULATION for intermediate L1 slices", "FINAL_ACCUMULATION on last slice"],
+      "source": "matmul_block_mmad.h:192 → matmul_block_mmad.h:249"
+    },
+    {
+      "id": "P8",
+      "name": "L0C double buffering (dbL0c=2)",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"expr": "baseM * baseN * DATA_SIZE_FP32 * DB_SIZE", "op": "<=", "ref": "l0cSize"}
+      ],
+      "input_variables": ["M", "N"],
+      "internal_variables": ["baseM", "baseN", "dbL0c"],
+      "key_instructions": ["enableL0cPingPong=true", "l0cPingPong_ toggle between two L0C halves"],
+      "source": "matmul_kernel.h:148 → matmul_block_mmad.h:275"
+    },
+    {
+      "id": "P9",
+      "name": "L0C single buffer (dbL0c=1)",
+      "group": "gemm_2d",
+      "reachability": "reachable",
+      "conditions": [
+        {"expr": "baseM * baseN * DATA_SIZE_FP32 * DB_SIZE", "op": ">", "ref": "l0cSize"}
+      ],
+      "input_variables": ["M", "N"],
+      "internal_variables": ["baseM", "baseN", "dbL0c"],
+      "key_instructions": ["enableL0cPingPong=false", "single L0C buffer used"],
+      "source": "matmul_tiling.h:159"
+    }
+  ],
+  "source_constraints": [
+    {
+      "id": "C1",
+      "source_expr": "m < 16 || n < 16 || k < 16",
+      "source_location": "matmul_bf16_tiling.cpp:124",
+      "variables": ["M", "N", "K"],
+      "semantics": "M, N, K must all be >= 16 (BLOCK_CUBE alignment requirement)"
+    },
+    {
+      "id": "C2",
+      "source_expr": "k != x2K",
+      "source_location": "matmul_bf16_tiling.cpp:129",
+      "variables": ["K"],
+      "semantics": "K dimension must match between x1 and x2"
+    },
+    {
+      "id": "C3",
+      "source_expr": "!transB",
+      "source_location": "matmul_bf16_tiling.cpp:188",
+      "variables": ["transpose_b"],
+      "semantics": "transB=false (NDExtLayoutPtn) not supported in registry-invoke mode"
+    },
+    {
+      "id": "C4",
+      "source_expr": "transposeA",
+      "source_location": "matmul_bf16_tiling.cpp:151",
+      "variables": ["transpose_a"],
+      "semantics": "transposeA=true not supported"
+    },
+    {
+      "id": "C5",
+      "source_expr": "x1DimNum < 2 || x1DimNum > 8",
+      "source_location": "matmul_bf16_infershape.cpp:42",
+      "variables": ["x1_rank", "x2_rank"],
+      "semantics": "Input rank must be in [2, 8]"
+    },
+    {
+      "id": "C6",
+      "source_expr": "x1Batch != x2Batch",
+      "source_location": "matmul_bf16_infershape.cpp:74",
+      "variables": ["batch"],
+      "semantics": "Batch dimensions must match for 3D+ inputs (no broadcast)"
+    },
+    {
+      "id": "C7",
+      "source_expr": "constexpr uint64_t BASIC_BLOCK_SIZE_16 = 16UL",
+      "source_location": "matmul_tiling_constant.h:25",
+      "variables": ["BLOCK_CUBE"],
+      "semantics": "BLOCK_CUBE=16, Cube MAC array granularity for bf16"
+    },
+    {
+      "id": "C8",
+      "source_expr": "constexpr uint64_t BASIC_BLOCK_SIZE_256 = 256UL",
+      "source_location": "matmul_tiling_constant.h:27",
+      "variables": [],
+      "semantics": "Default baseM/baseN starting value = 256"
+    },
+    {
+      "id": "C9",
+      "source_expr": "constexpr uint64_t DATA_SIZE_FP16 = 2UL",
+      "source_location": "matmul_tiling_constant.h:31",
+      "variables": [],
+      "semantics": "BF16 element size = 2 bytes (used in L1/L0 budget calculations)"
+    },
+    {
+      "id": "C10",
+      "source_expr": "constexpr uint64_t BLOCK_CUBE = 16UL",
+      "source_location": "matmul_block_mmad.h:92",
+      "variables": [],
+      "semantics": "C0 cube granularity: bf16/fp16 = 16"
+    },
+    {
+      "id": "C11",
+      "source_expr": "constexpr uint64_t BLOCK_CUBE_L0C = 16UL",
+      "source_location": "matmul_block_mmad.h:96",
+      "variables": [],
+      "semantics": "L0C cube side length always 16 on DAV_3510 regardless of L0CType"
+    },
+    {
+      "id": "C12",
+      "source_expr": "runInfo_.usedCoreNum = platformInfo_.aicNum",
+      "source_location": "matmul_tiling.h:83",
+      "variables": ["aicNum"],
+      "semantics": "Default usedCoreNum = aicNum (CubeCore count, 28 for PCIE)"
+    }
+  ],
+  "completeness_checklist": {
+    "api_variants": {"status": "na", "evidence": ["registry-invoke only, no Tensor/Scalar variant"]},
+    "format_variants": {"status": "na", "evidence": ["ND layout only (spec constraint)"]},
+    "mode_variants": {"status": "covered", "evidence": ["P1: batch=1 (2D GEMM)", "P2: batch>=2 (3D BMM)"]},
+    "quant_variants": {"status": "na", "evidence": ["BF16 only, no quantization"]},
+    "optional_input_combos": {"status": "na", "evidence": ["No optional inputs (no bias)"]}
+  }
+}

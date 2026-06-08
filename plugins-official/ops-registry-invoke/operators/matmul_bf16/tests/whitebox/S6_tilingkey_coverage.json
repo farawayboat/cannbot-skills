@@ -1,0 +1,81 @@
+{
+  "op_name": "matmul_bf16",
+  "platform": "ascend950",
+  "npuarch": "DAV_3510",
+  "tiling_keys": [
+    {
+      "key_id": "TK001",
+      "name": "DNExt_singleTile_singlePass_aligned",
+      "conditions": [
+        "M<=256",
+        "N<=256",
+        "K<=64",
+        "aligned"
+      ],
+      "coverage_status": "covered"
+    },
+    {
+      "key_id": "TK002",
+      "name": "DNExt_singleTile_multiPass_aligned",
+      "conditions": [
+        "M<=256",
+        "N<=256",
+        "K>64",
+        "aligned"
+      ],
+      "coverage_status": "covered"
+    },
+    {
+      "key_id": "TK003",
+      "name": "DNExt_singleTile_multiPass_nonAligned",
+      "conditions": [
+        "non-aligned M/N/K"
+      ],
+      "coverage_status": "covered"
+    },
+    {
+      "key_id": "TK004",
+      "name": "DNExt_multiTile_singlePass_aligned",
+      "conditions": [
+        "M>256 or N>256",
+        "K<=64",
+        "aligned"
+      ],
+      "coverage_status": "covered"
+    },
+    {
+      "key_id": "TK005",
+      "name": "DNExt_multiTile_multiPass_aligned",
+      "conditions": [
+        "M>256 or N>256",
+        "K>64",
+        "aligned"
+      ],
+      "coverage_status": "covered"
+    },
+    {
+      "key_id": "TK006",
+      "name": "BMM_singleTile_singlePass",
+      "conditions": [
+        "batch>=2",
+        "M<=256",
+        "K<=64"
+      ],
+      "coverage_status": "covered"
+    },
+    {
+      "key_id": "TK007",
+      "name": "BMM_multiTile_multiPass",
+      "conditions": [
+        "batch>=2",
+        "M>256 or K>64"
+      ],
+      "coverage_status": "covered"
+    }
+  ],
+  "summary": {
+    "total_tiling_keys": 7,
+    "covered_keys": 7,
+    "coverage_pct": 100.0
+  }
+}

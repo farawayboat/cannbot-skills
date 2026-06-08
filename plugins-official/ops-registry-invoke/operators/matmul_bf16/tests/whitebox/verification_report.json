@@ -1,0 +1,61 @@
+{
+  "status": "pass",
+  "checks": [
+    {
+      "id": "thresholds_traceable",
+      "status": "pass",
+      "detail": "All thresholds verified against source code: M/N threshold 16 → BLOCK_CUBE=16 (matmul_tiling_constant.h:25, matmul_block_mmad.h:92); M/N threshold 256 → BASIC_BLOCK_SIZE_256=256 (matmul_tiling_constant.h:27, tiling.h:84-85); M/N threshold 448 → aicNum=28*16 (tiling.h:83); K threshold 16 → BLOCK_CUBE=16; K threshold 64 → BASIC_BLOCK_SIZE_128/DATA_SIZE_FP16=128/2 (tiling.h:86); K threshold 128 → BASIC_BLOCK_SIZE_128 (matmul_tiling_constant.h:27); K threshold 256 → BASIC_BLOCK_SIZE_256; K threshold 512 → typical kL1 range for L1=512KB budget"
+    },
+    {
+      "id": "groups_coverage",
+      "status": "pass",
+      "detail": "Two groups cover the main execution paths: gemm_2d (batch=1) covers the 2D GEMM path including AIC guard, BlockScheduler, BlockMmad pipeline, aligned/tail tiles, K-slicing; bmm_3d (batch>=2) covers the 3D BMM path with batch stride offset. All major kernel branches are covered by parametric variations within these groups."
+    },
+    {
+      "id": "dimension_values_complete",
+      "status": "pass",
+      "detail": "data_range enumeration matches spec.yaml boundary_conditions (zero, extreme, NaN, near-zero). M/N/K ranges start at 16 (spec minimum) and go up to 8192/2048 (large enough to trigger multi-core and multi-pass). batch min=2 is correct for BMM. No source-referenced valid values are missing."
+    },
+    {
+      "id": "constraints_correct",
+      "status": "pass",
+      "detail": "Constraints M>=16, N>=16, K>=16 match tiling.cpp:124-126 and spec.yaml global_constraints. K dimension matching is implicit (test constructs x1[M,K] and x2[K,N] with same K). batch>=2 for bmm_3d group is correct. No forbidden combinations are present."
+    },
+    {
+      "id": "numeric_ranges_match",
+      "status": "pass",
+      "detail": "min=16 matches source constraint C1 (M/N/K>=16). max=8192 for gemm_2d and 2048 for bmm_3d are large enough to trigger multi-core (>28 tiles) and multi-K-pass scenarios. alignment=1 is correct since source only requires %16 alignment, not strict powers of 2."
+    },
+    {
+      "id": "platform_consistency",
+      "status": "pass",
+      "detail": "param_def.json declares platform=ascend950 and platform_cores=28. All threshold values (BLOCK_CUBE=16, BASIC_BLOCK_SIZE_256=256, DATA_SIZE_FP16=2, aicNum=28) are from DAV_3510 source code. dtype is exclusively bfloat16 matching spec.yaml dtype_policy."
+    },
+    {
+      "id": "execution_mode_coverage",
+      "status": "pass",
+      "detail": "test_design.md has '执行模式分析' section with axis mapping table. M/N have branch_split at 256 with multiples [2,4] for multi-core coverage. K axis has alignment thresholds at 16,64,128,256,512. axis_role annotations (core_split, ub_tile+instruction_align, attr) match source code kernel behavior. UB/L0C/L1 parameters are runtime-obtained, not directly in param_def."
+    },
+    {
+      "id": "path_dimension_coverage",
+      "status": "pass",
+      "detail": "P1 input_variables [M,N,K,transpose_b,batch] → gemm_2d params {M,N,K,data_range} covers M,N,K (transpose_b,batch fixed by group). P2 input_variables [M,N,K,transpose_b,batch] → bmm_3d params {M,N,K,batch,data_range} covers all. P4/P5/P6/P7/P8/P9 input_variables are subsets of {M,N,K} which are all in gemm_2d params. No missing variables."
+    },
+    {
+      "id": "constraint_source_match",
+      "status": "pass",
+      "detail": "param_def constraints {M>=16, N>=16, K>=16} match source_constraints C1 (m<16||n<16||k<16 → error). The K-matching constraint (C2: k!=x2K) is implicit in test construction. transB=true constraint (C3) is enforced by group definition. transA=false (C4) is excluded with reason."
+    },
+    {
+      "id": "completeness_check",
+      "status": "pass",
+      "detail": "path_list.json completeness_checklist: api_variants=na (registry-invoke only), format_variants=na (ND only), mode_variants=covered (P1:2D, P2:3D), quant_variants=na (BF16 only), optional_input_combos=na (no bias). All na items are legitimately not applicable. No missing status items that param_def.json hasn't handled."
+    },
+    {
+      "id": "attribute_coverage",
+      "status": "pass",
+      "detail": "attribute_diff shows all attributes: x1/x2/y_dtype=excluded (fixed BF16), transpose_a/b=excluded (fixed true/false), M/N/K/batch=data_range=mapped, layout=excluded (ND only). No status=missing attributes. All exclusions have valid reasons referencing source constraints."
+    }
+  ],
+  "issues": []
+}

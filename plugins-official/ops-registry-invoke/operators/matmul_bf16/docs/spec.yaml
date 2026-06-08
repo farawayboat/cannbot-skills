@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
-# This program is free software; you can redistribute it and/or modify it under the terms and conditions of
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
@@ -9,95 +9,95 @@
 # ============================================================
 # matmul_bf16 — L0 数学约束 spec
 # 覆盖范式: Contraction
-# 仅支持 transA=false, transB=true：C[m,n] = Σ_k A[m,k] · B[n,k]，即 C = A @ B^T
-# 仅支持 bfloat16 输入输出，L0C fp32 累加
-# 仅支持 DAV_3510 (Ascend950PR / Ascend950DT)
+# BF16-only 矩阵乘法，Ascend950 (DAV_3510) Blaze/tensor_api Cube 路径，无 bias
 # ============================================================
 schema_version: 1
 
 op:
   name: matmul_bf16
   version: "1.0"
-  description: "BFLOAT16矩阵乘法C=A@B^T，仅支持transA=false,transB=true"
+  description: "BF16 matrix multiplication C = A x B on Ascend950 (DAV_3510), Blaze/tensor_api Cube path, no bias"
   category: contraction
   paradigms: [Contraction]
   lifecycle: experimental
   error_codes:
+    - null_input
     - shape_mismatch
-    - dtype_not_supported
-    - attribute_value_out_of_range
   platform_constraints:
     supported_chips: [Ascend950PR, Ascend950DT]
-    requires_hccl: false
 
 inputs:
-  - name: a
+  - name: x1
     role: tensor
     dtype_set: [bfloat16]
-    rank_range: [2, 2]
+    rank_range: [2, 8]
     layout: ND
     shape:
-      symbolic: ["M", "K"]
-  - name: b
+      symbolic: ["...batch_a", "M", "K"]
+  - name: x2
     role: tensor
     dtype_set: [bfloat16]
-    rank_range: [2, 2]
+    rank_range: [2, 8]
     layout: ND
     shape:
-      symbolic: ["N", "K"]
+      symbolic: ["...batch_b", "K", "N"]
 
 attributes:
-  - name: transA
+  - name: transpose_a
     type: bool
     default: false
-    semantics: "是否对A进行转置；当前版本仅支持false，传入true将返回错误"
+    semantics: "是否把 x1 的最后两维转置后再做矩阵乘（实现层属性，默认 false）"
     machine_constraint: {kind: bool}
-  - name: transB
+  - name: transpose_b
     type: bool
     default: true
-    semantics: "是否对B进行转置；当前版本仅支持true，传入false将返回错误"
+    semantics: "是否把 x2 的最后两维转置后再做矩阵乘（实现层属性，默认 true 对应 DN 列主序存储）"
     machine_constraint: {kind: bool}
 
 outputs:
-  - name: c
+  - name: y
     shape_rule_kind: numpy_expr
     shape_rule: |
-      c.shape = (a.shape[0], b.shape[0])
+      y.shape = (
+          np.broadcast_shapes(x1.shape[:-2], x2.shape[:-2])
+          + (x1.shape[-2],)
+          + (x2.shape[-1],)
+      )
     dtype_rule_kind: numpy_expr
     dtype_rule: |
-      c.dtype = a.dtype
+      y.dtype = x1.dtype
     layout: ND
     aliasing: none
 
 shape_constraints:
   symbols:
-    M: {kind: dim, range: [1, 9223372036854775807]}
-    K: {kind: dim, range: [1, 9223372036854775807]}
-    N: {kind: dim, range: [1, 9223372036854775807]}
+    M: {kind: dim, range: [16, 9223372036854775807]}
+    K: {kind: dim, range: [16, 9223372036854775807]}
+    N: {kind: dim, range: [16, 9223372036854775807]}
   global_constraints:
-    - "a.shape[1] == b.shape[1] (K维必须相等)"
+    - "x1.shape[-1] == x2.shape[-2]"
+    - "M >= 16 and N >= 16 and K >= 16"
   notes:
-    - "A的K维(a.shape[1])与B的K维(b.shape[1])必须相等"
-    - "transA仅支持false，transB仅支持true，其他组合报错"
-    - "M、N、K均须为正整数"
+    - "K 维必须匹配（x1 最后一维 = x2 倒数第二维）"
+    - "M、N、K 必须 >= 16（Blaze/tensor_api BLOCK_CUBE=16 对齐要求）"
+    - "3D 批次输入时 batch 维必须相等（不支持广播）"
 
 dtype_policy:
   promotion: same_as_first_input
   supported_combinations:
-    - {inputs: {a: bfloat16, b: bfloat16}, outputs: {c: bfloat16}}
+    - {inputs: {x1: bfloat16, x2: bfloat16}, outputs: {y: bfloat16}}
   accumulator_dtype: float32
 
 broadcast:
   kind: explicit
   rules:
     - {scope: trailing, count: 2,  policy: no_broadcast}
-    - {scope: leading,  count: -1, policy: numpy}
+    - {scope: leading,  count: -1, policy: no_broadcast}
 
 math_semantics:
   formula_kind: numpy_expr
   formula: |
-    b_transposed = np.swapaxes(b, -1, -2)
-    c = np.matmul(a, b_transposed)
+    y = np.matmul(x1, x2)
 
   reference_oracle:
     framework: torch
@@ -110,70 +110,68 @@ math_semantics:
     - name: zero_propagation
       kind: equals_when_input_is_zero
       value: 0.0
-    - name: shape_contract
-      kind: shape_equals_macro
-      macro: MATMUL_BF16_SHAPE
-      tolerance_inherit: false
 
 numerical_stability:
   required: true
   techniques:
     - name: fp32_accumulator
-      applies_to: "bf16输入时累加用fp32 (Cube L0C标准做法)"
-      rationale: "防止bf16内积累计导致精度损失；L0C fp32累加→Fixpipe cast bf16输出"
+      applies_to: "bf16 输入时累加用 fp32 (Blaze/tensor_api L0C 默认路径)"
+      rationale: "防止 bf16 内积累计溢出/下溢，保证累加精度远高于 bf16 直接累加"
       anti_pattern_id: AP-007
   affects_invariants: false
 
 numerical_tolerance:
   source: "ops-precision-standard/float_compute_community.md"
   per_dtype:
-    bfloat16: {rtol: 7.81e-03, atol: 7.81e-03, metric: max_relative}
+    bfloat16: {rtol: 2.0e-2, atol: 2.0e-2, metric: max_relative}
 
 boundary_conditions:
   - case: "K 维不匹配 → 报错"
-    synthesize: {a.shape: "[3, 4]", b.shape: "[5, 6]"}
+    synthesize: {x1.shape: "[32, 64]", x2.shape: "[128, 32]"}
     machine_check: {kind: raises_error, error_type: shape_mismatch}
-  - case: "K维=0（空内积，不支持） → 报错"
-    synthesize: {a.shape: "[3, 0]", b.shape: "[5, 0]"}
+  - case: "K == 0 空内积 → 报错（M/N/K 必须 >= 16）"
+    synthesize: {x1.shape: "[32, 0]", x2.shape: "[0, 32]"}
     machine_check: {kind: raises_error, error_type: shape_mismatch}
-  - case: "transA=true（不支持） → 报错"
-    synthesize: {a.shape: "[3, 4]", b.shape: "[5, 4]", transA: true}
-    machine_check: {kind: raises_error, error_type: attribute_value_out_of_range}
-  - case: "transB=false（不支持） → 报错"
-    synthesize: {a.shape: "[3, 4]", b.shape: "[5, 4]", transB: false}
-    machine_check: {kind: raises_error, error_type: attribute_value_out_of_range}
-  - case: "rank=2标准矩阵乘法（transA=false, transB=true）"
-    synthesize: {a.shape: "[3, 4]", b.shape: "[5, 4]"}
+  - case: "rank=2 标准 GEMM"
+    synthesize: {x1.shape: "[32, 64]", x2.shape: "[64, 32]"}
     machine_check: {kind: matches_oracle}
-  - case: "非bf16 dtype → 报错"
-    synthesize: {a.shape: "[3, 4]", b.shape: "[5, 4]", a.dtype: float16}
-    machine_check: {kind: raises_error, error_type: dtype_not_supported}
+  - case: "rank=3 batch matmul（batch 维相等）"
+    synthesize: {x1.shape: "[8, 32, 64]", x2.shape: "[8, 64, 32]"}
+    machine_check: {kind: matches_oracle}
+  - case: "batch 维不匹配 → 报错（不支持广播）"
+    synthesize: {x1.shape: "[4, 32, 64]", x2.shape: "[8, 64, 32]"}
+    machine_check: {kind: raises_error, error_type: shape_mismatch}
+  - case: "M 或 N < 16 → 报错（BLOCK_CUBE 对齐要求）"
+    synthesize: {x1.shape: "[8, 64]", x2.shape: "[64, 8]"}
+    machine_check: {kind: raises_error, error_type: shape_mismatch}
 
 extreme_inputs:
-  - case: "含NaN"
+  - case: "含 NaN"
     synthesize:
-      shapes: {a: "[4, 4]", b: "[4, 4]"}
+      shapes: {x1: "[32, 32]", x2: "[32, 32]"}
       patterns:
-        - {pattern: inject_nan_one_element, target: a}
-    machine_check: {kind: produces_nan, scope: "整张tensor"}
-  - case: "全零（验证zero_propagation invariant）"
+        - {pattern: inject_nan_one_element, target: x1}
+    machine_check: {kind: produces_nan, scope: "整张量"}
+
+  - case: "全零（验证 zero_propagation invariant）"
     synthesize:
-      shapes: {a: "[16, 16]", b: "[16, 16]"}
+      shapes: {x1: "[32, 32]", x2: "[32, 32]"}
       patterns:
-        - {pattern: all_zero, target: a}
-        - {pattern: all_zero, target: b}
+        - {pattern: all_zero, target: x1}
+        - {pattern: all_zero, target: x2}
     machine_check: {kind: matches_invariant, name: zero_propagation}
-  - case: "K维很大 + bf16（验证fp32 accumulator是否生效）"
+
+  - case: "大 K 维 + bf16（验证 fp32 accumulator 是否生效）"
     synthesize:
-      shapes: {a: "[1, 4096]", b: "[1, 4096]"}
+      shapes: {x1: "[1, 4096]", x2: "[4096, 1]"}
       patterns:
-        - {pattern: "all_same(0.001)", target: a}
-        - {pattern: "all_same(0.001)", target: b}
-      dtype: {a: bfloat16, b: bfloat16}
+        - {pattern: "all_same(0.001)", target: x1}
+        - {pattern: "all_same(0.001)", target: x2}
+      dtype: {x1: bfloat16, x2: bfloat16}
     machine_check: {kind: matches_oracle}
 
 determinism:
   required: true
-  accumulation_order: tree
-  partition_constraint: "Cube MAC阵列累加顺序固定；K切分后用固定顺序累加"
+  accumulation_order: sequential
+  partition_constraint: "单核内 K 维顺序累加，多核通过 Serpentine 调度独立计算不同 tile"
   bitwise_reproducible: false

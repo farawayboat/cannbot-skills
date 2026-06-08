@@ -1,0 +1,35 @@
+{
+  "status": "pass",
+  "checks": [
+    {
+      "id": "constraint_compliance",
+      "status": "pass",
+      "detail": "All cases satisfy M>=16, N>=16, K>=16 constraints. No forbidden combinations (transA=true, transB=false) exist since these are not parameters. K-matching is implicit (test constructs x1[M,K] and x2[K,N] with same K)."
+    },
+    {
+      "id": "coverage_completeness",
+      "status": "pass",
+      "detail": "Pairwise coverage = 100% for both groups. Single-factor coverage complete: M includes 16,17,32,33,64,128,256,255,257,512,1024,4096; N similar; K includes 16,17,32,64,65,128,256,512,1024,4096; data_range has 5 values; batch has 2,3,4,8. All threshold boundary values present (16-1=15 not needed since min=16; 256-1=255 present; 64+1=65 present)."
+    },
+    {
+      "id": "combination_reasonableness",
+      "status": "pass",
+      "detail": "Total 11,538 cases is reasonable for high coverage. gemm_2d: 7,212 (12M×12N×10K×5dr + 12 low_configs). bmm_3d: 4,326 (6M×6N×6K×4batch×5dr + 6 low_configs). No group has 0 cases. Values cover aligned (16,32,64,128,256,512,1024,4096), non-aligned (17,33,65,255,257), small, medium, large shapes."
+    },
+    {
+      "id": "source_cross_check",
+      "status": "pass",
+      "detail": "抽查5组: {M=16,N=16,K=16}→单tile单核单pass; {M=256,N=256,K=256}→多tile满核多pass; {M=17,N=33,K=65}→tail tiles+非对齐; {M=512,N=512,K=512}→大shape多round; {M=16,N=4096,K=2048}→asymmetric decode模式. 全部对应不同的kernel执行路径,无禁止组合."
+    },
+    {
+      "id": "path_input_variable_in_params",
+      "status": "pass",
+      "detail": "P1 input_variables [M,N,K,transpose_b,batch] → gemm_2d params {M,N,K,data_range} covers M,N,K; transpose_b,batch fixed by group. P2 → bmm_3d params {M,N,K,batch,data_range} covers all. No missing input_variables in any group."
+    }
+  ],
+  "issues": [],
+  "stats": {
+    "total_params": 11538,
+    "by_group": {"gemm_2d": 7212, "bmm_3d": 4326}
+  }
+}

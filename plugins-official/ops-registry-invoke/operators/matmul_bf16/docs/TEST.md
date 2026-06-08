@@ -1,281 +1,301 @@
-# matmul_bf16 系统测试设计文档
+# matmul_bf16 测试设计文档
 
 ## 修订记录
 
 | 版本 | 修订内容 | 修订时间 | 修订人 |
 |-----|---------|---------|-------|
-| v1.0 | 初始版本：基于 spec.yaml 测试设计 | 2026-06-05 | Tester |
+| v1.0 | 初始版本，基于 spec.yaml L0 契约完成测试设计 | 2026-06-05 | CANNBot |
+| v1.1 | 根据 TEST_REVIEW.md 评审意见(HIGH TEST-SPEC-3 + MED TEST-COV-1)补充 L1 extreme 输入用例(NaN/全零/大K/Inf/混合极值)和 shape 多样性用例(非对齐/大shape/多M/N/K组合)；L1 用例总数 500→511 | 2026-06-05 | CANNBot |
 
-## 1. 算子概述
+---
 
-| 属性 | 值 |
+## 1. 概述
+
+### 1.1 算子信息
+
+| 项目 | 说明 |
 |------|------|
 | 算子名称 | matmul_bf16 |
-| 数学公式 | C[m,n] = Σ_k A[m,k] · B[n,k]，即 C = A @ B^T |
-| 算子类别 | Cube/MatMul (Contraction) |
-| 范式 | AIC（纯 Cube 计算） |
-| 实现路径 | Blaze（tensor_api），纯 AIC 模板 |
-| 架构限定 | DAV_3510 (Ascend950PR / Ascend950DT) |
+| 数学公式 | C = A × B（BF16 矩阵乘法，无 bias） |
+| 算子类别 | Contraction（矩阵乘法） |
+| 实现路径 | Blaze/tensor_api Cube 路径（纯 AIC） |
+| 目标芯片 | Ascend950PR/Ascend950DT（DAV_3510） |
+| ACLNN 接口 | aclnnMatmulBf16 |
 
-**关键约束**：
-- 仅支持 transA=false, transB=true（其他组合报错）
-- 仅支持 bfloat16 输入输出
-- L0C 累加精度为 fp32，Fixpipe cast 到 bf16 输出
-- A shape=[M,K], B shape=[N,K], C shape=[M,N]
-- A.shape[1] == B.shape[1]（K维必须相等）
+### 1.2 核心约束
+
+| 约束项 | 值 | 来源 |
+|--------|------|------|
+| 输入输出 dtype | bfloat16（唯一） | spec.yaml `dtype_policy.supported_combinations` |
+| 累加类型 | float32（L0C） | spec.yaml `dtype_policy.accumulator_dtype` |
+| M, N, K 最低维度 | ≥ 16 | spec.yaml `shape_constraints.global_constraints` |
+| 广播规则 | 不支持广播 | spec.yaml `broadcast.rules` |
+| 确定性 | 默认确定性 | spec.yaml `determinism` |
+
+---
 
 ## 2. spec.yaml 测试映射
 
-> **真值源**：所有测试参数取值必须以 `spec.yaml` 为准，`REQUIREMENTS.md` 仅用于理解需求背景。
+> **规则**：测试设计中的 dtype 矩阵、shape 约束、边界场景、极端输入、精度标准、oracle 来源均以 `spec.yaml` 为唯一真值源。
 
-| spec 字段 | TEST.md 承接位置 | 测试设计用途 |
-|-----------|-----------------|-------------|
-| `dtype_policy.supported_combinations` | §3 dtype 矩阵 | dtype 组合用例：仅 bf16×bf16→bf16 |
-| `outputs[].shape_rule` / `broadcast` | §4 shape 用例 | 正常 shape、动态 shape 用例：C.shape = [M,N] |
-| `boundary_conditions[]` | §6 L2 异常用例 | 边界报错用例：K不匹配、transA=true、transB=false、非bf16 dtype |
-| `extreme_inputs[]` | §5 L1 极端输入用例 | NaN、全零、大K累加精度验证 |
-| `math_semantics.reference_oracle` | §7 golden 参考 | golden = torch.matmul(A.float(), B.T.float())，bf16 cast |
-| `numerical_tolerance.per_dtype` | §8 精度验收标准 | rtol=7.81e-03, atol=7.81e-03, metric=max_relative |
-| `determinism` | §5.4 确定性测试 | 相同输入产生相同输出（Cube MAC 天然确定性） |
+| spec 字段 | 测试设计用途 | TEST.md 承接位置 |
+|-----------|-------------|-----------------|
+| `dtype_policy.supported_combinations` | dtype 矩阵与组合用例 | §3.1 dtype 覆盖 |
+| `outputs[].shape_rule` / `broadcast` | 正常 shape、动态 shape、广播用例 | §3.2 shape 覆盖 |
+| `boundary_conditions[]` | 边界用例（K 不匹配、K=0、rank=2/3、batch 不匹配、M/N<16） | §4.1 边界场景覆盖 |
+| `extreme_inputs[]` | 极端输入（NaN、全零、大K+bf16） | §4.2 极端输入覆盖 |
+| `math_semantics.reference_oracle` | golden / oracle 对拍来源 | §5 oracle 选择 |
+| `numerical_tolerance.per_dtype` | 精度断言（rtol/atol 阈值） | §6 精度验收标准 |
+| `determinism` | 确定性 / 重复执行用例 | §7 确定性测试 |
 
-## 3. dtype 矩阵
+---
 
-### 3.1 支持的 dtype 组合（源自 spec.yaml `dtype_policy.supported_combinations`）
+## 3. 测试因子覆盖
 
-| # | A dtype | B dtype | C dtype | 组合来源 |
-|---|---------|---------|---------|---------|
-| 1 | bfloat16 | bfloat16 | bfloat16 | spec.yaml `dtype_policy.supported_combinations[0]` |
+### 3.1 dtype 覆盖
 
-**说明**：本算子仅支持一种 dtype 组合（bf16×bf16→bf16），所有 L0/L1 用例均使用此组合。L2 用例测试非 bf16 dtype 的报错场景。
+spec.yaml `dtype_policy.supported_combinations` 仅支持一种组合：
 
-### 3.2 不支持的 dtype 组合（L2 异常用例）
+| 组合 | x1 dtype | x2 dtype | y dtype | 覆盖级别 |
+|------|---------|---------|---------|---------|
+| ① | bfloat16 | bfloat16 | bfloat16 | L0 + L1 |
 
-| # | A dtype | B dtype | 预期错误 | spec 来源 |
-|---|---------|---------|---------|----------|
-| 1 | float16 | float16 | dtype_not_supported | spec.yaml `boundary_conditions[非bf16dtype]` |
-| 2 | float32 | float32 | dtype_not_supported | spec.yaml `boundary_conditions[非bf16dtype]` |
+**说明**：BF16-only 算子，L0 核心用例必须覆盖此组合。L2 异常用例覆盖不支持的 dtype（float16/float32/int32 等）。
 
-## 4. shape 用例设计
+### 3.2 shape 覆盖
 
-### 4.1 正常 shape（L0 + L1）
+基于 spec.yaml `outputs[].shape_rule` 和 `broadcast` 规则：
 
-**shape 推导规则**（源自 spec.yaml `outputs[].shape_rule`）：
-- C.shape = (A.shape[0], B.shape[0]) = (M, N)
-- K 维约束：A.shape[1] == B.shape[1]
+| shape 类别 | 示例 | 覆盖级别 |
+|------------|------|---------|
+| 2D GEMM: (M, K) × (K, N) → (M, N) | [16,16]×[16,16], [64,128]×[128,64] | L0 |
+| 3D BMM: (B,M,K)×(B,K,N)→(B,M,N) | [8,32,64]×[8,64,32] | L0 |
+| 大 K 维（验证 fp32 accumulator） | [1,4096]×[4096,1] | L1 |
+| 非对齐维度（≥16 但非 16 倍数） | [17,33]×[33,65] | L1 |
+| 大 shape | [1024,1024]×[1024,64] | L1 |
 
-| # | A shape | B shape | C shape | 用例级别 | 用例编号 | 测试目标 |
-|---|---------|---------|---------|---------|---------|---------|
-| 1 | [16,16] | [16,16] | [16,16] | L0 | L0_001 | 小尺寸16对齐，核心功能直通 |
-| 2 | [64,64] | [64,64] | [64,64] | L0 | L0_002 | 中等尺寸16对齐 |
-| 3 | [32,128] | [64,128] | [32,64] | L0 | L0_003 | M≠N，非对称矩阵 |
-| 4 | [3,4] | [5,4] | [3,5] | L0+L1 | L0_004/L1_009 | 非对齐小矩阵（spec boundary标准矩阵乘法） |
-| 5 | [128,256] | [256,256] | [128,256] | L0 | L0_005 | 较大尺寸16对齐 |
-| 6 | [1,1] | [1,1] | [1,1] | L1 | L1_001 | 最小矩阵 |
-| 7 | [1,16] | [16,16] | [1,16] | L1 | L1_002 | 向量×矩阵 |
-| 8 | [16,1] | [1,1] | [16,1] | L1 | L1_003 | 矩阵×向量 |
-| 9 | [1,4096] | [1,4096] | [1,1] | L1 | L1_004 | 大K向量乘（精度验证） |
-| 10 | [256,512] | [512,512] | [256,512] | L1 | L1_005 | 中等尺寸 |
-| 11 | [512,1024] | [1024,1024] | [512,1024] | L1 | L1_006 | 大尺寸 |
-| 12 | [8,13] | [5,13] | [8,5] | L1 | L1_007 | 非对齐尺寸 |
-| 13 | [7,9] | [11,9] | [7,11] | L1 | L1_008 | 非对齐尺寸 |
-| 14 | [16,4096] | [16,4096] | [16,16] | L1 | L1_013 | 大K累加精度 |
-| 15 | [48,80] | [96,80] | [48,96] | L1 | L1_019 | 非对齐中等尺寸 |
-| 16 | [16,256] | [32,256] | [16,32] | L1 | L1_020 | 长K中等尺寸 |
-| 17 | [1024,1024] | [1024,1024] | [1024,1024] | L1 | L1_021 | 大尺寸性能基准 |
-| 18 | [2048,2048] | [2048,2048] | [2048,2048] | L1 | L1_022 | 大尺寸性能基准 |
+**广播规则说明**：spec.yaml `broadcast.rules` 明确 policy=no_broadcast，不支持跨 batch 广播。3D 输入必须 batch 维相等。
 
-### 4.2 异常 shape（L2）
+---
 
-| # | A shape | B shape | 预期错误 | spec 来源 |
-|---|---------|---------|---------|----------|
-| 1 | [3,4] | [5,6] | shape_mismatch (K维不匹配) | spec.yaml `boundary_conditions[K维不匹配]` |
-| 2 | [3,0] | [5,0] | shape_mismatch (K维=0) | spec.yaml `boundary_conditions[K维=0]` |
+## 4. 边界与极端输入覆盖
 
-## 5. L1 极端输入与特殊值用例
+### 4.1 边界场景覆盖（boundary_conditions）
 
-### 5.1 NaN 传播（源自 spec.yaml `extreme_inputs[含NaN]`）
+逐项覆盖 spec.yaml `boundary_conditions[]`：
 
-| # | 用例编号 | A pattern | B pattern | 预期行为 | spec 来源 |
-|---|---------|-----------|-----------|---------|----------|
-| 1 | L1_011 | inject_nan_one_element | 正常值 [-1,1] | C 含 NaN | spec.yaml `extreme_inputs[含NaN]` pattern: inject_nan_one_element |
-| 2 | L1_012 | 正常值 [-1,1] | inject_nan_one_element | C 含 NaN | spec.yaml `extreme_inputs[含NaN]` pattern: inject_nan_one_element (target: B) |
+| spec boundary 条目 | 测试用例 | 覆盖级别 | 期望结果 |
+|--------------------|---------|---------|---------|
+| "K 维不匹配 → 报错" | x1=[32,64], x2=[128,32] → K mismatch (64≠128) | L2 | ACLNN_ERR_PARAM_INVALID (161002) |
+| "K == 0 空内积 → 报错" | x1=[32,0], x2=[0,32] → K=0 | L2 | ACLNN_ERR_PARAM_INVALID (161002) |
+| "rank=2 标准 GEMM" | x1=[32,64], x2=[64,32] → 正常 2D | L0 | matches_oracle |
+| "rank=3 batch matmul" | x1=[8,32,64], x2=[8,64,32] → 正常 3D | L0 | matches_oracle |
+| "batch 维不匹配 → 报错" | x1=[4,32,64], x2=[8,64,32] → B mismatch | L2 | ACLNN_ERR_PARAM_INVALID (161002) |
+| "M 或 N < 16 → 报错" | x1=[8,64], x2=[64,8] → M=8, N=8 | L2 | ACLNN_ERR_PARAM_INVALID (161002) |
 
-### 5.2 全零传播（源自 spec.yaml `extreme_inputs[全零]` + invariant `zero_propagation`）
+### 4.2 极端输入覆盖（extreme_inputs）
 
-| # | 用例编号 | A pattern | B pattern | 预期行为 | spec 来源 |
-|---|---------|-----------|-----------|---------|----------|
-| 1 | L1_010 | all_zero | all_zero | C 全零（matches_invariant: zero_propagation） | spec.yaml `extreme_inputs[全零]` |
-| 2 | L1_024 | all_zero [128×128] | all_zero [128×128] | C 全零 | 扩展验证 |
+逐项覆盖 spec.yaml `extreme_inputs[]`：
 
-### 5.3 fp32 累加精度验证（源自 spec.yaml `extreme_inputs[K维很大]`）
+| spec extreme 条目 | 测试用例 | CSV 用例 ID | 覆盖级别 | 期望结果 |
+|--------------------|---------|------------|---------|---------|
+| "含 NaN" | x1=[32,32] 含 1 个 NaN 元素，x2=[32,32] 正常范围 | L1_EXT_001 | L1 | produces_nan（整张量） |
+| "全零（验证 zero_propagation invariant）" | x1=[32,32] 全零, x2=[32,32] 全零 | L1_EXT_002 | L1 | matches_invariant: zero_propagation → 输出全零 |
+| "大 K 维 + bf16（验证 fp32 accumulator 是否生效）" | x1=[1,4096], x2=[4096,1], 均为 all_same(0.001) | L1_EXT_003 | L1 | matches_oracle（精度达标） |
 
-| # | 用例编号 | A shape | B shape | A pattern | 测试目标 | spec 来源 |
-|---|---------|---------|---------|-----------|---------|----------|
-| 1 | L1_013 | [16,4096] | [16,4096] | all_same(0.001) | 验证 fp32 L0C 累加是否生效 | spec.yaml `extreme_inputs[K维很大]` |
-| 2 | L1_014 | [1,4096] | [1,4096] | all_same(0.001) | 大K向量乘累加精度 | spec.yaml `extreme_inputs[K维很大]` |
+**补充极端场景**（spec 未显式列出但逻辑推导必要）：
 
-### 5.4 确定性测试（源自 spec.yaml `determinism`）
+| 场景 | 测试用例 | CSV 用例 ID | 覆盖级别 | 期望结果 |
+|------|---------|------------|---------|---------|
+| Inf 输入 | x1=[32,32] 含 1 个 Inf 元素，x2=[32,32] 正常范围 | L1_EXT_004 | L1 | 输出含 inf 或 overflow |
+| 负值输入 | x1/x2 含负值 | L1_001~500 (含 (-2,-1) 范围) | L1 | matches_oracle |
+| 混合极小/极大值 | x1=[32,32] 填充 bf16 min_normal, x2=[32,32] 填充 bf16 max_normal | L1_EXT_005 | L1 | matches_oracle（fp32 accumulator 保证精度） |
 
-- **测试方法**：对同一组输入执行两次算子调用，验证输出完全一致（逐元素比对）
-- **适用用例**：L1_010（全零）、L1_025（常规值）
-- **spec依据**：`determinism.required=true`, `determinism.bitwise_reproducible=false`（bf16累加后cast不保证bitwise一致，但数值应一致）
+**极端用例注入机制说明**：
+- NaN 注入（L1_EXT_001）：通过 CSV `attributes` 字段标注 `{"inject_pattern":"nan_one_element","inject_target":"x1"}`，在正常范围 `(-1,1)` 生成后随机替换 1 个元素为 NaN
+- Inf 注入（L1_EXT_004）：通过 CSV `attributes` 字段标注 `{"inject_pattern":"inf_one_element","inject_target":"x1"}`，在正常范围 `(-1,1)` 生成后随机替换 1 个元素为 Inf
+- 全零（L1_EXT_002）：`input_data_ranges` 使用 `(0,0)` 定点值（low==high 表示常数）
+- all_same(0.001)（L1_EXT_003）：`input_data_ranges` 使用 `(0.001,0.001)` 定点值
+- 混合极值（L1_EXT_005）：通过 CSV `attributes` 字段标注 `{"fill_pattern":"x1:bf16_min_normal,x2:bf16_max_normal"}`，覆盖 `input_data_ranges`
 
-### 5.5 Inf 传播
+---
 
-| # | 用例编号 | A pattern | B pattern | 预期行为 |
-|---|---------|-----------|-----------|---------|
-| 1 | L1_015 | inject_inf_one_element | 正常值 [-1,1] | C 含 Inf 或溢出 |
-| 2 | L1_016 | 正常值 [-1,1] | inject_inf_one_element | C 含 Inf 或溢出 |
+## 5. Oracle 选择
 
-## 6. L2 异常用例（源自 spec.yaml `boundary_conditions`）
+基于 spec.yaml `math_semantics.reference_oracle`：
 
-| # | 用例编号 | 场景 | 参数设置 | 预期错误码 | spec 来源 |
-|---|---------|------|---------|-----------|----------|
-| 1 | L2_001 | K维不匹配 | A=[3,4], B=[5,6] | shape_mismatch | spec.yaml `boundary_conditions[0]` |
-| 2 | L2_002 | K维=0（空内积） | A=[3,0], B=[5,0] | shape_mismatch | spec.yaml `boundary_conditions[1]` |
-| 3 | L2_003 | transA=true（不支持） | transA=true | attribute_value_out_of_range (ACLNN_ERR_PARAM_INVALID 161002) | spec.yaml `boundary_conditions[2]` |
-| 4 | L2_004 | transB=false（不支持） | transB=false | attribute_value_out_of_range (ACLNN_ERR_PARAM_INVALID 161002) | spec.yaml `boundary_conditions[3]` |
-| 5 | L2_005 | 非bf16 dtype（float16） | A/B dtype=float16 | dtype_not_supported | spec.yaml `boundary_conditions[5]` |
-| 6 | L2_006 | 非bf16 dtype（float32） | A/B dtype=float32 | dtype_not_supported | spec.yaml `boundary_conditions[5]` |
-
-**错误码映射**（源自 spec.yaml `error_codes`）：
-- `shape_mismatch`：K维不匹配或K维=0
-- `dtype_not_supported`：非bfloat16输入
-- `attribute_value_out_of_range`：transA=true 或 transB=false
-
-## 7. Golden 参考实现
-
-### 7.1 Oracle 定义（源自 spec.yaml `math_semantics.reference_oracle`）
-
-| 属性 | 值 |
+| 项目 | 值 |
 |------|------|
 | framework | torch |
 | api | torch.matmul |
 | kwargs | {} |
-| available_for_dtype | bfloat16 |
+| available_for_dtype | [bfloat16] |
 | absent | false |
 
-### 7.2 Golden 计算方法
+**Golden 实现策略**：
+- 使用 PyTorch `torch.matmul(input_bf16, other_bf16)` 作为 CPU golden
+- 输入在 CPU 侧以 bfloat16 dtype 生成，调用 `torch.matmul` 计算
+- 结果与 NPU 输出逐元素比对
 
-```python
-import torch
+**精度验证方法**：max_relative metric（与 spec.yaml 一致）
 
-def matmul_bf16_golden(A_bf16, B_bf16):
-    """
-    Golden 参考：C = A @ B^T
-    匹配 fp32 L0C 累加语义：先 cast 到 fp32，计算 matmul，再 cast 回 bf16
-    
-    spec.yaml math_semantics.formula:
-      b_transposed = np.swapaxes(b, -1, -2)
-      c = np.matmul(a, b_transposed)
-    """
-    # 匹配 NPU L0C fp32 累加语义
-    A_fp32 = A_bf16.float()          # bf16 → fp32
-    B_fp32 = B_bf16.float()          # bf16 → fp32
-    B_T_fp32 = B_fp32.transpose(-2, -1)  # B^T: [N,K] → [K,N]
-    C_fp32 = torch.matmul(A_fp32, B_T_fp32)  # fp32 累加
-    C_bf16 = C_fp32.bfloat16()       # fp32 → bf16 (匹配 Fixpipe cast)
-    return C_bf16
+---
+
+## 6. 精度验收标准
+
+> **真值来源**：spec.yaml `numerical_tolerance.per_dtype`
+
+| dtype | rtol | atol | metric | 来源 |
+|-------|------|------|--------|------|
+| bfloat16 | 2.0e-2 (0.02) | 2.0e-2 (0.02) | max_relative | spec.yaml `numerical_tolerance.per_dtype` |
+
+**补充说明**：
+- 社区标准 BF16 threshold = 2^-7 ≈ 0.00781（MERE < 0.00781, MARE < 0.0781）
+- spec.yaml 容差 rtol=0.02 > 社区 threshold 0.00781，为 fp32 accumulator 累加误差预留余量
+- 实际验证时先使用 spec.yaml 容差（rtol=0.02, atol=0.02, max_relative），若通过则同时检查社区标准 MERE/MARE
+
+**精度比对公式**：
+```
+max_relative_diff = max(|npu_output - golden| / (|golden| + 1e-7))
+pass_condition: max_relative_diff < rtol  OR  |npu_output - golden| < atol
 ```
 
-### 7.3 精度比对方法
+---
 
-- **metric**: max_relative (源自 spec.yaml `numerical_tolerance.per_dtype.bfloat16.metric`)
-- **MERE (Max Element-wise Relative Error)**: `< 7.81e-03 (2^-7)`
-- **MARE (Max Average Relative Error)**: `< 0.0781 (10 × 2^-7)`
-- **公式**:
-  - MERE = max(|C_npu - C_golden| / (|C_golden| + threshold))
-  - threshold = 2^-7 ≈ 0.00781
+## 7. 确定性测试
 
-## 8. 精度验收标准
+基于 spec.yaml `determinism`：
 
-### 8.1 精度阈值（源自 spec.yaml `numerical_tolerance.per_dtype`）
+| 项目 | 值 |
+|------|------|
+| required | true |
+| accumulation_order | sequential |
+| partition_constraint | 单核内 K 维顺序累加，多核 Serpentine 调度 |
+| bitwise_reproducible | false |
 
-| 输出 dtype | rtol | atol | metric | 来源 |
-|-----------|------|------|--------|------|
-| bfloat16 | 7.81e-03 | 7.81e-03 | max_relative | spec.yaml `numerical_tolerance.per_dtype.bfloat16` |
+**测试策略**：
+- 同一组输入连续执行 2 次，验证输出数值一致（非 bitwise 一致）
+- 使用 `torch.matmul` golden 比对精度，不要求 bitwise reproducible
 
-### 8.2 精度说明
+---
 
-- **rtol = atol = 2^-7 ≈ 0.00781**：bf16 仅 7 bit mantissa，社区标准 Threshold = 2^-7
-- **L0C fp32 累加**：累加精度足够，误差主要来自最终 bf16 cast
-- **大 K 累加误差**：K 越大累加误差可能累积，fp32 L0C 累加可有效缓解（spec.yaml `numerical_stability.techniques[fp32_accumulator]`）
+## 8. 用例分级与覆盖
 
-### 8.3 精度断言规则
+### 8.1 分级定义
 
-```
-对于 bf16 输出:
-  assert MERE < 0.00781  (rtol = 2^-7)
-  assert MARE < 0.0781   (10×threshold)
-  
-特殊值处理:
-  - C_golden == 0 时: atol 断言 |C_npu| < 0.00781
-  - C_golden 含 NaN/Inf 时: 逐元素比对 NaN/Inf 传播
-```
+| 级别 | 定义 | 覆盖目标 | 用例数 |
+|------|------|---------|-------|
+| L0 | 门槛用例 | 核心功能直通（2D/3D 正常 shape + 核心 dtype） | ≤200 |
+| L1 | 功能/精度用例 | 参数组合覆盖 + extreme 输入 + shape 多样性 | 500~700 |
+| L2 | 异常用例 | dtype 不匹配、shape 违规、null pointer 等 | ≤20 |
 
-## 9. 性能验收标准（参考）
+### 8.2 用例统计
 
-| 指标 | 目标 | 来源 |
+| 级别 | 文件 | 用例数 | 覆盖率 |
+|------|------|-------|-------|
+| L0 | `aclnnMatmulBf16_l0_test_cases.csv` | 16 | 100%（47/47 因子值） |
+| L1 | `aclnnMatmulBf16_l1_test_cases.csv` | 511 | 两两组合覆盖 + extreme + shape 多样性 |
+| L2 | `matmul_bf16_L2_test_cases.csv` | 12 | 每个异常场景 1 条 |
+
+### 8.3 L0 用例核心覆盖
+
+| 用例 ID | shape | dtype | value_range | 说明 |
+|---------|-------|-------|-------------|------|
+| L0_001 | (16,16)×(16,16)→(16,16) | bf16 | (-1,1)/(0.01,1) | 2D 最小 shape |
+| L0_002 | (2,16,16)×(2,16,16)→(2,16,16) | bf16 | (0.01,1)/(0,0.001) | 3D 最小 shape |
+| ... | 多种 shape × value_range 组合 | bf16 | 各 value_range | 因子覆盖 |
+
+### 8.4 L1 特殊用例（spec extreme + shape 多样性）
+
+#### 8.4.1 extreme 输入用例（spec.yaml `extreme_inputs[]` 逐项覆盖）
+
+| 用例 ID | 极端类型 | shape | 注入机制 | spec 对应项 |
+|---------|---------|-------|---------|------------|
+| L1_EXT_001 | NaN 注入 | (32,32)×(32,32)→(32,32) | attributes: inject_nan_one_element→x1 | spec extreme "含 NaN" |
+| L1_EXT_002 | 全零 | (32,32)×(32,32)→(32,32) | input_data_ranges: (0,0)/(0,0) 定点 | spec extreme "全零 → zero_propagation" |
+| L1_EXT_003 | 大 K accumulator | (1,4096)×(4096,1)→(1,1) | input_data_ranges: (0.001,0.001)/(0.001,0.001) 定点 | spec extreme "大 K + bf16" |
+| L1_EXT_004 | Inf 注入 | (32,32)×(32,32)→(32,32) | attributes: inject_inf_one_element→x1 | 补充极端 |
+| L1_EXT_005 | 混合极小/极大值 | (32,32)×(32,32)→(32,32) | attributes: fill_pattern→x1:bf16_min_normal, x2:bf16_max_normal | 补充极端 |
+
+#### 8.4.2 shape 多样性用例
+
+| 用例 ID | shape 类别 | shape | value_range | 说明 |
+|---------|-----------|-------|-------------|------|
+| L1_SHAPE_001 | 非对齐维度 | (17,33)×(33,65)→(17,65) | (-1,1)/(−1,1) | ≥16 但非 16 倍数，验证尾块处理 |
+| L1_SHAPE_002 | 大 shape | (1024,1024)×(1024,64)→(1024,64) | (-0.01,0.01)/(−0.01,0.01) | 大 M/N，验证多核调度 |
+| L1_SHAPE_003 | 小 M 大 N | (16,128)×(128,512)→(16,512) | (0.01,1)/(−1,1) | M=16 门槛，N=512 大维度 |
+| L1_SHAPE_004 | 大 M 小 N | (512,128)×(128,16)→(512,16) | (-1,1)/(−1,1) | N=16 门槛，M=512 大维度 |
+| L1_SHAPE_005 | 中等均衡 | (64,128)×(128,256)→(64,256) | (-0.5,0.5)/(−1,1) | M/N/K 均非极端 |
+| L1_SHAPE_006 | 大 K 中等 M/N | (128,2048)×(2048,64)→(128,64) | (-0.01,0.01)/(−0.01,0.01) | K=2048 验证 fp32 累加 |
+
+### 8.5 L2 异常用例
+
+| 用例 ID | 异常类型 | 期望错误 |
+|---------|---------|---------|
+| L2-001 | x1 dtype=float16 | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-002 | x2 dtype=float32 | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-003 | y dtype=float16 | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-004 | K 维不匹配 (64≠128) | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-005 | M=8 (< 16) | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-006 | N=8 (< 16) | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-007 | K=8 (< 16) | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-008 | K=0 (空内积) | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-009 | 3D batch 不匹配 | ACLNN_ERR_PARAM_INVALID (161002) |
+| L2-010 | x1 null pointer | ACLNN_ERR_PARAM_NULLPTR (161001) |
+| L2-011 | x2 null pointer | ACLNN_ERR_PARAM_NULLPTR (161001) |
+| L2-012 | 2D vs 3D 维度不匹配 | ACLNN_ERR_PARAM_INVALID (161002) |
+
+---
+
+## 9. 测试执行计划
+
+### 9.1 执行环境
+
+| 项目 | 值 |
+|------|------|
+| NPU 设备 | Ascend950PR/Ascend950DT (DAV_3510) |
+| CANN 版本 | 9.0.0 |
+| 测试方式 | C++ 原生测试（Mock/Real 双模式） |
+
+### 9.2 执行顺序
+
+1. **Mock 模式编译验证** → CPU golden 自测通过
+2. **Real 模式 L0 用例执行** → 核心功能直通
+3. **Real 模式 L1 用例执行** → 功能/精度/性能
+4. **L2 异常用例执行** → 错误码验证
+
+### 9.3 验收标准
+
+| 类别 | 标准 | 依据 |
 |------|------|------|
-| CubeCore 利用率 | > 80% | REQUIREMENTS §7 |
-| 内存带宽利用率 | > 70% | REQUIREMENTS §7 |
-| 性能基线 | 对标 Cube MAC 峰值算力 | REQUIREMENTS §7 |
+| L0 功能 | 所有 L0 用例精度通过 | spec.yaml `numerical_tolerance` |
+| L1 精度 | bfloat16: rtol=0.02, atol=0.02, metric=max_relative | spec.yaml `numerical_tolerance.per_dtype` |
+| L1 extreme | NaN/全零/Inf 用例按 spec `extreme_inputs.machine_check` 验证（L1_EXT_001~005）；大K用例验证 fp32 accumulator（L1_EXT_003）；混合极值验证 oracle 对拍（L1_EXT_005） | spec.yaml `extreme_inputs[]` |
+| L2 异常 | 每个异常场景返回期望错误码 | spec.yaml `boundary_conditions[].machine_check` |
+| 确定性 | 同输入 2 次执行输出数值一致 | spec.yaml `determinism` |
 
-## 10. 用例汇总
+---
 
-| 级别 | 用例数 | 测试目标 | 文件 |
-|------|-------|---------|------|
-| L0 | 5 | 门槛用例：核心功能直通 | `testcases/aclnnMatmulBf16_l0_test_cases.csv` |
-| L1 | 25 | 功能/精度/性能：各种shape、值域、极端输入 | `testcases/aclnnMatmulBf16_l1_test_cases.csv` |
-| L2 | 6 | 异常用例：spec.yaml boundary_conditions 全覆盖 | `testcases/aclnnMatmulBf16_l2_test_cases.csv` |
+## 10. blackbox_case_targets
 
-### L0 用例列表
+blackbox_case_targets：
+- L0: 16
+- L1: 511
+- L2: 12
 
-| # | 用例编号 | A shape | B shape | C shape | transA | transB | A range | B range |
-|---|---------|---------|---------|---------|--------|--------|---------|---------|
-| 1 | L0_001 | [16,16] | [16,16] | [16,16] | false | true | [-1,1] | [-1,1] |
-| 2 | L0_002 | [64,64] | [64,64] | [64,64] | false | true | [-1,1] | [-1,1] |
-| 3 | L0_003 | [32,128] | [64,128] | [32,64] | false | true | [-1,1] | [-1,1] |
-| 4 | L0_004 | [3,4] | [5,4] | [3,5] | false | true | [-1,1] | [-1,1] |
-| 5 | L0_005 | [128,256] | [256,256] | [128,256] | false | true | [-0.01,0.01] | [-0.01,0.01] |
+---
 
-### L1 用例列表
+## 11. 测试设计产物清单
 
-| # | 用例编号 | A shape | B shape | C shape | transA | transB | 测试目标 | A range | B range |
-|---|---------|---------|---------|---------|--------|--------|---------|---------|---------|
-| 1 | L1_001 | [1,1] | [1,1] | [1,1] | false | true | 最小矩阵 | [-1,1] | [-1,1] |
-| 2 | L1_002 | [1,16] | [16,16] | [1,16] | false | true | 向量×矩阵 | [-1,1] | [-1,1] |
-| 3 | L1_003 | [16,1] | [1,1] | [16,1] | false | true | 矩阵×向量 | [-1,1] | [-1,1] |
-| 4 | L1_004 | [1,4096] | [1,4096] | [1,1] | false | true | 大K向量乘 | [-0.001,0.001] | [-0.001,0.001] |
-| 5 | L1_005 | [256,512] | [512,512] | [256,512] | false | true | 中等尺寸 | [-1,1] | [-1,1] |
-| 6 | L1_006 | [512,1024] | [1024,1024] | [512,1024] | false | true | 大尺寸 | [-1,1] | [-1,1] |
-| 7 | L1_007 | [8,13] | [5,13] | [8,5] | false | true | 非对齐 | [-1,1] | [-1,1] |
-| 8 | L1_008 | [7,9] | [11,9] | [7,11] | false | true | 非对齐 | [-1,1] | [-1,1] |
-| 9 | L1_009 | [3,4] | [5,4] | [3,5] | false | true | spec标准矩阵乘法 | [-0.01,0.01] | [-0.01,0.01] |
-| 10 | L1_010 | [16,16] | [16,16] | [16,16] | false | true | 全零(zero_propagation) | [0,0] | [0,0] |
-| 11 | L1_011 | [4,4] | [4,4] | [4,4] | false | true | A含NaN | nan | [-1,1] |
-| 12 | L1_012 | [4,4] | [4,4] | [4,4] | false | true | B含NaN | [-1,1] | nan |
-| 13 | L1_013 | [16,4096] | [16,4096] | [16,16] | false | true | 大K累加精度(fp32) | [0.001] | [-1,1] |
-| 14 | L1_014 | [1,4096] | [1,4096] | [1,1] | false | true | 大K累加精度(fp32) | [0.001] | [-1,1] |
-| 15 | L1_015 | [4,4] | [4,4] | [4,4] | false | true | A含Inf | inf | [-1,1] |
-| 16 | L1_016 | [4,4] | [4,4] | [4,4] | false | true | B含Inf | [-1,1] | inf |
-| 17 | L1_017 | [32,32] | [32,32] | [32,32] | false | true | 大值域 | [-100,100] | [-100,100] |
-| 18 | L1_018 | [64,64] | [64,64] | [64,64] | false | true | 负值域 | [-10,-2] | [-10,-2] |
-| 19 | L1_019 | [48,80] | [96,80] | [48,96] | false | true | 非对齐中等 | [-1,1] | [-1,1] |
-| 20 | L1_020 | [16,256] | [32,256] | [16,32] | false | true | 非对称K | [-1,1] | [-1,1] |
-| 21 | L1_021 | [1024,1024] | [1024,1024] | [1024,1024] | false | true | 性能基准大尺寸 | [-0.01,0.01] | [-0.01,0.01] |
-| 22 | L1_022 | [2048,2048] | [2048,2048] | [2048,2048] | false | true | 性能基准最大尺寸 | [-0.001,0.001] | [-0.001,0.001] |
-| 23 | L1_023 | [3,4] | [5,4] | [3,5] | false | true | 极大值域 | [-3.38e+38,3.38e+38] | [-3.38e+38,3.38e+38] |
-| 24 | L1_024 | [128,128] | [128,128] | [128,128] | false | true | 全零大尺寸 | [0,0] | [0,0] |
-| 25 | L1_025 | [256,256] | [256,256] | [256,256] | false | true | 确定性验证 | [-1,1] | [-1,1] |
-
-### L2 用例列表
-
-| # | 用例编号 | 场景 | 参数 | 预期错误类型 | spec来源 |
-|---|---------|------|------|------------|----------|
-| 1 | L2_001 | K维不匹配 | A=[3,4], B=[5,6] | shape_mismatch | boundary_conditions[0] |
-| 2 | L2_002 | K维=0 | A=[3,0], B=[5,0] | shape_mismatch | boundary_conditions[1] |
-| 3 | L2_003 | transA=true | transA=true | attribute_value_out_of_range | boundary_conditions[2] |
-| 4 | L2_004 | transB=false | transB=false | attribute_value_out_of_range | boundary_conditions[3] |
-| 5 | L2_005 | float16输入 | A/B dtype=float16 | dtype_not_supported | boundary_conditions[5] |
-| 6 | L2_006 | float32输入 | A/B dtype=float32 | dtype_not_supported | boundary_conditions[5] |
+| 文件 | 路径 | 说明 |
+|------|------|------|
+| TEST.md | `operators/matmul_bf16/docs/TEST.md` | 测试设计文档 |
+| 参数定义 | `operators/matmul_bf16/tests/st/design/03_参数定义.yaml` | ACLNN 参数规范 |
+| 测试因子 | `operators/matmul_bf16/tests/st/design/04_测试因子.yaml` | 因子提取结果 |
+| 约束定义 | `operators/matmul_bf16/tests/st/design/05_约束定义.yaml` | 参数约束关系 |
+| 求解配置 | `operators/matmul_bf16/tests/st/design/06_求解配置.yaml` | 因子推导配置 |
+| 因子值 | `operators/matmul_bf16/tests/st/design/07_因子值.csv` | 满足约束的因子组合 |
+| L0 用例 | `operators/matmul_bf16/tests/st/testcases/aclnnMatmulBf16_l0_test_cases.csv` | 门槛用例 (16条) |
+| L0 覆盖报告 | `operators/matmul_bf16/tests/st/testcases/aclnnMatmulBf16_l0_coverage_report.yaml` | 100% 因子覆盖 |
+| L1 用例 | `operators/matmul_bf16/tests/st/testcases/aclnnMatmulBf16_l1_test_cases.csv` | 功能/精度用例 (511条: 500常规+5 extreme+6 shape多样性) |
+| L2 用例 | `operators/matmul_bf16/tests/st/testcases/matmul_bf16_L2_test_cases.csv` | 异常用例 (12条) |

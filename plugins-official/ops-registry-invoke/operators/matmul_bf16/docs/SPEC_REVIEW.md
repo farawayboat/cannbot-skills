@@ -1,110 +1,40 @@
-# matmul_bf16 spec.yaml 自审报告
-
 **状态**: ✅通过
 
 **spec.yaml 路径**: operators/matmul_bf16/docs/spec.yaml
 **REQUIREMENTS.md 路径**: operators/matmul_bf16/docs/REQUIREMENTS.md
 
----
-
 ## 13 条 SPEC-* 条款评审
 
 | 条款 ID | 状态 | spec 字段值 | REQUIREMENTS 来源 | 证据 / 备注 |
 |---------|------|-------------|------------------|------------|
-| **SPEC-CHIP-1** | ✓ | `supported_chips: [Ascend950PR, Ascend950DT]` | §2 "芯片号: Ascend950PR / Ascend950DT" | 字段值与需求完全一致；两芯片均在 chip_registry.yaml 中注册且 DAV_3510/bfloat16 兼容 |
-| **SPEC-DAV-1** | ⚠ | v1 暂缓 | §2 "编译宏架构: DAV_3510" | `dav_macros` 字段尚未纳入 op-spec.json schema（顶层 `additionalProperties: false`），DAV_3510 宏由 REQUIREMENTS §2 及后续 DESIGN.md 承载 |
-| **SPEC-DTYPE-1** | ✓ | `supported_combinations: {a: bfloat16, b: bfloat16} → {c: bfloat16}` | §4.3 仅 bfloat16 被勾选（✓），其余 dtype 均未勾选 | 输入 dtype 集合 `{bfloat16}` 与 REQUIREMENTS §4.3 支持类型集相等；集合对比无差 |
-| **SPEC-DTYPE-2** | ✓ | `inputs[0].dtype_set=[bfloat16]`, `inputs[1].dtype_set=[bfloat16]` | §4.3 A dtype=bfloat16, B dtype=bfloat16 | 两个输入的 dtype_set 均完整覆盖 REQUIREMENTS 所列 bfloat16 |
-| **SPEC-IO-1** | ✓ | inputs: a, b (2); attributes: transA, transB (2); outputs: c (1) | §5 ACLNN 参数: A, B, transA, transB, C (5) | 数量 2+2+1=5 对齐；名称小写 (a/b/c) 为 spec.yaml 约定，ACLNN 大写 (A/B/C) 为接口约定，语义一一对应；属性名 transA/transB 完全一致 |
-| **SPEC-ARG-1** | ⚠ | v1 暂缓 | §5 ACLNN 参数顺序 | `interface_binding.arg_order` 尚未纳入 op-spec.json schema，待 schema 扩展后启用 |
-| **SPEC-ERROR-1** | ✓ | `error_codes: [shape_mismatch, dtype_not_supported, attribute_value_out_of_range]` | §5.3 错误码 ACLNN_ERR_PARAM_INVALID (161002) + shape mismatch + dtype mismatch | `attribute_value_out_of_range` 覆盖 transA=true/transB=false 非法值场景；`shape_mismatch` 覆盖 K 维不匹配及 K=0；`dtype_not_supported` 覆盖非 bf16 dtype；spec 语义类别 ⊇ REQUIREMENTS 所列全部错误场景 |
-| **SPEC-PERF-1** | ⚠ | v1 暂缓 | §7 利用率 >80%、带宽 >70% | `performance_baseline` 尚未纳入 op-spec.json schema，待扩展后启用 |
-| **SPEC-RES-1** | ⚠ | v1 暂缓 | §8.2 workspace/CubeCore/L1 约束 | `performance_budget` 尚未纳入 op-spec.json schema，待扩展后启用 |
-| **SPEC-FORMULA-1** | ✓ | `formula: b_transposed = np.swapaxes(b, -1, -2); c = np.matmul(a, b_transposed)` | §4.1 "C[m,n] = Σ_k A[m,k] · B[n,k]" | 公式引用所有 input name（a, b）；swapaxes(b, -1, -2) 等价于 B^T，与 REQUIREMENTS transB=true 语义一致 |
-| **SPEC-PARADIGM-1** | ✓ | `paradigms: [Contraction]`, `category: contraction` | §4.1 "算子类别: Cube/MatMul"、"算子范式: AIC（纯 Cube 计算）" | Contraction 是 MatMul/Cube 的数学范式；AIC 是执行模式修饰（纯 Cube 计算），非独立数学范式，由 DESIGN.md 承载 |
-| **SPEC-LIFECYCLE-1** | ✓ | `lifecycle: experimental` | §4 限定版（仅 transA=false/transB=true） | experimental 匹配当前版本的限定范围（仅一种转置组合），后续扩展其他组合时需升级为 stable |
-| **SPEC-INTERFACE-1** | ⚠ | v1 暂缓 | §5 ACLNN 接口 + §6 GE IR 定义 | `interface_binding.*` 尚未纳入 op-spec.json schema，待扩展后启用 |
+| SPEC-CHIP-1 | ✓ | supported_chips: [Ascend950PR, Ascend950DT] | §2 芯片号: Ascend950PR / Ascend950DT | 集合完全相等；两个型号均在 chip_registry.yaml 中以 DAV_3510 注册 |
+| SPEC-DAV-1 | ⚠ | v1 暂缓 — spec 无 dav_macros 字段 | §2 编译宏: DAV_3510 | DAV 宏尚未纳入 spec schema（顶层 additionalProperties: false），由 REQUIREMENTS/DESIGN 承载；chip_registry.yaml 反向索引 DAV_3510 → [Ascend950PR, Ascend950DT] 与 spec supported_chips 一致 |
+| SPEC-DTYPE-1 | ✓ | supported_combinations: {x1: bfloat16, x2: bfloat16} → {y: bfloat16} | §4.3 仅 bfloat16 [x] 已勾选 | 输入 dtype 集 {bfloat16} = REQUIREMENTS §4.3 dtype 集 {bfloat16}；集合相等 |
+| SPEC-DTYPE-2 | ✓ | inputs[0].dtype_set: [bfloat16]; inputs[1].dtype_set: [bfloat16] | §4.3 输入 A/B 均为 bfloat16 | dtype_set 覆盖 REQUIREMENTS §4.3 所有数据类型；chip_registry.yaml Ascend950PR/DT supported_dtypes 包含 bfloat16 ✓ |
+| SPEC-IO-1 | ✓ | inputs: [x1, x2]; outputs: [y]; attributes: [transpose_a, transpose_b] | §5 ACLNN: x1, x2 (输入), y (输出) | 输入输出数量和名称完全对齐（2 输入 + 1 输出）；attributes 出自 §6 IR 定义而非 §5 ACLNN 显式参数，属正常设计差异 |
+| SPEC-ARG-1 | ⚠ | v1 暂缓 — interface_binding.arg_order 尚未纳入 schema | §5 ACLNN 参数顺序 + §6 IR 属性 | schema 顶层 additionalProperties: false，arg_order 字段不存在；待 schema 扩展后启用；当前 attributes 命名 (transpose_a/transpose_b) 与 §6 IR 命名 (transA/transB) 不一致，需在 DESIGN 中统一 |
+| SPEC-ERROR-1 | ⚠ | error_codes: [null_input, shape_mismatch] | §8 无显式错误码枚举 | §8 仅为约束描述，无正式错误码集合；spec 已覆盖主要约束（K 维不匹配→shape_mismatch, 空输入→null_input）；⚠: §5.3 "非连续 tensor: 不支持" 未映射到 error_code，建议后续补充 boundary case 或 error_type |
+| SPEC-PERF-1 | ⚠ | v1 暂缓 — performance_baseline 尚未纳入 schema | §7 利用率>80%/带宽>70%/延迟/对标基线 | schema 顶层无 performance_baseline 字段；由 REQUIREMENTS 承载，待 schema 扩展后启用 |
+| SPEC-RES-1 | ⚠ | v1 暂缓 — performance_budget 尚未纳入 schema | §8.2 L1≤512KB/L0A/B≤64KB/核数动态获取 | schema 顶层无 performance_budget 字段；资源约束由 REQUIREMENTS 承载，待 schema 扩展后启用 |
+| SPEC-FORMULA-1 | ✓ | formula: "y = np.matmul(x1, x2)" | §1 公式 C = A × B; §4.1 数学公式 | formula 引用全部 input name (x1, x2)；与 REQUIREMENTS 数学语义一致 |
+| SPEC-PARADIGM-1 | ✓ | paradigms: [Contraction]; category: contraction | §4.1 算子类别=Matmul; 算子范式=Cube(AIC纯Cube) | category contraction ↔ paradigm Contraction 为 category_paradigm_map 必含映射；REQUIREMENTS "Cube" 为实现路径术语，spec "Contraction" 为范式注册表标准术语，语义对齐 |
+| SPEC-LIFECYCLE-1 | ✓ | lifecycle: experimental | §9.2 ops-tensor 为 beta 版本(CANN 9.0.0-beta.2) | experimental 与 beta/开发阶段状态匹配；架构限定 DAV_3510 且依赖 beta API，experimental 评级合理 |
+| SPEC-INTERFACE-1 | ⚠ | v1 暂缓 — interface_binding.* 尚未纳入 schema | §5 ACLNN 接口 + §6 IR 定义 | schema 顶层无 interface_binding 字段；待 schema 扩展后启用；当前 ACLNN 接口不含 transpose 属性参数，属性通过 TilingData 在实现层控制 |
+
+## 附加观察（非 SPEC-* 条款覆盖范围，供 DESIGN 阶段参考）
+
+| # | 观察 | 严重度 | 说明 |
+|---|------|--------|------|
+| OBS-1 | rank_range [2, 8] vs REQUIREMENTS §4.2 仅描述 2D/3D | LOW | spec rank_range 更宽泛，但 no_broadcast + shape 约束使实际行为与 §4.2 一致；建议在 DESIGN 中明确当前仅支持 2D/3D |
+| OBS-2 | 属性命名不一致: transpose_a/transpose_b vs transA/transB | LOW | spec 用 snake_case，REQUIREMENTS §6 用 PascalCase；DESIGN 阶段需统一映射 |
+| OBS-3 | 非连续 tensor 约束未进入 spec boundary/error_code | MED | §5.3 明确 "非连续 tensor: 不支持"，但 spec 无对应 error_code 或 boundary case；建议在 spec 下次修订中补充 |
+| OBS-4 | null_input error_code 缺 boundary case | LOW | spec 声明 null_input error_code 但无对应 boundary_condition；ACLNN 框架层可能自动处理，但 spec 完备性建议补充 |
+| OBS-5 | tolerance rtol=2.0e-2 vs 默认 4.0e-3 | LOW | spec bf16 容差比 tolerance_defaults.yaml 默认值宽松 5×，但仍在社区标准 MARE < 0.0781 内；Blaze 实测 ≈ 0.002，2% 为合理安全裕量 |
+
+## 问题清单（仅状态=❌时必填）
+
+无 ❌ 级问题。
 
 ---
 
-## 补充观测（非阻塞，供 DESIGN 阶段参考）
-
-### 1. broadcast 字段语义
-
-```yaml
-broadcast:
-  kind: explicit
-  rules:
-    - {scope: trailing, count: 2,  policy: no_broadcast}
-    - {scope: leading,  count: -1, policy: numpy}
-```
-
-- trailing 规则 (count: 2, no_broadcast) 正确反映了 REQUIREMENTS §5.3 "不支持广播，A 和 B 必须为严格 2 维矩阵"
-- leading 规则 (count: -1, policy: numpy) 因 `rank_range: [2, 2]` 严格限定 2D 而永远不适用，技术上无害但语义上略显误导（暗示支持 batch matmul 扩展）
-- **建议**: DESIGN.md 阐明当前版本仅 2D，leading 规则为预留扩展位，不影响实现
-
-### 2. accumulation_order 值语义
-
-```yaml
-determinism:
-  accumulation_order: tree
-  partition_constraint: "Cube MAC阵列累加顺序固定；K切分后用固定顺序累加"
-```
-
-- `accumulation_order: tree` 通常暗示并行树状归约（pairwise summation），但 Cube MAC 阵列实际为固定顺序累加
-- `partition_constraint` 字段已明确描述了真实行为（"固定顺序累加"），可弥补 accumulation_order 的语义偏差
-- `bitwise_reproducible: false` 正确反映了浮点非结合性
-- **建议**: 若 schema 允许 `accumulation_order: sequential_fixed` 或类似值，后续版本可更精确表达；当前不影响实现正确性
-
-### 3. numerical_tolerance atol 与 REQUIREMENTS MARE
-
-```yaml
-numerical_tolerance:
-  per_dtype:
-    bfloat16: {rtol: 7.81e-03, atol: 7.81e-03, metric: max_relative}
-```
-
-- `rtol: 7.81e-03` 匹配 REQUIREMENTS §4.4 MERE < 2⁻⁷ ≈ 0.00781 ✓
-- `atol: 7.81e-03` 为近零值绝对容差，REQUIREMENTS 未显式规定 atol，当前值采用 MERE threshold 作为 atol 是合理初始值
-- REQUIREMENTS §4.4 MARE < 0.0781 (10×Threshold) 为聚合指标，spec `per_dtype` 格式仅支持逐元素比较阈值（rtol/atol），MARE 需在 ST 测试中单独校验
-- tolerance_defaults.yaml 中 bf16 默认 rtol=4.0e-3，spec 使用 7.81e-3（更宽松但符合 bf16 7-bit mantissa 的社区标准）是合理的
-- **建议**: DESIGN.md 精度验证章节需同时覆盖 MERE 和 MARE 两个指标；ST 测试实现需分别校验逐元素 rtol 和聚合 MARE
-
-### 4. anti_pattern_id AP-007 验证
-
-```yaml
-numerical_stability:
-  techniques:
-    - name: fp32_accumulator
-      anti_pattern_id: AP-007
-```
-
-- AP-007 在 anti_pattern_registry.yaml 中已注册：**"fp16/bf16/int 累加未拓宽到 fp32"**，触发条件 "Contraction 范式且 accumulator_dtype < fp32"
-- 本算子为 Contraction 范式，bf16 输入 + fp32 accumulator_dtype，technique `fp32_accumulator` 正是对抗 AP-007 的措施 ✓
-- 引用有效，语义正确
-
-### 5. chip_registry dtype 兼容性
-
-- Ascend950PR/Ascend950DT 均注册在 chip_registry.yaml，DAV_3510 架构，supported_dtypes 包含 bfloat16 ✓
-- spec `supported_chips` 与 chip_registry 对齐 ✓
-
----
-
-## 问题清单（无 ❌ 项，本表为空）
-
-| 条款 | 严重度 | 问题描述 | 修复建议 |
-|------|--------|---------|---------|
-| — | — | 无 ❌ 级问题 | — |
-
----
-
-## 审核结论
-
-- **8 条 ✓ 通过**：SPEC-CHIP-1 / SPEC-DTYPE-1 / SPEC-DTYPE-2 / SPEC-IO-1 / SPEC-ERROR-1 / SPEC-FORMULA-1 / SPEC-PARADIGM-1 / SPEC-LIFECYCLE-1
-- **5 条 ⚠ 暂缓**：SPEC-DAV-1 / SPEC-ARG-1 / SPEC-PERF-1 / SPEC-RES-1 / SPEC-INTERFACE-1（均为 v1 schema 未纳入字段，不影响通过判定）
-- **0 条 ❌ 失败**：无
-- **整体状态**: ✅通过 — 可自动进入 1.3 方案设计 + 1.4 测试设计，无需人工确认
-
----
-
-*自审执行时间: 2026-06-05 | 执行者: Architect Agent (scene: spec-review)*
+**评审结论**: 13 条 SPEC-* 条款中 6 条 ✓ 通过、7 条 ⚠（其中 5 条为 v1 暂缓条款、2 条为软性建议），0 条 ❌ 硬性失败。按 R4 规则（全 ✓ 或 ⚠ → ✅通过），自审通过，可进入方案设计 + 测试设计阶段。

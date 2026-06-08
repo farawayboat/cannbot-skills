@@ -2,18 +2,15 @@
 # 基于约束定义自动生成
 # 
 # 依赖关系分析：
-# - IMPLICIT-SHAPE-A: A.shape <- A.dimensions (隐式)
-# - IMPLICIT-RANGE-A: A.value_range <- A.dtype (隐式)
-# - IMPLICIT-SHAPE-B: B.shape <- B.dimensions (隐式)
-# - IMPLICIT-RANGE-B: B.value_range <- B.dtype (隐式)
-# - IMPLICIT-SHAPE-C: C.shape <- C.dimensions (隐式)
-# - C-SHAPE-001: A.shape[1] <-> B.shape[1] (匹配)
-# - C-SHAPE-002: C.shape <- A.shape, B.shape
-# - C-TYPE-001: C.dtype <- A.dtype
-# - C-TYPE-002: B.dtype <- A.dtype
-# - C-ATTR-001: transA.value <- transA.value
-# - C-ATTR-002: transB.value <- transB.value
-# - C-DIM-001: C.dimensions <- A.dimensions
+# - IMPLICIT-SHAPE-x1: x1.shape <- x1.dimensions (隐式)
+# - IMPLICIT-RANGE-x1: x1.value_range <- x1.dtype (隐式)
+# - IMPLICIT-SHAPE-x2: x2.shape <- x2.dimensions (隐式)
+# - IMPLICIT-RANGE-x2: x2.value_range <- x2.dtype (隐式)
+# - IMPLICIT-SHAPE-y: y.shape <- y.dimensions (隐式)
+# - C-DIM-001: x2.dimensions <- x1.dimensions
+# - C-DIM-002: y.dimensions <- x1.dimensions
+# - C-TYPE-001: x2.dtype <- x1.dtype
+# - C-TYPE-002: y.dtype <- x1.dtype
 
 solver:
   strategy: topological
@@ -22,94 +19,76 @@ solver:
   # 定义：入度为0的因子，无依赖，可独立随机采样
   anchors:
     # 类型锚点
-    - A.dtype
-    - transA.dtype
-    - transA.value
-    - transB.dtype
-    - transB.value
+    - x1.dtype
     # 固定值因子（无依赖）
-    - A.dimensions
-    - A.exist
-    - A.format
-    - B.dimensions
-    - B.exist
-    - B.format
-    - C.exist
-    - C.format
-    - transA.exist
-    - transB.exist
+    - x1.dimensions
+    - x1.exist
+    - x1.format
+    - x2.exist
+    - x2.format
+    - y.exist
+    - y.format
   
   # ========== 推导顺序 ==========
   derivation_order:
     # Level 0: 锚点因子（无依赖，可独立采样）
     level_0:
-      - A.dimensions
-      - A.dtype
-      - A.exist
-      - A.format
-      - B.dimensions
-      - B.exist
-      - B.format
-      - C.exist
-      - C.format
-      - transA.dtype
-      - transA.exist
-      - transA.value
-      - transB.dtype
-      - transB.exist
-      - transB.value
+      - x1.dimensions
+      - x1.dtype
+      - x1.exist
+      - x1.format
+      - x2.exist
+      - x2.format
+      - y.exist
+      - y.format
     # Level 1: 从前面层级推导
-    #   - A.shape <- [A.dimensions]
-    #   - A.value_range <- [A.dtype]
-    #   - B.dtype <- [A.dtype]
-    #   - C.dimensions <- [A.dimensions]
-    #   - C.dtype <- [A.dtype]
+    #   - x1.shape <- [x1.dimensions]
+    #   - x1.value_range <- [x1.dtype]
+    #   - x2.dimensions <- [x1.dimensions]
+    #   - x2.dtype <- [x1.dtype]
+    #   - y.dimensions <- [x1.dimensions]
+    #   ... (+1 more)
     level_1:
-      - A.shape
-      - A.value_range
-      - B.dtype
-      - C.dimensions
-      - C.dtype
+      - x1.shape
+      - x1.value_range
+      - x2.dimensions
+      - x2.dtype
+      - y.dimensions
+      - y.dtype
     # Level 2: 从前面层级推导
-    #   - B.shape <- [A.shape, B.dimensions]
-    #   - B.value_range <- [B.dtype]
+    #   - x2.shape <- [x2.dimensions]
+    #   - x2.value_range <- [x2.dtype]
+    #   - y.shape <- [y.dimensions]
     level_2:
-      - B.shape
-      - B.value_range
-    # Level 3: 从前面层级推导
-    #   - C.shape <- [A.shape, B.shape, C.dimensions]
-    level_3:
-      - C.shape
+      - x2.shape
+      - x2.value_range
+      - y.shape
 
 # ========== 隐式依赖说明 ==========
 # 
 # 隐式约束由 generate_implicit_constraints.py 自动生成，
 # 描述参数内部属性的推导关系。
 # 
-#   A.shape <- A.dimensions  (IMPLICIT-SHAPE-A: 根据dimensions生成A.shape)
-#   A.value_range <- A.dtype  (IMPLICIT-RANGE-A: 根据dtype选择A.value_range)
-#   B.shape <- B.dimensions  (IMPLICIT-SHAPE-B: 根据dimensions生成B.shape)
-#   B.value_range <- B.dtype  (IMPLICIT-RANGE-B: 根据dtype选择B.value_range)
-#   C.shape <- C.dimensions  (IMPLICIT-SHAPE-C: 根据dimensions生成C.shape)
+#   x1.shape <- x1.dimensions  (IMPLICIT-SHAPE-x1: 根据dimensions生成x1.shape)
+#   x1.value_range <- x1.dtype  (IMPLICIT-RANGE-x1: 根据dtype选择x1.value_range)
+#   x2.shape <- x2.dimensions  (IMPLICIT-SHAPE-x2: 根据dimensions生成x2.shape)
+#   x2.value_range <- x2.dtype  (IMPLICIT-RANGE-x2: 根据dtype选择x2.value_range)
+#   y.shape <- y.dimensions  (IMPLICIT-SHAPE-y: 根据dimensions生成y.shape)
 # 
 # ========== 依赖图说明 ==========
 # 
 # 类型依赖图：
-#   A.shape <- A.dimensions  (IMPLICIT-SHAPE-A)
-#   A.value_range <- A.dtype  (IMPLICIT-RANGE-A)
-#   B.shape <- B.dimensions  (IMPLICIT-SHAPE-B)
-#   B.value_range <- B.dtype  (IMPLICIT-RANGE-B)
-#   C.shape <- C.dimensions  (IMPLICIT-SHAPE-C)
-#   C.shape <- A.shape, B.shape  (C-SHAPE-002)
-#   C.dtype <- A.dtype  (C-TYPE-001)
-#   B.dtype <- A.dtype  (C-TYPE-002)
-#   transA.value <- transA.value  (C-ATTR-001)
-#   transB.value <- transB.value  (C-ATTR-002)
-#   C.dimensions <- A.dimensions  (C-DIM-001)
+#   x1.shape <- x1.dimensions  (IMPLICIT-SHAPE-x1)
+#   x1.value_range <- x1.dtype  (IMPLICIT-RANGE-x1)
+#   x2.shape <- x2.dimensions  (IMPLICIT-SHAPE-x2)
+#   x2.value_range <- x2.dtype  (IMPLICIT-RANGE-x2)
+#   y.shape <- y.dimensions  (IMPLICIT-SHAPE-y)
+#   x2.dimensions <- x1.dimensions  (C-DIM-001)
+#   y.dimensions <- x1.dimensions  (C-DIM-002)
+#   x2.dtype <- x1.dtype  (C-TYPE-001)
+#   y.dtype <- x1.dtype  (C-TYPE-002)
 # 
 # 形状依赖图：
-#   A.shape <- A.dimensions  (IMPLICIT-SHAPE-A)
-#   B.shape <- B.dimensions  (IMPLICIT-SHAPE-B)
-#   C.shape <- C.dimensions  (IMPLICIT-SHAPE-C)
-#   A.shape[1] <-> B.shape[1]  (匹配，C-SHAPE-001)
-#   C.shape <- A.shape, B.shape  (C-SHAPE-002)
+#   x1.shape <- x1.dimensions  (IMPLICIT-SHAPE-x1)
+#   x2.shape <- x2.dimensions  (IMPLICIT-SHAPE-x2)
+#   y.shape <- y.dimensions  (IMPLICIT-SHAPE-y)

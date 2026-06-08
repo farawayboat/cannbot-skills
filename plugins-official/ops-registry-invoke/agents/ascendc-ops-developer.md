@@ -3,6 +3,7 @@ name: ascendc-ops-developer
 description: Ascend C 算子开发工程师，负责代码开发、调试、优化及穿刺验证。
 mode: subagent
 skills:
+  - ascendc-blaze-best-practice
   - ascendc-tiling-design
   - ascendc-ut-develop
   - ascendc-runtime-debug

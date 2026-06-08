@@ -1,0 +1,392 @@
+{
+  "groups": [
+    {
+      "id": "gemm_2d",
+      "params": {
+        "M": [
+          16,
+          17,
+          32,
+          33,
+          64,
+          128,
+          256,
+          255,
+          257,
+          512,
+          1024,
+          4096
+        ],
+        "N": [
+          16,
+          17,
+          32,
+          33,
+          64,
+          128,
+          256,
+          255,
+          257,
+          512,
+          1024,
+          4096
+        ],
+        "K": [
+          16,
+          17,
+          32,
+          64,
+          65,
+          128,
+          256,
+          512,
+          1024,
+          4096
+        ],
+        "data_range": [
+          "normal",
+          "zero",
+          "extreme",
+          "negative",
+          "with_nan"
+        ]
+      },
+      "constraints": [
+        {
+          "formula": "M >= 16"
+        },
+        {
+          "formula": "N >= 16"
+        },
+        {
+          "formula": "K >= 16"
+        }
+      ],
+      "low_configs": [
+        {
+          "M": 16,
+          "N": 16,
+          "K": 16,
+          "data_range": "normal",
+          "_desc": "min aligned"
+        },
+        {
+          "M": 32,
+          "N": 32,
+          "K": 32,
+          "data_range": "normal",
+          "_desc": "small GEMM"
+        },
+        {
+          "M": 128,
+          "N": 128,
+          "K": 128,
+          "data_range": "normal",
+          "_desc": "medium GEMM"
+        },
+        {
+          "M": 256,
+          "N": 256,
+          "K": 256,
+          "data_range": "normal",
+          "_desc": "baseBlock shape"
+        },
+        {
+          "M": 512,
+          "N": 512,
+          "K": 512,
+          "data_range": "normal",
+          "_desc": "large GEMM"
+        },
+        {
+          "M": 1024,
+          "N": 1024,
+          "K": 1024,
+          "data_range": "normal",
+          "_desc": "LLM hidden"
+        },
+        {
+          "M": 4096,
+          "N": 4096,
+          "K": 4096,
+          "data_range": "normal",
+          "_desc": "very large"
+        },
+        {
+          "M": 16,
+          "N": 4096,
+          "K": 2048,
+          "data_range": "normal",
+          "_desc": "asymmetric decode"
+        },
+        {
+          "M": 17,
+          "N": 33,
+          "K": 65,
+          "data_range": "normal",
+          "_desc": "non-aligned odd"
+        },
+        {
+          "M": 256,
+          "N": 256,
+          "K": 256,
+          "data_range": "zero",
+          "_desc": "zero input"
+        },
+        {
+          "M": 256,
+          "N": 256,
+          "K": 256,
+          "data_range": "extreme",
+          "_desc": "extreme values"
+        },
+        {
+          "M": 256,
+          "N": 256,
+          "K": 256,
+          "data_range": "with_nan",
+          "_desc": "nan propagation"
+        }
+      ],
+      "desc_rules": [
+        {
+          "formula": "M < 256",
+          "desc": "M<baseM single tile"
+        },
+        {
+          "formula": "M >= 256",
+          "desc": "M>=baseM multi tile"
+        },
+        {
+          "formula": "K <= 64",
+          "desc": "K<=baseK single pass"
+        },
+        {
+          "formula": "K > 64",
+          "desc": "K>baseK multi pass"
+        },
+        {
+          "formula": "M % 16 != 0",
+          "desc": "M non-aligned"
+        },
+        {
+          "formula": "K % 16 != 0",
+          "desc": "K non-aligned"
+        }
+      ],
+      "per_dtype": [
+        {
+          "key": "tiling_key_0",
+          "dtype": "bfloat16",
+          "x1_dtype": "bfloat16",
+          "x2_dtype": "bfloat16",
+          "y_dtype": "bfloat16"
+        }
+      ]
+    },
+    {
+      "id": "bmm_3d",
+      "params": {
+        "M": [
+          16,
+          17,
+          32,
+          64,
+          128,
+          256
+        ],
+        "N": [
+          16,
+          17,
+          32,
+          64,
+          128,
+          256
+        ],
+        "K": [
+          16,
+          17,
+          32,
+          64,
+          128,
+          256
+        ],
+        "batch": [
+          2,
+          3,
+          4,
+          8
+        ],
+        "data_range": [
+          "normal",
+          "zero",
+          "extreme",
+          "negative",
+          "with_nan"
+        ]
+      },
+      "constraints": [
+        {
+          "formula": "M >= 16"
+        },
+        {
+          "formula": "N >= 16"
+        },
+        {
+          "formula": "K >= 16"
+        },
+        {
+          "formula": "batch >= 2"
+        }
+      ],
+      "low_configs": [
+        {
+          "M": 16,
+          "N": 16,
+          "K": 16,
+          "batch": 2,
+          "data_range": "normal",
+          "_desc": "min BMM"
+        },
+        {
+          "M": 32,
+          "N": 32,
+          "K": 32,
+          "batch": 4,
+          "data_range": "normal",
+          "_desc": "small BMM"
+        },
+        {
+          "M": 64,
+          "N": 64,
+          "K": 64,
+          "batch": 8,
+          "data_range": "normal",
+          "_desc": "medium BMM"
+        },
+        {
+          "M": 128,
+          "N": 128,
+          "K": 128,
+          "batch": 4,
+          "data_range": "normal",
+          "_desc": "large BMM"
+        },
+        {
+          "M": 256,
+          "N": 256,
+          "K": 256,
+          "batch": 2,
+          "data_range": "normal",
+          "_desc": "BMM batch=2 large"
+        },
+        {
+          "M": 17,
+          "N": 33,
+          "K": 65,
+          "batch": 3,
+          "data_range": "normal",
+          "_desc": "non-aligned BMM"
+        }
+      ],
+      "desc_rules": [
+        {
+          "formula": "batch == 2",
+          "desc": "min batch"
+        },
+        {
+          "formula": "batch > 2",
+          "desc": "multi-batch"
+        },
+        {
+          "formula": "M % 16 != 0",
+          "desc": "M non-aligned"
+        },
+        {
+          "formula": "K > 64",
+          "desc": "K multi-pass"
+        }
+      ],
+      "per_dtype": [
+        {
+          "key": "tiling_key_4",
+          "dtype": "bfloat16",
+          "x1_dtype": "bfloat16",
+          "x2_dtype": "bfloat16",
+          "y_dtype": "bfloat16"
+        }
+      ]
+    }
+  ],
+  "coverage": "high",
+  "platform": "ascend950",
+  "platform_cores": 28,
+  "attribute_diff": [
+    {
+      "attr": "x1_dtype",
+      "status": "excluded",
+      "reason": "Fixed BF16"
+    },
+    {
+      "attr": "x2_dtype",
+      "status": "excluded",
+      "reason": "Fixed BF16"
+    },
+    {
+      "attr": "y_dtype",
+      "status": "excluded",
+      "reason": "Fixed BF16"
+    },
+    {
+      "attr": "transpose_a",
+      "status": "excluded",
+      "reason": "Must be false"
+    },
+    {
+      "attr": "transpose_b",
+      "status": "excluded",
+      "reason": "Must be true"
+    },
+    {
+      "attr": "M",
+      "status": "mapped",
+      "param": "M"
+    },
+    {
+      "attr": "N",
+      "status": "mapped",
+      "param": "N"
+    },
+    {
+      "attr": "K",
+      "status": "mapped",
+      "param": "K"
+    },
+    {
+      "attr": "batch",
+      "status": "mapped",
+      "param": "batch"
+    },
+    {
+      "attr": "layout",
+      "status": "excluded",
+      "reason": "ND only"
+    },
+    {
+      "attr": "data_range",
+      "status": "mapped",
+      "param": "data_range"
+    }
+  ],
+  "_step": "S2P2",
+  "_description": "Parameter definition from path analysis and spec constraints",
+  "tiling_keys": [
+    "tiling_key_0",
+    "tiling_key_1",
+    "tiling_key_2",
+    "tiling_key_3",
+    "tiling_key_4",
+    "tiling_key_5",
+    "tiling_key_6"
+  ]
+}

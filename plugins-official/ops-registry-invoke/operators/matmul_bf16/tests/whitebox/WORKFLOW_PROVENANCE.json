@@ -1,0 +1,68 @@
+{
+  "op_name": "matmul_bf16",
+  "platform": "ascend950",
+  "npuarch": "DAV_3510",
+  "workflow_steps": [
+    {
+      "step": "S1",
+      "name": "path_list extraction",
+      "output": "path_list.json"
+    },
+    {
+      "step": "S2",
+      "name": "param definition",
+      "output": "S2P2_param_def.json"
+    },
+    {
+      "step": "S3",
+      "name": "test design",
+      "output": "test_design.md"
+    },
+    {
+      "step": "S4",
+      "name": "case generation",
+      "output": "cases.json"
+    },
+    {
+      "step": "S5",
+      "name": "coverage + mapping",
+      "output": [
+        "S5_mapped_cases_low.json",
+        "S5_mapped_cases_high.json",
+        "coverage_report.json"
+      ]
+    },
+    {
+      "step": "S6",
+      "name": "test impl + tilingkey",
+      "output": [
+        "S6_test_matmul_bf16.py",
+        "S6_tilingkey_coverage.json"
+      ]
+    },
+    {
+      "step": "S7",
+      "name": "verification + review",
+      "output": [
+        "verification_report.json",
+        "review_report.json"
+      ]
+    },
+    {
+      "step": "S8",
+      "name": "result collection",
+      "output": [
+        "results/st_result.json",
+        "results/pytest_collect.json",
+        "results/pytest_result.json"
+      ]
+    }
+  ],
+  "completeness": "all_steps_completed",
+  "skill": "ascendc-whitebox-design",
+  "workflow": "ops/ascendc-whitebox-design/",
+  "coverage_profile": {
+    "minimum_gate_cases": 25,
+    "reason": "matmul_bf16 has 2 groups (gemm_2d + bmm_3d) covering standard contraction operator scenarios with adequate tiling key diversity"
+  }
+}

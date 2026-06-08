@@ -1,0 +1,6416 @@
+{
+  "coverage_level": "high",
+  "op_name": "matmul_bf16",
+  "cases": [
+    {
+      "case_id": "ggemm_2d_M16_N16_K16_drnormal_0",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K17_drnormal_5",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K32_drnormal_10",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K64_drnormal_15",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K65_drnormal_20",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 65,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              65,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K128_drnormal_25",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K256_drnormal_30",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K512_drnormal_35",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 512,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              512,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K1024_drnormal_40",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 1024,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K4096_drnormal_45",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 4096,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              4096
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4096,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K16_drnormal_50",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 16,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K17_drnormal_55",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 17,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              17,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K32_drnormal_60",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 32,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              32,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K64_drnormal_65",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 64,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              64,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K65_drnormal_70",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 65,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              65,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K128_drnormal_75",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 128,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              128,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K256_drnormal_80",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 256,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              256,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K512_drnormal_85",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 512,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              512,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K1024_drnormal_90",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 1024,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N17_K4096_drnormal_95",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 4096,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              4096
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4096,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K16_drnormal_100",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 16,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K17_drnormal_105",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 17,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              17,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K32_drnormal_110",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 32,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              32,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K64_drnormal_115",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 64,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              64,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K65_drnormal_120",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 65,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              65,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K128_drnormal_125",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 128,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              128,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K256_drnormal_130",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 256,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              256,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K512_drnormal_135",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 512,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              512,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K1024_drnormal_140",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 1024,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N32_K4096_drnormal_145",
+      "params": {
+        "M": 16,
+        "N": 32,
+        "K": 4096,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              4096
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4096,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b2_drnormal_7201",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b3_drnormal_7206",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b4_drnormal_7211",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 4,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b8_drnormal_7216",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 8,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b2_drnormal_7221",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b3_drnormal_7226",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b4_drnormal_7231",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 4,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b8_drnormal_7236",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 8,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              8,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K32_b2_drnormal_7241",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K32_b3_drnormal_7246",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K32_b4_drnormal_7251",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "batch": 4,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4,
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K32_b8_drnormal_7256",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "batch": 8,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              8,
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K64_b2_drnormal_7261",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K64_b3_drnormal_7266",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K64_b4_drnormal_7271",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "batch": 4,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4,
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K64_b8_drnormal_7276",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "batch": 8,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              8,
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K128_b2_drnormal_7281",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K128_b3_drnormal_7286",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K128_b4_drnormal_7291",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "batch": 4,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4,
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K128_b8_drnormal_7296",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "batch": 8,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              8,
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K16_drnormal_150",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 16,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K17_drnormal_155",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 17,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              17,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K32_drnormal_160",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 32,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              32,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K64_drnormal_165",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 64,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              64,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K65_drnormal_170",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 65,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              65,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K128_drnormal_175",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 128,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              128,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K256_drnormal_180",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 256,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              256,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K512_drnormal_185",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 512,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              512,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K1024_drnormal_190",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 1024,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N33_K4096_drnormal_195",
+      "params": {
+        "M": 16,
+        "N": 33,
+        "K": 4096,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              4096
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4096,
+              33
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              33
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K16_drnormal_200",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 16,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K17_drnormal_205",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 17,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              17,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K32_drnormal_210",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 32,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              32,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K64_drnormal_215",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 64,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              64,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K65_drnormal_220",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 65,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              65,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K128_drnormal_225",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 128,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              128,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K256_drnormal_230",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 256,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              256,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K512_drnormal_235",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 512,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              512,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K1024_drnormal_240",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 1024,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N64_K4096_drnormal_245",
+      "params": {
+        "M": 16,
+        "N": 64,
+        "K": 4096,
+        "data_range": "normal",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              4096
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4096,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K256_b2_drnormal_7301",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K256_b3_drnormal_7306",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K256_b4_drnormal_7311",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "batch": 4,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4,
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K256_b8_drnormal_7316",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "batch": 8,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch; K multi-pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              8,
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N17_K16_b2_drnormal_7321",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 16,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N17_K16_b3_drnormal_7326",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 16,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N17_K16_b4_drnormal_7331",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 16,
+        "batch": 4,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              4,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N17_K16_b8_drnormal_7336",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 16,
+        "batch": 8,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              8,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N17_K17_b2_drnormal_7341",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 17,
+        "batch": 2,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              2,
+              17,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N17_K17_b3_drnormal_7346",
+      "params": {
+        "M": 16,
+        "N": 17,
+        "K": 17,
+        "batch": 3,
+        "data_range": "normal",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          },
+          "x2": {
+            "shape": [
+              3,
+              17,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "normal"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K16_drzero_1",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K16_drextreme_2",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K16_drnegative_3",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K16_drwith_nan_4",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K17_drzero_6",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K17_drextreme_7",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K17_drnegative_8",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K17_drwith_nan_9",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K32_drzero_11",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K32_drextreme_12",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K32_drnegative_13",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K32_drwith_nan_14",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K64_drzero_16",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K64_drextreme_17",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K64_drnegative_18",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K64_drwith_nan_19",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 64,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K<=baseK single pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              64
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              64,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K65_drzero_21",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 65,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              65,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K65_drextreme_22",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 65,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              65,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K65_drnegative_23",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 65,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              65,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K65_drwith_nan_24",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 65,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass; K non-aligned"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              65
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              65,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K128_drzero_26",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K128_drextreme_27",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K128_drnegative_28",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K128_drwith_nan_29",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 128,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              128,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K256_drzero_31",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K256_drextreme_32",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K256_drnegative_33",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K256_drwith_nan_34",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 256,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              256
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              256,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K512_drzero_36",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 512,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              512,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K512_drextreme_37",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 512,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              512,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K512_drnegative_38",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 512,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              512,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K512_drwith_nan_39",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 512,
+        "data_range": "with_nan",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              512
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              512,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K1024_drzero_41",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 1024,
+        "data_range": "zero",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K1024_drextreme_42",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 1024,
+        "data_range": "extreme",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "ggemm_2d_M16_N16_K1024_drnegative_43",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 1024,
+        "data_range": "negative",
+        "_group": "gemm_2d",
+        "_desc": "M<baseM single tile; K>baseK multi pass"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              16,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              1024,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b2_drzero_7202",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 2,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b2_drextreme_7203",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 2,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b2_drnegative_7204",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 2,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b2_drwith_nan_7205",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 2,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b3_drzero_7207",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 3,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b3_drextreme_7208",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 3,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b3_drnegative_7209",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 3,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b3_drwith_nan_7210",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 3,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b4_drzero_7212",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 4,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b4_drextreme_7213",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 4,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b4_drnegative_7214",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 4,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b4_drwith_nan_7215",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 4,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b8_drzero_7217",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 8,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b8_drextreme_7218",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 8,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b8_drnegative_7219",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 8,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K16_b8_drwith_nan_7220",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 16,
+        "batch": 8,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b2_drzero_7222",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 2,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              2,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b2_drextreme_7223",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 2,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              2,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b2_drnegative_7224",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 2,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              2,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b2_drwith_nan_7225",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 2,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              2,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b3_drzero_7227",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 3,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              3,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b3_drextreme_7228",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 3,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              3,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b3_drnegative_7229",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 3,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              3,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b3_drwith_nan_7230",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 3,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              3,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              3,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              3,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b4_drzero_7232",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 4,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              4,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b4_drextreme_7233",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 4,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              4,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b4_drnegative_7234",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 4,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              4,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b4_drwith_nan_7235",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 4,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              4,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              4,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              4,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b8_drzero_7237",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 8,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              8,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b8_drextreme_7238",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 8,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              8,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b8_drnegative_7239",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 8,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              8,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K17_b8_drwith_nan_7240",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 17,
+        "batch": 8,
+        "data_range": "with_nan",
+        "_group": "bmm_3d",
+        "_desc": "multi-batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              8,
+              16,
+              17
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          },
+          "x2": {
+            "shape": [
+              8,
+              17,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "with_nan"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              8,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K32_b2_drzero_7242",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "batch": 2,
+        "data_range": "zero",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          },
+          "x2": {
+            "shape": [
+              2,
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "zero"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K32_b2_drextreme_7243",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "batch": 2,
+        "data_range": "extreme",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          },
+          "x2": {
+            "shape": [
+              2,
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "extreme"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    },
+    {
+      "case_id": "gbmm_3d_M16_N16_K32_b2_drnegative_7244",
+      "params": {
+        "M": 16,
+        "N": 16,
+        "K": 32,
+        "batch": 2,
+        "data_range": "negative",
+        "_group": "bmm_3d",
+        "_desc": "min batch"
+      },
+      "tensors": {
+        "inputs": {
+          "x1": {
+            "shape": [
+              2,
+              16,
+              32
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          },
+          "x2": {
+            "shape": [
+              2,
+              32,
+              16
+            ],
+            "dtype": "bfloat16",
+            "_data_range": "negative"
+          }
+        },
+        "outputs": {
+          "y": {
+            "shape": [
+              2,
+              16,
+              16
+            ],
+            "dtype": "bfloat16"
+          }
+        }
+      },
+      "enabled": true
+    }
+  ]
+}

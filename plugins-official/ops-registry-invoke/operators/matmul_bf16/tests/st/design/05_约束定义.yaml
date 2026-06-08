@@ -1,153 +1,111 @@
-# matmul_bf16 算子约束关系定义
-# 真值源: operators/matmul_bf16/docs/spec.yaml
-# C = A @ B^T, 仅支持 transA=false, transB=true, bfloat16 输入输出
+# ============================================================
+# matmul_bf16 — 约束关系定义
+# BF16-only 矩阵乘法，Ascend950 (DAV_3510), Blaze/tensor_api Cube 路径
+# ============================================================
 
 metadata:
-  operator: "aclnnMatmulBf16"
+  operator: "matmul_bf16"
   version: "1.0"
-  description: "matmul_bf16算子约束关系定义 — C[m,n]=Σ_k A[m,k]·B[n,k]"
+  description: "matmul_bf16 算子约束关系定义 — BF16 矩阵乘法 C = A × B"
 
+# ── 因子节点定义 ──
 factors:
-  # ── Tensor 输入 A ──
-  A.dtype: {type: dtype, param: A, io_type: input}
-  A.shape: {type: shape, param: A, io_type: input}
-  A.format: {type: format, param: A, io_type: input}
-  A.exist: {type: exist, param: A, io_type: input}
-  A.dimensions: {type: dimensions, param: A, io_type: input}
+  # 输入 x1（左矩阵 A）
+  x1.dtype: {type: dtype, param: x1, io_type: input}
+  x1.shape: {type: shape, param: x1, io_type: input}
+  x1.format: {type: format, param: x1, io_type: input}
+  x1.exist: {type: exist, param: x1, io_type: input}
+  x1.dimensions: {type: dimensions, param: x1, io_type: input}
 
-  # ── Tensor 输入 B ──
-  B.dtype: {type: dtype, param: B, io_type: input}
-  B.shape: {type: shape, param: B, io_type: input}
-  B.format: {type: format, param: B, io_type: input}
-  B.exist: {type: exist, param: B, io_type: input}
-  B.dimensions: {type: dimensions, param: B, io_type: input}
+  # 输入 x2（右矩阵 B）
+  x2.dtype: {type: dtype, param: x2, io_type: input}
+  x2.shape: {type: shape, param: x2, io_type: input}
+  x2.format: {type: format, param: x2, io_type: input}
+  x2.exist: {type: exist, param: x2, io_type: input}
+  x2.dimensions: {type: dimensions, param: x2, io_type: input}
 
-  # ── Scalar 属性 ──
-  transA.dtype: {type: dtype, param: transA, io_type: input}
-  transA.exist: {type: exist, param: transA, io_type: input}
-  transA.value: {type: value, param: transA, io_type: input}
+  # 输出 y（输出矩阵 C）
+  y.dtype: {type: dtype, param: y, io_type: output}
+  y.shape: {type: shape, param: y, io_type: output}
+  y.format: {type: format, param: y, io_type: output}
+  y.exist: {type: exist, param: y, io_type: output}
+  y.dimensions: {type: dimensions, param: y, io_type: output}
 
-  transB.dtype: {type: dtype, param: transB, io_type: input}
-  transB.exist: {type: exist, param: transB, io_type: input}
-  transB.value: {type: value, param: transB, io_type: input}
-
-  # ── Tensor 输出 C ──
-  C.dtype: {type: dtype, param: C, io_type: output}
-  C.shape: {type: shape, param: C, io_type: output}
-  C.format: {type: format, param: C, io_type: output}
-  C.exist: {type: exist, param: C, io_type: output}
-  C.dimensions: {type: dimensions, param: C, io_type: output}
-
+# ── 约束定义 ──
 constraints:
 
   # ========================================
   # 隐式约束（自动生成）
   # ========================================
 
-  - id: "IMPLICIT-SHAPE-A"
+  - id: "IMPLICIT-SHAPE-x1"
     type: calculate
-    sources: [A.dimensions]
-    target: "A.shape"
+    sources: [x1.dimensions]
+    target: "x1.shape"
     expression: "derive_shape_from_dimensions(sources[0])"
-    description: "根据dimensions生成A.shape"
+    description: "根据dimensions生成x1.shape"
     implicit: True
-  - id: "IMPLICIT-RANGE-A"
+  - id: "IMPLICIT-RANGE-x1"
     type: calculate
-    sources: [A.dtype]
-    target: "A.value_range"
+    sources: [x1.dtype]
+    target: "x1.value_range"
     expression: "derive_value_range_from_dtype(sources[0])"
-    description: "根据dtype选择A.value_range"
+    description: "根据dtype选择x1.value_range"
     implicit: True
-  - id: "IMPLICIT-SHAPE-B"
+  - id: "IMPLICIT-SHAPE-x2"
     type: calculate
-    sources: [B.dimensions]
-    target: "B.shape"
+    sources: [x2.dimensions]
+    target: "x2.shape"
     expression: "derive_shape_from_dimensions(sources[0])"
-    description: "根据dimensions生成B.shape"
+    description: "根据dimensions生成x2.shape"
     implicit: True
-  - id: "IMPLICIT-RANGE-B"
+  - id: "IMPLICIT-RANGE-x2"
     type: calculate
-    sources: [B.dtype]
-    target: "B.value_range"
+    sources: [x2.dtype]
+    target: "x2.value_range"
     expression: "derive_value_range_from_dtype(sources[0])"
-    description: "根据dtype选择B.value_range"
+    description: "根据dtype选择x2.value_range"
     implicit: True
-  - id: "IMPLICIT-SHAPE-C"
+  - id: "IMPLICIT-SHAPE-y"
     type: calculate
-    sources: [C.dimensions]
-    target: "C.shape"
+    sources: [y.dimensions]
+    target: "y.shape"
     expression: "derive_shape_from_dimensions(sources[0])"
-    description: "根据dimensions生成C.shape"
+    description: "根据dimensions生成y.shape"
     implicit: True
 
-  # ========== Shape 约束 ==========
+  # ========== 维度一致性约束 ==========
 
-  # C-SHAPE-001: K维必须相等 — A.shape[1] == B.shape[1]
-  # spec.yaml: global_constraints[0] "a.shape[1] == b.shape[1] (K维必须相等)"
-  - id: "C-SHAPE-001"
-    type: match
-    sources: ["A.shape"]
-    source_index: 1
-    target: "B.shape"
-    target_index: 1
-    description: "K维匹配: A.shape[1] == B.shape[1]"
-
-  # C-SHAPE-002: 输出shape计算 — C.shape = [A.shape[0], B.shape[0]] = [M, N]
-  # spec.yaml: outputs[0].shape_rule "c.shape = (a.shape[0], b.shape[0])"
-  - id: "C-SHAPE-002"
-    type: calculate
-    sources: ["A.shape", "B.shape"]
-    target: "C.shape"
-    expression: "[sources[0][0], sources[1][0]]"
-    description: "C.shape = [M, N] = [A.shape[0], B.shape[0]]"
-
-  # ========== Dtype 约束 ==========
-
-  # C-TYPE-001: 输出dtype = 输入dtype (spec.yaml dtype_rule: c.dtype = a.dtype)
-  - id: "C-TYPE-001"
-    type: calculate
-    sources: ["A.dtype"]
-    target: "C.dtype"
-    expression: "sources[0]"
-    description: "C.dtype = A.dtype（输出dtype等于输入A的dtype）"
-
-  # C-TYPE-002: A和B dtype必须一致（spec.yaml: dtype_policy仅支持bf16组合）
-  - id: "C-TYPE-002"
-    type: calculate
-    sources: ["A.dtype"]
-    target: "B.dtype"
-    expression: "sources[0]"
-    description: "B.dtype = A.dtype（A和B dtype必须一致，仅支持bfloat16）"
-
-  # ========== Attribute 约束 ==========
-
-  # C-ATTR-001: transA固定为false（正常用例）
-  # spec.yaml: attributes[0] "当前版本仅支持false，传入true将返回错误"
-  # boundary_conditions: "transA=true（不支持）→ 报错"
-  - id: "C-ATTR-001"
-    type: calculate
-    sources: ["transA.value"]
-    target: "transA.value"
-    expression: "False"
-    description: "transA固定为false（正常用例）；transA=true为L2异常用例（报错ACLNN_ERR_PARAM_INVALID）"
-
-  # C-ATTR-002: transB固定为true（正常用例）
-  # spec.yaml: attributes[1] "当前版本仅支持true，传入false将返回错误"
-  # boundary_conditions: "transB=false（不支持）→ 报错"
-  - id: "C-ATTR-002"
-    type: calculate
-    sources: ["transB.value"]
-    target: "transB.value"
-    expression: "True"
-    description: "transB固定为true（正常用例）；transB=false为L2异常用例（报错ACLNN_ERR_PARAM_INVALID）"
-
-  # ========== Dimensions 约束 ==========
-
-  # C-DIM-001: 输出维度 = 2（与输入一致）
-  # spec.yaml: rank_range [2, 2] for all tensors
+  # x2.dimensions = x1.dimensions（维度数必须一致）
   - id: "C-DIM-001"
     type: calculate
-    sources: ["A.dimensions"]
-    target: "C.dimensions"
+    sources: ["x1.dimensions"]
+    target: "x2.dimensions"
     expression: "sources[0]"
-    description: "C.dimensions = A.dimensions = 2（输出维度等于输入维度）"
+    description: "x2 维度数与 x1 一致"
+
+  # y.dimensions = x1.dimensions
+  - id: "C-DIM-002"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "y.dimensions"
+    expression: "sources[0]"
+    description: "y 维度数与 x1 一致"
+
+  # ========== 数据类型约束 ==========
+
+  # x2.dtype = x1.dtype（均为 bfloat16）
+  - id: "C-TYPE-001"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "x2.dtype"
+    expression: "sources[0]"
+    description: "x2 类型与 x1 一致（均为 bfloat16）"
+
+  # y.dtype = x1.dtype
+  - id: "C-TYPE-002"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "y.dtype"
+    expression: "sources[0]"
+    description: "输出类型等于 x1 类型"

@@ -1,73 +1,58 @@
-# Probe3: 非 16 对齐尾块验证 — 结果报告
+# probe3_non_aligned 穿刺结果
 
-## 状态：✅通过
+## 状态: ✅ 通过
 
 ## 验证摘要
 
 | 验证项 | 结果 | 详情 |
 |-------|------|------|
-| 编译 | ✅通过 | Bisheng ASC 编译成功，kernel 二进制已生成 |
-| NPU 运行 | ✅通过 | M=100, K=100, N=100, transB=true 非对齐 shape 正常执行 |
-| 精度比对 | ✅通过 | MERE = 0.000000, MARE = 0.000000（逐元素零误差） |
+| 编译 | 通过 | Bisheng 编译成功，Kernel 二进制已生成 |
+| NPU 运行 | 通过 | 100×100×100 bf16 matmul (transB=true) 成功执行 |
+| 精度验证 | 通过 | NPU vs CPU golden: max abs_err=0.0, max rel_err=0.0, 0/10000 元素超容差 |
+| 尾块处理 | 正确 | mTailCnt=1, nTailCnt=1（100-96=4 尾块），输出完整正确 |
 
 ## 穿刺配置
 
 | 参数 | 值 |
-|------|-----|
-| 穿刺编号 | probe3_non_aligned |
-| TilingKey | 1（单一分支, transA=false, transB=true） |
-| Dtype | bfloat16 |
-| Memory Strategy | NO_FULL_LOAD_MODE（SWAT 流式） |
+|------|----|
 | Shape | M=100, K=100, N=100 |
-| 精度要求 | MERE < 0.00781, MARE < 0.0781 |
+| Dtype | bfloat16 |
+| transB | true (DNExtLayoutPtn) |
+| Memory Strategy | NO_FULL_LOAD (SWAT) |
+| TilingKey | 单 key（Blaze 无多 key） |
 
-## Tiling 参数
+## Tiling 数据
 
-| 字段 | 值 | 说明 |
-|------|-----|------|
-| usedCoreNum | 16 | 启动核数 |
-| m | 100 | 问题规模 M |
-| n | 100 | 问题规模 N |
-| k | 100 | 问题规模 K |
-| baseM | 32 | L0 M 方向切分颗粒 |
-| baseN | 32 | L0 N 方向切分颗粒 |
-| baseK | 112 | L0 K 方向切分颗粒 |
-| kL1 | 448 | L1 K 方向窗口（baseK × stepK） |
-| mL1 | 32 | L1 M 方向覆盖 |
-| nL1 | 32 | L1 N 方向覆盖 |
-| mTailCnt | 1 | M 尾块 split 次数（100 % 32 = 4，非对齐） |
-| nTailCnt | 1 | N 尾块 split 次数（100 % 32 = 4，非对齐） |
+| 参数 | 值 | 说明 |
+|------|----|------|
+| usedCoreNum | 16 | 实际启动核数 |
+| baseM | 32 | L0 M 切分颗粒 |
+| baseN | 32 | L0 N 切分颗粒 |
+| baseK | 112 | L0 K 切分颗粒 |
+| kL1 | 448 | L1 K 方向窗口 |
+| mTailCnt | 1 | M 尾块 split 次数 |
+| nTailCnt | 1 | N 尾块 split 次数 |
 | l0cDB | 2 | L0C ping-pong 级数 |
+| l1BufferNum | 2 | L1 双缓冲 |
 
-## 精度结果
+## 精度详情
 
-| 指标 | 值 | 阈值 | 判定 |
-|------|-----|------|------|
-| MERE (max relative error) | 0.000000 | < 0.00781 | ✅PASS |
-| MARE (mean relative error) | 0.000000 | < 0.0781 | ✅PASS |
+- 容差标准: bf16 rtol=2e-2 / atol=2e-2 (spec.yaml numerical_tolerance)
+- 实测精度: max abs_err = 0.0, max rel_err = 0.0
+- 超容差元素: 0 / 10000
+- **远优于** 容差上限，非对齐尾块处理无精度退化
 
-## 关键验证结论
+## 编译修复记录
 
-1. **Tiling 引擎尾块切分**：MatmulTilingSwat 正确处理非 16 对齐 shape (M=100, K=100, N=100)，自动计算 baseM=32, baseN=32 的切分参数，mTailCnt=1 和 nTailCnt=1 表示有尾块需要处理。
-
-2. **Slice 自动夹断**：tensor_api 的 MakeTensor + Slice 在尾块（M%32=4, N%32=4 的非对齐部分）正确夹断，不会读取越界数据。
-
-3. **非对齐 shape 精度**：逐元素精度达到零误差（MERE=0），完美匹配 golden。这是因为 bf16 的精度分辨率足够表示这些计算结果，且 fp32 L0C 累加后 Fixpipe cast bf16 与 golden（A.float() @ B.T.float() cast bf16）语义一致。
-
-4. **DNExtLayoutPtn（transB=true）验证**：B 矩阵列主序加载路径（GM DNExt → L1 ZN → L0B ZN）正常工作，物理转置由 GM→L1 层格式转换完成，L1→L0B 仅做 ZN→ZN NORMAL 拷贝。
-
-## 修复记录
-
-| 问题 | 根因 | 修复 |
+| 问题 | 原因 | 修复 |
 |------|------|------|
-| 编译报错 `no matching function for call to 'Copy'` | `FixpipeParams` 不满足通用 `Te::Copy()` 4 参数 overload 的 `IsCopyQuantParamV` SFINAE 约束 | 将 `AscendC::Te::Copy(CopyL0C2GM, gmC, tensorL0C, FixpipeParams{})` 改为 `copyL0C2GM.Call(gmC, tensorL0C, FixpipeParams{})`，走 atom 自有的 `CopyUnpack → CopyL0C2GM::Copy → DataCopyImpl` 链路 |
-| tensor_api include 路径缺失 | CMakeLists.txt 仅添加 `third_party/tensor_api` 根目录，未添加 `include` 和 `impl` 子目录 | CMakeLists.txt 中 `matmul_tensor_api` 的 include directories 补充 `third_party/tensor_api/include` 和 `third_party/tensor_api/impl` |
+| `Copy(CopyL0C2GM, gmC, tensorL0C, FixpipeParams{...})` 编译失败 | `FixpipeParams` 不满足 `IsCopyQuantParamV` trait，不能作为 `Copy()` 的第 4 参数 | 改用 `.with(FixpipeParams{...})` 将 FixpipeParams 嵌入 CopyAtom，再调用 3-参数 `Copy()` |
+| tensor_api 头文件找不到 | 初始 CMake 仅包含 `third_party/tensor_api` 路径，`impl/` 和 `include/` 子目录未被搜索 | CMake 添加 `third_party/tensor_api/include` 和 `third_party/tensor_api/impl` 为额外搜索路径 |
 
-## 运行环境
+## 关键发现
 
-- **NPU 设备**: Ascend950 (DAV_3510)
-- **CANN 版本**: 9.0.0
-- **编译器**: Bisheng (ASC 模式, --npu-arch=dav-3510)
+1. **非对齐尾块处理正确**: 100×100×100（M/N 尾块 100-96=4 元素）通过 SWAT Tiling 的 mTailCnt/nTailCnt 机制正确处理
+2. **精度无退化**: 非对齐 shape 精度与对齐 shape 一致（0 误差），远优于 bf16 容差标准
+3. **FixpipeParams API**: 当前 tensor_api 版本要求通过 `MakeCopy(CopyL0C2GM{}).with(FixpipeParams{...})` 传递 Fixpipe 参数，不能作为 `Copy()` 的量化参数
 
----
-*生成时间: 2026-06-05 | 执行者: Developer Agent (scene: probe)*
+## 运行环境: NPU

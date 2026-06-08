@@ -1,0 +1,149 @@
+{
+  "groups": {
+    "gemm_2d": {
+      "case_count": 7212,
+      "single_factor": {
+        "M": {
+          "expected": 12,
+          "covered": 12,
+          "missing": []
+        },
+        "N": {
+          "expected": 12,
+          "covered": 12,
+          "missing": []
+        },
+        "K": {
+          "expected": 10,
+          "covered": 10,
+          "missing": []
+        },
+        "data_range": {
+          "expected": 5,
+          "covered": 5,
+          "missing": []
+        }
+      },
+      "pairwise": {
+        "M × N": {
+          "expected": 144,
+          "covered": 144,
+          "coverage_pct": 100.0
+        },
+        "M × K": {
+          "expected": 120,
+          "covered": 120,
+          "coverage_pct": 100.0
+        },
+        "M × data_range": {
+          "expected": 60,
+          "covered": 60,
+          "coverage_pct": 100.0
+        },
+        "N × K": {
+          "expected": 120,
+          "covered": 120,
+          "coverage_pct": 100.0
+        },
+        "N × data_range": {
+          "expected": 60,
+          "covered": 60,
+          "coverage_pct": 100.0
+        },
+        "K × data_range": {
+          "expected": 50,
+          "covered": 50,
+          "coverage_pct": 100.0
+        }
+      },
+      "missing_pairs_sample": []
+    },
+    "bmm_3d": {
+      "case_count": 4326,
+      "single_factor": {
+        "M": {
+          "expected": 6,
+          "covered": 6,
+          "missing": []
+        },
+        "N": {
+          "expected": 6,
+          "covered": 6,
+          "missing": []
+        },
+        "K": {
+          "expected": 6,
+          "covered": 6,
+          "missing": []
+        },
+        "batch": {
+          "expected": 4,
+          "covered": 4,
+          "missing": []
+        },
+        "data_range": {
+          "expected": 5,
+          "covered": 5,
+          "missing": []
+        }
+      },
+      "pairwise": {
+        "M × N": {
+          "expected": 36,
+          "covered": 36,
+          "coverage_pct": 100.0
+        },
+        "M × K": {
+          "expected": 36,
+          "covered": 36,
+          "coverage_pct": 100.0
+        },
+        "M × batch": {
+          "expected": 24,
+          "covered": 24,
+          "coverage_pct": 100.0
+        },
+        "M × data_range": {
+          "expected": 30,
+          "covered": 30,
+          "coverage_pct": 100.0
+        },
+        "N × K": {
+          "expected": 36,
+          "covered": 36,
+          "coverage_pct": 100.0
+        },
+        "N × batch": {
+          "expected": 24,
+          "covered": 24,
+          "coverage_pct": 100.0
+        },
+        "N × data_range": {
+          "expected": 30,
+          "covered": 30,
+          "coverage_pct": 100.0
+        },
+        "K × batch": {
+          "expected": 24,
+          "covered": 24,
+          "coverage_pct": 100.0
+        },
+        "K × data_range": {
+          "expected": 30,
+          "covered": 30,
+          "coverage_pct": 100.0
+        },
+        "batch × data_range": {
+          "expected": 20,
+          "covered": 20,
+          "coverage_pct": 100.0
+        }
+      },
+      "missing_pairs_sample": []
+    }
+  },
+  "summary": {
+    "total_cases": 11538,
+    "avg_pairwise_coverage_pct": 100.0
+  }
+}
