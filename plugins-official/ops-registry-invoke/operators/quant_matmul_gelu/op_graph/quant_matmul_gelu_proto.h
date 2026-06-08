@@ -12,8 +12,9 @@
  * \file quant_matmul_gelu_proto.h
  * \brief quant_matmul_gelu IR 算子原型定义
  *
- * 4 输入 (x1: INT8, x2: INT8, scale: FLOAT, pertoken_scale: FLOAT) + 1 输出 (y: BF16)
- * out = gelu( (x1 @ x2^T) * scale[n] * pertoken_scale[m] )
+ * 5 输入 (x1: INT8, x2: INT8, scale: FLOAT, pertoken_scale: FLOAT, bias: FLOAT) + 1 输出 (y: BF16)
+ * out = gelu( (x1 @ x2^T) * scale[n] * pertoken_scale[m] + bias[n] )
+ * 注：bias 的 aclnn 外部接口为 bfloat16，L2 层 cast 为 float 后下发。
  */
 
 #ifndef OPS_OP_PROTO_INC_QUANT_MATMUL_GELU_H_
@@ -29,6 +30,7 @@ REG_OP(QuantMatmulGelu)
     .INPUT(x2, TensorType({DT_INT8}))
     .INPUT(scale, TensorType({DT_FLOAT}))
     .INPUT(pertoken_scale, TensorType({DT_FLOAT}))
+    .INPUT(bias, TensorType({DT_FLOAT}))
     .OUTPUT(y, TensorType({DT_BF16}))
     .OP_END_FACTORY_REG(QuantMatmulGelu)
 

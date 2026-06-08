@@ -17,7 +17,8 @@
  *   - x2[n, k]            int8     (右矩阵, 转置语义)
  *   - scale[n]            float32  (perchannel 反量化因子)
  *   - pertoken_scale[m]   float    (pertoken 反量化因子)
- *   - y[m, n]             bfloat16 (out = gelu((x1@x2^T) * scale * pertoken_scale))
+ *   - bias[n]             float    (perchannel bias，aclnn 外部接口为 bf16，L2 层 cast 为 float)
+ *   - y[m, n]             bfloat16 (out = gelu((x1@x2^T) * scale * pertoken_scale + bias))
  *
  * 仅支持 Ascend950 (DAV_3510) 架构。无属性（转置语义固定）。
  */
@@ -48,6 +49,14 @@ public:
             .UnknownShapeFormat({ge::FORMAT_ND})
             .AutoContiguous();
         this->Input("pertoken_scale")
+            .ParamType(REQUIRED)
+            .DataType({ge::DT_FLOAT})
+            .Format({ge::FORMAT_ND})
+            .UnknownShapeFormat({ge::FORMAT_ND})
+            .AutoContiguous();
+        // bias: aclnn 外部接口为 bfloat16，框架会将自定义 AiCore 算子的 bf16 输入
+        //       自动 cast 为 float，故 kernel 侧按 float 注册，L2 层显式 cast。
+        this->Input("bias")
             .ParamType(REQUIRED)
             .DataType({ge::DT_FLOAT})
             .Format({ge::FORMAT_ND})

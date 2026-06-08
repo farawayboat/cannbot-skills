@@ -12,11 +12,12 @@
  * @file test_aclnn_quant_matmul_gelu.cpp
  * @brief aclnn 调用示例 - quant_matmul + gelu 融合算子（读取 bin 输入与 golden）
  *
- * out = gelu_tanh( (x1 @ x2^T) * scale[n] * pertoken_scale[m] )
+ * out = gelu_tanh( (x1 @ x2^T) * scale[n] * pertoken_scale[m] + bias[n] )
  *   - x1[M, K]            int8
  *   - x2[N, K]            int8     (转置语义)
  *   - scale[N]            float32
  *   - pertoken_scale[M]   float32
+ *   - bias[N]             bfloat16
  *   - out[M, N]           bfloat16
  *
  * 输入与 golden 由 gen_golden.py（torch BLAS matmul）预先生成为 bin，
@@ -24,7 +25,7 @@
  *
  * 用法: ./test_aclnn_quant_matmul_gelu M K N [data_dir]   (data_dir 默认 ./data)
  *   data_dir 内需含: input/x1.bin / input/x2.bin / input/scale.bin /
- *                    input/pertoken_scale.bin / output/golden.bin
+ *                    input/pertoken_scale.bin / input/bias.bin / output/golden.bin
  */
 
 #include <iostream>
@@ -136,6 +137,7 @@ int main(int argc, char** argv)
     std::vector<int64_t> x2Shape = {N, K};
     std::vector<int64_t> scaleShape = {N};
     std::vector<int64_t> ptShape = {M};
+    std::vector<int64_t> biasShape = {N};
     std::vector<int64_t> yShape = {M, N};
 
     // ---- 读取 gen_golden.py 生成的输入与 golden ----
@@ -143,6 +145,7 @@ int main(int argc, char** argv)
     std::vector<int8_t> x2Host(N * K);
     std::vector<float> scaleHost(N);
     std::vector<float> ptHost(M);
+    std::vector<uint16_t> biasHost(N);   // bf16 stored as uint16
     std::vector<uint16_t> goldenHost(M * N);
     std::vector<uint16_t> yHost(M * N, 0);
 
@@ -150,6 +153,7 @@ int main(int argc, char** argv)
         && ReadBin(dataDir + "/input/x2.bin", x2Host)
         && ReadBin(dataDir + "/input/scale.bin", scaleHost)
         && ReadBin(dataDir + "/input/pertoken_scale.bin", ptHost)
+        && ReadBin(dataDir + "/input/bias.bin", biasHost)
         && ReadBin(dataDir + "/output/golden.bin", goldenHost);
     CHECK_RET(ok, LOG_PRINT("Failed to read input/golden bins from %s. "
         "请先运行: python3 gen_golden.py %ld %ld %ld %s\n",
@@ -160,6 +164,7 @@ int main(int argc, char** argv)
     aclTensor* x2 = nullptr; void* x2Dev = nullptr;
     aclTensor* scale = nullptr; void* scaleDev = nullptr;
     aclTensor* pt = nullptr; void* ptDev = nullptr;
+    aclTensor* bias = nullptr; void* biasDev = nullptr;
     aclTensor* y = nullptr; void* yDev = nullptr;
 
     ret = CreateAclTensor(x1Host, x1Shape, &x1Dev, aclDataType::ACL_INT8, &x1);
@@ -170,13 +175,15 @@ int main(int argc, char** argv)
     CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(ptHost, ptShape, &ptDev, aclDataType::ACL_FLOAT, &pt);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
+    ret = CreateAclTensor(biasHost, biasShape, &biasDev, aclDataType::ACL_BF16, &bias);
+    CHECK_RET(ret == ACL_SUCCESS, return ret);
     ret = CreateAclTensor(yHost, yShape, &yDev, aclDataType::ACL_BF16, &y);
     CHECK_RET(ret == ACL_SUCCESS, return ret);
 
     // ---- 第一段接口: GetWorkspaceSize ----
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor = nullptr;
-    ret = aclnnQuantMatmulGeluGetWorkspaceSize(x1, x2, scale, pt, y, &workspaceSize, &executor);
+    ret = aclnnQuantMatmulGeluGetWorkspaceSize(x1, x2, scale, pt, bias, y, &workspaceSize, &executor);
     CHECK_RET(ret == ACL_SUCCESS,
         LOG_PRINT("aclnnQuantMatmulGeluGetWorkspaceSize failed. ERROR: %d\n", ret); return ret);
     LOG_PRINT("workspaceSize = %lu\n", workspaceSize);
@@ -237,9 +244,9 @@ int main(int argc, char** argv)
 
     // ---- 释放 ----
     aclDestroyTensor(x1); aclDestroyTensor(x2); aclDestroyTensor(scale);
-    aclDestroyTensor(pt); aclDestroyTensor(y);
+    aclDestroyTensor(pt); aclDestroyTensor(bias); aclDestroyTensor(y);
     aclrtFree(x1Dev); aclrtFree(x2Dev); aclrtFree(scaleDev);
-    aclrtFree(ptDev); aclrtFree(yDev);
+    aclrtFree(ptDev); aclrtFree(biasDev); aclrtFree(yDev);
     if (workspaceSize > 0) aclrtFree(workspaceAddr);
     aclrtDestroyStream(stream);
     aclrtResetDevice(deviceId);

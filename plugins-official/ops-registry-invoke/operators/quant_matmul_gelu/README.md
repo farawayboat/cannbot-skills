@@ -6,12 +6,12 @@ MIX 架构（AIC 做 matmul，AIV 做反量化与 GELU），仅支持 **Ascend95
 ## 数学定义
 
 ```
-out = gelu_tanh( (x1 @ x2^T) * scale[n] * pertoken_scale[m] )
+out = gelu_tanh( (x1 @ x2^T) * scale[n] * pertoken_scale[m] + bias[n] )
 
 gelu_tanh(v) = 0.5 * v * (1 + tanh( sqrt(2/pi) * (v + 0.044715 * v^3) ))
 ```
 
-其中 `x1 @ x2^T` 为 int8×int8 的 int32 累加结果。
+其中 `x1 @ x2^T` 为 int8×int8 的 int32 累加结果；bias 为 perchannel（按 N）偏置，在 gelu 之前相加。
 
 ## 输入/输出规格
 
@@ -21,9 +21,13 @@ gelu_tanh(v) = 0.5 * v * (1 + tanh( sqrt(2/pi) * (v + 0.044715 * v^3) ))
 | x2              | (N, K)    | int8      | 右矩阵，转置语义 (x1 @ x2^T)  |
 | scale           | (N,)      | float32   | perchannel 反量化因子（按 N） |
 | pertoken_scale  | (M,)      | float32   | pertoken 反量化因子（按 M）   |
+| bias            | (N,)      | bfloat16  | perchannel 偏置（按 N）       |
 | y (out)         | (M, N)    | bfloat16  | 输出                          |
 
 约束：2D GEMM（无 batch）；`x1.K == x2.K`；`M, N, K >= 16`。
+
+> bias 的 aclnn 外部接口为 bfloat16；registry 框架会把自定义 AiCore 算子的 bf16 输入自动 cast 为 float，
+> 故 kernel/op 侧按 float 注册，aclnn L2 层显式 `l0op::Cast(bias, float)` 后下发，epilogue 以 float 读取。
 
 ## 目录结构
 
@@ -93,7 +97,7 @@ bash run.sh [M K N]      # 默认 256 256 256
 ```c
 aclnnStatus aclnnQuantMatmulGeluGetWorkspaceSize(
     const aclTensor *x1, const aclTensor *x2,
-    const aclTensor *scale, const aclTensor *pertokenScale,
+    const aclTensor *scale, const aclTensor *pertokenScale, const aclTensor *bias,
     const aclTensor *out, uint64_t *workspaceSize, aclOpExecutor **executor);
 
 aclnnStatus aclnnQuantMatmulGelu(

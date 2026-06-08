@@ -12,11 +12,12 @@
  * @file aclnn_quant_matmul_gelu.h
  * @brief ACLNN L2 API 接口声明 - quant_matmul + gelu 融合算子
  *
- * out = gelu( (x1 @ x2^T) * scale[n] * pertoken_scale[m] )
+ * out = gelu( (x1 @ x2^T) * scale[n] * pertoken_scale[m] + bias[n] )
  *   - x1[m, k]            int8
  *   - x2[n, k]            int8     (转置语义)
  *   - scale[n]            float32  (perchannel)
  *   - pertoken_scale[m]   float    (pertoken)
+ *   - bias[n]             bfloat16 (perchannel bias)
  *   - out[m, n]           bfloat16
  *
  * ACLNN 接口采用两段式设计：
@@ -43,6 +44,7 @@ extern "C" {
  * @param x2 [in] 输入张量 B, dtype=int8, shape=(N,K) (转置语义)
  * @param scale [in] perchannel 反量化因子, dtype=float32, shape=(N)
  * @param pertokenScale [in] pertoken 反量化因子, dtype=float, shape=(M)
+ * @param bias [in] perchannel bias, dtype=bfloat16, shape=(N)
  * @param out [in] 输出张量 C, dtype=bfloat16, shape=(M,N)
  * @param workspaceSize [out] 返回所需 workspace 大小
  * @param executor [out] 返回执行器
@@ -53,6 +55,7 @@ ACLNN_API aclnnStatus aclnnQuantMatmulGeluGetWorkspaceSize(
     const aclTensor *x2,
     const aclTensor *scale,
     const aclTensor *pertokenScale,
+    const aclTensor *bias,
     const aclTensor *out,
     uint64_t *workspaceSize,
     aclOpExecutor **executor);

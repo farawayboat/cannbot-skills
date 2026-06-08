@@ -75,13 +75,13 @@ static bool QuantMatmulGeluInferShape(const op::Shape& x1Shape, const op::Shape&
 }
 
 static const aclTensor* QuantMatmulGeluAiCore(const aclTensor* x1, const aclTensor* x2,
-    const aclTensor* scale, const aclTensor* pertokenScale, const aclTensor* out,
-    aclOpExecutor* executor)
+    const aclTensor* scale, const aclTensor* pertokenScale, const aclTensor* bias,
+    const aclTensor* out, aclOpExecutor* executor)
 {
-    L0_DFX(QuantMatmulGeluAiCore, x1, x2, scale, pertokenScale, out);
+    L0_DFX(QuantMatmulGeluAiCore, x1, x2, scale, pertokenScale, bias, out);
 
     auto ret = ADD_TO_LAUNCHER_LIST_AICORE(QuantMatmulGelu,
-        OP_INPUT(x1, x2, scale, pertokenScale), OP_OUTPUT(out));
+        OP_INPUT(x1, x2, scale, pertokenScale, bias), OP_OUTPUT(out));
     OP_CHECK(ret == ACLNN_SUCCESS,
         OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "QuantMatmulGeluAiCore ADD_TO_LAUNCHER_LIST_AICORE failed."),
         return nullptr);
@@ -92,7 +92,8 @@ static const aclTensor* QuantMatmulGeluAiCore(const aclTensor* x1, const aclTens
  * @brief L0 API 入口
  */
 const aclTensor* QuantMatmulGelu(const aclTensor* x1, const aclTensor* x2,
-    const aclTensor* scale, const aclTensor* pertokenScale, aclOpExecutor* executor)
+    const aclTensor* scale, const aclTensor* pertokenScale, const aclTensor* bias,
+    aclOpExecutor* executor)
 {
     Shape outShape;
     OP_CHECK(QuantMatmulGeluInferShape(x1->GetViewShape(), x2->GetViewShape(), outShape),
@@ -106,7 +107,7 @@ const aclTensor* QuantMatmulGelu(const aclTensor* x1, const aclTensor* x2,
     OP_CHECK(IsAiCoreSupport(x1, x2),
         OP_LOGE(ACLNN_ERR_PARAM_INVALID, "AiCore not supported."), return nullptr);
 
-    return QuantMatmulGeluAiCore(x1, x2, scale, pertokenScale, out, executor);
+    return QuantMatmulGeluAiCore(x1, x2, scale, pertokenScale, bias, out, executor);
 }
 
 } // namespace l0op

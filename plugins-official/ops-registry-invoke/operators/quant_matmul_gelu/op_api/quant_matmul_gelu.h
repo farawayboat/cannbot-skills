@@ -23,7 +23,8 @@
 namespace l0op {
 
 const aclTensor* QuantMatmulGelu(const aclTensor* x1, const aclTensor* x2,
-    const aclTensor* scale, const aclTensor* pertokenScale, aclOpExecutor* executor);
+    const aclTensor* scale, const aclTensor* pertokenScale, const aclTensor* bias,
+    aclOpExecutor* executor);
 
 } // namespace l0op
 

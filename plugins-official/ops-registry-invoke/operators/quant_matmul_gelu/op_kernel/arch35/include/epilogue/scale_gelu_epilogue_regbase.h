@@ -1,3 +1,25 @@
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/*!
+ * \file scale_gelu_epilogue_regbase.h
+ * \brief quant_matmul_gelu 算子 AIV 侧 RegBase Epilogue（含 bias）。
+ *
+ * 在 AIC 完成 int8×int8 → int32 matmul 后，AIV 读取 L0C(经 BlockMmad 搬到 UB 的 int32)，
+ * 依次执行：
+ *   y = int32_result * scale[n] (perchannel) * pertokenScale[m] (per-token) + bias[n] (perchannel)
+ *   out = gelu_tanh(y)  →  cast 为 bfloat16 写回 GM。
+ *
+ * scale / pertokenScale / bias 均以 float 形态进入 kernel（aclnn L2 层已将 bf16 bias cast 为 float）。
+ */
+
 #ifndef EPILOGUE_SCALE_GELU_EPILOGUE_REGBASE_H
 #define EPILOGUE_SCALE_GELU_EPILOGUE_REGBASE_H
 
@@ -28,9 +50,10 @@ public:
     static constexpr float TANH_APPROX_FACTOR = 1.0f / 0.044715f;
 
     struct Params {
-        GM_ADDR x3GmAddr{nullptr};
-        GM_ADDR pertokenScaleGmAddr{nullptr};
-        GM_ADDR outputGmAddr{nullptr};
+        GM_ADDR x3GmAddr{nullptr};              // perchannel scale, float, shape (n)
+        GM_ADDR pertokenScaleGmAddr{nullptr};   // per-token scale, float, shape (m)
+        GM_ADDR biasGmAddr{nullptr};            // perchannel bias, float, shape (n)
+        GM_ADDR outputGmAddr{nullptr};          // output, bf16, shape (m, n)
     };
 
     using BlockShape = AscendC::Shape<int64_t, int64_t, int64_t, int64_t>;
@@ -39,11 +62,13 @@ public:
     AscendC::LocalTensor<L0CDataType> cLocal_{AscendC::TPosition::VECIN, 0, UB_SIZE};
     AscendC::LocalTensor<ComputeType> x3Buf_{AscendC::TPosition::VECIN, 0, UB_SIZE};
     AscendC::LocalTensor<ComputeType> pertokenBuf_{AscendC::TPosition::VECIN, 0, UB_SIZE};
+    AscendC::LocalTensor<ComputeType> biasBuf_{AscendC::TPosition::VECIN, 0, UB_SIZE};
     AscendC::LocalTensor<OutputType> bf16Out_{AscendC::TPosition::VECIN, 0, UB_SIZE};
 
     AscendC::GlobalTensor<OutputType> outputGlobal_;
     AscendC::GlobalTensor<ComputeType> x3AsFloatGlobal_;
     AscendC::GlobalTensor<ComputeType> pertokenGlobal_;
+    AscendC::GlobalTensor<ComputeType> biasGlobal_;
 
     int64_t stageRows_{0};
     int64_t nAlign_{0};
@@ -76,7 +101,8 @@ public:
 
         int64_t x3BufBytes = nAlign_ * sizeof(ComputeType);
         int64_t pertokenBufBytes = l1MSplit * sizeof(ComputeType);
-        int64_t remainBytes = UB_SIZE - matmulAreaBytes - x3BufBytes - pertokenBufBytes;
+        int64_t biasBufBytes = nAlign_ * sizeof(ComputeType);
+        int64_t remainBytes = UB_SIZE - matmulAreaBytes - x3BufBytes - pertokenBufBytes - biasBufBytes;
         int64_t maxBf16Rows = remainBytes / (nAlign_ * sizeof(OutputType));
         stageRows_ = maxBf16Rows;
 
@@ -86,13 +112,17 @@ public:
         int64_t pertokenElemOffset = x3BufElemOffset + nAlign_;
         pertokenBuf_ = cLocal_[pertokenElemOffset].template ReinterpretCast<float>();
 
-        int64_t bf16OutByteOffset = matmulAreaBytes + x3BufBytes + pertokenBufBytes;
+        int64_t biasElemOffset = pertokenElemOffset + l1MSplit;
+        biasBuf_ = cLocal_[biasElemOffset].template ReinterpretCast<float>();
+
+        int64_t bf16OutByteOffset = matmulAreaBytes + x3BufBytes + pertokenBufBytes + biasBufBytes;
         bf16Out_ = cLocal_[bf16OutByteOffset / sizeof(L0CDataType)].template ReinterpretCast<OutputType>();
 
         problemShape_ = problemShape;
         outputGlobal_.SetGlobalBuffer(reinterpret_cast<__gm__ OutputType*>(params.outputGmAddr));
         x3AsFloatGlobal_.SetGlobalBuffer(reinterpret_cast<__gm__ ComputeType*>(params.x3GmAddr));
         pertokenGlobal_.SetGlobalBuffer(reinterpret_cast<__gm__ ComputeType*>(params.pertokenScaleGmAddr));
+        biasGlobal_.SetGlobalBuffer(reinterpret_cast<__gm__ ComputeType*>(params.biasGmAddr));
     }
 
     __aicore__ inline auto GetTensor() { return cLocal_; }
@@ -133,6 +163,16 @@ public:
         }
 
         {
+            // perchannel bias (float): GM → biasBuf_
+            uint16_t nRows = 1;
+            uint32_t rowBytes = static_cast<uint32_t>(blockShapeN * sizeof(ComputeType));
+            uint32_t gmRowGap = static_cast<uint32_t>((N - blockShapeN) * sizeof(ComputeType));
+            AscendC::DataCopyExtParams cp{nRows, rowBytes, gmRowGap, 0, 0};
+            AscendC::DataCopyPadExtParams<ComputeType> pp{false, 0, 0, 0};
+            AscendC::DataCopyPad(biasBuf_, biasGlobal_[nPos], cp, pp);
+        }
+
+        {
             int64_t pertokenStart = mPos + AscendC::GetSubBlockIdx() * halfM;
             AscendC::DataCopyExtParams cp{1, static_cast<uint32_t>(halfM * sizeof(ComputeType)), 0, 0, 0};
             AscendC::DataCopyPadExtParams<ComputeType> pp{false, 0, 0, 0};
@@ -145,6 +185,7 @@ public:
         __ubuf__ int32_t* srcAddr = (__ubuf__ int32_t*)cLocal_.GetPhyAddr();
         __ubuf__ float* x3Addr = (__ubuf__ float*)x3Buf_.GetPhyAddr();
         __ubuf__ float* pertokenAddr = (__ubuf__ float*)pertokenBuf_.GetPhyAddr();
+        __ubuf__ float* biasAddr = (__ubuf__ float*)biasBuf_.GetPhyAddr();
         __ubuf__ bfloat16_t* dstAddr = (__ubuf__ bfloat16_t*)bf16Out_.GetPhyAddr();
 
         constexpr int64_t ALIGN_I32 = 32 / sizeof(L0CDataType);
@@ -163,6 +204,7 @@ public:
                 AscendC::Reg::RegTensor<int32_t> vregI32;
                 AscendC::Reg::RegTensor<float> vregFloat;
                 AscendC::Reg::RegTensor<float> vregX3;
+                AscendC::Reg::RegTensor<float> vregBias;
                 AscendC::Reg::RegTensor<float> vregToken;
                 AscendC::Reg::RegTensor<float> vregY;
                 AscendC::Reg::RegTensor<float> vregSqr;
@@ -185,12 +227,15 @@ public:
 
                         AscendC::Reg::DataCopy(vregI32, rowSrc + i * VL);
                         AscendC::Reg::DataCopy(vregX3, x3Addr + i * VL);
+                        AscendC::Reg::DataCopy(vregBias, biasAddr + i * VL);
 
                         AscendC::Reg::Cast<float, int32_t, castTraitI32ToF32>(
                             vregFloat, vregI32, mask);
 
                         AscendC::Reg::Mul<float>(vregY, vregFloat, vregX3, mask);
                         AscendC::Reg::Mul<float>(vregY, vregY, vregToken, mask);
+                        // + bias[n]（perchannel），在 gelu 之前
+                        AscendC::Reg::Add<float>(vregY, vregY, vregBias, mask);
 
                         AscendC::Reg::Mul<float>(vregSqr, vregY, vregY, mask);
                         AscendC::Reg::Mul<float>(vregCub, vregSqr, vregY, mask);

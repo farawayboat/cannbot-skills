@@ -12,11 +12,12 @@
  * \file quant_matmul_gelu_arch35.cpp
  * \brief quant_matmul_gelu 算子 Kernel 入口（arch35 架构，MIX：AIC matmul + AIV scale/gelu）
  *
- * 融合算子：out = gelu_tanh( (x1 @ x2^T)_int32 * scale[n] * pertokenScale[m] )
+ * 融合算子：out = gelu_tanh( (x1 @ x2^T)_int32 * scale[n] * pertokenScale[m] + bias[n] )
  *   - x1[m, k]            int8     (不转置, 行主序 NDExt)
  *   - x2[n, k]            int8     (转置语义, 物理行主序 (N,K) = 列主序 (K,N) → DNExt)
  *   - scale[n]            float32  (perchannel 反量化因子)
  *   - pertokenScale[m]    float    (pertoken 反量化因子)
+ *   - bias[n]             float    (perchannel bias，aclnn 外部接口为 bf16，L2 层 cast 为 float)
  *   - out[m, n]           bfloat16
  *
  * 结构：
@@ -43,10 +44,10 @@
 
 // ============================================================================
 // Kernel 入口 —— MIX (AIC matmul + AIV scale/gelu)，单一 TilingKey
-// GM 参数顺序：inputs(x1,x2,scale,pertokenScale) + output(y) + workspace + tiling
+// GM 参数顺序：inputs(x1,x2,scale,pertokenScale,bias) + output(y) + workspace + tiling
 // ============================================================================
 __global__ __aicore__ void quant_matmul_gelu(
-    GM_ADDR x1, GM_ADDR x2, GM_ADDR scale, GM_ADDR pertokenScale, GM_ADDR y,
+    GM_ADDR x1, GM_ADDR x2, GM_ADDR scale, GM_ADDR pertokenScale, GM_ADDR bias, GM_ADDR y,
     GM_ADDR workspace, GM_ADDR tiling)
 {
     using AType = int8_t;
@@ -96,7 +97,7 @@ __global__ __aicore__ void quant_matmul_gelu(
         tilingData.baseN,
         tilingData.baseK,
         tilingData.l0cDB};
-    EpilogueParams epilogueParams{scale, pertokenScale, y};
+    EpilogueParams epilogueParams{scale, pertokenScale, bias, y};
 
     Params params{problemShape, mmadParams, l1Params, schedulerParams, qbmmParams, epilogueParams};
 
