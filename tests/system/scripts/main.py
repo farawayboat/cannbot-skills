@@ -38,6 +38,24 @@ class GateChecker:
         self.evals_cases_dir = self.test_skill_dir / "cases"
         self.config = self._load_config()
 
+    @staticmethod
+    def _parse_eval_timeout(evals_path: Path, eval_id: str) -> Optional[int]:
+        """从 evals.md 文件中解析指定 eval_id 的 timeout 值。"""
+        from evals_parser import parse_evals_md
+        try:
+            data = parse_evals_md(evals_path)
+        except Exception as e:
+            logger.debug("解析 evals.md 失败 %s: %s", evals_path, e)
+            return None
+        if not data:
+            return None
+        for e in data.get("evals", []):
+            if str(e.get("id")) == str(eval_id):
+                t = e.get("timeout")
+                if t and isinstance(t, (int, float)):
+                    return int(t)
+        return None
+
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -55,47 +73,6 @@ class GateChecker:
                     return candidate
         return None
 
-    def _run_basic_validation(self, test_script_name: str, target_name: str,
-                               label: str) -> bool:
-        """通用 Phase 1 静态验证执行器（消除 skill/team 重复代码）。"""
-        test_basic_script = self.test_skill_dir / "scripts" / test_script_name
-        if not test_basic_script.exists():
-            logger.warning("%s not found, skipping %s basic validation",
-                           test_script_name, label)
-            return True
-
-        t0 = time.time()
-        try:
-            proc = subprocess.run(
-                [
-                    sys.executable, "-m", "pytest",
-                    str(test_basic_script),
-                    "-v",
-                    "--tb=short",
-                    "-k", target_name,
-                ],
-                capture_output=True,
-                text=True,
-                encoding='utf-8',
-                errors='replace',
-                timeout=120,
-                cwd=str(self.test_skill_dir / "scripts")
-            )
-            logger.info(proc.stdout)
-            if proc.returncode != 0:
-                logger.error("%s 基础验证失败 ✗ (%.1fs)", label, time.time() - t0)
-                if proc.stderr:
-                    logger.error(proc.stderr)
-                return False
-            logger.info("%s 基础验证通过 ✓ (%.1fs)", label, time.time() - t0)
-            return True
-        except subprocess.TimeoutExpired:
-            logger.error("%s basic validation timed out", label)
-            return False
-        except Exception as e:
-            logger.error("%s basic validation error: %s", label, e)
-            return False
-
     def run_basic_validation(self, skill_name: str) -> bool:
         """
         skill基本拦截，用例检查
@@ -110,55 +87,6 @@ class GateChecker:
         logger.info("-" * 40)
         logger.info("Team 基础验证: %s", team_name)
         return self._run_basic_validation("test_team_basic.py", team_name, "Team")
-
-    def _run_eval_pytest(self, test_script_name: str, report_prefix: str,
-                          target_flag: str, target_names: List[str]) -> bool:
-        """通用 Phase 2 eval pytest 执行器（消除 skill/team 重复代码）。"""
-        test_script = self.test_skill_dir / "scripts" / test_script_name
-        if not test_script.exists():
-            logger.info("  %s 不存在，跳过", test_script_name)
-            return True
-
-        cmd = [sys.executable, "-m", "pytest", str(test_script)]
-        for name in target_names:
-            cmd.extend([target_flag, name])
-        if self.eval_id:
-            cmd.extend(["--eval-id", self.eval_id])
-
-        beijing_tz = timezone(timedelta(hours=8))
-        timestamp = datetime.now(tz=beijing_tz).strftime("%Y%m%d_%H%M%S")
-        report_path = self.results_dir / f"{report_prefix}_{timestamp}.html"
-        cmd.extend([f"--html={report_path}", "--self-contained-html"])
-
-        if self._get_parallel_workers() != "1":
-            cmd.extend(["-n", self._get_parallel_workers()])
-
-        env = os.environ.copy()
-        if self.report_only:
-            env["REPORT_ONLY"] = "1"
-
-        try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                encoding='utf-8',
-                errors='replace',
-                env=env,
-                timeout=self._resolve_eval_timeout(target_names, target_flag),
-                cwd=str(self.test_skill_dir / "scripts"),
-            )
-            if proc.returncode == 0:
-                return True
-            logger.error("%s 评测执行失败 (exit code %d)", report_prefix, proc.returncode)
-            if proc.stderr:
-                logger.error(proc.stderr[-2000:])
-            return False
-        except subprocess.TimeoutExpired:
-            logger.error("%s 评测执行超时 (%ds)", report_prefix, self._resolve_eval_timeout(target_names, target_flag))
-            return False
-
-
 
     def run_skills_eval(self, skill_names: List[str]) -> bool:
         """一次 pytest 运行所有 skill 的 eval 用例，生成一份统一 HTML 报告"""
@@ -274,23 +202,93 @@ class GateChecker:
 
         return all_passed
 
-    @staticmethod
-    def _parse_eval_timeout(evals_path: Path, eval_id: str) -> Optional[int]:
-        """从 evals.md 文件中解析指定 eval_id 的 timeout 值。"""
-        from evals_parser import parse_evals_md
+    def _run_basic_validation(self, test_script_name: str, target_name: str,
+                               label: str) -> bool:
+        """通用 Phase 1 静态验证执行器（消除 skill/team 重复代码）。"""
+        test_basic_script = self.test_skill_dir / "scripts" / test_script_name
+        if not test_basic_script.exists():
+            logger.warning("%s not found, skipping %s basic validation",
+                           test_script_name, label)
+            return True
+
+        t0 = time.time()
         try:
-            data = parse_evals_md(evals_path)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-m", "pytest",
+                    str(test_basic_script),
+                    "-v",
+                    "--tb=short",
+                    "-k", target_name,
+                ],
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                timeout=120,
+                cwd=str(self.test_skill_dir / "scripts")
+            )
+            logger.info(proc.stdout)
+            if proc.returncode != 0:
+                logger.error("%s 基础验证失败 ✗ (%.1fs)", label, time.time() - t0)
+                if proc.stderr:
+                    logger.error(proc.stderr)
+                return False
+            logger.info("%s 基础验证通过 ✓ (%.1fs)", label, time.time() - t0)
+            return True
+        except subprocess.TimeoutExpired:
+            logger.error("%s basic validation timed out", label)
+            return False
         except Exception as e:
-            logger.debug("解析 evals.md 失败 %s: %s", evals_path, e)
-            return None
-        if not data:
-            return None
-        for e in data.get("evals", []):
-            if str(e.get("id")) == str(eval_id):
-                t = e.get("timeout")
-                if t and isinstance(t, (int, float)):
-                    return int(t)
-        return None
+            logger.error("%s basic validation error: %s", label, e)
+            return False
+
+    def _run_eval_pytest(self, test_script_name: str, report_prefix: str,
+                          target_flag: str, target_names: List[str]) -> bool:
+        """通用 Phase 2 eval pytest 执行器（消除 skill/team 重复代码）。"""
+        test_script = self.test_skill_dir / "scripts" / test_script_name
+        if not test_script.exists():
+            logger.info("  %s 不存在，跳过", test_script_name)
+            return True
+
+        cmd = [sys.executable, "-m", "pytest", str(test_script)]
+        for name in target_names:
+            cmd.extend([target_flag, name])
+        if self.eval_id:
+            cmd.extend(["--eval-id", self.eval_id])
+
+        beijing_tz = timezone(timedelta(hours=8))
+        timestamp = datetime.now(tz=beijing_tz).strftime("%Y%m%d_%H%M%S")
+        report_path = self.results_dir / f"{report_prefix}_{timestamp}.html"
+        cmd.extend([f"--html={report_path}", "--self-contained-html"])
+
+        if self._get_parallel_workers() != "1":
+            cmd.extend(["-n", self._get_parallel_workers()])
+
+        env = os.environ.copy()
+        if self.report_only:
+            env["REPORT_ONLY"] = "1"
+
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                env=env,
+                timeout=self._resolve_eval_timeout(target_names, target_flag),
+                cwd=str(self.test_skill_dir / "scripts"),
+            )
+            if proc.returncode == 0:
+                return True
+            logger.error("%s 评测执行失败 (exit code %d)", report_prefix, proc.returncode)
+            if proc.stderr:
+                logger.error(proc.stderr[-2000:])
+            return False
+        except subprocess.TimeoutExpired:
+            logger.error("%s 评测执行超时 (%ds)", report_prefix, self._resolve_eval_timeout(target_names, target_flag))
+            return False
 
     def _resolve_eval_timeout(self, target_names: List[str], target_flag: str) -> int:
         """从 evals.md 中读取指定 eval_id 的 Timeout 配置，若无配置则默认 1200s。"""
@@ -531,9 +529,9 @@ def main():
     checker = GateChecker(args.repo_root, args.changed_files, args.eval_id,
                           args.parallel, args.report_only)
     success = checker.run_checks()
-    
+
     archive_logs_and_results(args.repo_root)
-    
+
     sys.exit(0 if success else 1)
 
 
