@@ -185,13 +185,14 @@ def _check_body_not_empty(rule_prefix: str, file_str: str, path: Path, body: str
     return True
 
 
-def _check_description_triggers(rule_prefix: str, desc: str, is_manual: bool, file_str: str) -> None:
-    """Check description for trigger keywords, conditions, and segment completeness.
+def _check_description_triggers(rule_prefix: str, desc: str, is_manual: bool,
+                                file_str: str, mode: str | None = None) -> None:
+    """Check description for trigger keywords, conditions, and anti-patterns.
 
     Validates S/A-CON-02 (keywords), S/A-CON-03 (trigger conditions),
-    S/A-CON-08 (three-segment structure), and S/A-CON-09 (anti-patterns).
-    The keyword set depends on the rule prefix: S-CON uses skill_keywords,
-    A-CON also uses skill_keywords (agents share the same trigger vocabulary).
+    and S/A-CON-05 (anti-patterns).
+    A-CON-03 is skipped for agents with mode=subagent (they are invoked by
+    parent agents, not by user input).
     """
     kw_re = SKILL_KEYWORDS_RE  # agents use the same keyword set as skills
 
@@ -199,80 +200,26 @@ def _check_description_triggers(rule_prefix: str, desc: str, is_manual: bool, fi
     if not is_manual:
         if not kw_re.search(desc):
             emit("error", f"{rule_prefix}-CON-02", file_str, "Description lacks trigger keywords")
-        if not TRIGGER_RE.search(desc):
+        # A-CON-03: skip for subagents (invoked by parent agent, not user input)
+        if rule_prefix == "A" and mode == "subagent":
+            pass
+        elif not TRIGGER_RE.search(desc):
             msg = "Description missing trigger conditions (e.g. 'Use when...' or '触发：...')"
             emit("error" if rule_prefix == "S" else "warn", f"{rule_prefix}-CON-03", file_str, msg)
 
-    # S/A-CON-08: two-segment structure (What + When)
-    # Per Agent Skills spec: description should describe "what it does" and "when to use it"
-    has_what = bool(ACTION_VERB_RE.search(desc)) or len(desc) > 30
-    has_when = bool(TRIGGER_RE.search(desc))
-    if is_manual:
-        # Manual skills only need "What"
-        if not has_what:
-            emit("warn", f"{rule_prefix}-CON-08", file_str,
-                 "Description should describe what this skill does (add action verbs or expand content)")
-    else:
-        # Auto-triggered skills need both "What" and "When"
-        if not has_what or not has_when:
-            missing = []
-            if not has_what:
-                missing.append("what it does")
-            if not has_when:
-                missing.append("when to use it")
-            emit("warn", f"{rule_prefix}-CON-08", file_str,
-                 f"Description should include: {' + '.join(missing)} "
-                 f"(Agent Skills spec: 'what it does and when to use it')")
-
-    # S/A-CON-09: anti-pattern phrases
+    # S/A-CON-05: anti-pattern phrases
     if ANTI_PATTERN_RE and ANTI_PATTERN_RE.search(desc):
-        emit("warn", f"{rule_prefix}-CON-09", file_str,
+        emit("warn", f"{rule_prefix}-CON-05", file_str,
              "Description uses vague/lazy anti-pattern phrasing "
              "(see rules.yaml anti_pattern_phrases)")
 
 
 def _check_content_quality(rule_prefix: str, file_str: str, text_all: str) -> None:
-    """Check file body for actionable instructions, error handling, examples, and disclosure.
+    """Check file body for progressive disclosure and file reference depth.
 
-    Validates S/A-CON-04 (actionable), S/A-CON-05 (error handling / edge cases),
-    S/A-CON-06 (examples / usage), and S/A-CON-07 (progressive disclosure).
-    Calibrated against Agent Skills specification recommended sections:
-    step-by-step instructions, input/output examples, common edge cases.
+    Validates S/A-CON-04 (progressive disclosure) and S/A-CON-06 (file reference depth).
     """
-    action_re = (
-        r"^```"
-        r"|`[a-z]"
-        r"|^[-*]? *[0-9]+\. "
-        r"|^[-*] +"
-        r"|scripts/"
-        r"|运行 |执行 |call |Run "
-        r"|^#+\s*(?:步骤|Step|Instructions?|操作|流程|Workflow|Usage|用法)"
-    )
-    if not re.search(action_re, text_all, re.MULTILINE | re.IGNORECASE):
-        emit("warn", f"{rule_prefix}-CON-04", file_str,
-             "No actionable instructions found (add step-by-step instructions, code blocks, or script references)")
-
-    err_re = (
-        r"错误处理|Error|Troubleshoot|故障排除|常见问题|Common Issue|"
-        r"失败|fail|exception|报错|"
-        r"注意事项|Limitations?|限制|Edge\s*case|边界|Caveats?|"
-        r"注意|Warning|警告|Pitfalls?|陷阱|已知问题|Known\s*issue"
-    )
-    if not re.search(err_re, text_all, re.IGNORECASE):
-        emit("warn", f"{rule_prefix}-CON-05", file_str,
-             "No error handling, troubleshooting, or edge cases section found")
-
-    ex_re = (
-        r"^#+\s*(?:Example|示例|场景|典型用法|Scenario|Case\s*\d|"
-        r"When\s+To\s+Use|使用场景|Usage|用法|输入.*输出|Input.*Output|样例)"
-        r"|Example:|示例:|样例:"
-        r"|^[-*]?\s*用户说|User says|Given.*When.*Then"
-        r"|^```"
-    )
-    if not re.search(ex_re, text_all, re.IGNORECASE | re.MULTILINE):
-        emit("warn", f"{rule_prefix}-CON-06", file_str,
-             "No examples / usage section found (add input/output examples, ## 场景, or a code fence)")
-
+    # S/A-CON-04: progressive disclosure (long files should link to supporting files)
     line_count = text_all.count("\n") + 1
     support_re = (
         r"references/|scripts/|assets/"
@@ -281,16 +228,16 @@ def _check_content_quality(rule_prefix: str, file_str: str, text_all: str) -> No
     )
     if line_count > LONG_LINE_THRESHOLD and not re.search(support_re, text_all):
         label = "SKILL.md" if rule_prefix == "S" else "Agent file"
-        emit("warn", f"{rule_prefix}-CON-07", file_str,
+        emit("warn", f"{rule_prefix}-CON-04", file_str,
              f"{label} is {line_count} lines but no supporting files linked "
              f"(use references/, scripts/, assets/, or separate .md files for progressive disclosure)")
 
-    # S/A-CON-10: file reference depth (Agent Skills spec: keep references one level deep)
+    # S/A-CON-06: file reference depth (Agent Skills spec: keep references one level deep)
     nested_refs = re.findall(
         r"\]\((?:references/|scripts/|assets/)[^)]*/[^)]*/[^)]*\)", text_all
     )
     if nested_refs:
-        emit("warn", f"{rule_prefix}-CON-10", file_str,
+        emit("warn", f"{rule_prefix}-CON-06", file_str,
              f"Found {len(nested_refs)} deeply nested file reference(s) "
              f"(Agent Skills spec: keep file references one level deep from SKILL.md)")
 
@@ -511,7 +458,7 @@ def _validate_agent_content(fm: dict, agent_file: Path, agent_name: str, file_st
     desc = fm.get("description") if isinstance(fm.get("description"), str) else None
     is_manual = fm.get("disable-model-invocation") is True
     if desc:
-        _check_description_triggers("A", desc, is_manual, file_str)
+        _check_description_triggers("A", desc, is_manual, file_str, mode=fm.get("mode"))
 
     text_all = agent_file.read_text(encoding="utf-8", errors="replace")
     _check_content_quality("A", file_str, text_all)

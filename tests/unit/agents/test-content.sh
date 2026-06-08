@@ -8,13 +8,9 @@
 #     A-CON-01: name matches directory/file name
 #     A-CON-02: description contains trigger keywords (skipped if disable-model-invocation)
 #   warn level (advisory):
-#     A-CON-03: description contains trigger conditions
-#     A-CON-04: contains actionable instructions (code blocks, numbered steps)
-#     A-CON-05: contains error handling / troubleshooting section
-#     A-CON-06: contains examples / scenario section
-#     A-CON-07: long files link to references/ (progressive disclosure)
-#     A-CON-08: description follows three-segment structure
-#     A-CON-09: no anti-pattern phrases in description
+#     A-CON-03: description contains trigger conditions (skipped for mode: subagent)
+#     A-CON-04: long files link to supporting files (progressive disclosure)
+#     A-CON-05: no anti-pattern phrases in description
 #
 # Supports incremental testing via INCREMENTAL_AGENTS environment variable.
 # =============================================================================

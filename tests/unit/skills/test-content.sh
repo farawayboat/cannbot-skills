@@ -8,15 +8,11 @@
 #   error level (blocking):
 #     S-CON-01: name matches directory name
 #     S-CON-02: description contains trigger keywords (skipped if disable-model-invocation)
-#     S-CON-03: description contains trigger conditions
 #   warn level (advisory):
-#     S-CON-04: contains step-by-step instructions (Agent Skills spec)
-#     S-CON-05: contains error handling / edge cases section (Agent Skills spec)
-#     S-CON-06: contains examples / usage section (Agent Skills spec)
-#     S-CON-07: long files link to supporting files (progressive disclosure, ≤500 lines)
-#     S-CON-08: description includes What + When (Agent Skills spec two-segment)
-#     S-CON-09: no anti-pattern phrases in description
-#     S-CON-10: file references kept one level deep (Agent Skills spec)
+#     S-CON-03: description contains trigger conditions
+#     S-CON-04: long files link to supporting files (progressive disclosure, ≤500 lines)
+#     S-CON-05: no anti-pattern phrases in description
+#     S-CON-06: file references kept one level deep (Agent Skills spec)
 #
 # Supports incremental testing via INCREMENTAL_SKILLS environment variable.
 # =============================================================================
