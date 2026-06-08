@@ -26,6 +26,357 @@ import itertools
 import random
 import math
 
+# ==================== Precision 配置定义 ====================
+
+PRECISION_CONFIG: dict = {
+    "float32": {"precision_mode": 1, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)},
+    "float16": {"precision_mode": 1, "precision_tolerance": ((0.001, 0.001, 0.1, 0.001, 0.001),)},
+    "float64": {"precision_mode": 1, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.001, 0.0001),)},
+    "bfloat16": {"precision_mode": 1, "precision_tolerance": ((0.005, 0.005, 0.1, 0.005, 0.005),)},
+    "float4_e2m1": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "float4_e1m2": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "float8_e4m3fn": {"precision_mode": 10, "precision_tolerance": ((0, 0.001, 1, 0, 0),)},
+    "float8_e5m2": {"precision_mode": 10, "precision_tolerance": ((0, 0.001, 1, 0, 0),)},
+    "float8_e8m0": {"precision_mode": 10, "precision_tolerance": ((0, 0.001, 1, 0, 0),)},
+    "hifloat8": {"precision_mode": 10, "precision_tolerance": ((0, 0.001, 1, 0, 0),)},
+    "int8": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "int16": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "int32": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "int64": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "uint8": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "uint16": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "uint32": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "uint64": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "bool": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "complex32": {"precision_mode": 1, "precision_tolerance": ((0.001, 0.001, 0.1, 0.001, 0.001),)},
+    "complex64": {"precision_mode": 8, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)},
+    "complex128": {"precision_mode": 8, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)},
+}
+
+# ==================== 默认 value_range 定义 ====================
+
+DEFAULT_VALUE_RANGES = {
+    "float16": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10],
+        [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01],
+        [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01],
+        [-100, 100], [0, 0], [-65504.0, 65504.0],
+        [-0.0078125, 0.0078125], [65504.0, 65504.0],
+        [-65504.0, -65504.0], [-6.103515625e-05, -6.103515625e-05],
+        [6.103515625e-05, 6.103515625e-05],
+        ["inf", "inf"], ["-inf", "-inf"], ["nan", "nan"],
+    ],
+    "float32": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10],
+        [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01],
+        [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01],
+        [-100, 100], [0, 0], [-3.4028235e38, 3.4028235e38],
+        [-0.000030517578125, 0.000030517578125],
+        [3.4028235e38, 3.4028235e38],
+        [-3.4028235e38, -3.4028235e38],
+        [-1.1754943508e-38, -1.1754943508e-38],
+        [1.1754943508e-38, 1.1754943508e-38],
+        ["inf", "inf"], ["-inf", "-inf"], ["nan", "nan"],
+    ],
+    "float64": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10],
+        [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01],
+        [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01],
+        [-100, 100], [0, 0], [-3.4028235e38, 3.4028235e38],
+        [3.4028235e38, 3.4028235e38],
+        [-3.4028235e38, -3.4028235e38],
+        [-0.000030517578125, 0.000030517578125],
+        [-1.1754943508e-38, -1.1754943508e-38],
+        [1.1754943508e-38, 1.1754943508e-38],
+        [1.7976931348623157e308, 1.7976931348623157e308],
+        [-1.7976931348623157e308, -1.7976931348623157e308],
+        [-2.2250738585072014e-308, -2.2250738585072014e-308],
+        [2.2250738585072014e-308, 2.2250738585072014e-308],
+        ["inf", "inf"], ["-inf", "-inf"], ["nan", "nan"],
+    ],
+    "bfloat16": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [-1, 1], [1, 2],
+        [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001],
+        [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1],
+        [-0.01, 0.01], [-100, 100], [0, 0], [-3.38e38, 3.38e38],
+        [-0.000030517578125, 0.000030517578125],
+        [3.3895313892515355e38, 3.3895313892515355e38],
+        [-3.3895313892515355e38, -3.3895313892515355e38],
+        [-1.1754943508e-38, -1.1754943508e-38],
+        [1.1754943508e-38, 1.1754943508e-38],
+        ["inf", "inf"], ["-inf", "-inf"], ["nan", "nan"],
+    ],
+    "hf32": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10],
+        [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01],
+        [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01],
+        [-100, 100], [0, 0], [-3.4028235e38, 3.4028235e38],
+        [3.4028235e38, 3.4028235e38],
+        [-3.4028235e38, -3.4028235e38],
+        [-1.1754943508e-38, -1.1754943508e-38],
+        [1.1754943508e-38, 1.1754943508e-38],
+    ],
+    "float4_e1m2": [
+        [0, 0], [-0, -0], [0.25, 0.25], [-0.25, -0.25],
+        [0.5, 0.5], [-0.5, -0.5], [0.75, 0.75], [-0.75, -0.75],
+        [1, 1], [-1, -1], [1.25, 1.25], [-1.25, -1.25],
+        [1.5, 1.5], [-1.5, -1.5], [1.75, 1.75], [-1.75, -1.75],
+    ],
+    "float4_e2m1": [
+        [0.5, 0.5], [-0.5, -0.5], [1, 1], [-1, -1],
+        [1.5, 1.5], [-1.5, -1.5], [2, 2], [-2, -2],
+        [3, 3], [-3, -3], [4, 4], [-4, -4], [6, 6], [-6, -6],
+    ],
+    "float8_e4m3fn": [
+        [-448, 448], [2e-6, 1], [-1, -2e-6],
+        [2e-9, 1.75e-06], [-1.75e-06, 2e-9], [-0, 0],
+    ],
+    "float8_e5m2": [
+        [-57344, 57344], [2e-14, 1], [-1, -2e-14],
+        [2e-16, 1.5e-14], [-1.5e-14, 2e-16], [-0, 0],
+    ],
+    "float8_e8m0": [
+        [-127, 127], [-10, 10], [-64, 64],
+        [-100, 100], [0, 10], [-10, 0],
+    ],
+    "hifloat8": [
+        [256, 32768], [-32768, -256],
+        [0.000030517578125, 0.0078125],
+        [-0.0078125, -0.000030517578125],
+        [16, 256], [-256, 16], [-256, -16],
+        [0.0078125, 0.125], [-0.125, -0.0078125],
+        [4, 16], [-16, -4], [0.125, 0.5], [-0.5, -0.125],
+        [2, 4], [-4, -2], [0.5, 1], [-1, -0.5],
+        [1, 2], [-2, -1],
+        [0.0000002384185791015625, 0.000030517578125], [-0, 0],
+    ],
+    "complex32": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10],
+        [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01],
+        [-2, -1], [-10, -2], [-1000, -10], [-1, 1],
+        [-0.01, 0.01], [-100, 100], [0, 0],
+        [-3.4028235e38, 3.4028235e38],
+        [3.4028235e38, 3.4028235e38],
+        [-3.4028235e38, -3.4028235e38],
+        [-1.1754943508e-38, -1.1754943508e-38],
+        [1.1754943508e-38, 1.1754943508e-38],
+    ],
+    "complex64": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10],
+        [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01],
+        [-2, -1], [-10, -2], [-1000, -10], [-1, 1],
+        [-0.01, 0.01], [-100, 100], [0, 0],
+        [-3.4028235e38, 3.4028235e38],
+        [-0.000030517578125, 0.000030517578125],
+        [3.4028235e38, 3.4028235e38],
+        [-3.4028235e38, -3.4028235e38],
+        [-1.1754943508e-38, -1.1754943508e-38],
+        [1.1754943508e-38, 1.1754943508e-38],
+    ],
+    "complex128": [
+        [0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10],
+        [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01],
+        [-2, -1], [-10, -2], [-1000, -10], [-1, 1],
+        [-0.01, 0.01], [-100, 100], [0, 0],
+        [-3.4028235e38, 3.4028235e38],
+        [3.4028235e38, 3.4028235e38],
+        [-3.4028235e38, -3.4028235e38],
+        [-0.000030517578125, 0.000030517578125],
+        [-1.1754943508e-38, -1.1754943508e-38],
+        [1.1754943508e-38, 1.1754943508e-38],
+        [1.7976931348623157e308, 1.7976931348623157e308],
+        [-1.7976931348623157e308, -1.7976931348623157e308],
+        [-2.2250738585072014e-308, -2.2250738585072014e-308],
+        [2.2250738585072014e-308, 2.2250738585072014e-308],
+    ],
+    "int4": [
+        [0, 0], [-1, 0], [0, 1], [-1, 1], [-8, 7], [-8, -8],
+        [7, 7], [-8, -1], [1, 7], [-4, 4], [-2, -1], [1, 2],
+    ],
+    "int8": [
+        [0, 1], [1, 2], [2, 10], [-1, 0], [-2, -1], [-10, -2],
+        [-1, 1], [-100, 100], [-10, 10], [0, 0],
+        [-128, 127], [-128, -128], [127, 127],
+    ],
+    "int16": [
+        [0, 1], [1, 2], [2, 10], [10, 1000], [-1, 0], [-2, -1],
+        [-10, -2], [-1000, -10], [-1, 1], [-100, 100], [0, 0],
+        [-32768, 32767], [-32768, -32768], [32767, 32767],
+    ],
+    "int32": [
+        [0, 1], [1, 2], [2, 10], [10, 1000], [-1, 0], [-2, -1],
+        [-10, -2], [-1000, -10], [-1, 1], [-100, 100], [0, 0],
+        [-2147483648, 2147483647],
+        [-2147483648, -2147483648],
+        [2147483647, 2147483647],
+    ],
+    "int64": [
+        [0, 1], [1, 2], [2, 10], [10, 1000], [-1, 0], [-2, -1],
+        [-10, -2], [-1000, -10], [-1, 1], [-100, 100], [0, 0],
+        [-9223372036854775808, 9223372036854775807],
+        [-9223372036854775808, -9223372036854775808],
+        [9223372036854775807, 9223372036854775807],
+    ],
+    "uint1": [[0, 1]],
+    "uint8": [
+        [0, 1], [1, 2], [2, 10], [0, 100], [0, 10],
+        [0, 255], [0, 0], [255, 255],
+    ],
+    "uint16": [
+        [0, 1], [1, 2], [2, 10], [10, 1000], [0, 100],
+        [0, 65535], [0, 0], [65535, 65535],
+    ],
+    "uint32": [
+        [0, 1], [1, 2], [2, 10], [10, 1000], [0, 100],
+        [0, 4294967295], [0, 0], [4294967295, 4294967295],
+    ],
+    "uint64": [
+        [0, 1], [1, 2], [2, 10], [10, 1000], [0, 100],
+        [0, 18446744073709551615],
+        [0, 0], [18446744073709551615, 18446744073709551615],
+    ],
+    "qint8": [[-128, 127]],
+    "qint16": [
+        [-1, 1], [1, 2], [2, 10], [10, 1000], [-2, -1],
+        [-10, -2], [-1000, -10], [-1, 1], [0, 1], [1, 2],
+        [2, 10], [10, 1000], [0, 100], [0, 65535],
+        [0, 0], [65535, 65535],
+        [-32768, 32767], [-32768, -32768], [32767, 32767],
+    ],
+    "qint32": [[-2147483648, 2147483647]],
+    "quint8": [
+        [0, 1], [1, 2], [2, 10], [0, 100], [0, 10],
+        [0, 255], [0, 0], [255, 255],
+    ],
+    "quint16": [
+        [0, 1], [1, 2], [2, 10], [10, 1000], [0, 100],
+        [0, 65535], [0, 0], [65535, 65535],
+    ],
+    "bool": [[0, 1], [0, 0], [1, 1]],
+    "char": [
+        [0, 1], [1, 2], [2, 10], [-1, 0], [-2, -1], [-10, -2],
+        [-1, 1], [-100, 100], [-10, 10], [0, 0],
+        [-128, 127], [-128, -128], [127, 127],
+    ],
+    "string": [],
+}
+
+
+def get_default_value_range(dtype: str) -> List[List]:
+    normalized = normalize_dtype(dtype)
+    if normalized is None:
+        return [[0, 100]]
+    return DEFAULT_VALUE_RANGES.get(normalized, [[0, 100]])
+
+
+def get_precision_mode_and_tolerance(
+    output_dtypes: List[str],
+    is_copy_op: bool = False
+) -> Tuple[Union[int, List[int]], Tuple]:
+    """
+    根据输出 dtype 生成 precision_mode 和 precision_tolerance
+    
+    Args:
+        output_dtypes: 输出张量的数据类型列表（如 ["float32", "float16"]）
+        is_copy_op: 是否为搬运类算子
+    
+    Returns:
+        Tuple[Union[int, List[int]], Tuple]: 
+            - precision_mode: 可以是 int 或 list
+              - 单输出：int（如 1）
+              - 多输出：list（如 [1, 7]）
+            - precision_tolerance: 元组形式
+              - 单输出：((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)
+              - 多输出：((0.0001, 0.0001, 0.1, 0.0001, 0.0001), (0, 0, 0, 0, 0),)
+    
+    Examples:
+        >>> get_precision_mode_and_tolerance(["float32"], False)
+        (1, ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),))
+        
+        >>> get_precision_mode_and_tolerance(["float32", "int32"], False)
+        ([1, 7], ((0.0001, 0.0001, 0.1, 0.0001, 0.0001), (0, 0, 0, 0, 0),))
+        
+        >>> get_precision_mode_and_tolerance(["float32"], True)
+        (7, ((0, 0, 0, 0, 0),))
+        
+        >>> get_precision_mode_and_tolerance(["float32", "int32"], True)
+        (7, ((0, 0, 0, 0, 0),))
+    """
+    if is_copy_op:
+        # 搬运类算子：所有输出统一使用 precision_mode=7
+        return (7, ((0, 0, 0, 0, 0),))
+    
+    if not output_dtypes:
+        # 默认值
+        return (1, ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),))
+    
+    # 根据 dtype 配置生成 precision_mode 和 precision_tolerance
+    modes = []
+    tolerances = []
+    
+    for dtype in output_dtypes:
+        # 规范化 dtype
+        normalized_dtype = normalize_dtype(dtype)
+        if normalized_dtype is None:
+            normalized_dtype = dtype
+        
+        # 查找配置
+        config = PRECISION_CONFIG.get(normalized_dtype)
+        if config is None:
+            # 如果找不到配置，使用默认值（float32）
+            config = PRECISION_CONFIG.get("float32")
+        
+        modes.append(config["precision_mode"])
+        tolerances.append(config["precision_tolerance"][0])
+    
+    # 根据输出数量决定返回格式
+    if len(output_dtypes) == 1:
+        # 单输出：返回 int
+        return (modes[0], (tolerances[0],))
+    else:
+        # 多输出：返回 list
+        return (modes, tuple(tolerances))
+
+
+def format_precision_output(
+    precision_mode: Union[int, List[int]],
+    precision_tolerance: Tuple
+) -> Tuple[str, str]:
+    """
+    格式化 precision_mode 和 precision_tolerance 为字符串形式
+    
+    Args:
+        precision_mode: precision_mode 值（int 或 list）
+        precision_tolerance: precision_tolerance 值（tuple）
+    
+    Returns:
+        Tuple[str, str]: 格式化后的字符串
+            - precision_mode_str: 如 "1" 或 "[1, 7]"
+            - precision_tolerance_str: 如 "((),)" 或 "((0.0001,0.0001,0.1,0.0001,0.0001),)"
+    
+    Examples:
+        >>> format_precision_output(1, ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),))
+        ('1', '((0.0001,0.0001,0.1,0.0001,0.0001),)')
+        
+        >>> format_precision_output([1, 7], ((0.0001, 0.0001, 0.1, 0.0001, 0.0001), (0, 0, 0, 0, 0)))
+        ('[1,7]', '((0.0001,0.0001,0.1,0.0001,0.0001),(0,0,0,0,0),)')
+    """
+    # 格式化 precision_mode
+    if isinstance(precision_mode, list):
+        precision_mode_str = str(precision_mode).replace(" ", "")
+    else:
+        precision_mode_str = str(precision_mode)
+    
+    # 格式化 precision_tolerance
+    tolerance_parts = []
+    for tolerance_tuple in precision_tolerance:
+        tolerance_str = "(" + ",".join(str(v) for v in tolerance_tuple) + ")"
+        tolerance_parts.append(tolerance_str)
+    
+    precision_tolerance_str = "(" + ",".join(tolerance_parts) + ",)"
+    
+    return (precision_mode_str, precision_tolerance_str)
+
 
 # ==================== dtype 映射定义 ====================
 
@@ -47,6 +398,14 @@ DTYPE_ALIASES: dict = {
     "complex32": ["complex32", "acl_complex32", "COMPLEX32", "c32"],
     "complex64": ["complex64", "acl_complex64", "COMPLEX64", "c64"],
     "complex128": ["complex128", "acl_complex128", "COMPLEX128", "c128"],
+    "hifloat8": ["hifloat8", "HIFLOAT8", "hi8"],
+    "float8_e4m3fn": ["float8_e4m3fn", "FLOAT8_E4M3FN", "fp8_e4m3fn", "e4m3"],
+    "float8_e5m2": ["float8_e5m2", "FLOAT8_E5M2", "fp8_e5m2", "e5m2"],
+    "float8_e8m0": ["float8_e8m0", "FLOAT8_E8M0", "fp8_e8m0", "e8m0"],
+    "float4_e2m1": ["float4_e2m1", "FLOAT4_E2M1", "fp4_e2m1"],
+    "float4_e1m2": ["float4_e1m2", "FLOAT4_E1M2", "fp4_e1m2"],
+    "int4": ["int4", "INT4", "i4", "s4"],
+    "uint1": ["uint1", "UINT1", "u1"],
 }
 
 # 反向映射：别名 -> 标准名称
@@ -724,35 +1083,6 @@ def get_inferable_dtype_combinations(
     return valid_combinations
 
 
-def infer_dtype(dtype1: Optional[str], dtype2: Optional[str] = None) -> Optional[str]:
-    """
-    类型推导：根据输入 dtype 推导结果 dtype
-    （兼容旧接口，推荐使用 infer_dtypes 或 infer_two_dtypes）
-
-    Args:
-        dtype1: 第一个输入的 dtype
-        dtype2: 第二个输入的 dtype（可选）
-
-    Returns:
-        推导后的 dtype
-
-    Examples:
-        >>> infer_dtype("float16", "float32")
-        'float32'
-        >>> infer_dtype("float16")
-        'float16'
-    """
-    normalized_dtype1 = normalize_dtype(dtype1)
-
-    if normalized_dtype1 is None:
-        return None
-
-    if dtype2 is None:
-        return normalized_dtype1
-
-    return infer_two_dtypes(normalized_dtype1, dtype2)
-
-
 # ==================== 辅助函数 ====================
 
 
@@ -1113,10 +1443,6 @@ def generate_random_value_by_dtype(
                 return float('-inf')
             elif v_lower == 'nan':
                 return float('nan')
-            elif v_lower == '+0':
-                return 0.0
-            elif v_lower == '-0':
-                return -0.0
         return v
 
     min_val = _parse_special_value(min_val)
@@ -1249,199 +1575,6 @@ def get_broadcast_result(shapes: List[List[int]]) -> Optional[List[int]]:
 
     return list(reversed(result))
 
-
-# def generate_broadcast_shapes(
-#     source_shape: List[int], num_shapes: int = 5, seed: Optional[int] = None
-# ) -> List[List[int]]:
-#     """
-#     根据输入shape生成满足broadcast关系的shape列表
-
-#     Broadcast规则：从后往前对齐维度，每个维度必须相等或其中一方为1。
-
-#     生成的shape包含以下场景（生成的shape与source_shape满足双向broadcast关系之一）：
-
-#     | 场景 | 说明 | 示例source | 生成的shape | broadcast方向 |
-#     |------|------|-----------|-------------|---------------|
-#     | 相等 | 与输入shape完全相等 | [2,3,4] | [2,3,4] | 双向相等 |
-#     | 维度少 | 维度数小于source，某些轴为1 | [2,3,4] | [4], [3,4], [1,4] | 生成→source |
-#     | 维度多 | 维度数大于source | [2,3,4] | [6,2,3,4] | source→生成 |
-#     | 维度相等 | 某些轴设为1 | [2,3,4] | [1,3,4], [2,1,4] | 生成→source |
-#     | 扩展1轴 | source中为1的轴变非1 | [1,3,1] | [2,3,4], [5,3,8] | source→生成 |
-
-#     约束：
-#     - shape乘积小于2G
-#     - 单轴取值范围1~2G
-#     - 最大维度数8
-
-#     Args:
-#         source_shape: 输入shape
-#         num_shapes: 需要生成的shape数量
-#         seed: 随机种子（可选）
-
-#     Returns:
-#         满足broadcast关系的shape列表
-
-#     Examples:
-#         >>> # 无1轴的source
-#         >>> shapes = generate_broadcast_shapes([2, 3, 4], num_shapes=5, seed=42)
-#         >>> for s in shapes:
-#         ...     assert can_broadcast_to(s, [2,3,4]) or can_broadcast_to([2,3,4], s)
-
-#         >>> # 包含1轴的source
-#         >>> shapes = generate_broadcast_shapes([1, 3, 1], num_shapes=5, seed=42)
-#         >>> for s in shapes:
-#         ...     assert can_broadcast_to(s, [1,3,1]) or can_broadcast_to([1,3,1], s)
-#     """
-#     if seed is not None:
-#         random.seed(seed)
-
-#     result = []
-#     source_dims = len(source_shape)
-
-#     # 辅助函数：验证shape是否满足乘积约束
-#     def _validate_shape(shape: List[int]) -> Optional[List[int]]:
-#         product = _calculate_shape_product(shape)
-#         if product <= MAX_SHAPE_PRODUCT:
-#             return shape
-#         return None
-
-#     # 场景1: 与输入shape相等
-#     result.append(list(source_shape))
-
-#     # 场景2: 维度比输入shape少（这些shape可以broadcast到source_shape）
-#     if source_dims > 1:
-#         for target_dims in range(1, source_dims):
-#             shape = []
-#             ones_count = random.randint(0, target_dims)
-#             ones_positions = set(
-#                 random.sample(range(target_dims), min(ones_count, target_dims))
-#             )
-
-#             for i in range(target_dims):
-#                 source_idx = source_dims - target_dims + i
-#                 if i in ones_positions:
-#                     shape.append(1)
-#                 else:
-#                     shape.append(source_shape[source_idx])
-
-#             validated = _validate_shape(shape)
-#             if validated and validated not in result:
-#                 result.append(validated)
-
-#     # 场景3: 维度比输入shape多（source_shape可以broadcast到这些shape）
-#     for extra_dims in range(1, min(4, MAX_DIMENSIONS - source_dims + 1)):
-#         target_dims = source_dims + extra_dims
-#         if target_dims > MAX_DIMENSIONS:
-#             break
-
-#         shape = []
-#         # 前面添加额外维度（这些维度决定source_shape broadcast后的形状）
-#         for i in range(extra_dims):
-#             if random.random() < 0.3:
-#                 shape.append(1)
-#             else:
-#                 shape.append(random.randint(2, 8))
-
-#         # 添加原始维度
-#         shape.extend(source_shape)
-
-#         validated = _validate_shape(shape)
-#         if validated and validated not in result:
-#             result.append(validated)
-
-#     # 场景4: 维度相等，某些轴为1（这些shape可以broadcast到source_shape）
-#     for _ in range(3):
-#         ones_count = random.randint(1, max(1, source_dims))
-#         ones_positions = set(
-#             random.sample(range(source_dims), min(ones_count, source_dims))
-#         )
-
-#         shape = []
-#         for i in range(source_dims):
-#             if i in ones_positions:
-#                 shape.append(1)
-#             else:
-#                 shape.append(source_shape[i])
-
-#         validated = _validate_shape(shape)
-#         if validated and validated not in result:
-#             result.append(validated)
-
-#     # 场景5: 输入shape中轴包含1时，将1轴扩展为非1
-#     # 这些shape可以让source_shape broadcast到
-#     ones_in_source = [i for i, d in enumerate(source_shape) if d == 1]
-#     if ones_in_source:
-#         for _ in range(3):
-#             shape = list(source_shape)
-#             for idx in ones_in_source:
-#                 if random.random() < 0.7:
-#                     shape[idx] = random.randint(2, 16)
-
-#             validated = _validate_shape(shape)
-#             if validated and validated not in result:
-#                 result.append(validated)
-
-#     # 补充随机形状以满足数量要求
-#     attempts = 0
-#     while len(result) < num_shapes and attempts < num_shapes * 10:
-#         attempts += 1
-
-#         # 随机选择一种场景
-#         scenario = random.choice(
-#             ["fewer_dims", "more_dims", "equal_dims", "expand_ones"]
-#         )
-
-#         shape = None
-
-#         if scenario == "fewer_dims" and source_dims > 1:
-#             # 维度少，可以broadcast到source
-#             target_dims = random.randint(1, source_dims - 1)
-#             shape = []
-#             for i in range(target_dims):
-#                 source_idx = source_dims - target_dims + i
-#                 if random.random() < 0.5:
-#                     shape.append(1)
-#                 else:
-#                     shape.append(source_shape[source_idx])
-
-#         elif scenario == "more_dims":
-#             # 维度多，source可以broadcast到它
-#             extra_dims = random.randint(1, min(4, MAX_DIMENSIONS - source_dims))
-#             shape = []
-#             for _ in range(extra_dims):
-#                 shape.append(1 if random.random() < 0.3 else random.randint(2, 8))
-#             shape.extend(source_shape)
-
-#         elif scenario == "equal_dims":
-#             # 维度相等，某些轴为1（可以broadcast到source）
-#             shape = []
-#             for i in range(source_dims):
-#                 if random.random() < 0.3 and source_shape[i] != 1:
-#                     shape.append(1)
-#                 else:
-#                     shape.append(source_shape[i])
-
-#         else:  # expand_ones
-#             # 只有当source有1轴时才执行
-#             if ones_in_source:
-#                 shape = list(source_shape)
-#                 for idx in ones_in_source:
-#                     if random.random() < 0.5:
-#                         shape[idx] = random.randint(2, 16)
-#             else:
-#                 # 没有1轴时，跳过这个场景
-#                 continue
-
-#         if shape:
-#             validated = _validate_shape(shape)
-#             if validated and validated not in result:
-#                 # 最终验证：确保满足broadcast关系
-#                 if can_broadcast_to(validated, source_shape) or can_broadcast_to(
-#                     source_shape, validated
-#                 ):
-#                     result.append(validated)
-
-#     return result[:num_shapes]
 
 def generate_broadcast_shapes(
     source_shape: List[int], seed: Optional[int] = None
@@ -1625,30 +1758,6 @@ def generate_broadcast_shapes(
     return gen_shape
 
 
-def get_broadcastable_shapes(
-    target_shape: List[int], num_shapes: int = 10, seed: Optional[int] = None
-) -> List[List[int]]:
-    """
-    根据目标shape获取可单向推导(broadcast)至目标shape的shape列表
-
-    这是generate_broadcast_shapes的语义化封装，返回所有可以broadcast到target_shape的shape
-
-    Args:
-        target_shape: 目标shape
-        num_shapes: 需要生成的shape数量
-        seed: 随机种子（可选）
-
-    Returns:
-        可以broadcast到target_shape的shape列表
-
-    Examples:
-        >>> shapes = get_broadcastable_shapes([2, 3, 4], num_shapes=5)
-        >>> all(can_broadcast_to(s, [2, 3, 4]) for s in shapes)
-        True
-    """
-    return generate_broadcast_shapes(target_shape, num_shapes, seed)
-
-
 def generate_unidirectional_broadcast_shapes(
     shape1: List[int], seed: Optional[int] = None
 ) -> List[int]:
@@ -1774,158 +1883,3 @@ def generate_unidirectional_broadcast_shapes(
         raise RuntimeError("超出最大重试次数，无法生成满足约束的广播shape2")
     
     return shape2
-
-
-# ==================== 随机Shape生成测试 ====================
-
-
-def _test_random_shape_generation():
-    """测试随机shape生成功能"""
-    print("\n" + "=" * 60)
-    print("随机Shape生成功能测试")
-    print("=" * 60)
-
-    # 测试1: 基本功能测试
-    print("\n1. 基本功能测试:")
-    for dims in [1, 2, 3, 4, 5]:
-        shape = generate_random_shape(dims, seed=42)
-        product = _calculate_shape_product(shape)
-        valid = product <= MAX_SHAPE_PRODUCT and len(shape) == dims
-        status = "✓" if valid else "✗"
-        print(
-            f"  {status} 维度{dims}: {shape}, 乘积={product:,}, <2G: {product <= MAX_SHAPE_PRODUCT}"
-        )
-
-    # 测试2: 对数分段覆盖测试
-    print("\n2. 对数分段覆盖测试 (生成100个shape，分析乘积分布):")
-    shapes = generate_random_shapes(3, count=100, seed=42)
-    products = [_calculate_shape_product(s) for s in shapes]
-
-    # 按数量级分组统计
-    ranges = [
-        (1, 100, "<100"),
-        (100, 1000, "100-1K"),
-        (1000, 10000, "1K-10K"),
-        (10000, 100000, "10K-100K"),
-        (100000, 1000000, "100K-1M"),
-        (1000000, 10000000, "1M-10M"),
-        (10000000, 100000000, "10M-100M"),
-        (100000000, MAX_SHAPE_PRODUCT, ">100M"),
-    ]
-
-    for min_val, max_val, label in ranges:
-        count = sum(1 for p in products if min_val <= p < max_val)
-        if count > 0:
-            print(f"    {label}: {count}个")
-
-    # 测试3: 维度值分布测试
-    print("\n3. 维度值分布测试 (100个3维shape):")
-    all_dims = []
-    for s in shapes:
-        all_dims.extend(s)
-
-    dim_ranges = [
-        (1, 1, "1"),
-        (2, 10, "2-10"),
-        (11, 100, "11-100"),
-        (101, 1000, "101-1K"),
-        (1001, 10000, "1K-10K"),
-        (10001, MAX_DIM_VALUE, ">10K"),
-    ]
-
-    for min_val, max_val, label in dim_ranges:
-        count = sum(1 for d in all_dims if min_val <= d <= max_val)
-        pct = count / len(all_dims) * 100
-        if count > 0:
-            print(f"    维度值{label}: {count}个 ({pct:.1f}%)")
-
-    # 测试4: 边界情况测试
-    print("\n4. 边界情况测试:")
-    # 测试1维
-    shape = generate_random_shape(1, seed=42)
-    print(f"  1维shape: {shape}, 乘积={_calculate_shape_product(shape)}")
-
-    # 测试8维
-    shape = generate_random_shape(8, seed=42)
-    print(f"  8维shape: {shape}, 乘积={_calculate_shape_product(shape)}")
-
-    # 测试5: 多样化shape生成
-    print("\n5. 多样化shape生成测试:")
-    shapes = generate_diverse_random_shapes([1, 2, 3, 4], count_per_dim=3, seed=42)
-    for i, s in enumerate(shapes, 1):
-        product = _calculate_shape_product(s)
-        print(f"  {i}. {s} (乘积: {product:,})")
-
-    # 测试6: 验证所有shape满足约束
-    print("\n6. 约束验证测试 (1000个随机shape):")
-    all_valid = True
-    violations = []
-
-    for dims in range(1, 9):
-        for _ in range(125):  # 总共1000个
-            shape = generate_random_shape(dims)
-            product = _calculate_shape_product(shape)
-
-            if product > MAX_SHAPE_PRODUCT:
-                violations.append(("乘积超限", shape, product))
-                all_valid = False
-
-            if len(shape) != dims:
-                violations.append(("维度不匹配", shape, dims))
-                all_valid = False
-
-            for d in shape:
-                if d < 1 or d > MAX_DIM_VALUE:
-                    violations.append(("维度值超限", shape, d))
-                    all_valid = False
-
-    if all_valid:
-        print("  ✓ 所有1000个shape都满足约束条件")
-    else:
-        print(f"  ✗ 发现{len(violations)}个违规:")
-        for v in violations[:5]:
-            print(f"      {v}")
-
-    # 测试7: 对数分段均匀性测试
-    print("\n7. 对数分段均匀性测试 (500分段，每段采样1次):")
-    segment_counts = [0] * 10  # 将500段分成10组统计
-
-    for _ in range(500):
-        shape = generate_random_shape(3)
-        product = _calculate_shape_product(shape)
-        log_product = math.log2(max(1, product))
-        log_max = math.log2(MAX_SHAPE_PRODUCT)
-
-        # 确定落在哪个组
-        group = int(log_product / log_max * 10)
-        group = min(9, group)
-        segment_counts[group] += 1
-
-    print("  各对数区间的shape数量分布:")
-    for i, count in enumerate(segment_counts):
-        log_start = i * math.log2(MAX_SHAPE_PRODUCT) / 10
-        log_end = (i + 1) * math.log2(MAX_SHAPE_PRODUCT) / 10
-        val_start = int(2**log_start)
-        val_end = int(2**log_end)
-        bar = "█" * (count // 5)
-        print(f"    [{val_start:>10,} - {val_end:>10,}]: {count:3d} {bar}")
-
-
-if __name__ == "__main__":
-    # 运行所有测试
-    print("=" * 60)
-    print("Utils 模块功能测试")
-    print("=" * 60)
-
-    # dtype相关测试
-    print("\n" + "=" * 60)
-    print("dtype 映射测试")
-    print("=" * 60)
-
-    test_cases = ["FLOAT", "float", "FLOAT32", "float16", "FP16", "INT32", "BOOL"]
-    for tc in test_cases:
-        result = normalize_dtype(tc)
-        print(f"normalize_dtype('{tc}') = '{result}'")
-
-    # 随机shape生成测试
-    _test_random_shape_generation()
