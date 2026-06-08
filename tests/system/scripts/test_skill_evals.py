@@ -466,7 +466,8 @@ def _check_file_contains(
     for fp_str in matching_files:
         try:
             content = Path(fp_str).read_text(encoding="utf-8")
-        except Exception:
+        except Exception as e:
+            logger.debug("[file_contains] 跳过无法读取的文件 %s: %s", fp_str, e)
             continue
         if all(p in content for p in patterns):
             return  # 找到包含所有模式的文件，通过

@@ -158,28 +158,7 @@ class GateChecker:
             logger.error("%s 评测执行超时 (%ds)", report_prefix, self._resolve_eval_timeout(target_names, target_flag))
             return False
 
-    def _resolve_eval_timeout(self, target_names: List[str], target_flag: str) -> int:
-        """从 evals.md 中读取指定 eval_id 的 Timeout 配置，若无配置则默认 1200s。"""
-        if not self.eval_id or not target_names:
-            return 1200
-        from evals_parser import parse_evals_md
 
-        for name in target_names:
-            evals_path = self.evals_cases_dir / f"{name}_evals.md"
-            if not evals_path.exists():
-                continue
-            try:
-                data = parse_evals_md(evals_path)
-                if not data:
-                    continue
-                for e in data.get("evals", []):
-                    if str(e.get("id")) == str(self.eval_id):
-                        t = e.get("timeout")
-                        if t and isinstance(t, (int, float)):
-                            return int(t)
-            except Exception:
-                continue
-        return 1200
 
     def run_skills_eval(self, skill_names: List[str]) -> bool:
         """一次 pytest 运行所有 skill 的 eval 用例，生成一份统一 HTML 报告"""
@@ -294,6 +273,37 @@ class GateChecker:
         logger.info("=" * 60)
 
         return all_passed
+
+    @staticmethod
+    def _parse_eval_timeout(evals_path: Path, eval_id: str) -> Optional[int]:
+        """从 evals.md 文件中解析指定 eval_id 的 timeout 值。"""
+        from evals_parser import parse_evals_md
+        try:
+            data = parse_evals_md(evals_path)
+        except Exception as e:
+            logger.debug("解析 evals.md 失败 %s: %s", evals_path, e)
+            return None
+        if not data:
+            return None
+        for e in data.get("evals", []):
+            if str(e.get("id")) == str(eval_id):
+                t = e.get("timeout")
+                if t and isinstance(t, (int, float)):
+                    return int(t)
+        return None
+
+    def _resolve_eval_timeout(self, target_names: List[str], target_flag: str) -> int:
+        """从 evals.md 中读取指定 eval_id 的 Timeout 配置，若无配置则默认 1200s。"""
+        if not self.eval_id or not target_names:
+            return 1200
+        for name in target_names:
+            evals_path = self.evals_cases_dir / f"{name}_evals.md"
+            if not evals_path.exists():
+                continue
+            timeout = self._parse_eval_timeout(evals_path, self.eval_id)
+            if timeout is not None:
+                return timeout
+        return 1200
 
     def _eval_skills(self, changed_skills: List[str], t_total: float) -> tuple:
         logger.info("=" * 60)
