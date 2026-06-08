@@ -357,7 +357,6 @@
       "skills": [
         "./tilelang2ascend-translator",
         "./tilelang2ascend-case-simplifier",
-        "./tilelang2ascend-performance-analyzer",
         "./tilelang2ascend-tilelang-designer",
         "./tilelang2ascend-trace-recorder",
         "./tilelang2ascend-operator-project-init",
