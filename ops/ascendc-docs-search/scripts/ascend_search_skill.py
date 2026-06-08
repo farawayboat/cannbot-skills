@@ -23,28 +23,6 @@ class AscendSearchSkill:
         })
         self._csrf_token = None
 
-    def _ensure_session(self):
-        """获取 session cookie 和 CSRF token
-
-        通过 GET 请求 ascendgateway 路径获取：
-        - ascend_session_id cookie（自动保存在 session 中）
-        - next-token 响应头（用作 x-csrf-token）
-        """
-        if self._csrf_token:
-            return
-
-        init_url = urljoin(self.base_url, "/ascendgateway/ascendservice/commons/currentTime")
-        try:
-            resp = self._session.get(init_url, headers={"x-request-type": "machine"}, timeout=10)
-            token = resp.headers.get("next-token")
-            if not token:
-                raise RuntimeError("未能获取 next-token")
-            self._csrf_token = token
-            logger.info("Session 初始化成功")
-        except requests.exceptions.RequestException as e:
-            logger.error("Session 初始化失败", exc_info=True)
-            raise RuntimeError(f"Session 初始化失败: {e}") from e
-
     def search_documents(self,
                          keyword,
                          lang="zh",
@@ -85,53 +63,7 @@ class AscendSearchSkill:
 
         try:
             self._ensure_session()
-
-            full_url = urljoin(self.base_url, self.search_endpoint)
-            headers = {
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "x-request-type": "machine",
-                "x-csrf-token": self._csrf_token,
-                "locale": "zh-cn",
-            }
-            response = self._session.post(full_url,
-                                          json=params,
-                                          headers=headers,
-                                          timeout=10)
-            response.raise_for_status()
-
-            result_data = response.json()
-            is_success = result_data.get("success")
-            has_data = "data" in result_data
-
-            if is_success and has_data:
-                data_content = result_data["data"]
-                is_data_dict = isinstance(data_content, dict)
-                has_nested_data = "data" in data_content
-
-                if is_data_dict and has_nested_data:
-                    document_data = data_content["data"]
-                    if isinstance(document_data, list):
-                        formatted_data = []
-                        for item in document_data:
-                            formatted_item = {
-                                "title": item.get("docTitle", ""),
-                                "summary": item.get("docContent", ""),
-                                "url": item.get("docUrl", ""),
-                                "version": item.get("version", ""),
-                                "publishTime": item.get("publishTime", "")
-                            }
-                            formatted_data.append(formatted_item)
-
-                        formatted_data = self._transform_urls(formatted_data)
-                        return {
-                            "success": True,
-                            "message": result_data.get("msg", "success"),
-                            "data": formatted_data
-                        }
-
-            return result_data
-
+            return self._do_search(params)
         except requests.exceptions.RequestException as e:
             logger.error("API请求失败", exc_info=True)
             return self._error_response(f"API请求失败: {str(e)}")
@@ -141,6 +73,70 @@ class AscendSearchSkill:
         except Exception as e:
             logger.error("未知错误", exc_info=True)
             return self._error_response(f"未知错误: {str(e)}")
+
+    def _ensure_session(self):
+        """获取 session cookie 和 CSRF token"""
+        if self._csrf_token:
+            return
+
+        init_url = urljoin(self.base_url, "/ascendgateway/ascendservice/commons/currentTime")
+        try:
+            resp = self._session.get(init_url, headers={"x-request-type": "machine"}, timeout=10)
+            token = resp.headers.get("next-token")
+            if not token:
+                raise RuntimeError("未能获取 next-token")
+            self._csrf_token = token
+            logger.info("Session 初始化成功")
+        except requests.exceptions.RequestException as e:
+            logger.error("Session 初始化失败", exc_info=True)
+            raise RuntimeError(f"Session 初始化失败: {e}") from e
+
+    def _do_search(self, params):
+        """执行搜索请求并解析响应"""
+        full_url = urljoin(self.base_url, self.search_endpoint)
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "x-request-type": "machine",
+            "x-csrf-token": self._csrf_token,
+            "locale": "zh-cn",
+        }
+        response = self._session.post(full_url, json=params,
+                                      headers=headers, timeout=10)
+        response.raise_for_status()
+
+        result_data = response.json()
+        is_success = result_data.get("success")
+        has_data = "data" in result_data
+
+        if not (is_success and has_data):
+            return result_data
+
+        data_content = result_data["data"]
+        if not isinstance(data_content, dict) or "data" not in data_content:
+            return result_data
+
+        document_data = data_content["data"]
+        if not isinstance(document_data, list):
+            return result_data
+
+        formatted_data = []
+        for item in document_data:
+            formatted_item = {
+                "title": item.get("docTitle", ""),
+                "summary": item.get("docContent", ""),
+                "url": item.get("docUrl", ""),
+                "version": item.get("version", ""),
+                "publishTime": item.get("publishTime", "")
+            }
+            formatted_data.append(formatted_item)
+
+        formatted_data = self._transform_urls(formatted_data)
+        return {
+            "success": True,
+            "message": result_data.get("msg", "success"),
+            "data": formatted_data
+        }
 
     def _transform_urls(self, data):
         """将内部URL转换为公共URL"""
