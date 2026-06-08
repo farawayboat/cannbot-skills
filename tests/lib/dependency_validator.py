@@ -437,7 +437,8 @@ class DependencyValidator:
         }, ensure_ascii=False)
         sys.stdout.write(summary + "\n")
 
-    def _extract_init_sh_vars(self, team_dir: Path) -> dict | None:
+    @staticmethod
+    def _extract_init_sh_vars(team_dir: Path) -> dict | None:
         """Extract INCLUDED_SKILLS and VERSION from init.sh or install.sh.
 
         Returns dict with keys: 'skills' (set[str]), 'version' (str), 'script_name' (str).
