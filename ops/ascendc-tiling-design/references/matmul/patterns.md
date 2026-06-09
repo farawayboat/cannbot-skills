@@ -3,7 +3,8 @@
 > 本文档用于 **场景判定**和**Tiling 策略选择**。确定场景后，按链接进入对应详细文档。
 >
 > 当前覆盖范围：**mxfp8 quantized matmul + eltwise 融合**（Div / Mul / Add / Relu / Cast / 组合算子）。
-> 其它 matmul 形态（fp16/bf16 matmul、BatchMatmul 等）仍在规划中。
+> **fp16/bf16/fp32 通用 MatMul/BatchMatMul**
+> 其它 matmul 形态（GMM 等）仍在规划中。
 
 ---
 
@@ -13,8 +14,9 @@
 给定：算子需求（含 mxfp8 量化 + eltwise 后处理？）
 
 Step 0 — 算子分类：
-  ├─ mxfp8 matmul + eltwise 融合 → 本文件 §Tiling 设计要素
-  └─ 其它 matmul 形态 → 规划中（暂无正式指南，建议参考 Ascend C 官方示例）
+  ├─ mxfp8 matmul + eltwise 融合 → 本文件 §Tiling 设计要素（融合场景）
+  ├─ fp16/bf16/fp32 通用 MatMul/BatchMatMul → [通用 MatMul Tiling](general-matmul-tiling.md)
+  └─ 其它 matmul 形态（如 MatMulAdd、GMM）→ 规划中（暂无正式指南，建议参考 Ascend C 官方示例）
 ```
 
 > MatMul 融合的工程落地、角色路径等 Engineering 级细节
@@ -183,6 +185,8 @@ stageSize_  = min(剩余 UB / stageNum / sizeof(DataType) / baseNAlign × baseNA
 
 | 资源 | 位置 | 用途 |
 |------|------|------|
-| MatMul 融合设计模板 | `references/matmul/matmul-fusion-design-template.md` | DESIGN.md 编写骨架（API 映射、工程结构、确认清单、[SAMPLE] 重评） |
-| MatMul 融合参考工程 | `/ascendc-direct-invoke-template` → `references/matmul_fusion_kernel/` | 代码级模板（Kernel / Epilogue / BlockMmad / run.sh）— Developer 使用 |
+| 通用 MatMul Tiling | `references/matmul/general-matmul-tiling.md` | fp16/bf16/fp32 通用 MatMul/BatchMatMul Tiling 策略 |
+| MatMul 融合设计模板 | `references/matmul/matmul-fusion-design-template.md` | mxfp8 + eltwise 融合 DESIGN.md 编写骨架（API 映射、工程结构、确认清单、[SAMPLE] 重评） |
+| MatMul 融合参考工程 | `/ascendc-direct-invoke-template` → `references/matmul_fusion_kernel/` | 代码级模板（Kernel / Epilogue / BlockMmad）|
 | NPU 架构配置 | `npu-arch` skill | UB_SIZE 等芯片相关常量 |
+| MatMul API 最佳实践 | `ascendc-api-best-practices/references/api-matmul.md` | MatmulImpl / MatmulConfig / 写回控制 |
