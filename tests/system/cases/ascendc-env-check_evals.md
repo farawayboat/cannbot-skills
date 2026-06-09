@@ -27,7 +27,7 @@ skill_name: ascendc-env-check
 
 ## Prompt
 
-我想检查一下CANN环境是否配置正确，应该怎么做？
+/ascendc-env-check 我想检查一下CANN环境是否配置正确，应该怎么做？
 
 ## Expected Output
 
