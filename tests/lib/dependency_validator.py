@@ -30,6 +30,7 @@
 #   DG-07: Orphaned skills detection (warn)
 #   DG-08: Orphaned agents detection (warn)
 #   DG-09: Circular dependency detection
+#   DG-10: init.sh INCLUDED_SKILLS covers all marketplace-declared skills
 # =============================================================================
 
 from __future__ import annotations
@@ -135,7 +136,7 @@ class DependencyValidator:
         Skips nested SKILL.md files inside team directories or sub-skills.
         Also discovers skills that are renamed at install time via init.sh.
         """
-        skill_root_dirs = {"ops", "graph", "model"}
+        skill_root_dirs = {"ops", "graph", "model", "infra"}
 
         for root, dirs, files in os.walk(self.repo_root):
             dirs[:] = [d for d in dirs if d not in SKIP_DIRS and d != "operators"]
@@ -143,7 +144,8 @@ class DependencyValidator:
             if _is_inside_nested_git_repo(root_path, self.repo_root):
                 dirs.clear()
                 continue
-            if "SKILL.md" not in files:
+            skill_md_files = [f for f in files if f.lower() == "skill.md"]
+            if not skill_md_files:
                 continue
 
             skill_dir = root_path
@@ -155,7 +157,7 @@ class DependencyValidator:
 
             top_dir = parts[0]
 
-            if top_dir in ("plugins-official", "plugins-community", "infra"):
+            if top_dir in ("plugins-official", "plugins-community"):
                 continue
 
             if top_dir in skill_root_dirs:
