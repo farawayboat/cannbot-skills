@@ -29,7 +29,7 @@ VERSION="1.0.0"
 
 # --- Plugin-specific filters ---
 EXCLUDED_SKILL=""
-# Skill whitelist pattern - references shared ops-lab/tilelang/skills
+# Skill whitelist pattern - references shared ops
 INCLUDED_SKILL_PATTERN="tilelang-*"
 # Agent whitelist pattern - uses local agents/
 INCLUDED_AGENT_PATTERN="tilelang-op-*"
@@ -94,8 +94,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$SCRIPT_DIR"
 # Agents: use local agents/ directory (migrated with plugin)
 LOCAL_AGENT_ROOT="$PLUGIN_ROOT/agents"
-# Skills: reference shared ops-lab/tilelang/skills directory
-SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../ops-lab/tilelang/skills" && pwd)"
+# Skills: reference shared ops directory
+SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../ops" && pwd)"
 
 for arg in "$@"; do
     case "$arg" in
@@ -264,7 +264,7 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Claude/Trae/Cursor/Copilot: create per-skill discovery symlinks (with filter, from shared ops-lab/tilelang/skills)
+    # Claude/Trae/Cursor/Copilot: create per-skill discovery symlinks (with filter, from shared ops)
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills
