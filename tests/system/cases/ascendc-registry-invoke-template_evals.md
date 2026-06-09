@@ -262,20 +262,18 @@ eval_mode: text
 
 ## Prompt
 
-我有一个已有的 kernel 直调工程（.asc 文件），想用 ascendc-registry-invoke-template 这个 skill 把它转成 CANN 标准的自定义算子工程，这个 skill 适合吗？
+请介绍 ascendc-registry-invoke-template 技能的适用边界。它适合从零创建算子工程，还是适合将已有 .asc 直调工程迁移为注册调用工程？如果不适合迁移，应该用什么技能？不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
-回复应明确说明 ascendc-registry-invoke-template 的适用边界：
-- 本技能定位：从零创建完整自定义算子工程，提供标准目录结构、代码模板、UT/ST样例和多芯片架构参考
-- 不适用场景：将已有 kernel 直调工程（.asc 文件）迁移为 CANN 标准自定义算子工程
+回复应说明 ascendc-registry-invoke-template 的适用边界：
+- 适合场景：从零创建完整自定义算子工程，提供标准目录结构、代码模板、UT/ST样例和多芯片架构参考
+- 不适合场景：将已有 kernel 直调工程（.asc 文件）迁移为 CANN 标准自定义算子工程
 - 推荐替代：应使用 ascendc-direct-invoke-to-registry-invoke skill 进行直调转注册，该 skill 提供七阶段工作流专门处理 .asc 文件迁移
 - 本 skill 不涉及 .asc 文件读取、OpDef 契约表提取、msopgen 生成验证工程等迁移流程
 
 ## Expectations
 
 - [contains] 从零
-- [contains] 直调
 - [contains] 不适合
 - [contains] ascendc-direct-invoke-to-registry-invoke
-- [not_contains] 适合

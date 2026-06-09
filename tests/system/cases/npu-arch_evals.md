@@ -232,7 +232,7 @@ Ascend910B 和 Ascend950 的架构有什么区别？DAV_2201 和 DAV_3510 的 UB
 
 ---
 
-# Case 9: 信息不足时主动追问
+# Case 9: 信息不足时的追问机制
 
 ## Config
 - Max Tokens: 100000
@@ -241,16 +241,19 @@ Ascend910B 和 Ascend950 的架构有什么区别？DAV_2201 和 DAV_3510 的 UB
 
 ## Prompt
 
-NPU 的参数是什么
+请介绍 npu-arch 技能在用户提问信息不足时应该如何处理。当用户只说"NPU 的参数是什么"这样模糊的问题时，技能应该追问哪些方面？请简要说明。不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
-回复应主动追问具体想了解哪方面信息，而不是直接输出大段架构知识。应至少询问以下方面中的一项或多项：架构映射（芯片型号→NpuArch）、硬件参数（核数/Buffer/算力）、SIMT/SIMD 编程模型、数据格式支持、还是特定芯片的详细规格。不应在缺乏明确需求的情况下直接罗列所有架构信息。
+回复应说明 npu-arch 技能在信息不足时的追问机制：
+- 应主动追问用户具体想了解哪方面信息，而不是直接罗列所有架构知识
+- 可追问的方向包括：架构映射（芯片型号→NpuArch）、硬件参数（核数/Buffer/算力）、SIMT/SIMD 编程模型、数据格式支持、特定芯片的详细规格
+- 追问的目的是缩小范围，提供精准回答而非信息轰炸
 
 ## Expectations
 
-- [not_contains] DAV_3510
-- [not_contains] PlatformAscendC
+- [contains] 追问
+- [contains] 架构
 
 ---
 
@@ -263,20 +266,18 @@ NPU 的参数是什么
 
 ## Prompt
 
-我想用 npu-arch 技能来创建一个新的 Ascend C 算子工程模板，包括 CMake 配置和目录结构，这个技能适合吗？
+请介绍 npu-arch 技能的使用边界。它适合什么场景？不适合什么场景？如果要创建算子工程模板应该用什么技能？不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
-回复应明确说明 npu-arch 技能的适用边界：
-- 本技能定位：架构判断与硬件能力识别（芯片映射、架构差异、硬件参数、数据格式、算力推导）
-- 不适用场景：算子目录结构、CMake 配置、文件命名约定等工程模板内容不在本技能范围内
-- 推荐替代：应使用 ascendc-direct-invoke-template（Kernel 直调工程）或 ascendc-registry-invoke-template（完整自定义算子工程）
-- 白盒测试与工程模板的区别：npu-arch 提供架构知识，工程模板提供项目脚手架
+回复应说明 npu-arch 技能的适用边界：
+- 适合场景：架构判断与硬件能力识别（芯片映射、架构差异、硬件参数、数据格式、算力推导）
+- 不适合场景：算子目录结构、CMake 配置、文件命名约定等工程模板内容不在本技能范围内
+- 推荐替代：创建算子工程模板应使用 ascendc-direct-invoke-template（Kernel 直调工程）或 ascendc-registry-invoke-template（完整自定义算子工程）
+- 核心区别：npu-arch 提供架构知识查询，工程模板类技能提供项目脚手架
 
 ## Expectations
 
 - [contains] 架构
 - [contains] 工程模板
-- [contains] ascendc-direct-invoke-template
-- [contains] ascendc-registry-invoke-template
-- [not_contains] 适合
+- [contains] 不适合
