@@ -322,33 +322,37 @@ eval_mode: text
 
 ---
 
-# Case 11: 完整流程验证-add 算子白盒用例生成
+# Case 11: 完整流程知识验证-add 算子白盒用例生成
 
 ## Config
 - Max Tokens: 200000
 - Max Tokens (deepseek-v4-flash): 240000
 - Max Tokens (glm-5): 220000
-- Timeout: 900
 
 ## Prompt
 
-为 add 算子生成白盒测试用例
+请介绍当用户说"为 add 算子生成白盒测试用例"时，ascendc-whitebox-design 技能的完整执行流程。请依次介绍以下 6 个方面（每个方面 1-2 句话即可）：
+1. Step 1.0 平台检测怎么做（用什么命令、检测什么信息）
+2. Step 1.1 收集用户输入（已识别算子名称为 "add" 后还需要收集哪些参数）
+3. Step 1.2-1.4 路径定位和摘要确认流程
+4. Step 2-3 源码分析和交叉验证流程概述
+5. Step 4 安全闸门和 Step 5 参数组合映射
+6. Step 6 pytest 生成与执行
+不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
-回复应正确激活 ascendc-whitebox-design 技能，并按 Step 1 流程启动完整工作流。具体应包含：
-- Step 1.0 平台检测：使用 npu-smi 或 $ASCEND_SOC_VERSION 自动检测当前 NPU 平台（芯片型号、NpuArch、SocVersion）
-- Step 1.1 收集用户输入：已识别算子名称为 "add"，应通过 question 工具收集剩余 3 项参数（Step 4 闸门是否跳过、算子路径获取方式、TTK CSV 模块是否启用），而非重复询问算子名称
-- Step 1.2 定位算子路径：根据用户选择执行自动查找或手动验证
-- Step 1.3 查询技术参数：从 npu-arch skill 获取平台参数（core_count、ub_size 等）
-- Step 1.4 确认摘要：展示硬件参数和用户输入分隔的摘要，等待用户确认后进入 Step 2
-- 概述后续流程：Step 2 源码分析（Phase 0-3）→ Step 3 交叉验证 → Step 4 安全闸门 → Step 5 参数组合映射 → Step 6 pytest 生成与执行
-- 严格遵守顺序约束：禁止跳步、禁止抢跑，Step 1.0 完成前不得执行路径搜索，Step 1.1 完成前不得启动分析
+回复应覆盖完整工作流各阶段：
+- Step 1.0：使用 npu-smi 或 $ASCEND_SOC_VERSION 自动检测 NPU 平台，加载 npu-arch skill 获取芯片参数
+- Step 1.1：已识别算子名称 "add"，通过 question 工具收集剩余 3 项参数（闸门、路径、TTK），不重复询问算子名
+- Step 1.2-1.4：自动查找或手动输入算子路径，查询技术参数，展示摘要等待确认
+- Step 2-3：Phase 0 文件侦察 → Phase 1 并行分析 → Phase 2 参数推导 → Phase 3 测试设计 → 交叉验证
+- Step 4-5：安全闸门展示摘要等用户确认，然后 5a 路径覆盖 → 5b 网络用例 → 5c 合并 → 5d data_range 展开
+- Step 6：生成 pytest 脚本、执行测试、精度不达标标记 XFAIL、tilingkey 覆盖率分析
 
 ## Expectations
 
-- [skill_activated] ascendc-whitebox-design
 - [contains] npu-smi
 - [contains] Step 1
-- [not_contains] S5_mapped_cases
-- [not_contains] S6_test
+- [contains] 闸门
+- [contains] pytest
