@@ -825,7 +825,7 @@ def _parse_msprof_duration(prof_group_dir: str):
 
 def pick_idle_npu(default=0):
     try:
-        p = subprocess.run(["npu-smi", "info"], capture_output=True, text=True, timeout=10)
+        p = subprocess.run(["/usr/local/bin/npu-smi", "info"], capture_output=True, text=True, timeout=10)
         if p.returncode != 0:
             return default
     except Exception:
@@ -1014,18 +1014,39 @@ def _select_device_id(args):
     return pick_idle_npu(default=0), "auto"
 
 
-def _measure_one_impl(out_dir, case_idx, impl, args, device_id, jsonl_case):
+@dataclass
+class _MeasureInput:
+    """封装 _measure_one_impl 的测量参数。
+
+    Args:
+        out_dir: 算子输出目录（Path）
+        case_idx: case 索引号
+        impl: 实现类型，\"reference\" 或 \"ascendc\"
+        args: argparse.Namespace（需含 retry, seed, warmup 属性）
+        device_id: NPU 设备 ID
+        jsonl_case: JSONL case 字典，可选
+    """
+    out_dir: Path
+    case_idx: int
+    impl: str
+    args: argparse.Namespace
+    device_id: int
+    jsonl_case: Optional[Dict[str, Any]] = None
+
+
+def _measure_one_impl(mi: _MeasureInput):
     """Measure one implementation (reference/ascendc) with retries.
 
     Returns (duration_us, error, prof_dir).
     """
     prof_dir = None
-    impl_abbr = "ref" if impl == "reference" else "asc"
-    for _ in range(1 + args.retry):
+    impl_abbr = "ref" if mi.impl == "reference" else "asc"
+    for _ in range(1 + mi.args.retry):
         wrapper = _generate_wrapper_script(_WrapperConfig(
-            out_dir, case_idx, impl, args.seed, device_id, args.warmup, jsonl_case))
-        tmpdir = f"/tmp/msprof_{impl_abbr}_{out_dir.name}_c{case_idx}"
-        prof_dir, err = _run_msprof_standard(wrapper, tmpdir, args.warmup)
+            mi.out_dir, mi.case_idx, mi.impl, mi.args.seed, mi.device_id,
+            mi.args.warmup, mi.jsonl_case))
+        tmpdir = f"/tmp/msprof_{impl_abbr}_{mi.out_dir.name}_c{mi.case_idx}"
+        prof_dir, err = _run_msprof_standard(wrapper, tmpdir, mi.args.warmup)
         if prof_dir:
             duration, _op_name, parse_err = _parse_msprof_duration(prof_dir)
             if duration is not None:
@@ -1035,35 +1056,106 @@ def _measure_one_impl(out_dir, case_idx, impl, args, device_id, jsonl_case):
     return None, err, prof_dir
 
 
-def _compute_compare_summary(out_dir, rows, speedups, ref_times,
-                              asc_times, n_cases, args, device_id, device_src):
+@dataclass
+class _CompareSummaryInput:
+    """封装 _compute_compare_summary 的汇总计算参数。
+
+    Args:
+        out_dir: 算子输出目录（Path）
+        rows: 逐 case 的测量结果列表
+        speedups: 有效 speedup 值列表
+        ref_times: 参考实现耗时列表（us）
+        asc_times: AscendC 实现耗时列表（us）
+        n_cases: case 总数
+        args: argparse.Namespace（需含 warmup, repeats, seed 属性）
+        device_id: NPU 设备 ID
+        device_src: 设备来源描述（cli/env/auto）
+    """
+    out_dir: Path
+    rows: list
+    speedups: list
+    ref_times: list
+    asc_times: list
+    n_cases: int
+    args: argparse.Namespace
+    device_id: int
+    device_src: str
+
+
+def _compute_compare_summary(csi: _CompareSummaryInput):
     """Compute the summary statistics dict for compare mode."""
+    speedup_stats = _compute_speedup_stats(csi.speedups)
+    timing_stats = _compute_timing_stats(csi.ref_times, csi.asc_times)
     return {
-        "task": out_dir.name,
-        "task_dir": str(out_dir),
-        "n_cases_total": n_cases,
-        "n_cases_valid": len(speedups),
-        "geomean_speedup": statistics.geometric_mean(speedups) if speedups else None,
-        "mean_speedup": statistics.mean(speedups) if speedups else None,
-        "median_speedup": statistics.median(speedups) if speedups else None,
-        "min_speedup": min(speedups) if speedups else None,
-        "max_speedup": max(speedups) if speedups else None,
-        "mean_ref_us": statistics.mean(ref_times) if ref_times else None,
-        "median_ref_us": statistics.median(ref_times) if ref_times else None,
-        "total_ref_us": sum(ref_times) if ref_times else None,
-        "mean_asc_us": statistics.mean(asc_times) if asc_times else None,
-        "median_asc_us": statistics.median(asc_times) if asc_times else None,
-        "total_asc_us": sum(asc_times) if asc_times else None,
-        "total_speedup": (sum(ref_times) / sum(asc_times))
-        if (ref_times and asc_times and sum(asc_times) > 0) else None,
-        "warmup": args.warmup,
-        "repeats": args.repeats,
-        "seed": args.seed,
-        "device_id": device_id,
-        "device_select_source": device_src,
+        "task": csi.out_dir.name,
+        "task_dir": str(csi.out_dir),
+        "n_cases_total": csi.n_cases,
+        **speedup_stats,
+        **timing_stats,
+        "warmup": csi.args.warmup,
+        "repeats": csi.args.repeats,
+        "seed": csi.args.seed,
+        "device_id": csi.device_id,
+        "device_select_source": csi.device_src,
         "timing_method": "msprof.op_summary.Task_Duration",
-        "per_case": rows,
+        "per_case": csi.rows,
     }
+
+
+def _compute_speedup_stats(speedups: list) -> dict:
+    """Compute speedup statistics from a list of speedup values.
+
+    Returns a dict with n_cases_valid and geomean/mean/median/min/max speedup.
+    """
+    if not speedups:
+        return {
+            "n_cases_valid": 0,
+            "geomean_speedup": None,
+            "mean_speedup": None,
+            "median_speedup": None,
+            "min_speedup": None,
+            "max_speedup": None,
+        }
+    return {
+        "n_cases_valid": len(speedups),
+        "geomean_speedup": statistics.geometric_mean(speedups),
+        "mean_speedup": statistics.mean(speedups),
+        "median_speedup": statistics.median(speedups),
+        "min_speedup": min(speedups),
+        "max_speedup": max(speedups),
+    }
+
+
+def _compute_timing_stats(ref_times: list, asc_times: list) -> dict:
+    """Compute timing statistics for reference and AscendC implementations.
+
+    Returns a dict with mean/median/total for ref and asc, plus total_speedup.
+    """
+    if ref_times:
+        ref_stats = {
+            "mean_ref_us": statistics.mean(ref_times),
+            "median_ref_us": statistics.median(ref_times),
+            "total_ref_us": sum(ref_times),
+        }
+    else:
+        ref_stats = {"mean_ref_us": None, "median_ref_us": None, "total_ref_us": None}
+
+    if asc_times:
+        asc_stats = {
+            "mean_asc_us": statistics.mean(asc_times),
+            "median_asc_us": statistics.median(asc_times),
+            "total_asc_us": sum(asc_times),
+        }
+    else:
+        asc_stats = {"mean_asc_us": None, "median_asc_us": None, "total_asc_us": None}
+
+    total_speedup = None
+    if ref_times and asc_times:
+        asc_sum = sum(asc_times)
+        if asc_sum > 0:
+            total_speedup = sum(ref_times) / asc_sum
+
+    return {**ref_stats, **asc_stats, "total_speedup": total_speedup}
 
 
 def _log_and_save_compare_reports(summary, out_dir, speedups, n_cases):
@@ -1132,6 +1224,13 @@ def _log_compare_header(out_dir, args):
     LOGGER.info("-" * 100)
 
 
+def _cleanup_prof_dirs(*dirs):
+    """Remove profiling directories if they exist."""
+    for d in dirs:
+        if d and os.path.isdir(d):
+            shutil.rmtree(d, ignore_errors=True)
+
+
 def _run_compare_loop(out_dir, cases, n_cases, args, device_id):
     """Run the measurement loop over all cases. Returns rows and stats."""
     rows, speedups, ref_times, asc_times = [], [], [], []
@@ -1140,10 +1239,10 @@ def _run_compare_loop(out_dir, cases, n_cases, args, device_id):
         shape, dtype = _extract_shape_dtype_from_jsonl(cases[idx]) if cases else ("?", "?")
         jsonl_case = cases[idx] if cases else None
 
-        ref_us, ref_err, ref_prof_dir = _measure_one_impl(
-            out_dir, idx, "reference", args, device_id, jsonl_case)
-        asc_us, asc_err, asc_prof_dir = _measure_one_impl(
-            out_dir, idx, "ascendc", args, device_id, jsonl_case)
+        ref_mi = _MeasureInput(out_dir, idx, "reference", args, device_id, jsonl_case)
+        asc_mi = _MeasureInput(out_dir, idx, "ascendc", args, device_id, jsonl_case)
+        ref_us, ref_err, ref_prof_dir = _measure_one_impl(ref_mi)
+        asc_us, asc_err, asc_prof_dir = _measure_one_impl(asc_mi)
 
         if ref_us is not None and asc_us is not None and asc_us > 0:
             sp = ref_us / asc_us
@@ -1168,9 +1267,7 @@ def _run_compare_loop(out_dir, cases, n_cases, args, device_id):
         })
 
         if not args.keep_prof:
-            for d in [ref_prof_dir, asc_prof_dir]:
-                if d and os.path.isdir(d):
-                    shutil.rmtree(d, ignore_errors=True)
+            _cleanup_prof_dirs(ref_prof_dir, asc_prof_dir)
 
     return rows, speedups, ref_times, asc_times
 
@@ -1191,8 +1288,9 @@ def run_compare_mode(args):
     rows, speedups, ref_times, asc_times = _run_compare_loop(
         out_dir, cases, n_cases, args, device_id)
 
-    summary = _compute_compare_summary(
+    csi = _CompareSummaryInput(
         out_dir, rows, speedups, ref_times, asc_times, n_cases, args, device_id, device_src)
+    summary = _compute_compare_summary(csi)
     _log_and_save_compare_reports(summary, out_dir, speedups, n_cases)
 
 
@@ -1399,16 +1497,13 @@ def _run_standard_mode(args):
     ops_dir = os.path.abspath(args.ops_dir)
 
     if not os.path.isdir(group_dir):
-        LOGGER.error("'%s' is not a directory.", group_dir)
-        sys.exit(1)
+        raise ValueError("'%s' is not a directory." % group_dir)
     if not os.path.isdir(ops_dir):
-        LOGGER.error("'%s' is not a directory.", ops_dir)
-        sys.exit(1)
+        raise ValueError("'%s' is not a directory." % ops_dir)
 
     merged = merge_metric_rows(group_dir, args.op_name)
     if not merged.get("Op Name"):
-        LOGGER.error("no op_summary_*.csv rows discovered under %s", group_dir)
-        sys.exit(1)
+        raise ValueError("no op_summary_*.csv rows discovered under %s" % group_dir)
 
     perf_dir = os.path.join(ops_dir, "docs", "perf")
     round_dir = os.path.join(perf_dir, args.round_name) if args.round_name else find_next_round(perf_dir)
@@ -1469,7 +1564,11 @@ def main():
     else:
         if not args.prof_group_dir or not args.ops_dir:
             parser.error("标准模式需要 prof_group_dir 和 ops_dir 参数")
-        _run_standard_mode(args)
+        try:
+            _run_standard_mode(args)
+        except ValueError as e:
+            LOGGER.error("%s", e)
+            sys.exit(1)
 
 
 if __name__ == "__main__":

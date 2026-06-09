@@ -13,6 +13,8 @@ import logging
 import os
 import sys
 import traceback
+from collections import namedtuple
+from dataclasses import dataclass
 from pathlib import Path
 
 import torch
@@ -223,51 +225,69 @@ def _get_allclose_tols(data_type):
 # NPU Benchmark 三项精度判定
 # ---------------------------------------------------------------------------
 
-def _build_accuracy_metrics(matched_ratio, max_abs_diff, mere, rel_thr, sv_thr, sv_err,
-                            atol, rtol, allclose_violation_count, total_finite,
-                            matched_count, small_count, normal_count,
-                            allclose_ok, ratio_ok, mere_ok):
+@dataclass
+class _AccuracyResult:
+    """封装 NPU Benchmark 三项精度判定的全部中间结果。"""
+    is_pass: bool
+    matched_ratio: float
+    max_abs_diff: float
+    mere: float | None
+    rel_thr: float
+    sv_thr: float
+    sv_err: float
+    atol: float
+    rtol: float
+    allclose_violation_count: int
+    total_finite: int
+    matched_count: int
+    small_count: int
+    normal_count: int
+    allclose_ok: bool
+    ratio_ok: bool
+    mere_ok: bool
+
+
+def _build_accuracy_metrics(acc: _AccuracyResult):
     """构建精度验证的 metrics 字典。"""
     return {
-        "matched_ratio": matched_ratio,
-        "max_abs_diff": max_abs_diff,
-        "MERE": mere,
-        "rel_threshold": rel_thr,
-        "small_value_threshold": sv_thr,
-        "small_value_error": sv_err,
-        "atol": atol,
-        "rtol": rtol,
-        "max_error_cap_violation_count": allclose_violation_count,
+        "matched_ratio": acc.matched_ratio,
+        "max_abs_diff": acc.max_abs_diff,
+        "MERE": acc.mere,
+        "rel_threshold": acc.rel_thr,
+        "small_value_threshold": acc.sv_thr,
+        "small_value_error": acc.sv_err,
+        "atol": acc.atol,
+        "rtol": acc.rtol,
+        "max_error_cap_violation_count": acc.allclose_violation_count,
         "required_matched_ratio": REQUIRED_MATCHED_RATIO,
-        "total_finite": total_finite,
-        "matched_count": matched_count,
-        "small_count": small_count,
-        "normal_count": normal_count,
+        "total_finite": acc.total_finite,
+        "matched_count": acc.matched_count,
+        "small_count": acc.small_count,
+        "normal_count": acc.normal_count,
         "checks": {
-            "max_error_cap": allclose_ok,
-            "required_matched_ratio": ratio_ok,
-            "MERE": mere_ok,
+            "max_error_cap": acc.allclose_ok,
+            "required_matched_ratio": acc.ratio_ok,
+            "MERE": acc.mere_ok,
         },
     }
 
 
-def _format_accuracy_message(is_pass, matched_ratio, mere, rel_thr, small_count,
-                              normal_count, allclose_violation_count, total_finite,
-                              atol, rtol, max_abs_diff, allclose_ok, ratio_ok, mere_ok):
+def _format_accuracy_message(acc: _AccuracyResult):
     """构建精度验证的通过/失败消息。"""
-    mere_str = f"{mere:.6g}" if mere is not None else "n/a"
-    if is_pass:
+    mere_str = f"{acc.mere:.6g}" if acc.mere is not None else "n/a"
+    if acc.is_pass:
         return (
-            f"allclose_ok, matched_ratio={matched_ratio:.6f} "
+            f"allclose_ok, matched_ratio={acc.matched_ratio:.6f} "
             f"(req>={REQUIRED_MATCHED_RATIO}), MERE={mere_str} "
-            f"(rel_thr={rel_thr:.3e}), small={small_count}, normal={normal_count}"
+            f"(rel_thr={acc.rel_thr:.3e}), small={acc.small_count}, normal={acc.normal_count}"
         )
     return (
-        f"max_error_cap_violations={allclose_violation_count}/{total_finite} "
-        f"(atol={atol:.6e}, rtol={rtol:.6e}, max_abs_diff={max_abs_diff:.6e}, ok={allclose_ok}), "
-        f"matched_ratio={matched_ratio:.6f} (req>={REQUIRED_MATCHED_RATIO}, ok={ratio_ok}), "
-        f"MERE={mere_str} (rel_thr={rel_thr:.6e}, ok={mere_ok}); "
-        f"small_count={small_count}, normal_count={normal_count}"
+        f"max_error_cap_violations={acc.allclose_violation_count}/{acc.total_finite} "
+        f"(atol={acc.atol:.6e}, rtol={acc.rtol:.6e}, max_abs_diff={acc.max_abs_diff:.6e}, "
+        f"ok={acc.allclose_ok}), "
+        f"matched_ratio={acc.matched_ratio:.6f} (req>={REQUIRED_MATCHED_RATIO}, ok={acc.ratio_ok}), "
+        f"MERE={mere_str} (rel_thr={acc.rel_thr:.6e}, ok={acc.mere_ok}); "
+        f"small_count={acc.small_count}, normal_count={acc.normal_count}"
     )
 
 
@@ -329,15 +349,27 @@ def _check_accuracy_npu_benchmark(golden, actual, data_type):
     ratio_ok = matched_ratio >= REQUIRED_MATCHED_RATIO
     is_pass = allclose_ok and ratio_ok and mere_ok
 
-    metrics = _build_accuracy_metrics(
-        matched_ratio, max_abs_diff, mere, rel_thr, sv_thr, sv_err,
-        atol, rtol, allclose_violation_count, total_finite,
-        matched_count, small_count, normal_count,
-        allclose_ok, ratio_ok, mere_ok)
-    msg = _format_accuracy_message(
-        is_pass, matched_ratio, mere, rel_thr, small_count,
-        normal_count, allclose_violation_count, total_finite,
-        atol, rtol, max_abs_diff, allclose_ok, ratio_ok, mere_ok)
+    acc = _AccuracyResult(
+        is_pass=is_pass,
+        matched_ratio=matched_ratio,
+        max_abs_diff=max_abs_diff,
+        mere=mere,
+        rel_thr=rel_thr,
+        sv_thr=sv_thr,
+        sv_err=sv_err,
+        atol=atol,
+        rtol=rtol,
+        allclose_violation_count=allclose_violation_count,
+        total_finite=total_finite,
+        matched_count=matched_count,
+        small_count=small_count,
+        normal_count=normal_count,
+        allclose_ok=allclose_ok,
+        ratio_ok=ratio_ok,
+        mere_ok=mere_ok,
+    )
+    metrics = _build_accuracy_metrics(acc)
+    msg = _format_accuracy_message(acc)
     return is_pass, metrics, msg
 
 
@@ -604,9 +636,16 @@ def _check_nan_inf(lhs, rhs, path):
     return True, ""
 
 
-def _compare_int_tensors(lhs_finite, rhs_finite, path, input_type,
-                          finite_count, total_numel):
+# 张量比较公共上下文：统一封装 lhs_finite, rhs_finite, path, finite_count, total_numel
+_TensorCmpCtx = namedtuple(
+    "_TensorCmpCtx", ["lhs_finite", "rhs_finite", "path", "finite_count", "total_numel"])
+
+
+def _compare_int_tensors(ctx: _TensorCmpCtx, input_type):
     """整型输出比较：按 input_type 分流为量化类 / 整数计算类。"""
+    lhs_finite, rhs_finite = ctx.lhs_finite, ctx.rhs_finite
+    path = ctx.path
+    finite_count, total_numel = ctx.finite_count, ctx.total_numel
     # input_type == "float" → 量化类 (|diff|<=1)
     if input_type == "float":
         diff = (lhs_finite.to(torch.int64) - rhs_finite.to(torch.int64)).abs()
@@ -685,8 +724,11 @@ def _compare_complex_tensors(lhs, rhs, path):
     return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
 
 
-def _compare_float_tensors(lhs_finite, rhs_finite, lhs, finite_count, total_numel, path):
+def _compare_float_tensors(ctx: _TensorCmpCtx, lhs):
     """Compare float tensors using NPU Benchmark 3 checks."""
+    lhs_finite, rhs_finite = ctx.lhs_finite, ctx.rhs_finite
+    path = ctx.path
+    finite_count, total_numel = ctx.finite_count, ctx.total_numel
     if rhs_finite.dtype != lhs_finite.dtype:
         rhs_finite = rhs_finite.to(lhs_finite.dtype)
     passed, metrics, msg = _check_accuracy_npu_benchmark(rhs_finite, lhs_finite, lhs_finite.dtype)
@@ -734,16 +776,16 @@ def _compare_tensors(lhs, rhs, path, input_type=None, non_compute=False):
 
     # 输出整型：按 input_type 分流到量化类 / 整数计算类
     if _is_integer_dtype(lhs_finite.dtype):
-        return _compare_int_tensors(
-            lhs_finite, rhs_finite, path, input_type,
-            finite_count, lhs.numel())
+        int_ctx = _TensorCmpCtx(lhs_finite, rhs_finite, path, finite_count, lhs.numel())
+        return _compare_int_tensors(int_ctx, input_type)
 
     # 复数：实部/虚部分别做 NPU Benchmark 三项判定
     if lhs.is_complex() or rhs.is_complex():
         return _compare_complex_tensors(lhs, rhs, path)
 
     # 输出浮点（默认）：NPU Benchmark 三项判定
-    return _compare_float_tensors(lhs_finite, rhs_finite, lhs, finite_count, lhs.numel(), path)
+    float_ctx = _TensorCmpCtx(lhs_finite, rhs_finite, path, finite_count, lhs.numel())
+    return _compare_float_tensors(float_ctx, lhs)
 
 
 def _compare_structured(lhs, rhs, compare_leaf, path: str = "output"):
