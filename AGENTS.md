@@ -57,23 +57,34 @@ CANNBot 智能体生态架构（自底向上）
      ↑ 效果评测横向覆盖所有层级 ↑
 ```
 
-> 注：领域指业务领域目录，如 `ops/`（算子）、`model/`（模型）等
+> 注：领域指业务领域目录，如 `ops/`（算子）、`model/`（模型）等。  
+> Agents/Teams 配置统一放在 `plugins-official/` 和 `plugins-community/` 下的对应 Plugin 目录中。
 
 ## 项目结构
 
 ```
-skills/
-├── ops/                   # 算子 Skills/Agents/Teams（正式版）
-│   ├── skills/           # 算子技能
-│   ├── agents/           # 算子 Agent 定义
-│   └── teams/            # 算子 Teams 配置
-├── ops-lab/              # 算子 Skills/Agents（实验/非正式版）
-├── model/                # 模型推理优化
-│   ├── skills/           # 推理优化技能
-│   ├── agents/           # 推理优化 Agent
-│   └── teams/            # 推理优化 Teams（含工作流 Skill 和 Hook）
-└── docs/                 # 项目规范文档
-    └── STANDARDS.md      # 开发规范总集
+cannbot-skills/
+├── ops/                     # 算子 Skills（正式版，扁平结构，共 48 个）
+├── ops-lab/                 # 算子 Skills（实验/非正式版）
+├── model/                   # 模型推理 Skills
+├── graph/                   # torch.compile 图模式 Skills
+├── infra/                   # 基础设施维护 Skills
+├── plugins-official/        # 官方应用 Plugin（含 agents/teams/ 配置）
+│   ├── ops-direct-invoke/
+│   ├── ops-registry-invoke/
+│   ├── pypto-op-orchestrator/
+│   ├── model-infer-optimize/
+│   ├── ops-code-reviewer/
+│   ├── torch-compile/
+│   ├── triton-op-generator/
+│   ├── catlass-op-generator/
+│   └── ops-direct-invoke-flash/
+├── plugins-community/       # 社区 Plugin
+│   ├── tilelang-op-orchestrator/
+│   └── ops-easyasc-dsl/
+├── tests/                   # 自动化测试框架
+└── docs/                    # 项目规范文档
+    └── STANDARDS.md         # 开发规范总集
 ```
 
 ## Skills 分类
