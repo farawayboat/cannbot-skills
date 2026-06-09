@@ -1,14 +1,7 @@
 ## 🔥 更新日志
 ### 【2026-06-10】
-#### 新特性 New Features
-- 【算子样例】新增 Kirin Vector 算子样例工程 `references/kirin_add_template/`，含核函数、Tiling、Host 主程序、CMake 编译配置、gen_data/verify_result 脚本、ext_lib 运行时依赖，支持 `bash run.sh -r sim -v Kirin9030/KirinX90` 一键编译运行验证。
-- 【开发指南】新增 `references/kirin_vector_guide.md`，提供 Kirin Vector 算子开发步骤、文件结构、Tiling 机制、常见扩展场景等指引。
-- 【环境检查】新增 `references/kirin_platform_guide.md`，覆盖 Kirin 端侧 mobile-station 安装、ccec 编译器、simulator 路径与常见问题。
-
 #### 特性增强 Feature Enhancement
-- 【环境检查】`check_env.sh` 新增 Simulator 可运行性检查（Kirin9030 / KirinX90 的 `libruntime_camodel.so`），检查项由 7 步扩展到 8 步；CANN 版本提取增加从 `ascend_toolkit_install.info` 和路径 basename 回退逻辑（兼容 mobile-station 和软链路径）。
-- 【算子直调】`verify_environment.sh` 新增 Simulator 支持情况检查步骤 + `simulator_platforms` JSON 字段，检查项由 6 步扩展到 7 步；CANN 版本提取优先读 `ascend_toolkit_install.info`（修复软链下 basename 退化为 "cann" 的问题）。
-- 【NPU 架构】`npu-hardware-params.md` 新增 Kirin9030 / KirinX90 硬件参数（AI Core 数、UB/L1/L0C 容量、Vector/Cube 频率等）。
+- 【算子直调，ops-direct-invoke】支持 Kirin 系列芯片开发，当前支持 Simulator 开发方式：**ascendc-direct-invoke-template** 直调模板新增 Kirin Vector 算子样例工程；**ascendc-env-check** 新增 Simulator 可运行性检查步骤；**npu-arch** 新增 Kirin 端侧硬件参数；**ops-direct-invoke workflow** 的 verify_environment.sh 新增 Simulator 支持情况检查；
 
 ### 【2026-06-06】
 #### 特性增强 Feature Enhancement
