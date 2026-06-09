@@ -159,7 +159,7 @@ collect_env_info() {
     echo ""
 
     # 1. 检查环境变量
-    echo "[1/6] 检查环境变量..."
+    echo "[1/7] 检查环境变量..."
     echo "────────────────────────────────────────────────────────────────"
 
     if [ -z "$ASCEND_HOME_PATH" ] && [ -z "$TOOLKIT_PATH" ]; then
@@ -190,27 +190,19 @@ collect_env_info() {
     
     # 2. 检查 CANN 安装
     echo ""
-    echo "[2/6] 检查 CANN 安装..."
+    echo "[2/7] 检查 CANN 安装..."
     echo "────────────────────────────────────────────────────────────────"
     
     if [ -d "$TOOLKIT_PATH" ]; then
         success "CANN Toolkit 目录存在"
         ENV_DATA[cann_dir_exists]="true"
 
-        # 提取版本号：优先从 ascend_toolkit_install.info 的 version= 字段读
-        # （basename 在软链接路径如 ~/Ascend/cann 下会退化为 "cann"，不可靠）
         CANN_VERSION=""
-        for arch_subdir in x86_64-linux aarch64-linux; do
-            _info="$ASCEND_HOME_PATH/$arch_subdir/ascend_toolkit_install.info"
-            if [ -f "$_info" ]; then
-                CANN_VERSION=$(grep -E '^version=' "$_info" | head -1 | cut -d= -f2)
-                [ -n "$CANN_VERSION" ] && break
-            fi
-        done
-        # 回退：从真实路径（解析软链）的 basename 提取
+        if [ -f "$TOOLKIT_PATH/compiler/version.info" ]; then
+            CANN_VERSION=$(grep '^Version=' "$TOOLKIT_PATH/compiler/version.info" | cut -d'=' -f2)
+        fi
         if [ -z "$CANN_VERSION" ]; then
-            _real=$(readlink -f "$ASCEND_HOME_PATH" 2>/dev/null || echo "$ASCEND_HOME_PATH")
-            CANN_VERSION=$(basename "$_real" | sed 's/^cann-//' | sed 's/-beta$//')
+            CANN_VERSION=$(basename "$TOOLKIT_PATH" | sed 's/cann-//' | sed 's/-beta//')
         fi
         ENV_DATA[cann_version]="$(json_escape "$CANN_VERSION")"
     else
@@ -237,7 +229,7 @@ collect_env_info() {
     
     # 3. 检查编译器
     echo ""
-    echo "[3/6] 检查 Ascend C 编译器..."
+    echo "[3/7] 检查 Ascend C 编译器..."
     echo "────────────────────────────────────────────────────────────────"
     
     ARCH_DIR="${ENV_DATA[arch_dir]:-aarch64-linux}"
@@ -263,7 +255,7 @@ collect_env_info() {
     
     # 4. 检查头文件
     echo ""
-    echo "[4/6] 检查头文件..."
+    echo "[4/7] 检查头文件..."
     echo "────────────────────────────────────────────────────────────────"
     
     HEADER_PATHS=(
@@ -296,7 +288,7 @@ collect_env_info() {
     
     # 5. 检查库文件
     echo ""
-    echo "[5/6] 检查库文件..."
+    echo "[5/7] 检查库文件..."
     echo "────────────────────────────────────────────────────────────────"
     
     LIB_REGISTER="$TOOLKIT_PATH/lib64/libregister.so"
@@ -323,96 +315,43 @@ collect_env_info() {
     
     ENV_DATA[all_libs_exist]="$LIBS_OK"
     
-    # 6. 检查 CANN 类型（服务器版 vs mobile-station）
+    # 6. 检查 Simulator 可运行性
     echo ""
-    echo "[6/8] 检查 CANN 类型..."
+    echo "[6/7] 检查 Simulator 支持情况..."
     echo "────────────────────────────────────────────────────────────────"
 
-    # 判定规则（强→弱）：
-    #   1) ascend_toolkit_install.info 的 path 字段含 "cann-mobile-" → mobile-station
-    #   2) 真实路径（readlink -f）含 "cann-mobile-" → mobile-station
-    #   3) 都不含 → server（即使存在 simulator 目录也按 server 处理，
-    #      因为新版服务器 CANN 自带 simulator 集合）
-    CANN_TYPE="unknown"
-
-    if [ -d "$ASCEND_HOME_PATH" ]; then
-        _install_path=""
-        for arch_subdir in x86_64-linux aarch64-linux; do
-            _info="$ASCEND_HOME_PATH/$arch_subdir/ascend_toolkit_install.info"
-            if [ -f "$_info" ]; then
-                _install_path=$(grep -E '^path=' "$_info" | head -1 | cut -d= -f2)
-                [ -n "$_install_path" ] && break
-            fi
-        done
-        _real_path=$(readlink -f "$ASCEND_HOME_PATH" 2>/dev/null || echo "$ASCEND_HOME_PATH")
-
-        if echo "$_install_path" | grep -qE "cann-mobile|mobile-station" || echo "$_real_path" | grep -qE "cann-mobile|mobile-station"; then
-            CANN_TYPE="mobile-station"
-        else
-            CANN_TYPE="server"
-        fi
-
-        if [ "$CANN_TYPE" = "mobile-station" ]; then
-            success "CANN 类型: mobile-station"
-            ENV_DATA[cann_type]="mobile-station"
-        else
-            success "CANN 类型: 服务器版"
-            echo "  说明："
-            echo "    - 编译 Ascend C 算子：可正常使用"
-            echo "    - 如需 Kirin 端侧开发，请安装 mobile-station 版本"
-            echo "    - 下载地址："
-            echo "      https://kiri-obs.obs.cn-north-4.myhuaweicloud.com/Cann%20Large%20Model%20Foundation%208.5.0.alpha005/Ascend-cann-toolkit_8.5.0_linux-x86_64-mobile-station.run"
-            ENV_DATA[cann_type]="server"
-        fi
-    else
-        warning "跳过检查（ASCEND_HOME_PATH 未设置）"
-        ENV_DATA[cann_type]="unknown"
-        ENV_DATA[simulator_platforms]="{}"
-    fi
-    
-    # 7. 检查端侧 Kirin simulator 平台可运行性（仅 mobile-station 需要）
-    echo ""
-    echo "[7/8] 检查端侧 Kirin simulator 平台..."
-    echo "────────────────────────────────────────────────────────────────"
-
-    # 端侧平台白名单。判定「可运行」= <plat>/lib/libruntime_camodel.so 存在
-    # （服务器版 CANN 虽然有同名 lib 目录但内容为空，因此用文件判定而非目录判定）
     KIRIN_PLATFORMS=(Kirin9030 KirinX90)
     SIM_PLATFORMS_JSON="{}"
 
-    if [ "$CANN_TYPE" != "mobile-station" ]; then
-        echo "  跳过：当前为 ${CANN_TYPE} 版 CANN，无需端侧 simulator 检查"
+    if [ -d "$ASCEND_HOME_PATH/x86_64-linux/simulator" ]; then
+        _sim_root="$ASCEND_HOME_PATH/x86_64-linux/simulator"
+    elif [ -d "$ASCEND_HOME_PATH/aarch64-linux/simulator" ]; then
+        _sim_root="$ASCEND_HOME_PATH/aarch64-linux/simulator"
     else
-        if [ -d "$ASCEND_HOME_PATH/x86_64-linux/simulator" ]; then
-            _sim_root="$ASCEND_HOME_PATH/x86_64-linux/simulator"
-        elif [ -d "$ASCEND_HOME_PATH/aarch64-linux/simulator" ]; then
-            _sim_root="$ASCEND_HOME_PATH/aarch64-linux/simulator"
-        else
-            _sim_root=""
-        fi
+        _sim_root=""
+    fi
 
-        if [ -n "$_sim_root" ]; then
-            _entries=""
-            for plat in "${KIRIN_PLATFORMS[@]}"; do
-                if [ -f "$_sim_root/$plat/lib/libruntime_camodel.so" ]; then
-                    success "$plat: 可运行"
-                    _entries+="\"$plat\": true,"
-                elif [ -d "$_sim_root/$plat" ]; then
-                    warning "$plat: 不可运行（目录存在但缺 libruntime_camodel.so）"
-                    _entries+="\"$plat\": false,"
-                fi
-            done
-            SIM_PLATFORMS_JSON="{${_entries%,}}"
-        else
-            warning "未发现 simulator 目录（mobile-station 安装可能不完整）"
-        fi
+    if [ -n "$_sim_root" ]; then
+        _entries=""
+        for plat in "${KIRIN_PLATFORMS[@]}"; do
+            if [ -f "$_sim_root/$plat/lib/libruntime_camodel.so" ]; then
+                success "$plat: 可运行"
+                _entries+="\"$plat\": true,"
+            elif [ -d "$_sim_root/$plat" ]; then
+                warning "$plat: 不可运行（目录存在但缺 libruntime_camodel.so）"
+                _entries+="\"$plat\": false,"
+            fi
+        done
+        SIM_PLATFORMS_JSON="{${_entries%,}}"
+    else
+        warning "未发现 simulator 目录"
     fi
 
     ENV_DATA[simulator_platforms]="$SIM_PLATFORMS_JSON"
     
     # 8. 检查 asc-devkit
     echo ""
-    echo "[8/8] 检查 asc-devkit..."
+    echo "[7/7] 检查 asc-devkit..."
     echo "────────────────────────────────────────────────────────────────"
     
     # 自动检测 asc-devkit 路径
@@ -527,7 +466,6 @@ generate_json() {
     "toolkit_path": "${ENV_DATA[toolkit_path]}",
     "cann_dir_exists": ${ENV_DATA[cann_dir_exists]},
     "cann_version": "${ENV_DATA[cann_version]}",
-    "cann_type": "${ENV_DATA[cann_type]}",
     "simulator_platforms": ${ENV_DATA[simulator_platforms]},
     "arch_dir": "${ENV_DATA[arch_dir]}",
     "arch_dir_exists": ${ENV_DATA[arch_dir_exists]},
@@ -569,17 +507,6 @@ if [ $ERRORS -eq 0 ]; then
     echo ""
     echo "环境检查结果已保存到："
     echo "  ${SAVE_FILE}"
-    echo ""
-    
-    # 显示环境摘要
-    if [ -n "${ENV_DATA[cann_type]}" ] && [ "${ENV_DATA[cann_type]}" = "mobile-station" ]; then
-        echo "环境类型：mobile-station（支持 Kirin simulator）"
-        echo "  Kirin 平台状态：${ENV_DATA[simulator_platforms]}"
-    elif [ -n "${ENV_DATA[cann_type]}" ] && [ "${ENV_DATA[cann_type]}" = "server" ]; then
-        echo "环境类型：服务器版 CANN"
-        echo "  说明：编译正常，Kirin simulator 需 mobile-station 版"
-    fi
-    
     echo ""
     echo "后续步骤："
     echo "  1. 开始 Phase 1：需求分析与方案设计"

@@ -1,5 +1,5 @@
 ## 🔥 更新日志
-### 【2026-06-10】
+### 【2026-06-10】TODO: 要根据实际修改更新一下
 #### 特性增强 Feature Enhancement
 - 【环境检查】`ascendc-env-check` 新增 CANN 类型识别（server / mobile-station）与 Kirin simulator 平台（Kirin9030 / KirinX90）可运行性检查，检查项由 7 步扩展到 9 步；新增 `references/kirin_platform_guide.md` 覆盖 mobile-station 安装、ccec 编译器、simulator 路径、多版本共存与常见问题；`env_config_guide.md` 补充场景 4 Kirin Simulator 开发环境配置。
 - 【算子直调】`verify_environment.sh` 同步增加 `cann_type` 与 `simulator_platforms` 字段，CANN 版本提取改为优先读 `ascend_toolkit_install.info`（修复软链下 basename 退化为 "cann" 的问题）。
