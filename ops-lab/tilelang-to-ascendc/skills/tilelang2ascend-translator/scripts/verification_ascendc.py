@@ -27,16 +27,16 @@ logger = logging.getLogger(__name__)
 SCRIPT_DIR = Path(__file__).resolve().parent
 WORKDIR = SCRIPT_DIR.parent
 
-# Import shared utility functions from canonical performance.py.
-# Canonical source: torch-ops-profiler/scripts/kernel_perf.py
+# Import shared utility functions from ops-profiling.
+# Canonical source: ops/ops-profiling/scripts/msprof_perf_summary.py
 _PERF_SCRIPTS = (
-    Path(__file__).resolve().parents[5] / "ops" / "torch-ops-profiler" / "scripts"
+    Path(__file__).resolve().parents[5] / "ops" / "ops-profiling" / "scripts"
 )
 if str(_PERF_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_PERF_SCRIPTS))
 
-from kernel_perf import (
-    _load as _load_module,
+from msprof_perf_summary import (
+    _load_module,
     _find_cls as _find_model_class,
     _clone as _clone_value,
     _move as _move_to_device,

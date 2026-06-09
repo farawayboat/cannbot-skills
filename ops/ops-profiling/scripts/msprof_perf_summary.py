@@ -588,6 +588,16 @@ def _move(v, d):
     return v
 
 
+def _clone(v):
+    """Deep clone tensor / list of tensors."""
+    import torch
+    if isinstance(v, torch.Tensor):
+        return v.clone()
+    if isinstance(v, (list, tuple)):
+        return type(v)(_clone(x) for x in v)
+    return v
+
+
 def _load_cases_jsonl(out_dir: Path):
     jsonl_files = sorted(out_dir.glob("*_perf_cases.jsonl"))
     if jsonl_files:
