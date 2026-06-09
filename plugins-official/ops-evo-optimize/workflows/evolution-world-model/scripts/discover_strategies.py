@@ -34,15 +34,15 @@ DEFAULT_THRESHOLD = 1.10
 
 
 def _find_discovered_dir() -> Path:
-    """探测 evolution-strategies 的 discovered 目录（支持多种工具配置目录）。"""
+    """探测 ascendc-performance-best-practices 的 discovered 目录（支持多种工具配置目录）。"""
     for root in [
         ".claude/skills", ".opencode/skills", ".trae/skills", ".trae-cn/skills",
         ".marscode/skills", ".cursor/skills", ".codex/skills", ".copilot/skills",
     ]:
-        p = Path(root) / "evolution-strategies/references/discovered"
+        p = Path(root) / "ascendc-performance-best-practices/references/discovered"
         if p.exists():
             return p
-    return Path(".claude/skills/evolution-strategies/references/discovered")
+    return Path(".claude/skills/ascendc-performance-best-practices/references/discovered")
 
 
 DEFAULT_DISCOVERED_DIR = _find_discovered_dir()
@@ -99,37 +99,12 @@ def find_innovation_candidates(
 
 
 def load_known_combos(discovered_dir: Path) -> set[frozenset]:
-    """从 discovered/disc_*.md 已有文件读取已注册的组合，避免重复生成。"""
-    known: set[frozenset] = set()
-    if not discovered_dir.exists():
-        return known
-    for f in discovered_dir.glob("disc_*.md"):
-        text = f.read_text(encoding="utf-8")
-        # 简单解析 frontmatter strategies: [P1, P5]
-        import re
-        m = re.search(r"^strategies:\s*\[(.+)\]", text, re.MULTILINE)
-        if m:
-            ids = [s.strip().strip("\"'") for s in m.group(1).split(",")]
-            known.add(frozenset(ids))
-    return known
+    """disc_X.md 机制已弃用，直接返回空集合。"""
+    return set()
 
 
-def next_disc_id(discovered_dir: Path) -> str:
-    """生成下一个 disc_X 的编号（X1, X2, ...）。"""
-    if not discovered_dir.exists():
-        return "X1"
-    nums: list[int] = []
-    for f in discovered_dir.glob("disc_X*.md"):
-        # 从文件名提取 X 后面的数字
-        import re
-        m = re.match(r"disc_X(\d+)", f.stem)
-        if m:
-            nums.append(int(m.group(1)))
-    return f"X{max(nums) + 1}" if nums else "X1"
-
-
-def render_template(disc_id: str, candidate: dict) -> str:
-    """渲染 disc_X.md 草稿。LLM 需在下一轮 refine 时补全 placeholder。"""
+def render_discovery_json(candidate: dict) -> dict:
+    """渲染 discovery 记录（JSON 格式，写入 world_model.json 的 discovered_optimizations）。"""
     strategies = candidate.get("strategies") or []
     speedup = candidate.get("speedup", 0)
     node_id = candidate.get("node_id", "unknown")
@@ -140,66 +115,25 @@ def render_template(disc_id: str, candidate: dict) -> str:
     bottleneck_labels = diagnosis.get("bottleneck_labels", []) or []
     diagnosis_text = diagnosis.get("diagnosis_text", "")
 
-    strategies_str = ", ".join(strategies)
-    bottleneck_str = ", ".join(bottleneck_labels) if bottleneck_labels else ""
-
-    return f"""---
-id: {disc_id}
-description: 进化发现的策略组合 — {strategies_str}
-strategies: [{strategies_str}]
-bottlenecks: [{bottleneck_str}]
-op_families: [general]          # TODO: LLM 在下一轮 refine 时根据上下文修正
-complexity: L2               # 默认 L2 discovered，TODO: 评估实际复杂度
-conflicts_with: []           # TODO: 评估互斥关系
-synergizes_with: {strategies}  # 内部组合天然 synergize
-requires: []                 # TODO: 评估前置依赖
-has_preconditions: false     # TODO: 后续补 disc_{disc_id}.yaml
-has_playbook: false          # TODO: 后续补 playbook
-quantified_gain:
-  - shape: "TBD"
-    baseline_us: null
-    optimized_us: null
-    speedup: {speedup}
-    source: "round_{round_n}_parallel_{parallel}_node_{node_id}"
-discovered_at: round={round_n}, node={node_id}, parent={parent_id}
----
-
-# {disc_id}: {strategies_str} (Discovered Combination)
-
-> 自动生成的 discovered_strategies 草稿（v3.2 Phase D3 提炼）
-> **TODO**: LLM 在下一轮 refine 时确认 frontmatter + 撰写正文
-
-## 自动检测信号
-
-- **来源**：round={round_n}, parallel={parallel}, node_id={node_id}
-- **父节点**：{parent_id}
-- **策略组合**：[{strategies_str}]
-- **实测加速比**：{speedup}× (高于 baseline × threshold)
-- **诊断标签**：{bottleneck_str if bottleneck_str else "(无)"}
-
-## 诊断 narrative（来自 lineage）
-
-{diagnosis_text or "（lineage 中未记录 diagnosis_text，请 LLM 补充）"}
-
-## 待补充章节（LLM 任务清单）
-
-- [ ] **核心思想**：为什么这个组合有效？（对照单策略 Card 的 "## 核心思想"）
-- [ ] **代码骨架**：组合应用的关键代码片段（取该 node 的 modified_files/ 摘录）
-- [ ] **关键修改点**：每个策略在本组合中的作用
-- [ ] **适用场景**：除了当前算子，还可能适用于哪些族
-- [ ] **常见陷阱**：组合时易出错的点
-
-## 验证状态
-
-- [ ] LLM 已确认 frontmatter (complexity / op_families / conflicts_with)
-- [ ] 已补写 Preconditions YAML (disc_{disc_id}.yaml)
-- [ ] 已补写 Playbook MD
-- [ ] 已在 INDEX.json 注册 (运行 generate_index_json.py 自动)
-"""
+    return {
+        "id": f"disc_r{round_n}_p{parallel}_{node_id}",
+        "origin": "discovered",
+        "discovered_round": round_n,
+        "discovered_from": f"round_{round_n}/parallel_{parallel}",
+        "base_speedup": speedup,
+        "op_family": "general",
+        "name": " discovered combo",
+        "core_idea": f"组合优化: {', '.join(strategies)}。{diagnosis_text[:200] if diagnosis_text else '详见 implementation_note'}",
+        "applicable_scenarios": f"瓶颈标签: {', '.join(bottleneck_labels) if bottleneck_labels else 'TBD'}",
+        "implementation_keypoints": "从 lineage.jsonl 和 modified_files/ 提取",
+        "source_code_ref": f"round_{round_n}/parallel_{parallel}",
+        "strategy_combination": strategies,
+        "diagnosis_text": diagnosis_text,
+    }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="自动提炼 discovered_strategies")
+    parser = argparse.ArgumentParser(description="自动提炼 discovered optimizations（输出 JSON）")
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--lineage", type=Path,
                      help="单个 lineage.jsonl 路径")
@@ -211,11 +145,13 @@ def main() -> int:
                         help="baseline 加速比基准（默认 1.0）")
     parser.add_argument("--discovered-dir", type=Path,
                         default=DEFAULT_DISCOVERED_DIR,
-                        help="discovered/ 输出目录")
+                        help="discovered/ 输出目录（已弃用，保留兼容）")
     parser.add_argument("--dry-run", action="store_true",
                         help="只列候选，不写文件")
     parser.add_argument("--summary", action="store_true",
                         help="人类友好摘要")
+    parser.add_argument("--output", type=Path, default=None,
+                        help="输出 JSON 文件路径（默认 stdout）")
     args = parser.parse_args()
 
     # 收集 lineage 文件
@@ -228,9 +164,8 @@ def main() -> int:
             print("No lineage.jsonl found under output/*_evo_*/artifacts/", file=sys.stderr)
             return 0
 
-    # 加载已知组合避免重复
+    # 加载已知组合避免重复（disc_X.md 机制已弃用，始终返回空）
     known_combos = load_known_combos(args.discovered_dir)
-    print(f"已知 discovered combos: {len(known_combos)}")
 
     # 扫描
     all_candidates: list[dict] = []
@@ -246,15 +181,15 @@ def main() -> int:
             known_combos=known_combos,
         )
         if candidates:
-            print(f"{f}: {len(candidates)} candidate(s)")
+            print(f"{f}: {len(candidates)} candidate(s)", file=sys.stderr)
             all_candidates.extend(candidates)
 
     if not all_candidates:
         print(f"\n✓ No new innovation candidates found "
-              f"(threshold={args.threshold}, baseline={args.baseline_speedup})")
+              f"(threshold={args.threshold}, baseline={args.baseline_speedup})", file=sys.stderr)
         return 0
 
-    print(f"\nTotal new candidates: {len(all_candidates)}")
+    print(f"\nTotal new candidates: {len(all_candidates)}", file=sys.stderr)
 
     if args.dry_run:
         for c in all_candidates:
@@ -262,20 +197,16 @@ def main() -> int:
                   f"node={c.get('node_id')}")
         return 0
 
-    # 写 disc_X.md 草稿
-    args.discovered_dir.mkdir(exist_ok=True, parents=True)
-    written: list[Path] = []
-    for c in all_candidates:
-        disc_id = next_disc_id(args.discovered_dir)
-        out_path = args.discovered_dir / f"disc_{disc_id}.md"
-        out_path.write_text(render_template(disc_id, c), encoding="utf-8")
-        written.append(out_path)
-        if args.summary:
-            print(f"  ✓ {out_path.name} ← {c.get('strategies')} (speedup={c.get('speedup')})")
+    # 输出 JSON 格式 discoveries（不再写 disc_X.md）
+    discoveries = [render_discovery_json(c) for c in all_candidates]
+    output_json = json.dumps(discoveries, ensure_ascii=False, indent=2)
 
-    print(f"\nWrote {len(written)} disc_X.md draft(s) to {args.discovered_dir}")
-    print("Run `python3 <skills-dir>/evolution-strategies/scripts/generate_index_json.py` "
-          "to refresh INDEX.json")
+    if args.output:
+        args.output.write_text(output_json, encoding="utf-8")
+        print(f"\nWrote {len(discoveries)} discovery record(s) to {args.output}", file=sys.stderr)
+    else:
+        print(output_json)
+
     return 0
 
 

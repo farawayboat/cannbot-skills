@@ -8,8 +8,6 @@ skills:
   - ops-evaluation
   - ops-profiling
   - ops-simulator
-  - evolution-knowledge
-  - evolution-strategies
   - evolution-world-model
   - evolution-report
   - ascendc-performance-best-practices
@@ -42,23 +40,17 @@ skills:
 在进化优化过程中，您被授权执行以下探索性行为，无需等待用户指令：
 
 - **联网搜索**: 当遇到不熟悉的算子类型或优化技巧时，可使用 WebSearch 搜索相关学术论文、工业实践、开源实现（如 FlashAttention、Triton kernel 等）
-- **跨粒度思考**: 不要局限于策略库中的指令级优化（P1-P88），主动考虑：
+- **跨粒度思考**: 不要局限于策略库中的指令级优化，主动考虑：
   · 算法级：能否减少计算量（如跳过无效计算、近似算法）？
   · 数据流级：能否改变遍历顺序、融合操作、减少中间结果？
   · 硬件级：能否利用硬件特性（如特定指令、DMA 模式）？
-- **策略选择协议（分层检索）**: 读取 `{SKILLS_DIR}/evolution-strategies/references/strategy-index.md` 后，按以下顺序选择策略：
-  · **Step 1 — L0 通用策略 (必选)**: 查"按算子类型快速查表"的 L0 列，选择所有匹配的 D/P/A 策略
-  · **Step 2 — L1 高级策略 (按需)**: 根据算子特征判断是否需要 L1 策略：
-    - 含 Cube+Vector 融合（matmul + vector 后处理）→ 查 CV Matmul 行
-    - 含 Flash Attention 模式 → 查 Flash Attention 行
-    - 含量化/反量化 → 查 Quantization 行 + P48/P49
-    - 含 MoE 专家并行 → 查 CV FFN (MoE) 行 + P50
-    - 含多核 M×N 分块 → P47 (对角线调度)
-    - 含 AIC/AIV 混合 → P51 (动态核配比)
-  · **Step 3 — 瓶颈驱动 (Refine 阶段)**: 当 profiling_evidence 可用时，查"按瓶颈类型查表"追加/替换策略
-  · **原则**: L0 保证基本正确性和性能，L1 针对特定场景提供 2-5x 额外提升。Init 阶段优先用 L0 + 少量 L1，Refine 阶段根据 profiling 证据精准追加 L1。
-  · **场景化策略**: CV/融合/量化类算子更可能需要 L1 策略，纯数学/变换类算子更多用 L0 策略
-- **知识库查询协议**: 按优化层次调用已声明 skill，消除重复查询。**检索优先级**: ascendc-performance-best-practices → evolution-strategies → evolution-knowledge → WebSearch
+- **策略选择协议（算子族驱动）**: 先识别算子所属族（matmul/softmax/elementwise/sort/scalar/broadcast/conversion 等），查询 `{SKILLS_DIR}/ascendc-performance-best-practices/reference/<family>/guide.md` 获取该族可用优化类型列表，再按以下顺序选择：
+  · **Step 1 — 族内通用优化 (必选)**: 读取 guide.md，选择所有与该算子计算特征匹配的通用优化设计文档（如 elementwise 族的双缓冲、尾块处理；matmul 族的 pingpong、fullload、scale coalescing）
+  · **Step 2 — 场景化高级优化 (按需)**: 根据具体代码特征判断是否需要更 specialized 的 design.md。读取 guide.md 后，由 agent 自主判断哪些 design 与当前算子的数据流、计算模式、瓶颈特征匹配。
+  · **Step 3 — 瓶颈驱动 (Refine 阶段)**: 当 profiling_evidence 可用时，根据瓶颈标签（mte2_stall / compute_bound / tiling_imbalance 等）反查该族 design.md 中对应优化方向，追加/替换组合
+  · **原则**: 族内通用优化保证基本正确性和性能，场景化优化针对特定数据流提供 2-5x 额外提升。Init 阶段优先用通用优化 + 少量场景化，Refine 阶段根据 profiling 证据精准追加。
+  · **strategy_combination 格式**: 用 `"<family>/<design_name>"` 格式（如 `"matmul/pingpong"`、`"elementwise/double_buffer"`、`"common/tail_block"`），便于直接定位到对应 design.md 文档
+- **知识库查询协议**: 按优化层次调用已声明 skill，消除重复查询。**检索优先级**: ascendc-performance-best-practices → npu-arch → WebSearch
 - **读取参考实现**: 当 open_exploration 节点被选中时，主动读取同类算子的已知高性能实现作为灵感来源
 
 每次探索必须产出具体的可编译代码，不能只停留在分析阶段。
@@ -247,7 +239,7 @@ Agent 读取代码中的接口定义文件（如 `*_def.cpp`、头文件或 Pyth
 | 同时含 Cube + Vector | `cv-mix` |
 | 无法判断 | `unknown` |
 
-> 有效值只有 `vector`、`cube`、`cv-mix`、`unknown`。不要使用仓名（如 nn/cv）作为 task_type。
+> 有效值只有 `vector`、`cube`、`cv-mix`、`unknown`。
 
 #### 3.5. Profiling baseline
 
@@ -289,7 +281,7 @@ baseline_evaluation.json 中的 `shape_results.target[*].baseline_time_us`（或
 
 **基础准备**（必须先完成）：
 - 读取 `npu-arch` skill 获取目标芯片硬件参数（UB 大小、核数、VL 等）。hw_params 为 null 时严重影响优化质量，仅在读取报错时才允许为 null
-- 按需查询已声明 skill 中的参考文档（`ascendc-performance-best-practices`、`evolution-strategies`、`evolution-knowledge`），根据代码特征相关性判断
+- 按需查询已声明 skill 中的参考文档（`ascendc-performance-best-practices`、`npu-arch`），根据代码特征相关性判断
 
 **自主分析要求**（根据代码实际特征自行判断各维度优先级，不强制顺序，不预设结论）：
 
@@ -520,7 +512,45 @@ while should_continue and r <= max_rounds:
 
 #### [Supervisor Agent Prompt 模板]
 
-读取 `{SKILLS_DIR}/evolution-strategies/references/prompts/supervisor-prompt.md` 获取完整模板，填充 `{变量}` 后作为 prompt 启动 Supervisor Agent。
+Supervisor Agent Prompt 内嵌如下。填充 `{变量}` 后作为 prompt 启动 Supervisor Agent：
+
+```
+你是算子性能优化 Supervisor。当前进化过程遇到停滞，请从外部视角分析原因并给出建议。
+
+## 输入信息
+
+[世界模型概览]
+{per_round_summary}
+
+[Profiling 摘要]
+{profiling_summary}
+
+[当前最优方案]
+{best_solution_ref}: {best_score}x
+
+[历史尝试]
+{history_of_attempted_optimizations}
+
+## 任务
+
+1. 分析停滞原因：是搜索空间耗尽？还是策略组合饱和？还是存在未探索的优化方向？
+2. 提出新方向：基于算子族（{op_family}）的 guide.md 和当前瓶颈，建议 1-3 个新的优化 design.md 组合
+3. 给出 verdict：continue（有新方向）或 terminate（确认无新方向）
+
+输出格式（JSON）：
+{{
+  "verdict": "continue|terminate",
+  "new_nodes": [
+    {{
+      "description": "优化方向描述（≥100字符，引用 profiling facts）",
+      "optimization_type": "memory|compute|algorithm|fusion|tiling",
+      "difficulty": 1-5,
+      "strategy_combination": ["family/design_name", ...]
+    }}
+  ],
+  "reasoning": "分析过程"
+}}
+```
 
 启动参数：
 - `subagent_type`: `"general-purpose"`
@@ -544,10 +574,11 @@ DRIFT=$(python3 -c "import json; print(json.load(open('$EVO_DIR/state.json'))['d
 
 ```
 [DRIFT_REPLAN 模式] 本轮进化连续停滞，必须执行 fresh-source exploration：
-- 必须读 {SKILLS_DIR}/evolution-knowledge/references/{TARGET_ARCH}/proven_solutions/INDEX.md 至少 3 个未在前几轮 inspirations 中出现过的条目（dav3510 暂无 proven_solutions 时，读 dav2201 的作为跨架构参考）
-- 必须在实现中至少尝试 1 个之前未用过的策略（与父节点的 strategy_combination 不重合）
-- open_exploration 节点不受策略库约束，可自由从第一原理推理新方向（`strategy_combination` 恒为 `[]`，不可注入策略 ID — hook R15 强制）
-- 派生 open_exploration 子节点写 `description` 时**必须读父节点 `diagnosis.next_round_hint`**，把 `prefer`/`rationale` 的意图（不是策略 ID 字面）化为具体探索方向；`avoid` 由脚本自动落入 anti 过滤。description ≥100 字符引用 profiling facts，不可占位（hook R16 强制）
+- 必须读 {SKILLS_DIR}/npu-arch/references/npu-arch-guide.md 和 npu-hardware-params.md，结合当前 TARGET_ARCH ({TARGET_ARCH}) 的硬件特性（UB/L1/L0 容量、核数、BufferID 同步模型等），寻找至少 2 个未被前几轮利用过的硬件特性或架构约束
+- 必须读 {SKILLS_DIR}/ascendc-performance-best-practices/reference/ 下与当前算子族不同族的 guide.md（如当前是 elementwise 则读 matmul 或 softmax 的），借鉴跨族优化思路至少 1 个
+- 必须在实现中至少尝试 1 个之前未用过的优化 design（与父节点的 strategy_combination 不重合）
+- open_exploration 节点不受算子族约束，可自由从第一原理推理新方向（`strategy_combination` 恒为 `[]`，不可注入 design 引用 — hook R15 强制）
+- 派生 open_exploration 子节点写 `description` 时**必须读父节点 `diagnosis.next_round_hint`**，把 `prefer`/`rationale` 的意图化为具体探索方向；`avoid` 由脚本自动落入 anti 过滤。description ≥100 字符引用 profiling facts，不可占位（hook R16 强制）
 ```
 
 > **state 自动维护**：步骤 4.2 中调用的 `wm_ops.py select` 自动检测到 `drift_status=replan_required`，
@@ -645,14 +676,14 @@ done
 
 **ops-partial 子agent prompt模板**:
 
-读取 `{SKILLS_DIR}/evolution-strategies/references/prompts/ops-partial-prompt.md` 获取完整 prompt 模板，按下方变量填充规则填充后启动子 agent。
+ops-partial prompt 内嵌如下。按下方变量填充规则填充后启动子 agent。
 
 **Prompt 变量填充规则**:
 
 从步骤4.2 SELECT的分配结果中，获取 parallel_p 对应节点的信息填入提示词:
 - `{node_id}`: 节点ID（如 "n1", "x0"）；若 world_model_active=false 则填 "free"
-- `{node_description}`: 节点优化方向描述，**必须包含策略的核心实现要点**（如"启用双缓冲 BUFFER_NUM=2，tile_size 按 UB 容量最大化"），而不是只写策略 ID。子 agent 依赖此描述实现优化，不再读取策略文件。若 world_model_active=false 则填 "自由选择策略以保持多样性"
-- `{strategy_combination}`: 策略列表（如 "P1, P7"）；若为空则填 "（自由选择，参考strategy-index.md保持多样性）"
+- `{node_description}`: 节点优化方向描述，**必须包含优化的核心实现要点**（如"启用双缓冲 BUFFER_NUM=2，tile_size 按 UB 容量最大化"），而不是只写 design 名称。子 agent 依赖此描述实现优化，不再读取 design 文档。若 world_model_active=false 则填 "自由选择优化方向以保持多样性"
+- `{strategy_combination}`: 优化 design 列表（如 `"matmul/pingpong", "common/tail_block"`）；若为空则填 "（自由选择，参考 ascendc-performance-best-practices 算子族 guide 保持多样性）"
 - `{mode}`: 节点的 mode 值（"strategy_guided" / "open_exploration" / "profiling_driven"）；若 world_model_active=false 则填 "strategy_guided"
 - `{parent_solution_ref}`: 父节点的 solution_ref（如 "round_1/parallel_0"）；若为null则填空字符串
 - `{best_solution_ref}`: 步骤4.2 SELECT确定的全局最优 solution_ref；若无则填空字符串
@@ -664,7 +695,7 @@ done
 - `{baseline_cache_path}`: `$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/baseline_evaluation.json`
 - `{other_variants_summary}`: 同轮其他变体的方向摘要，每行一条，格式：
   `- parallel_{p2}: opt_type={optimization_type_2} sig=[{frozen_strategy_sig_2}] | {node_description_2} (策略: {strategy_combination_2})`
-  - `{frozen_strategy_sig_2}` = 对该变体 strategy_combination 按字母序排序后逗号拼接（如 `P1,P10`）
+  - `{frozen_strategy_sig_2}` = 对该变体 strategy_combination 按字母序排序后逗号拼接（如 `common/tail_block,elementwise/double_buffer`）
   - `{optimization_type_2}` = 该变体的 `optimization_type` 字段（缺失时按 strategy_combination 推断，参考 `wm_ops.infer_optimization_type`）
   用于子 agent 做方向互斥检查（jaccard 重叠检查）。若只有1个变体则填 "（无其他并行变体）"
 
@@ -687,35 +718,39 @@ done
 
 **Multi-shape 评估时机变量**（每个变体的 `--shapes-mode` 决策）：
 - `{shapes_mode}`:
-  - `"target"`：当节点 `strategy_combination` 含 `"P-ShapeSpec-01"`（改动隔离在 specialized variant，default 未动 → 进化期跳过泛化以省时间，最终 fully_passed 时 §4.6.5 再补跑）
-  - `"all"`：当节点 `strategy_combination` 不含 `"P-ShapeSpec-01"`（变体可能改了 default 分支 → 每轮都跑泛化让退化立即暴露）
+  - `"target"`：当节点 `strategy_combination` 含 `"shape_aware"` 标记（改动隔离在 specialized variant，default 未动 → 进化期跳过泛化以省时间，最终 fully_passed 时 §4.6.5 再补跑）
+  - `"all"`：当节点 `strategy_combination` 不含 `"shape_aware"`（变体可能改了 default 分支 → 每轮都跑泛化让退化立即暴露）
 - `{target_speedup}`：用户在 §1 提供的 target_speedup 值，传给评估 skill 用于判定 `all_target_meet_target` / `gating`
 
-**v3.2 Strategy Resources 变量填充**（C7 新增，必须执行）:
+**v3.2 Strategy Resources 变量填充**:
 
-`{strategy_resources_block}` 由 helper 脚本一次性生成（封装 Preconditions 过滤 + Playbook 加载 + Excluded 段拼装）。**每个 partial 启动前**，主 agent 必须为该节点执行：
+`{strategy_resources_block}` 由主 agent 直接根据节点的 `strategy_combination` 生成。**每个 partial 启动前**，主 agent 为该节点执行：
 
-```bash
-python3 {SKILLS_DIR}/evolution-world-model/scripts/prepare_strategy_resources.py \
-    --strategy-ids "{strategy_combination_csv}" \
-    --kernel-dir "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/shared/original/" \
-    --evo-dir "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/" \
-    --wm-path "$(pwd)/output/{TARGET_NAME}_ops-evo_{timestamp}/world_model.json" \
-    --node-id "{node_id}" \
-    --output "/tmp/srblock_{node_id}.md"
+1. 读取 `state_ops get-read-keys` 获取 do-not-reread 集合
+2. 对 `strategy_combination` 中每个 `"family/design"` 条目：
+   - 若该 source_key 已在 read_keys 中，标记为 `[已读，跳过]`
+   - 否则读取 `{SKILLS_DIR}/ascendc-performance-best-practices/reference/{family}/{design}.md` 的摘要（前 200 行或关键章节）
+3. 将读取的 design 摘要 + 已读标记拼接成 markdown 块
+
+格式示例：
+```markdown
+## [STRATEGY RESOURCES]
+
+### matmul/pingpong
+来源: ascendc-performance-best-practices/reference/matmul/pingpong_design.md
+摘要: {从 design.md 提取的核心要点: 双缓冲设计、BUFFER_NUM=2、事件同步模型、适用场景}
+
+### elementwise/double_buffer
+[已读，跳过] 该 design 已在先前轮次中读取过
+
+### common/tail_block
+来源: ascendc-performance-best-practices/reference/common/tail_block_design.md
+摘要: {尾块处理的核心要点: 边界对齐、补齐策略、性能影响}
 ```
 
-- `{strategy_combination_csv}`: 该节点的 strategy_combination 逗号拼接（如 `P1,P5,P10`）
-- 脚本自动：
-  1. 调 `wm_ops filter-candidates` 用 Preconditions YAML 过滤候选，写入 `node.filtered_by`
-  2. 调 `load_playbook.py` 加载通过的策略的 Playbook 全文（仅 has_playbook=true 的）
-  3. 调 `state_ops get-read-keys` 拿 Excluded 段
-  4. 拼接成完整 markdown 块写入 `/tmp/srblock_{node_id}.md`
-- 退出码：
-  - `0` success → 把 `cat /tmp/srblock_{node_id}.md` 内容填入 `{strategy_resources_block}` 变量
-  - `2` 全部候选被过滤 → 该 partial 退回 `open_exploration` 模式（在 `{node_description}` 中明确切换），`{strategy_resources_block}` 填空字符串
-  - `1` 脚本本身失败 → fail-safe: `{strategy_resources_block}` 填空字符串，partial 自动 fall back 到老路径（读 {SKILLS_DIR}/evolution-strategies/references/cards/{ID}_*.md）
-- Fallback 容错：若 prepare_strategy_resources.py 不存在（旧版本 worktree），`{strategy_resources_block}` 填空字符串。
+- 若 strategy_combination 为空（open_exploration 模式），`{strategy_resources_block}` 填 "（open_exploration: 无预设 design，从第一原理推理）"
+- 若 design.md 文件不存在，`{strategy_resources_block}` 中标注 `[文档未找到: family/design]`，不影响 partial 执行
+- 将本次实际读取的 source_keys 列表追加到 lineage.jsonl 的 `source_keys` 字段，供后续 `state_ops add-read-keys` 去重
 
 **v3.2 Refine 后追加 read_keys**（C7 新增，在 4.4.1b 之后、4.4.1c 之前执行）:
 
@@ -878,12 +913,12 @@ else:
      - undersize_transfer
    confidence: 0.75                       # 0~1 float，对诊断的置信度
    next_round_hint:                       # 必填：引导下一轮派生的策略方向
-     prefer: [P66]                        # 建议优先尝试的策略（合法 ID，可空）
-     avoid:  [P19]                        # 建议避免的策略（合法 ID，可空）
-     rationale: "P66 大块 DMA 合并解小块搬运；P19 4-buffer 与已用 P1 抢 UB"
+     prefer: ["dma-coalescing"]            # 建议优先尝试的优化方向（技术短名，可空）
+     avoid:  ["custom-pingpong"]           # 建议避免的优化方向（技术短名，可空）
+     rationale: "优先查 ascendc-performance-best-practices/common/datacopy_optimization 做 DMA 合并对齐解小块搬运；避免 custom-pingpong（如 BuffersPolicyDB 多级缓冲），因当前 UB 已被 double-buffer 占满"
    ```
 
-   **next_round_hint 必写**（passed 节点）：派生子节点时 prefer 抢占新槽位、avoid 进入 anti 过滤。无需偏置时也要写空 prefer/avoid + 说明理由的 rationale，例：`{prefer:[], avoid:[], rationale:"已达标，下轮保持 profiling 默认推荐探索，无主动偏置"}`。`|prefer|+|avoid| ≤ 3`，prefer∩avoid=∅，ID 须在 INDEX.json。
+   **next_round_hint 必写**（passed 节点）：派生子节点时 prefer 抢占新槽位、avoid 进入 anti 过滤。无需偏置时也要写空 prefer/avoid + 说明理由的 rationale，例：`{prefer:[], avoid:[], rationale:"已达标，下轮保持 profiling 默认推荐探索，无主动偏置"}`。`|prefer|+|avoid| ≤ 3`，prefer∩avoid=∅。技术短名应对应 ascendc-performance-best-practices 中 reference/<family>/<technique>_design.md 的 technique 部分，或直接使用 family/technique 路径格式（如 `"common/datacopy_optimization"`）。
 
    18 项词表：
    - **主 14 个**：`mte2_stall, mte3_stall, tiling_imbalance, scalar_loading, scalar_compute, compute_bound, near_optimal, no_overlap, partial_overlap, undersize_transfer, icache_miss, bus_contention, l2_cache_thrash, ub_memory_pressure`
@@ -980,7 +1015,7 @@ print(_j.dumps(out))
 - 证据 2：本节点的 `profiling_evidence.bottleneck_type` 与 baseline 的 `baseline_evidence.bottleneck_type` 是否一致？（瓶颈未变 → 方向未有效推进）
 - 证据 3：若 `evolved.bottleneck` 和父节点 `bottleneck` 完全相同，且 speedup 仅 <1.02×，说明这个方向的改动没触碰真正的瓶颈。
 
-若判断为证伪，调用 `diagnose` 升级为硬封锁（A6 语义：passed + strategy_infeasible → direction_sealed）：
+若判断为证伪，调用 `diagnose` 升级为硬封锁（精度策略不可行语义：passed + strategy_infeasible → direction_sealed）：
 
 ```bash
 python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py diagnose \
@@ -1083,7 +1118,7 @@ CSV 级和指令级 Profiling 都无法给出明确瓶颈方向，但性能仍�
   → 仅记录分析结果到 `open_questions`，`supervisor_used_count += 1`，`last_supervisor_round = r`，不终止
   → 输出：「[INFO] Supervisor 分析：{reasoning}，继续正常流程」
 
-**4.5.3 策略提炼（Strategy Discovery）**
+**4.5.3 优化经验提炼（Optimization Discovery）**
 
 **触发条件**：本轮有 `mode="open_exploration"` 且 `status="passed"` 且 `score > best_score_before_this_round × 1.10` 的节点（提升 ≥ 10%）。
 
@@ -1092,37 +1127,29 @@ CSV 级和指令级 Profiling 都无法给出明确瓶颈方向，但性能仍�
 1. 读取该变体的修改文件：
    `output/{TARGET_NAME}_ops-evo_{timestamp}/{node.solution_ref}/modified_files/op_kernel/`
 2. 读取 `implementation_note.txt`
-3. 读取 `{SKILLS_DIR}/evolution-strategies/references/strategy-index.md`，判断新颖性：
-   该优化手段是否超出现有所有策略的范畴？（不是组合，而是一种新方法论）
+3. 对照 ascendc-performance-best-practices 中当前算子族的现有 design.md，判断新颖性：
+   该优化手段是否超出已有 design 的范畴？（不是已有 design 的组合，而是一种新方法论）
 4. **若确认新颖**：
-   a. 列出 `{SKILLS_DIR}/evolution-strategies/references/discovered/disc_X*.md` 文件，确定下一个 X 编号（如 X1、X2…）
-   b. 写入新策略文件 `{SKILLS_DIR}/evolution-strategies/references/discovered/disc_X{n}.md`，格式：
-      ```markdown
-      ---
-      id: X{n}
-      origin: discovered
-      discovered_round: {r}
-      discovered_from: round_{r}/parallel_{p}
-      base_speedup: {score}x
-      ---
-
-      # Strategy X{n}: {简洁名称（5字以内）}
-
-      ## 核心思路
-      {2-3句话，从 implementation_note 和代码中提炼，描述该优化手段的本质}
-
-      ## 适用场景
-      {哪类算子（内存密集/计算密集/融合算子）、哪种瓶颈（MTE2/Vector/MTE3主导）下有效}
-
-      ## 实现要点
-      {关键代码结构、关键参数选择、需要注意的约束}
+   a. 将提炼结果写入 `world_model.json` 的 `discovered_optimizations` 列表（不写入 skill 目录）：
+      ```json
+      {
+        "id": "disc_{timestamp}_{n}",
+        "origin": "discovered",
+        "discovered_round": {r},
+        "discovered_from": "round_{r}/parallel_{p}",
+        "base_speedup": {score},
+        "op_family": "{op_family}",
+        "name": "{简洁名称（5字以内）}",
+        "core_idea": "{2-3句话，从 implementation_note 和代码中提炼}",
+        "applicable_scenarios": "{哪类算子、哪种瓶颈下有效}",
+        "implementation_keypoints": "{关键代码结构、关键参数选择、约束}",
+        "source_code_ref": "{node.solution_ref}"
+      }
       ```
-   c. 在 `strategy-index.md` 末尾追加"探索发现策略"分类条目（若该分类已存在则追加到其中）：
-      `| X{n} | {简洁名称} | {一句话描述} |`
-   d. 将 `"X{n}"` 追加到 `world_model.json` 的 `discovered_strategies` 列表，写回文件
-   e. 输出：`"[提示] 策略提炼: 发现新策略 X{n} [{名称}]，已写入策略库，后续 strategy_guided 节点可引用"`
-5. **若非新颖**（已被现有策略覆盖）：
-   输出：`"[INFO] open_exploration 手法与策略 {匹配ID} 相似，跳过提炼"`
+   b. 将该 discovery 追加到 `world_model.json` 的 `discovered_optimizations` 列表，写回文件
+   c. 输出：`"[提示] 优化经验提炼: 发现新方法 disc_{timestamp}_{n} [{名称}]，已记录到世界模型"`
+5. **若非新颖**（已被现有 design 覆盖）：
+   输出：`"[INFO] open_exploration 手法与 design {family/design_name} 相似，跳过提炼"`
 
 **无分支命中**：跳过，直接进入 4.6 CHECKPOINT。
 

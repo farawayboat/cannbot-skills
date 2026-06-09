@@ -21,7 +21,7 @@
 - `output/{op_name}_evo_{timestamp}/shared/{op_name}_op_desc.json`
 - `output/{op_name}_evo_{timestamp}/shared/{op_name}_functional.py`
 - 基线评测结果（Mode B 专有）
-- `{SKILLS_DIR}/evolution-strategies/references/strategy-index.md`
+- `{SKILLS_DIR}/ascendc-performance-best-practices/reference/` 下对应算子族的优化设计文档
 - `parallel_num` 参数
 
 **推理过程**（Agent 自身思考）：
@@ -44,24 +44,24 @@
    - 数量：parallel_num × 2 个（确保前两轮不缺 open 节点）
    - 多样性要求：不同节点的 strategy_combination 不得完全相同
    - 覆盖范围：
-     * 至少 2 个性能方向（P系列：双缓冲、分块、向量化等）
-     * 1 个组合方向（P+P 组合）
-     * 1 个精度/类型方向（A/D系列，如适用）
+     * 至少 2 个性能方向（带宽类：双缓冲、向量化、尾块等；分块类：自适应分块、多核均衡等）
+     * 1 个组合方向（两种优化技术的组合）
+     * 1 个精度/类型方向（如 fp32 中间计算、混合精度、数值稳定性等，如适用）
      * 1 个高难度深度方向（difficulty=4，复杂组合）
      * 1 个保守基础方向（difficulty=2，单一策略）
-   - 参考 strategy-index.md 中的 "When to Apply" 列，识别匹配该算子类型的策略
+   - 参考 ascendc-performance-best-practices 中对应算子族的 guide.md，识别匹配该算子类型的优化设计
    - 类型覆盖要求（用于 Select 多样性保底）：
      * 每个节点必须设置 optimization_type 字段
      * bandwidth/tiling/algorithm 三类各至少有 1 个节点
-     * 推导规则：策略中 P1/P7/P10/P11 为主 → bandwidth；
-       P2/P4/P5/P8 为主 → tiling；其余或 open_exploration → algorithm
-     * D/A 系列策略不影响类型标签（它们是精度约束）
+     * 推导规则：策略含 double_buffer/datacopy/tail_block/vector_efficiency 等 → bandwidth；
+       策略含 tiling/multi_core/streamk/swat/ub_partition 等 → tiling；其余或 open_exploration → algorithm
+     * 精度约束策略（如 fp32_intermediate、welford）不影响类型标签（它们是精度约束）
 
 4. 难度估计原则：
-   - difficulty=1: 单一简单策略（如仅P7对齐）
-   - difficulty=2: 单一中等策略（如P1双缓冲）
-   - difficulty=3: 两策略组合（如P1+P7）
-   - difficulty=4: 三策略组合或复杂单策略（如P2+P4+P10）
+   - difficulty=1: 单一简单策略（如仅 tail_block 尾块对齐）
+   - difficulty=2: 单一中等策略（如 double_buffer 双缓冲）
+   - difficulty=3: 两策略组合（如 double_buffer + tail_block）
+   - difficulty=4: 三策略组合或复杂单策略（如 tiling + multi_core + vector_efficiency）
    - difficulty=5: 已知失败（评测后自动设置，初始化时不使用）
 ```
 
@@ -105,7 +105,7 @@
    | depth | int ≥ 0 | 节点在决策树中的深度 |
    | w_root_explore | 2.0/0.0 | 根节点的直接子节点（parent_id=="root"）享有 +2.0 加成，保证第一层方向充分探索后才深化子分支 |
    | w_evidence | 1.5/0.0 | 父节点有 profiling_evidence（指令级深度分析）时加成，因为更精确的瓶颈数据使子节点策略推荐更可靠 |
-   | w_expected_gain | 0.0~3.0 | v3.2 Stage 3 前瞻奖励：基于父 facts × 父 diagnosis.labels × 子 strategy_combination 反查 INDEX.json triggers，按 Amdahl 上限估"若策略完全消除瓶颈可获得的 delta speedup"，再经 log1p 衰减 + cap 3.0 转为权重。父无 facts/diagnosis 或子无 strategy 时 0；不引入回归风险，公式自然退化 |
+   | w_expected_gain | 0.0~3.0 | v3.2 Stage 3 前瞻奖励：基于父 facts × 父 diagnosis.labels × 子 strategy_combination 反查 ascendc-performance-best-practices 策略映射，按 Amdahl 上限估"若策略完全消除瓶颈可获得的 delta speedup"，再经 log1p 衰减 + cap 3.0 转为权重。父无 facts/diagnosis 或子无 strategy 时 0；不引入回归风险，公式自然退化 |
 
 3. 按 utility 降序排列所有 open 节点
 
@@ -152,7 +152,7 @@ SELECTIONS=$(python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py select
      "parallel_index": 0,
      "node_id": "n1",
      "description": "双缓冲流水线 + 32字节对齐",
-     "strategy_combination": ["P1", "P7"],
+     "strategy_combination": ["elementwise/double_buffer", "common/datacopy_optimization"],
      "parent_solution_ref": null  // 父节点的solution_ref（如有）
    }, ...]
 ```
@@ -249,7 +249,7 @@ python3 {SKILLS_DIR}/evolution-world-model/scripts/wm_ops.py prune --path {world
    - 已通过节点之间是否有共同特征？
      → "所有通过节点都包含双缓冲，这可能是关键因素"
    - 是否识别出新的瓶颈假设？
-     → "P10（向量化）提升有限，可能不是带宽瓶颈，而是计算瓶颈"
+     → "vector_efficiency（向量化）提升有限，可能不是带宽瓶颈，而是计算瓶颈"
 
 3. 将归纳出的假设写入 open_questions（最多5条，用简洁的陈述句）：
    - 每条不超过50字

@@ -2,7 +2,7 @@
 """
 bottleneck_to_sources.py — Stage 3 CLI 入口
 
-把 Stage 2 LLM 给出的 bottleneck_labels 列表反查 INDEX.json，
+把 Stage 2 LLM 给出的 bottleneck_labels 列表反查优化策略映射，
 输出 candidate_source_keys 供 wm_ops select 使用。
 
 设计文档：docs/design/knowledge-strategy-architecture-v3.2.md §3.4 Stage 3
@@ -35,7 +35,7 @@ from profiling_evidence import match_strategies_by_labels, validate_labels
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="按 bottleneck_labels 反查 evolution-strategies INDEX.json",
+        description="按 bottleneck_labels 反查 ascendc-performance-best-practices 策略映射",
     )
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument(

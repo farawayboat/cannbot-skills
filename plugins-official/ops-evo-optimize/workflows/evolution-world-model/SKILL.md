@@ -15,9 +15,9 @@ references/
   operations.md              # 四大操作：Init / Select / Refine / Analyze
 
 scripts/
-  wm_ops.py                  # CLI 工具（634 行）
-  profiling_evidence.py      # 瓶颈分析 → 策略映射（232 行）
-  solution_db.py             # JSONL 谱系追踪（170 行）
+  wm_ops.py                  # CLI 工具
+  profiling_evidence.py      # 瓶颈分析 → 策略映射
+  solution_db.py             # JSONL 谱系追踪
 ```
 
 ## CLI 工具 (wm_ops.py)

@@ -98,8 +98,7 @@ done
 已声明 skill 中的参考文档，按优化层次组织，agent 按需查阅：例如
 
 - **算子族设计**（`ascendc-performance-best-practices`）：若算子属于已收录族（matmul/softmax/sort/scalar），按需读取对应 guide
-- **策略卡片**（`evolution-strategies`）：按 `[MANDATORY OPTIMIZATION DIRECTION]` 中的策略 ID，或根据代码特征自主识别相关策略
-- **架构知识**（`evolution-knowledge`）：目标架构为 DAV_3510 时参考 Regbase API 和硬件约束
+- **架构知识**（`npu-arch`）：目标架构为 DAV_3510 时参考 Regbase API 和硬件约束，获取目标芯片硬件参数（UB 大小、核数、VL 等）
 
 具体查哪篇、在什么阶段查，根据代码分析结果自主判断。
 

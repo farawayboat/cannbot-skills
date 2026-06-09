@@ -71,8 +71,8 @@ Decision table (in priority order):
   "must_run_before_next_round": [],       // e.g. ["msprof"] — hook blocks round_select if non-empty
 
   "read_keys": [                          // v3.2 Phase D2: do-not-reread 集合（source_key 列表）
-    "evolution-strategies#card/P1_double_buffer",
-    "evolution-strategies#playbook/P1_double_buffering"
+    "ascendc-performance-best-practices#elementwise/double_buffer",
+    "ascendc-performance-best-practices#common/tail_block"
   ],
 
   "last_updated_at": "2026-05-16T10:42:13+0800"

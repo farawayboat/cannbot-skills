@@ -12,7 +12,7 @@ Schema (one JSON object per line):
   "parent_solution_id": null,
   "speedup": 1.19,
   "kernel_path": "round_1/parallel_2/{op_name}Custom/op_kernel/{op_name}_custom.cpp",
-  "strategy_combination": ["P1", "P4"],
+  "strategy_combination": ["elementwise/double_buffer", "matmul/streamk"],
   "round": 1,
   "op_name": "Softmax",
   "evo_timestamp": "20260309_093828"
@@ -36,7 +36,7 @@ class SolutionDB:
             "parent_solution_id": None,
             "speedup": 1.35,
             "kernel_path": "round_1/parallel_0/FastGELUCustom/op_kernel/FastGELU_custom.cpp",
-            "strategy_combination": ["P1", "P7"],
+            "strategy_combination": ["elementwise/double_buffer", "common/datacopy_optimization"],
             "round": 1,
             "op_name": "FastGELU",
             "evo_timestamp": "20260309_093828",
@@ -66,7 +66,7 @@ class SolutionDB:
           - node_id (str): world model node ID
           - speedup (float | None): measured speedup vs baseline
           - kernel_path (str): relative path to the compiled kernel .cpp
-          - strategy_combination (list[str]): list of strategy IDs
+          - strategy_combination (list[str]): list of family/technique design paths
           - round (int): evolution round number
           - op_name (str): operator name
           - evo_timestamp (str): timestamp of the evolution run

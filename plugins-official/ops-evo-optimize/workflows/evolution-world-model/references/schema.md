@@ -92,8 +92,8 @@ output/{op_name}_evo_{timestamp}/world_model.json
 
   "description": "<字符串> 该节点的优化方向描述（1-2句话，说明用什么策略解决什么瓶颈）",
 
-  "strategy_combination": ["P1", "P7"],
-  // 适用于此节点的策略ID列表（对应 {SKILLS_DIR}/evolution-strategies/references/strategy-index.md 中的ID）
+  "strategy_combination": ["elementwise/double_buffer", "common/tail_block"],
+  // 适用于此节点的优化技术列表，使用 ascendc-performance-best-practices 的 reference/<family>/<technique> 路径格式
   // 根节点和自由探索节点为 []
 
   "mode": "strategy_guided",
@@ -109,16 +109,16 @@ output/{op_name}_evo_{timestamp}/world_model.json
 
   "optimization_type": "bandwidth",
   // 性能优化类型标签，取值: "bandwidth" | "tiling" | "algorithm" | "register_opt" | "vf_fusion" | "instruction_sched"
-  // - bandwidth: 带宽/搬运优化（P1双缓冲, P7对齐, P10向量化搬运, P11尾块, R5非对齐优化）
-  // - tiling: 分块/并行优化（P2自适应分块, P4多核均衡, P5流水线同步, P8 UB分区）
-  // - algorithm: 算法级重构（P13高层API, open_exploration, R6低延迟归约, R7 SIMD/SIMT混合）
-  // - register_opt: [A5专用] 寄存器优化（R2寄存器复用、减少RegTensor数量避免spill/fill）
-  // - vf_fusion: [A5专用] VF函数融合（R1多VF合并、减少冗余Load/Store）
-  // - instruction_sched: [A5专用] 指令调度优化（R3双发射、R4 Hardware Loop规范、R8 Mutex同步）
+  // - bandwidth: 带宽/搬运优化（double_buffer, datacopy_optimization, tail_block, vector_efficiency 等）
+  // - tiling: 分块/并行优化（tiling, multi_core, streamk, swat, ub_partition 等）
+  // - algorithm: 算法级重构（online_softmax, algorithm_fusion, open_exploration 等）
+  // - register_opt: [DAV_3510/Regbase 专用] 寄存器优化（register_reuse、减少RegTensor数量避免spill/fill）
+  // - vf_fusion: [DAV_3510/Regbase 专用] VF函数融合（多VF合并、减少冗余Load/Store）
+  // - instruction_sched: [DAV_3510/Regbase 专用] 指令调度优化（instruction_dual_issue, hardware_loop, mutex_sync）
   // 由 Init 和 Refine 自动推导，用于 Select 阶段的多样性保底约束
-  // D/A 系列策略不参与类型推导（它们是精度约束，非性能方向）
-  // A5 (351x/Regbase) 架构新增 register_opt/vf_fusion/instruction_sched 三个类型，
-  // 对应 strategy-index-a5.md 中的 R 系列策略
+  // 精度约束策略（如 fp32_intermediate、welford）不参与类型推导（它们是精度约束，非性能方向）
+  // DAV_3510 (Regbase) 架构新增 register_opt/vf_fusion/instruction_sched 三个类型，
+  // 对应 ascendc-performance-best-practices/reference/simt/ 下的优化设计
 
   "status": "open",
   // 节点状态，取值：
@@ -155,7 +155,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
   "failure_type": null,
   // 失败节点的失败原因分类（仅 status="failed" 时有意义，其他节点为 null）：
   //   "impl_error"         — 实现错误：策略方向本身可行，但子agent代码写错了
-  //                         （如：A6 Rsqrt未做NR迭代、Welford未用FP64累积）
+  //                         （如：rsqrt 未做 NR 迭代、Welford 未用 FP64 累积）
   //                         → 该方向仍值得重试，difficulty 不设为5
   //   "strategy_infeasible" — 策略不可行：策略本身与该算子的精度/约束不兼容
   //                         （如：近似误差量级合理但仍超阈值）
@@ -171,7 +171,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
 
   "profiling_insight": null,
   // 性能瓶颈分析（可选字段，精度通过后由 ops-evo 步骤 4.4.P 填入）
-  // 非 null 时结构：{ "bottleneck": "memory_bound", "recommended_strategies": ["P1","P2"],
+  // 非 null 时结构：{ "bottleneck": "memory_bound", "recommended_strategies": ["elementwise/double_buffer","common/tail_block"],
   //                   "profiling_one_liner": "MTE2:45% | Vec:37% | ..." }
   // null 表示尚未分析或 profiling 数据不存在
 
@@ -186,8 +186,8 @@ output/{op_name}_evo_{timestamp}/world_model.json
   //   "c_class_pct": 15.3,                      // C类空泡占比（标量参数加载阻塞）
   //   "imbalance_ratio": 1.12,                  // 跨核负载不均衡比（>1.3 为不均衡）
   //   "primary_bottleneck": "MTE2",             // D类空泡的主等待流水线
-  //   "suggested_strategies": ["P1", "P10"],    // 基于空泡分析推荐的策略
-  //   "anti_strategies": ["P3"],                // 应避免的策略
+  //   "suggested_strategies": ["elementwise/double_buffer", "common/vector_efficiency"],  // 基于空泡分析推荐的策略
+  //   "anti_strategies": ["common/ub_partition"],                                          // 应避免的优化方向
   //   "description": "MTE2 数据加载等待是主瓶颈...",
   //   "top_recommendation": "启用双缓冲隐藏MTE2搬运延迟",
   //   "pattern_type": "periodic",               // 空泡模式: periodic / sporadic / cold_start_dominant / tail_dominant (T7)
@@ -230,7 +230,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
   // 必填字段（wm_ops refine 会校验）：
   //   diagnosis_text     : 自由文本，≥ 20 字符
   //   bottleneck_labels  : 字符串列表，每项 ∈ KNOWN_BOTTLENECK_LABELS（18 个，
-  //                        见 profiling_evidence.py 或 evolution-knowledge/references/a3/INDEX.md）
+  //                        见 profiling_evidence.py 或 npu-arch/references/a3/INDEX.md）
   //   confidence         : 0~1 float
   // 可选字段：
   //   root_cause_hypothesis : 根因假设描述
@@ -351,7 +351,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
         "id": "n1",
         "parent_id": "root",
         "description": "双缓冲流水线 + 32字节对齐，通过计算与数据搬运重叠提升吞吐量",
-        "strategy_combination": ["P1", "P7"],
+        "strategy_combination": ["elementwise/double_buffer", "common/datacopy_optimization"],
         "status": "open",
         "score": null,
         "difficulty": 2,
@@ -363,7 +363,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
         "id": "n2",
         "parent_id": "root",
         "description": "自适应分块 + 多核负载均衡，针对不同输入形状自动选择最优分块策略",
-        "strategy_combination": ["P2", "P4"],
+        "strategy_combination": ["common/tiling", "matmul/streamk"],
         "status": "open",
         "score": null,
         "difficulty": 3,
@@ -375,7 +375,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
         "id": "n3",
         "parent_id": "root",
         "description": "向量化数据搬运 + 尾块GatherMask处理，最大化内存带宽利用率",
-        "strategy_combination": ["P10", "P11"],
+        "strategy_combination": ["elementwise/vector_efficiency", "common/tail_block"],
         "status": "open",
         "score": null,
         "difficulty": 3,
@@ -387,7 +387,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
         "id": "n4",
         "parent_id": "root",
         "description": "混合精度架构 + FP32中间计算，FP16输入使用FP32中间值保证精度",
-        "strategy_combination": ["D1", "A1"],
+        "strategy_combination": ["common/fp32_intermediate", "common/mixed_precision"],
         "status": "open",
         "score": null,
         "difficulty": 2,
@@ -399,7 +399,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
         "id": "n5",
         "parent_id": "root",
         "description": "双缓冲 + 自适应分块组合，综合提升流水线效率和分块适应性",
-        "strategy_combination": ["P1", "P2"],
+        "strategy_combination": ["elementwise/double_buffer", "common/tiling"],
         "status": "open",
         "score": null,
         "difficulty": 3,
@@ -411,7 +411,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
         "id": "n6",
         "parent_id": "root",
         "description": "UB内存分区优化 + 流水线同步，精细化UB使用减少等待",
-        "strategy_combination": ["P8", "P5"],
+        "strategy_combination": ["common/ub_resident", "matmul/pingpong"],
         "status": "open",
         "score": null,
         "difficulty": 4,
@@ -462,7 +462,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
       "n1": {
         "id": "n1", "parent_id": "root",
         "description": "双缓冲流水线 + 32字节对齐",
-        "strategy_combination": ["P1", "P7"],
+        "strategy_combination": ["elementwise/double_buffer", "common/datacopy_optimization"],
         "status": "passed", "score": 2.3, "difficulty": 2, "depth": 1,
         "solution_ref": "round_1/parallel_0",
         "children": ["n1_1", "n1_2"]
@@ -470,21 +470,21 @@ output/{op_name}_evo_{timestamp}/world_model.json
       "n1_1": {
         "id": "n1_1", "parent_id": "n1",
         "description": "在n1基础上增加向量化数据搬运，进一步提升带宽利用率",
-        "strategy_combination": ["P1", "P7", "P10"],
+        "strategy_combination": ["elementwise/double_buffer", "common/datacopy_optimization", "elementwise/vector_efficiency"],
         "status": "open", "score": null, "difficulty": 3, "depth": 2,
         "solution_ref": null, "children": []
       },
       "n1_2": {
         "id": "n1_2", "parent_id": "n1",
         "description": "在n1基础上增加多核负载均衡，分摊计算压力",
-        "strategy_combination": ["P1", "P7", "P4"],
+        "strategy_combination": ["elementwise/double_buffer", "common/datacopy_optimization", "matmul/streamk"],
         "status": "open", "score": null, "difficulty": 3, "depth": 2,
         "solution_ref": null, "children": []
       },
       "n2": {
         "id": "n2", "parent_id": "root",
         "description": "自适应分块 + 多核负载均衡",
-        "strategy_combination": ["P2", "P4"],
+        "strategy_combination": ["common/tiling", "matmul/streamk"],
         "status": "passed", "score": 1.7, "difficulty": 3, "depth": 1,
         "solution_ref": "round_1/parallel_1",
         "children": []
@@ -492,7 +492,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
       "n3": {
         "id": "n3", "parent_id": "root",
         "description": "向量化数据搬运 + 尾块GatherMask处理",
-        "strategy_combination": ["P10", "P11"],
+        "strategy_combination": ["elementwise/vector_efficiency", "common/tail_block"],
         "status": "failed", "score": null, "difficulty": 5, "depth": 1,
         "solution_ref": null, "children": []
       }
@@ -500,9 +500,9 @@ output/{op_name}_evo_{timestamp}/world_model.json
   },
 
   "open_questions": [
-    "双缓冲（P1）是关键优化，所有变体都应包含它作为基础",
-    "尾块处理（P11）导致编译失败，暂时避免单独使用P11",
-    "n1分支值得深度探索：在P1+P7基础上叠加P10或P4的效果？"
+    "双缓冲（double_buffer）是关键优化，所有变体都应包含它作为基础",
+    "尾块处理（tail_block）导致编译失败，暂时避免单独使用 tail_block",
+    "n1分支值得深度探索：在 double_buffer + datacopy_optimization 基础上叠加 vector_efficiency 或 streamk 的效果？"
   ],
 
   "stagnation_count": 0,
@@ -532,7 +532,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
 | `score` | float 或 null | 通过后为正数，失败或未执行为 null |
 | `difficulty` | int | 1-5 整数，失败节点强制设为 5 |
 | `depth` | int | 非负整数，根节点为 0 |
-| `strategy_combination` | string[] | 元素必须是 strategy-index.md 中存在的策略 ID |
+| `strategy_combination` | string[] | 元素使用 ascendc-performance-best-practices 的 reference/<family>/<technique> 路径格式，或技术短名 |
 | `failure_type` | string 或 null | 仅失败节点有值："impl_error" 或 "strategy_infeasible" |
 | `failure_reason` | string 或 null | 一句话诊断说明，失败节点必填 |
 | `retry_count` | int | 非负整数，impl_error 修复子节点继承 parent+1；≥2 时不再生成子节点 |
@@ -542,7 +542,7 @@ output/{op_name}_evo_{timestamp}/world_model.json
 | `hw_params` | object 或 null | null 表示硬件查询失败；非 null 时含 chip_model、ub_size_bytes、core_num、peak_bw_gbps 等字段 |
 | `mode` | string | 节点字段，必须是 strategy_guided、open_exploration 或 profiling_driven 之一；缺省视为 strategy_guided |
 | `optimization_type` | string | 必须是 bandwidth/tiling/algorithm 之一 |
-| `discovered_strategies` | string[] | 顶层字段，X 前缀策略 ID 列表；空列表表示本次运行尚未发现新策略 |
+| `discovered_strategies` | string[] | 顶层字段，运行中新发现的优化技术短名列表；空列表表示本次运行尚未发现新策略 |
 | `session` | object 或 null | session 身份锚定，非 null 时含 session_id、start_time、requested_rounds、actual_rounds_completed、evo_dir、op_name |
 | `profiling_insight` | object 或 null | 节点可选字段；null 表示数据缺失或分析失败；非 null 时含 bottleneck、recommended_strategies、profiling_one_liner 三个子字段 |
 | `profiling_evidence` | object 或 null | 节点可选字段；指令级深度空泡分析结果；null 表示未触发或分析失败；非 null 时含 bottleneck_type、d_class_pct、c_class_pct、imbalance_ratio、suggested_strategies、anti_strategies、pattern_type、overlap_status、dominant_subtype、dma_efficiency 等子字段。⚠️ v3.2 起为兼容 alias，新代码请用 `facts`/`diagnosis`/`candidate_sources` |

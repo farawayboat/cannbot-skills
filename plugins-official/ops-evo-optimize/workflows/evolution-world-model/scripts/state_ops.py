@@ -699,7 +699,7 @@ def main() -> None:
     p = sub.add_parser("add-read-keys", help="Append source_keys to state.read_keys (dedup)")
     p.add_argument("--evo-dir", required=True)
     p.add_argument("--keys", required=True,
-                   help="逗号分隔的 source_keys 列表（如 'evolution-strategies#card/P1_double_buffer,...'）")
+                   help="逗号分隔的 source_keys 列表（如 'ascendc-performance-best-practices#elementwise/double_buffer,...'）")
     p.set_defaults(func=cmd_add_read_keys)
 
     p = sub.add_parser("get-read-keys", help="Print state.read_keys (for prompt injection)")

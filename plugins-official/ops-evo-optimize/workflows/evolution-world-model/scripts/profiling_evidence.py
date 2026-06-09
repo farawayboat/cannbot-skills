@@ -1,37 +1,21 @@
 #!/usr/bin/env python3
 """
-profiling_evidence.py — 空泡诊断→世界模型策略映射
+profiling_evidence.py — 空泡诊断→世界模型优化建议映射
 
-将 profiling 分析结果 (T1/T2/T3) 转换为世界模型可用的策略建议，
+将 profiling 分析结果转换为世界模型可用的优化建议，
 用于 ops-evo Refine 步骤中注入子节点的 strategy_combination。
 
-═══════════════════════════════════════════════════════════════════
-v3.2 三阶段诊断管线（Phase B 引入）
-═══════════════════════════════════════════════════════════════════
-
-旧 API（保留向后兼容）：
-    extract_profiling_evidence(eval_results) -> {bottleneck_type, suggested_strategies, ...}
-
-新 API（v3.2，推荐使用）：
+三阶段诊断管线：
     Stage 1: extract_facts(eval_results) -> {dominant_pipe, mte2_ratio, bw_utilization, ...}
              纯事实抽取，无策略推荐，无瓶颈结论
     Stage 2: refine 阶段 LLM 在 prompt 里读 facts + cannbot quickref，
              输出 {diagnosis_text, bottleneck_labels[], confidence}
     Stage 3: match_strategies_by_labels(labels) -> {candidate_source_keys, candidate_ids, ...}
-             按 labels 反查 INDEX.json triggers，纯脚本无 LLM
+             按 labels 反查 design 建议，纯脚本无 LLM
 
-设计文档：docs/design/knowledge-strategy-architecture-v3.2.md §3.4
-═══════════════════════════════════════════════════════════════════
-
-用法 (旧)：
-    from profiling_evidence import extract_profiling_evidence
-    evidence = extract_profiling_evidence(evaluation_results)
-    # → {"bottleneck_type": "mte2_stall", "suggested_strategies": ["P1", "P10"], ...}
-
-用法 (新 v3.2)：
+用法：
     from profiling_evidence import extract_facts, match_strategies_by_labels
     facts = extract_facts(evaluation_results)
-    # ↑ 注入 refine prompt 让 LLM 给 labels
     candidates = match_strategies_by_labels(["fake_mte2_bound", "undersize_transfer"])
     # → {"candidate_source_keys": [...], "candidate_ids": [...], ...}
 """
@@ -41,41 +25,41 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 
-# 瓶颈类型 → 推荐/反推荐策略映射
+# 瓶颈类型 → 推荐/反推荐 design 映射（ascendc-performance-best-practices）
 BOTTLENECK_STRATEGY_MAP = {
     "mte2_stall": {
-        "primary": ["P1", "P10"],
-        "secondary": ["P2", "P25", "P66", "P7", "P19", "P18", "P56", "P59"],
-        "anti": ["P3"],
-        "description": "MTE2 数据加载等待是主瓶颈，应通过双缓冲重叠搬运与计算；辅以 DataCopyPad 对齐 (P25) 和 512B 对齐 (P66) 减少带宽折损",
+        "primary": ["matmul/pingpong", "matmul/mte2_preload"],
+        "secondary": ["matmul/tiling", "matmul/scale_coalescing", "common/tail_block", "elementwise/double_buffer"],
+        "anti": ["matmul/fullload"],
+        "description": "MTE2 数据加载等待是主瓶颈，应通过双缓冲重叠搬运与计算；辅以 scale coalescing 和 tail block 优化减少带宽折损",
     },
     "mte3_stall": {
-        "primary": ["P1", "P10"],
-        "secondary": ["P8", "P19", "P40", "P56", "P59"],
+        "primary": ["matmul/pingpong", "conversion/transpose_fusion"],
+        "secondary": ["matmul/tiling", "matmul/scale_coalescing", "elementwise/double_buffer"],
         "anti": [],
         "description": "MTE3 写回等待是主瓶颈，双缓冲可重叠写回与下一轮计算",
     },
     "tiling_imbalance": {
-        "primary": ["P4", "P2"],
-        "secondary": ["P11", "P47", "P51", "P58", "P72", "P73", "P75"],
-        "anti": ["P3"],
+        "primary": ["common/tail_block", "matmul/tiling"],
+        "secondary": ["matmul/streamk", "softmax/tiling", "elementwise/tiling"],
+        "anti": ["matmul/fullload"],
         "description": "多核负载不均衡，应优化分块策略使各核工作量均匀",
     },
     "scalar_loading": {
-        "primary": ["P5", "P67"],
-        "secondary": ["P2", "P10", "P54", "P84"],
+        "primary": ["scalar/coding_principles"],
+        "secondary": ["matmul/tiling", "common/tail_block"],
         "anti": [],
         "description": "标量参数加载阻塞 VEC，应预取参数或简化地址计算",
     },
     "scalar_compute": {
-        "primary": ["P5", "P67"],
-        "secondary": ["P10", "P84"],
+        "primary": ["scalar/coding_principles"],
+        "secondary": ["matmul/tiling"],
         "anti": [],
         "description": "标量地址计算阻塞 VEC，应简化 tiling 逻辑或预计算偏移",
     },
     "compute_bound": {
-        "primary": ["P13", "D1", "P46"],
-        "secondary": ["A1", "P47", "P68", "P69", "P79", "P84"],
+        "primary": ["matmul/swat", "matmul/fullload"],
+        "secondary": ["matmul/mmad", "softmax/online", "elementwise/vector_efficiency"],
         "anti": [],
         "description": "计算密集型瓶颈，应考虑算法优化或混合精度",
     },
@@ -85,47 +69,46 @@ BOTTLENECK_STRATEGY_MAP = {
         "anti": [],
         "description": "内核已接近最优，无明显可优化空泡",
     },
-    # ── 新增子类型 ──
     "no_overlap": {
-        "primary": ["P1"],
-        "secondary": ["P10", "P19", "P63", "P82"],
+        "primary": ["matmul/pingpong"],
+        "secondary": ["matmul/tiling", "matmul/mte2_preload", "elementwise/double_buffer"],
         "anti": [],
         "description": "CopyIn/Compute/CopyOut 无时间重叠，需启用双缓冲",
     },
     "partial_overlap": {
-        "primary": ["P1", "P2"],
-        "secondary": ["P8", "P18", "P26", "P53", "P83"],
+        "primary": ["matmul/pingpong", "matmul/tiling"],
+        "secondary": ["matmul/scale_coalescing", "common/tail_block"],
         "anti": [],
         "description": "双缓冲已启用但重叠不充分，需调整 tile 大小或 UB 分区",
     },
     "undersize_transfer": {
-        "primary": ["P2", "P10"],
-        "secondary": ["P7", "P25", "P45", "P66"],
+        "primary": ["matmul/tiling", "common/tail_block"],
+        "secondary": ["matmul/scale_coalescing", "matmul/mte2_preload"],
         "anti": [],
         "description": "DMA 搬运粒度过小，增大 tile 或使用向量化搬运、合并搬运",
     },
     "icache_miss": {
-        "primary": ["P8", "P54"],
+        "primary": ["matmul/tiling", "common/tail_block"],
         "secondary": [],
-        "anti": ["P13"],
-        "description": "指令缓存未命中，内核代码体积过大，应简化或拆分（P8）、合并小 kernel 减少 launch 开销（P54）",
+        "anti": ["matmul/fullload"],
+        "description": "指令缓存未命中，内核代码体积过大，应简化或拆分、合并小 kernel 减少 launch 开销",
     },
     "bus_contention": {
-        "primary": ["P8", "P65"],
-        "secondary": ["P1", "P28", "P64"],
+        "primary": ["matmul/tiling", "matmul/pingpong"],
+        "secondary": ["matmul/mte2_preload", "conversion/transpose_fusion"],
         "anti": [],
         "description": "MTE2/MTE3 总线竞争，应错开搬运时序或使用 HardEvent 同步",
     },
     "l2_cache_thrash": {
-        "primary": ["P52", "P74"],
-        "secondary": ["P61", "P78"],
+        "primary": ["matmul/streamk", "softmax/state_resident"],
+        "secondary": ["softmax/tiling", "matmul/swat"],
         "anti": [],
-        "description": "L2 cache 频繁失效，多核竞争导致缓存抖动，应禁用或引导 L2 缓存",
+        "description": "L2 cache 频繁失效，多核竞争导致缓存抖动，应优化数据布局或禁用 L2",
     },
     "ub_memory_pressure": {
-        "primary": ["P8", "P85"],
-        "secondary": ["P81", "P88"],
-        "anti": ["P20"],
+        "primary": ["matmul/tiling", "elementwise/double_buffer"],
+        "secondary": ["softmax/tiling", "common/tail_block"],
+        "anti": ["matmul/fullload"],
         "description": "UB 内存压力过大，应优化 buffer 分区复用或减少同时驻留的 tensor 数量",
     },
 }
@@ -386,13 +369,12 @@ def merge_strategies_with_evidence(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# v3.2 新 API: 三阶段诊断管线
+# 三阶段诊断管线
 # ═══════════════════════════════════════════════════════════════════
 
 # 标准化 bottleneck_labels 词表（18 个 = 14 主标签 + 4 Stage 2 精细化标签）
-# 与 {SKILLS_DIR}/evolution-knowledge/references/a3/INDEX.md 对齐
 KNOWN_BOTTLENECK_LABELS = frozenset({
-    # 主 14 个，与 cards/SCHEMA.md 词表一致
+    # 主 14 个
     "mte2_stall", "mte3_stall", "tiling_imbalance",
     "scalar_loading", "scalar_compute", "compute_bound",
     "near_optimal", "no_overlap", "partial_overlap",
@@ -514,56 +496,15 @@ def extract_facts(evaluation_results: dict) -> Optional[dict]:
     return facts
 
 
-# INDEX.json 加载（带缓存）
-_INDEX_CACHE: Optional[dict] = None
-_INDEX_PATH_CACHE: Optional[Path] = None
-
-
-def _find_index_path() -> Optional[Path]:
-    """搜寻 evolution-strategies 的 INDEX.json 路径。
-
-    优先用相对 CWD 路径（支持多种工具配置目录），回退到相对本脚本路径。
-    """
-    _skill_roots = [
-        ".claude/skills", ".opencode/skills", ".trae/skills", ".trae-cn/skills",
-        ".marscode/skills", ".cursor/skills", ".codex/skills", ".copilot/skills",
-    ]
-    for root in _skill_roots:
-        cwd_candidate = Path(root) / "evolution-strategies/references/INDEX.json"
-        if cwd_candidate.exists():
-            return cwd_candidate
-
-    here = Path(__file__).resolve().parent
-    for up in [here, here.parent, here.parent.parent, here.parent.parent.parent, here.parent.parent.parent.parent]:
-        for root in _skill_roots:
-            candidate = up / root / "evolution-strategies/references/INDEX.json"
-            if candidate.exists():
-                return candidate
-    return None
-
-
-def _load_index(force_reload: bool = False) -> Optional[dict]:
-    global _INDEX_CACHE, _INDEX_PATH_CACHE
-    if not force_reload and _INDEX_CACHE is not None:
-        return _INDEX_CACHE
-
-    path = _find_index_path()
-    if not path:
-        return None
-    _INDEX_PATH_CACHE = path
-    _INDEX_CACHE = json.loads(path.read_text(encoding="utf-8"))
-    return _INDEX_CACHE
-
-
 def match_strategies_by_labels(
     labels: list[str],
     *,
     include_unknown: bool = False,
     limit: Optional[int] = None,
 ) -> dict:
-    """Stage 3: 按 bottleneck_labels 反查 INDEX.json triggers。
+    """Stage 3: 按 bottleneck_labels 反查适用的优化 design 建议。
 
-    输入由 Stage 2 LLM 给出的 bottleneck_labels，返回适用的 source_keys 列表。
+    根据瓶颈标签映射到 ascendc-performance-best-practices 的算子族 design 文档。
     纯脚本无 LLM。
 
     Args:
@@ -573,43 +514,53 @@ def match_strategies_by_labels(
 
     Returns:
         dict {
-            "candidate_source_keys": [str],   # 按命中 label 数降序
-            "candidate_ids":         [str],   # 同上的 strategy ID
+            "candidate_source_keys": [str],   # 建议的 design source_keys
+            "candidate_ids":         [str],   # 同上的 design 引用
             "by_label":              {label: [ids]},
             "unknown_labels":        [str],   # 词表外的 labels
         }
     """
-    idx = _load_index()
-    if not idx:
-        return {
-            "candidate_source_keys": [],
-            "candidate_ids": [],
-            "by_label": {},
-            "unknown_labels": list(labels),
-            "_error": "INDEX.json not found (searched cwd and script-relative paths)",
-        }
-
     unknown = [l for l in labels if l not in KNOWN_BOTTLENECK_LABELS]
     valid_labels = [l for l in labels if l in KNOWN_BOTTLENECK_LABELS]
+
+    # 瓶颈标签 → 建议的 design 映射（基于 ascendc-performance-best-practices 的现有文档）
+    # 注意：这里返回的是建议，agent 最终根据算子族选择具体 design.md
+    _LABEL_TO_DESIGN: dict[str, list[str]] = {
+        "mte2_stall":       ["matmul/mte2_preload", "matmul/pingpong", "elementwise/double_buffer"],
+        "mte3_stall":       ["matmul/scale_coalescing", "conversion/transpose_fusion"],
+        "tiling_imbalance": ["common/tail_block", "matmul/streamk"],
+        "scalar_loading":   ["scalar/coding_principles"],
+        "scalar_compute":   ["scalar/coding_principles"],
+        "compute_bound":    ["matmul/fullload", "matmul/swat"],
+        "near_optimal":     [],
+        "no_overlap":       ["matmul/pingpong", "elementwise/double_buffer"],
+        "partial_overlap":  ["matmul/pingpong"],
+        "undersize_transfer": ["common/tail_block", "matmul/scale_coalescing"],
+        "icache_miss":      ["matmul/mte2_preload"],
+        "bus_contention":   ["matmul/pingpong"],
+        "l2_cache_thrash":  ["matmul/streamk", "softmax/state_resident"],
+        "ub_memory_pressure": ["elementwise/double_buffer", "matmul/pingpong"],
+        "fake_mte2_bound":  ["matmul/mte2_preload", "matmul/scale_coalescing"],
+        "fake_compute_bound": ["matmul/fullload", "matmul/swat"],
+        "bank_conflict":    ["elementwise/vector_efficiency"],
+        "db_not_effective": ["elementwise/double_buffer", "matmul/pingpong"],
+    }
 
     by_label: dict[str, list[str]] = {l: [] for l in valid_labels}
     hit_count: dict[str, int] = {}
 
-    for card in idx.get("cards", []):
-        card_labels = set(card.get("triggers", {}).get("bottleneck_labels", []))
-        sid = card["id"]
-        for l in valid_labels:
-            if l in card_labels:
-                by_label[l].append(sid)
-                hit_count[sid] = hit_count.get(sid, 0) + 1
+    for l in valid_labels:
+        designs = _LABEL_TO_DESIGN.get(l, [])
+        by_label[l] = designs
+        for d in designs:
+            hit_count[d] = hit_count.get(d, 0) + 1
 
-    # 按命中 label 数降序，相同命中数按 ID 升序
+    # 按命中 label 数降序，相同命中数按名称升序
     sorted_ids = sorted(hit_count.keys(), key=lambda x: (-hit_count[x], x))
     if limit is not None:
         sorted_ids = sorted_ids[:limit]
 
-    id_to_card = {c["id"]: c for c in idx.get("cards", [])}
-    source_keys = [id_to_card[sid]["source_key"] for sid in sorted_ids]
+    source_keys = [f"ascendc-performance-best-practices#{d}" for d in sorted_ids]
 
     result = {
         "candidate_source_keys": source_keys,
@@ -638,7 +589,7 @@ def validate_labels(labels: list[str]) -> dict:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# v3.2 Stage 3 收口: expected_gain 计算
+# Stage 3 收口: expected_gain 计算
 # ═══════════════════════════════════════════════════════════════════
 
 # bottleneck label → 该 label 在 facts dict 中的占比来源 key 列表
@@ -680,6 +631,27 @@ LABEL_AGGREGATION: dict[str, str] = {
 }
 
 
+# design 引用 → 该 design 能解决的 bottleneck_labels（由 _LABEL_TO_DESIGN 反演）
+_DESIGN_TO_LABELS: dict[str, list[str]] = {
+    "matmul/pingpong":         ["mte2_stall", "mte3_stall", "no_overlap", "partial_overlap", "bus_contention", "ub_memory_pressure", "db_not_effective"],
+    "matmul/mte2_preload":     ["mte2_stall", "no_overlap", "undersize_transfer", "icache_miss", "bus_contention", "fake_mte2_bound"],
+    "matmul/scale_coalescing": ["mte2_stall", "mte3_stall", "partial_overlap", "undersize_transfer", "fake_mte2_bound"],
+    "conversion/transpose_fusion": ["mte3_stall", "bus_contention"],
+    "common/tail_block":       ["tiling_imbalance", "undersize_transfer", "scalar_loading", "icache_miss", "ub_memory_pressure"],
+    "matmul/streamk":          ["tiling_imbalance", "l2_cache_thrash"],
+    "softmax/tiling":          ["tiling_imbalance", "l2_cache_thrash", "ub_memory_pressure"],
+    "elementwise/tiling":      ["tiling_imbalance"],
+    "scalar/coding_principles": ["scalar_loading", "scalar_compute"],
+    "matmul/swat":             ["compute_bound", "l2_cache_thrash", "fake_compute_bound"],
+    "matmul/fullload":         ["compute_bound", "fake_compute_bound"],
+    "matmul/mmad":             ["compute_bound"],
+    "softmax/online":          ["compute_bound"],
+    "elementwise/vector_efficiency": ["compute_bound", "bank_conflict"],
+    "softmax/state_resident":  ["l2_cache_thrash"],
+    "elementwise/double_buffer": ["mte2_stall", "no_overlap", "ub_memory_pressure", "db_not_effective"],
+}
+
+
 def compute_expected_gain(
     strategy_combination: list[str],
     parent_facts: Optional[dict],
@@ -691,8 +663,8 @@ def compute_expected_gain(
     """估算策略组合若完全消除父节点诊断标签覆盖的瓶颈，理论可获得的 delta speedup 上限。
 
     Amdahl 风格保守估计：
-      1. 加载 INDEX.json，对 strategy_combination 中每个 sid 取 triggers.bottleneck_labels
-      2. addressable_labels = ⋃(strategy 触发 labels) ∩ parent_labels
+      1. 对 strategy_combination 中每个 design 查 _DESIGN_TO_LABELS 取可解决 labels
+      2. addressable_labels = ⋃(design 解决 labels) ∩ parent_labels
          —— 父诊断认为的瓶颈中本策略组合能解决的子集
       3. addressed_ratio = ⋃ 各 label 映射到 facts 的占比，**facts 字段层面去重**
          —— mte2_stall 和 no_overlap 都映射到 mte2_ratio，物理上是同一段时间，不累加
@@ -700,48 +672,35 @@ def compute_expected_gain(
 
     Early return 0.0 的情况：
       - strategy_combination/parent_facts/parent_labels 任一缺失
-      - INDEX.json 加载失败
       - addressable_labels 为空（策略不针对父诊断的任一瓶颈）
 
-    Returns: float in [0, expected_gain_cap]，0 表示无前瞻收益（utility 退化为旧公式）
+    Returns: float in [0, expected_gain_cap]，0 表示无前瞻收益
     """
     if not strategy_combination or not parent_facts or not parent_labels:
         return 0.0
 
-    idx = _load_index()
-    if not idx:
-        return 0.0
-
-    id_to_card = {c["id"]: c for c in idx.get("cards", [])}
     parent_label_set = set(parent_labels)
 
     # 收集策略组合覆盖到的、且在父诊断 labels 内的标签
     addressable: set[str] = set()
-    for sid in strategy_combination:
-        card = id_to_card.get(sid)
-        if not card:
-            continue
-        triggers = set(card.get("triggers", {}).get("bottleneck_labels", []))
+    for design in strategy_combination:
+        triggers = set(_DESIGN_TO_LABELS.get(design, []))
         addressable |= (triggers & parent_label_set)
 
     if not addressable:
         return 0.0
 
     # 对每个 addressable label 算其贡献占比，**分摊到具体的 facts 字段**
-    # 关键去重原则：facts_used 以 facts 字段名为 key，多 label 命中同字段时取 max
-    # —— 物理意义：一段时间不能被两个 label 都"声称解决"
     facts_used: dict[str, float] = {}
 
     for label in addressable:
         keys = LABEL_TO_FACTS_RATIO_KEYS.get(label)
         if keys is None:
-            # fallback 类 label 没有真 facts 字段，单独用 label 名做桶
             fallback = LABEL_FALLBACK_RATIO.get(label, 0.0)
             if fallback > 0:
                 facts_used[label] = max(facts_used.get(label, 0.0), fallback)
             continue
 
-        # 收集该 label 在 facts 中能取到的值
         key_values: dict[str, float] = {}
         for k in keys:
             v = parent_facts.get(k)
@@ -756,13 +715,9 @@ def compute_expected_gain(
 
         agg = LABEL_AGGREGATION.get(label, "max")
         if agg == "sum":
-            # sum 类（bus_contention）：每个字段都计入自己的值
-            # 物理意义：两条流水同时繁忙时，两者都贡献到总占比
             for k, v in key_values.items():
                 facts_used[k] = max(facts_used.get(k, 0.0), v)
         else:
-            # max 类：只把"赢家字段"记入，避免跨 label 重复计入
-            # 物理意义：no_overlap 实际取自 mte2_ratio 时，不应同时占用 mte3_ratio
             winner_k = max(key_values, key=key_values.get)
             winner_v = key_values[winner_k]
             facts_used[winner_k] = max(facts_used.get(winner_k, 0.0), winner_v)
@@ -802,16 +757,16 @@ if __name__ == "__main__":
         print()
         print("=== compute_expected_gain demos ===")
         demo_facts = {"mte2_ratio": 0.6, "mte3_ratio": 0.1, "vec_ratio": 0.25, "scalar_ratio": 0.05}
-        for name, sids, labels, facts in [
-            ("mte2_stall + P1",                  ["P1"],  ["mte2_stall"],                 demo_facts),
-            ("no_overlap + P1 (facts dedup)",    ["P1"],  ["mte2_stall", "no_overlap"],   demo_facts),
-            ("unrelated A1",                     ["A1"],  ["mte2_stall"],                 demo_facts),
-            ("open_exploration (empty strat)",   [],      ["mte2_stall"],                 demo_facts),
-            ("no diagnosis",                     ["P1"],  [],                             demo_facts),
-            ("bus_contention sum (P28)",         ["P28"], ["bus_contention"],
-                                                {"mte2_ratio": 0.3, "mte3_ratio": 0.3}),
-            ("addressed_cap clamp",              ["P1"],  ["mte2_stall"],
-                                                {"mte2_ratio": 0.95}),
+        for name, designs, labels, facts in [
+            ("mte2_stall + pingpong",              ["matmul/pingpong"],  ["mte2_stall"],                 demo_facts),
+            ("no_overlap + pingpong (dedup)",      ["matmul/pingpong"],  ["mte2_stall", "no_overlap"],   demo_facts),
+            ("unrelated fullload",                 ["matmul/fullload"],  ["mte2_stall"],                 demo_facts),
+            ("open_exploration (empty strat)",     [],                   ["mte2_stall"],                 demo_facts),
+            ("no diagnosis",                       ["matmul/pingpong"],  [],                             demo_facts),
+            ("bus_contention sum (pingpong)",     ["matmul/pingpong"], ["bus_contention"],
+                                                   {"mte2_ratio": 0.3, "mte3_ratio": 0.3}),
+            ("addressed_cap clamp",                ["matmul/pingpong"],  ["mte2_stall"],
+                                                   {"mte2_ratio": 0.95}),
         ]:
-            g = compute_expected_gain(sids, facts, labels)
+            g = compute_expected_gain(designs, facts, labels)
             print(f"  {name:40} → expected_gain = {g:.3f}")

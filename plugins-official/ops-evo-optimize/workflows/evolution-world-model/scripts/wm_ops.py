@@ -487,68 +487,27 @@ def compute_utility(node: dict, nodes: dict, wm: Optional[dict] = None) -> float
 # Optimization type inference
 # ---------------------------------------------------------------------------
 
-_BANDWIDTH_STRATEGIES = frozenset({
-    "P1", "P7", "P10", "P11", "R5",
-    # P19-P26: buffer management + DataCopy params
-    "P19", "P20", "P21", "P22",
-    "P24", "P25", "P26",
-    # P32-P33: special copy patterns
-    "P32", "P33",
-    # P34-P45: buffer resident / reuse
-    "P34", "P35", "P37", "P38", "P40",
-    "P41", "P42", "P43", "P44",
-    "P45",
-    # P49, P52: hardware dequant, L2 cache hint
-    "P49", "P52",
-    # P53-P88: bandwidth-related (data movement, format, buffer, cache)
-    "P53", "P56", "P59", "P60", "P61", "P63",
-    "P64", "P65", "P66", "P69", "P70", "P71",
-    "P74", "P76", "P78", "P81", "P83", "P85",
+# 基于 ascendc-performance-best-practices 的 reference/<family>/<technique>
+# 路径格式中的技术名关键词匹配。旧 Pxx/Axx/Dxx/Rxx 编号体系已移除，
+# 遗留编号不会命中任何关键词，将回退到 "algorithm"。
+_BANDWIDTH_KEYWORDS = frozenset({
+    "double_buffer", "datacopy", "tail_block", "vector",
+    "preload", "coalescing", "resident", "pingpong", "dma",
 })
-_TILING_STRATEGIES = frozenset({
-    "P2", "P4", "P5", "P8",
-    # P28-P30: sync & pipeline control
-    "P28", "P29", "P30",
-    # P47, P51: diagonal scheduling, dynamic core ratio
-    "P47", "P51",
-    # P53-P88: tiling-related (sync, partition, pipeline, core ratio)
-    "P54", "P55", "P57", "P58", "P67", "P68",
-    "P72", "P73", "P75", "P77", "P80", "P82",
-    "P84", "P86", "P87", "P88",
+_TILING_KEYWORDS = frozenset({
+    "tiling", "multi_core", "streamk", "swat", "fullload",
+    "partition", "sync", "pipeline",
+})
+_REGISTER_OPT_KEYWORDS = frozenset({"register_reuse"})
+_VF_FUSION_KEYWORDS = frozenset({"vf_fusion"})
+_INSTRUCTION_SCHED_KEYWORDS = frozenset({
+    "instruction_dual_issue", "hardware_loop", "mutex_sync",
 })
 
-_VALID_STRATEGY_IDS = frozenset({
-    # D-series
-    "D1", "D2", "D3", "D4", "D5",
-    # P-series L0
-    "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13",
-    # P-series L1 (P14-P52)
-    "P14", "P16", "P17", "P18",
-    "P19", "P20", "P21", "P22",
-    "P24", "P25", "P26",
-    "P28", "P29", "P30",
-    "P32", "P33",
-    "P34", "P35", "P37", "P38",
-    "P40", "P41", "P42", "P43", "P44", "P45",
-    "P46", "P47", "P48", "P49", "P50", "P51", "P52",
-    # P-series L1 (P53-P88, fork-B incremental)
-    "P53", "P54", "P55", "P56",
-    "P57", "P58",
-    "P59", "P60", "P61", "P62", "P63", "P64", "P65", "P66",
-    "P67", "P68", "P69",
-    "P70", "P71", "P72",
-    "P73", "P74", "P75",
-    "P76", "P77", "P78",
-    "P79", "P80", "P81", "P82", "P83", "P84",
-    "P85", "P86", "P87", "P88",
-    # A-series
-    "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8",
-    # X-series (discovered)
-    "X1",
-})
-_REGISTER_OPT_STRATEGIES = frozenset({"R2"})
-_VF_FUSION_STRATEGIES = frozenset({"R1"})
-_INSTRUCTION_SCHED_STRATEGIES = frozenset({"R3", "R4", "R8"})
+
+def _extract_technique(strategy_path: str) -> str:
+    """从 'family/technique' 路径中提取技术名部分（支持嵌套路径）。"""
+    return strategy_path.split("/")[-1] if strategy_path else ""
 
 
 def infer_optimization_type(strategy_combination: list, mode: str = "strategy_guided") -> str:
@@ -556,19 +515,21 @@ def infer_optimization_type(strategy_combination: list, mode: str = "strategy_gu
 
     Returns one of: "bandwidth", "tiling", "algorithm",
     "register_opt", "vf_fusion", "instruction_sched".
-    D/A-series strategies are ignored (precision constraints, not perf directions).
-    P19-P88 (data movement / CV fusion / advanced) are classified as bandwidth, tiling (sync),
-    or algorithm (default).
-    A5 R-series strategies map to register_opt/vf_fusion/instruction_sched/bandwidth/algorithm.
+
+    strategy_combination 使用 ascendc-performance-best-practices 的
+    reference/<family>/<technique> 路径格式（如 "elementwise/double_buffer"）。
+    精度约束策略（如 fp32_intermediate、welford）不参与类型推导。
+    DAV_3510 (Regbase) 架构的 register_opt/vf_fusion/instruction_sched 类型
+    对应 ascendc-performance-best-practices/reference/simt/ 下的优化设计。
     """
     if mode in ("open_exploration", "profiling_driven"):
         return "algorithm"
-    s = set(strategy_combination) if strategy_combination else set()
-    bw = len(s & _BANDWIDTH_STRATEGIES)
-    tl = len(s & _TILING_STRATEGIES)
-    ro = len(s & _REGISTER_OPT_STRATEGIES)
-    vf = len(s & _VF_FUSION_STRATEGIES)
-    isc = len(s & _INSTRUCTION_SCHED_STRATEGIES)
+    techniques = {_extract_technique(s) for s in strategy_combination if s}
+    bw = sum(1 for t in techniques if any(kw in t for kw in _BANDWIDTH_KEYWORDS))
+    tl = sum(1 for t in techniques if any(kw in t for kw in _TILING_KEYWORDS))
+    ro = sum(1 for t in techniques if any(kw in t for kw in _REGISTER_OPT_KEYWORDS))
+    vf = sum(1 for t in techniques if any(kw in t for kw in _VF_FUSION_KEYWORDS))
+    isc = sum(1 for t in techniques if any(kw in t for kw in _INSTRUCTION_SCHED_KEYWORDS))
     counts = {"bandwidth": bw, "tiling": tl, "register_opt": ro,
               "vf_fusion": vf, "instruction_sched": isc}
     best_type = max(counts, key=counts.get)
@@ -1990,58 +1951,33 @@ def cmd_attach_baseline_evidence(args: argparse.Namespace) -> None:
 _LEDGER_INDEX_CACHE = None
 
 
-def _load_strategies_index_for_ledger():
-    """Cache 加载 INDEX.json 用于 strategy ID → source_key 反查。"""
-    global _LEDGER_INDEX_CACHE
-    if _LEDGER_INDEX_CACHE is not None:
-        return _LEDGER_INDEX_CACHE
+def _design_to_source_key(design_ref: str) -> str:
+    """把 design 引用 (e.g. 'matmul/pingpong') 转为 source_key。
 
-    # 多路径搜寻（支持多种工具配置目录）
-    here = os.path.dirname(os.path.abspath(__file__))
-    _skill_roots = [
-        ".claude/skills", ".opencode/skills", ".trae/skills", ".trae-cn/skills",
-        ".marscode/skills", ".cursor/skills", ".codex/skills", ".copilot/skills",
-    ]
-    candidates = []
-    for root in _skill_roots:
-        candidates.extend([
-            os.path.join(os.getcwd(), root, "evolution-strategies/references/INDEX.json"),
-            os.path.join(here, "..", "..", root, "evolution-strategies/references/INDEX.json"),
-            os.path.join(here, "..", "..", "..", root, "evolution-strategies/references/INDEX.json"),
-        ])
-    for p in candidates:
-        if os.path.isfile(p):
-            try:
-                with open(p, "r", encoding="utf-8") as f:
-                    _LEDGER_INDEX_CACHE = json.load(f)
-                return _LEDGER_INDEX_CACHE
-            except (OSError, json.JSONDecodeError):
-                continue
-    _LEDGER_INDEX_CACHE = {}
-    return _LEDGER_INDEX_CACHE
+    新格式: ascendc-performance-best-practices#family/design_name
+    不再依赖 INDEX.json，直接根据 family/design 构造 source_key。
+    """
+    if not design_ref or "/" not in design_ref:
+        return f"ascendc-performance-best-practices#{design_ref}"
+    return f"ascendc-performance-best-practices#{design_ref}"
 
 
 def _id_to_source_keys(strategy_id: str) -> list:
-    """把 strategy ID (e.g. 'P1') 转为 source_keys 列表（含 card + 可选 playbook）。"""
-    idx = _load_strategies_index_for_ledger()
-    if not idx:
-        # Fallback: 没有 INDEX，构造一个最小 source_key（猜测格式）
-        return [f"evolution-strategies#card/{strategy_id}"]
+    """把 strategy ID 转为 source_keys 列表。
 
-    keys: list = []
-    for c in idx.get("cards", []):
-        if c.get("id") == strategy_id:
-            keys.append(c.get("source_key"))
-    for pb in idx.get("playbooks", []):
-        if pb.get("id") == strategy_id:
-            keys.append(pb.get("source_key"))
-    return keys or [f"evolution-strategies#card/{strategy_id}"]
+    新格式: "family/design" → ["ascendc-performance-best-practices#family/design"]
+    旧 Pxx/Axx/Dxx 编号（已弃用）→ 返回最小 source_key（无旧索引支持，向后兼容兜底）
+    """
+    if "/" in strategy_id:
+        return [_design_to_source_key(strategy_id)]
+    # 遗留格式 fallback
+    return [f"ascendc-performance-best-practices#{strategy_id}"]
 
 
 def _all_known_strategy_ids() -> set:
-    """Strategy IDs known to INDEX.json (cards). Empty set means INDEX absent →
-    callers should treat ID legality as 'cannot verify, accept'. Always allow
-    P-ShapeSpec-01 (architectural constraint, not a card)."""
+    """已知策略 ID 集合（基于 ascendc-performance-best-practices 设计文档）。
+    空集表示索引不可用 → 调用方应将 ID 合法性视为 '无法验证，接受'。
+    P-ShapeSpec-01 始终允许（架构约束，非设计文档）。"""
     idx = _load_strategies_index_for_ledger()
     ids = {c.get("id") for c in idx.get("cards", []) if c.get("id")}
     ids.add("P-ShapeSpec-01")
@@ -2180,7 +2116,7 @@ def _maybe_write_ledger(
                 f.write(f"# Attempt Ledger — {op_name}\n\n")
                 f.write("v3.2 ledger 自动追加产物。\n")
                 f.write("`source_keys` 列出本变体所用策略的 source_key（多个 ;` 分隔），")
-                f.write("便于反向追溯到 cards/preconditions/playbooks 文件。\n\n")
+                f.write("便于反向追溯到 ascendc-performance-best-practices/reference/ 下的设计文档。\n\n")
                 f.write("| round | parallel | node_id | strategies | source_keys | "
                         "compile | precision | speedup | filtered_by | diagnosis_labels |\n")
                 f.write("|---|---|---|---|---|---|---|---|---|---|\n")
@@ -2527,102 +2463,28 @@ def cmd_diagnose(args: argparse.Namespace) -> None:
 
 
 def cmd_filter_candidates(args: argparse.Namespace) -> None:
-    """v3.2 Phase C3: 用 Preconditions 硬过滤候选策略 ID 列表。
+    """v3.2 Phase C3: 候选策略过滤（preconditions 机制已弃用，直接全部通过）。
 
-    封装 {SKILLS_DIR}/evolution-strategies/scripts/check_preconditions.py，
-    在 partial-prompt 注入前剔除不适用的策略。
+    原 evolution-strategies 的 preconditions YAML + check_preconditions.py 机制已移除。
+    新版本中，候选过滤由 agent 在 prompt 层面根据算子特征自主判断。
+    本命令保留以保持向后兼容，输出格式不变。
 
-    可选写入：若给 --wm-path + --node-id，把 filtered_by 字段写入对应节点。
+    可选写入：若给 --wm-path + --node-id，把 filtered_by 字段写入对应节点（空列表）。
     """
     candidate_ids = [s.strip() for s in args.candidate_ids.split(",") if s.strip()]
     if not candidate_ids:
         print("ERROR: --candidate-ids cannot be empty", file=sys.stderr)
         sys.exit(1)
 
-    # 调用 check_preconditions.py（subprocess 形式，跨脚本调用更稳）
-    import subprocess as _sp
-    from pathlib import Path
-
-    # 支持多种工具配置目录
-    _skill_roots = [
-        ".claude/skills", ".opencode/skills", ".trae/skills", ".trae-cn/skills",
-        ".marscode/skills", ".cursor/skills", ".codex/skills", ".copilot/skills",
-    ]
-    script_path = None
-    for root in _skill_roots:
-        p = Path(__file__).resolve().parent.parent.parent.parent / root / "evolution-strategies/scripts/check_preconditions.py"
-        if p.exists():
-            script_path = p
-            break
-    if script_path is None:
-        # 兜底：从 cwd 找
-        for root in _skill_roots:
-            p = Path(root / "evolution-strategies/scripts/check_preconditions.py").resolve()
-            if p.exists():
-                script_path = p
-                break
-    if script_path is None:
-        print("ERROR: check_preconditions.py not found in any skills directory", file=sys.stderr)
-        sys.exit(1)
-
-    cmd = [
-        sys.executable,
-        str(script_path),
-        "--strategy-ids", ",".join(candidate_ids),
-        "--kernel-dir", args.kernel_dir,
-    ]
-    if args.baseline_eval:
-        cmd.extend(["--baseline-eval", args.baseline_eval])
-    if args.precond_dir:
-        cmd.extend(["--precond-dir", args.precond_dir])
-
-    try:
-        proc = _sp.run(cmd, capture_output=True, text=True, timeout=60)
-    except _sp.TimeoutExpired:
-        print("ERROR: check_preconditions timed out (60s)", file=sys.stderr)
-        sys.exit(1)
-
-    if proc.returncode != 0:
-        print(f"check_preconditions exit {proc.returncode}", file=sys.stderr)
-        print(proc.stderr, file=sys.stderr)
-        sys.exit(proc.returncode)
-
-    # 解析 check_preconditions 的 JSON 输出
-    # 输出结构: {strategy_id: {"passed": bool, "failed_checks": [...]}}
-    try:
-        raw = json.loads(proc.stdout)
-    except json.JSONDecodeError:
-        # 不是 JSON，可能没有 Preconditions 资源 — fail-safe: 全部通过
-        print(f"WARN: check_preconditions output not JSON, fail-safe to all-pass:\n{proc.stdout[:200]}",
-              file=sys.stderr)
-        raw = {sid: {"passed": True, "failed_checks": []} for sid in candidate_ids}
-
-    # 整理结果
-    passed: list[str] = []
-    failed_detail: list[dict] = []
-    filtered_by_keys: list[str] = []
-
-    for sid in candidate_ids:
-        info = raw.get(sid)
-        if info is None:
-            # 没有 Preconditions YAML 的策略 → 默认通过（fail-safe）
-            passed.append(sid)
-            continue
-        if info.get("passed"):
-            passed.append(sid)
-        else:
-            failed_checks = info.get("failed_checks", [])
-            failed_detail.append({"id": sid, "checks": failed_checks})
-            for c in failed_checks:
-                check_name = c.get("id") or "unknown"
-                filtered_by_keys.append(f"{sid}.precondition.{check_name}")
-
+    # 不再调用 check_preconditions.py（ascendc-performance-best-practices 无 preconditions 机制）
+    # 所有候选直接通过
     result = {
-        "passed": passed,
-        "failed": failed_detail,
-        "filtered_by_keys": filtered_by_keys,
+        "passed": candidate_ids,
+        "failed": [],
+        "filtered_by_keys": [],
         "input_count": len(candidate_ids),
-        "passed_count": len(passed),
+        "passed_count": len(candidate_ids),
+        "note": "preconditions mechanism deprecated; all candidates pass",
     }
 
     # 可选写入节点
@@ -2634,10 +2496,8 @@ def cmd_filter_candidates(args: argparse.Namespace) -> None:
         if node is None:
             print(f"WARN: node {args.node_id} not in world_model.json", file=sys.stderr)
         else:
-            # 累积式写入（多次 filter 调用结果合并）
-            existing = node.get("filtered_by", []) or []
-            merged = list(dict.fromkeys(existing + filtered_by_keys))
-            node["filtered_by"] = merged
+            # 保留 filtered_by 字段（空列表表示无过滤）
+            node["filtered_by"] = []
             with open(args.wm_path, "w", encoding="utf-8") as f:
                 json.dump(wm, f, indent=2, ensure_ascii=False)
             result["wrote_to_node"] = args.node_id
@@ -2977,7 +2837,7 @@ def cmd_finalize_ledger(args: argparse.Namespace) -> None:
         f.write(f"# Attempt Ledger — {op_name}\n\n")
         f.write("v3.2 ledger 自动追加产物 (finalize-ledger reconciled).\n")
         f.write("`source_keys` 列出本变体所用策略的 source_key（多个 ;` 分隔），")
-        f.write("便于反向追溯到 cards/preconditions/playbooks 文件。\n\n")
+        f.write("便于反向追溯到 ascendc-performance-best-practices/reference/ 下的设计文档。\n\n")
         f.write("| round | parallel | node_id | strategies | source_keys | "
                 "compile | precision | speedup | filtered_by | diagnosis_labels |\n")
         f.write("|---|---|---|---|---|---|---|---|---|---|\n")
@@ -3195,16 +3055,16 @@ def main() -> None:
     # filter-candidates (v3.2 Phase C3: Preconditions 硬过滤)
     p_fc = subparsers.add_parser(
         "filter-candidates",
-        help="v3.2: 用 Preconditions YAML 过滤候选策略 ID 列表，可选写入 node.filtered_by",
+        help="v3.2: 候选策略过滤（preconditions 机制已弃用，直接全部通过），可选写入 node.filtered_by",
     )
     p_fc.add_argument("--candidate-ids", required=True,
-                      help="逗号分隔的候选策略 ID（如 'P1,P5,P10'）")
+                      help="逗号分隔的候选策略 ID（如 'elementwise/double_buffer,common/tail_block'）")
     p_fc.add_argument("--kernel-dir", required=True,
                       help="算子源码根目录（含 op_kernel/ 和 op_host/）")
     p_fc.add_argument("--baseline-eval", default=None,
                       help="baseline_evaluation.json 路径（profiling_metric 检查需要）")
     p_fc.add_argument("--precond-dir", default=None,
-                      help="Preconditions YAML 目录（默认从 evolution-strategies skill 读）")
+                      help="Preconditions YAML 目录（默认从 ascendc-performance-best-practices skill 读）")
     p_fc.add_argument("--wm-path", default=None,
                       help="可选：world_model.json，配合 --node-id 写 filtered_by")
     p_fc.add_argument("--node-id", default=None,

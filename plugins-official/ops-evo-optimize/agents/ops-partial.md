@@ -8,8 +8,6 @@ skills:
   - ops-evaluation
   - ops-profiling
   - ops-simulator
-  - evolution-knowledge
-  - evolution-strategies
   - ascendc-api-best-practices
   - ascendc-blaze-best-practice
   - ascendc-code-review
@@ -101,18 +99,18 @@ skills:
 
 #### Shape-Conscious Modification（multi-shape 场景）
 
-> 在 multi-shape 评估模式下，需要避免让针对某个 target shape 的优化打坏其他 shape 的性能。判断依据：本节点 `[strategy_combination]` 中是否含 `P-ShapeSpec-01`。
+> 在 multi-shape 评估模式下，需要避免让针对某个 target shape 的优化打坏其他 shape 的性能。判断依据：本节点 `[strategy_combination]` 中是否含 `shape_aware` 标记。
 
-**当 strategy_combination 含 `P-ShapeSpec-01` 时（强约束）**：
+**当 strategy_combination 含 `shape_aware` 时（强约束）**：
 
-必须遵循"分支化优化"原则，详见 `{SKILLS_DIR}/evolution-strategies/references/cards/perf_shape_spec_01.md`（必读）。要点：
+必须遵循"分支化优化"原则。要点：
 
 1. **避免改动 default kernel 实现**：`TILING_KEY_IS(0)` 分支保留原 baseline 实现，作为泛化 shape 的天然保护层
 2. **新增 specialized variant 类**：为每个 target shape 在 kernel 文件中新增一个独立的 `KernelImpl<VariantId>` 类（如 `KernelRMSNormT1` / `KernelRMSNormT2`），承载本轮策略改动
 3. **修改 host tiling 函数**：加 shape 判定块（按 input shape 决定走哪条分支），用 `context->SetTilingKey(uint64_t)` 设置 tiling_key，并填该 variant 专属 tile 参数
 4. **修改 device kernel 入口**：用 `if (TILING_KEY_IS(0)) { Default } else if (TILING_KEY_IS(N)) { TN }` 分发到对应 variant 类。**TILING_KEY_IS 不支持 `else`**，必须显式写 `TILING_KEY_IS(0)` 表达 default 分支
 
-**当 strategy_combination 不含 `P-ShapeSpec-01` 时（default 分支可改的例外）**：
+**当 strategy_combination 不含 `shape_aware` 时（default 分支可改的例外）**：
 
 若本轮策略是"全局安全策略"（如纯加法的双缓冲、SIMD 向量化、合理的 tile size 调优等不会牺牲任一 shape 性能的改动），允许修改 default 分支，但必须满足：
 
@@ -120,7 +118,7 @@ skills:
 - 主 agent 会在评估阶段为本节点跑 `--shapes-mode all`（即每轮跑 target + generalization），由评估管线兜底校验：若 generalization geomean < 1.0x，该节点会被标 `generalization_regression` 并挂起到 supervisor 决策
 
 **结论性建议**：
-- 拿不准是否"全局安全"时，**优先用 P-ShapeSpec-01**（评估更快，风险更低）
+- 拿不准是否"全局安全"时，**优先标记 `shape_aware`**（评估更快，风险更低）
 - 改动 default 分支的提案必须能解释"为什么这个改动在每个 shape 上都不会变慢"
 
 ### 阶段3: 输出修改文件

@@ -67,8 +67,6 @@ init.sh 脚本会链接以下技能和 Agent：
 | `ops-evaluation` | `ops/` 共享技能 | 算子构建与评估 |
 | `ops-profiling` | `ops/` 共享技能 | Profiling 分析 |
 | `ops-simulator` | `ops/` 共享技能 | 深度 Profiling（空泡分析） |
-| `evolution-knowledge` | `workflows/` | 进化知识库 |
-| `evolution-strategies` | `workflows/` | 策略库 |
 | `evolution-world-model` | `workflows/` | 世界模型 |
 | `evolution-report` | `workflows/` | 报告生成 |
 | `ops-evo` Agent | 本插件 | 主进化 Agent |
@@ -84,8 +82,6 @@ ops-nn/  (或 ops-cv/ ops-math/ ops-transformer/)
 │   ├── skills/                    # 技能模块
 │   │   ├── ops-evaluation/
 │   │   ├── ops-profiling/
-│   │   ├── evolution-knowledge/
-│   │   ├── evolution-strategies/
 │   │   ├── evolution-world-model/
 │   │   └── evolution-report/
 │   ├── agents/                    # 子代理
@@ -197,9 +193,8 @@ output/{op_name}_ops-evo_{timestamp}/
 | `ops-evaluation` | 算子构建、评估、worktree 管理 | 步骤3/4/5 |
 | `ops-profiling` | CSV 级 Profiling 分析 | 步骤4 REFINE |
 | `ops-simulator` | 深度 Profiling（空泡分析） | 步骤4 条件触发 |
-| `npu-arch` | 查询芯片硬件规格 | 步骤3 初始化 |
-| `evolution-knowledge` | AscendC 优化知识库 | 全阶段 |
-| `evolution-strategies` | 优化策略库 | 步骤3/4 SELECT |
+| `npu-arch` | 查询芯片硬件规格与优化知识 | 步骤3 初始化/全阶段 |
+| `ascendc-performance-best-practices` | AscendC 性能优化最佳实践 | 步骤3/4 SELECT/全阶段 |
 | `evolution-world-model` | 决策树、状态管理 | 全阶段 |
 | `evolution-report` | 报告生成 | 步骤6 |
 

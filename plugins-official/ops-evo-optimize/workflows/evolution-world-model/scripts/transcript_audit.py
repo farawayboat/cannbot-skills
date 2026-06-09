@@ -190,9 +190,9 @@ def _find_implementation_notes(transcript_path: str) -> list[str]:
     return notes
 
 
-# R11 v3.2: Playbook 完成度 audit
-# 期望 implementation_note.txt 格式：
-#   ## Strategy: P1 - Double Buffer
+# R11 v3.2: implementation_note 完成度 audit（向后兼容旧 Strategy header 格式）
+# 期望 implementation_note.txt 旧格式（已弃用，但保留兼容）：
+#   ## Strategy: elementwise/double_buffer
 #   ### Playbook Step 1: ...
 #   ### Playbook Step 2: ...
 #   ### Playbook Step 3: ...
@@ -211,7 +211,7 @@ REQUIRED_STEPS = {1, 2, 3, 4, 5}
 
 
 def audit_implementation_note(note_path: str) -> list[str]:
-    """Check implementation_note.txt against R11 Playbook completeness rule.
+    """Check implementation_note.txt against R11 implementation completeness rule.
 
     Returns list of violation strings. Empty list = pass.
 
@@ -247,14 +247,14 @@ def audit_implementation_note(note_path: str) -> list[str]:
         if missing:
             sorted_missing = sorted(missing)
             violations.append(
-                f"R11: strategy {sid} missing Playbook Step(s) "
+                f"R11: strategy {sid} missing Implementation Step(s) "
                 f"{sorted_missing} in implementation_note.txt"
             )
 
     return violations
 
 
-def cmd_audit_playbook(args: argparse.Namespace) -> None:
+def cmd_audit_implementation_note(args: argparse.Namespace) -> None:
     """Standalone CLI: audit a single implementation_note.txt against R11."""
     violations = audit_implementation_note(args.note_path)
     if violations:
@@ -297,12 +297,12 @@ def cmd_audit_partial(args: argparse.Namespace) -> None:
         # Unknown partial type — fail open
         sys.exit(0)
 
-    # R11 v3.2: audit Playbook completeness in implementation_note.txt
+    # R11 v3.2: audit implementation_note completeness (backward-compatible with old Strategy headers)
     # 仅当本次有 Write implementation_note.txt 时才触发；老形态无 note 文件 → skip
     note_paths = _find_implementation_notes(args.transcript)
 
     # R12 v3.2 C8: implementation_note.txt 必写 (hard block)
-    # 只检查"文件存在 + ≥100 字符"，不检查 Playbook 格式（那是 R11 的事）
+    # 只检查"文件存在 + ≥100 字符"，不检查旧 Strategy/Playbook 格式（那是 R11 的向后兼容检查）
     R12_MIN_LEN = 100
     if not note_paths:
         issues.append(
@@ -368,12 +368,12 @@ def main() -> None:
     p.set_defaults(func=cmd_audit_partial)
 
     p = sub.add_parser(
-        "audit-playbook",
-        help="v3.2 R11: audit implementation_note.txt Playbook completeness",
+        "audit-implementation-note",
+        help="v3.2 R11: audit implementation_note.txt completeness",
     )
     p.add_argument("--note-path", required=True,
                    help="Path to implementation_note.txt")
-    p.set_defaults(func=cmd_audit_playbook)
+    p.set_defaults(func=cmd_audit_implementation_note)
 
     args = parser.parse_args()
     args.func(args)
