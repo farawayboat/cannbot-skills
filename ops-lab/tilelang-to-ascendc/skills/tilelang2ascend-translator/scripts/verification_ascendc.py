@@ -291,35 +291,19 @@ def _format_accuracy_message(acc: _AccuracyResult):
     )
 
 
-def _check_accuracy_npu_benchmark(golden, actual, data_type):
-    """执行 NPU Benchmark 精度验证（三项判定）。
+def _compute_benchmark_checks(golden_f, actual_f, sv_thr, sv_err, rel_thr, atol, rtol):
+    """计算 NPU Benchmark 三项精度检查，返回中间结果字典。
 
-    元素级 matched 定义（用于 #2 matched_ratio）：
-    - |golden| < small_value_threshold（小值域）：|diff| <= small_value_error
-    - 否则（正常值域）：|diff| / (|golden| + 1e-7) <= rel_threshold
-
-    通过条件（三项 AND）：
-    1. allclose: 所有元素满足 |diff| <= atol + rtol * |golden|（dtype-aware）
-    2. matched_ratio = sum(matched) / total_finite >= REQUIRED_MATCHED_RATIO（0.9）
-    3. MERE < rel_threshold（对所有 finite 元素计算相对误差再取均值）
-
-    Returns:
-        (passed, metrics_dict, message)
+    三项判定：allclose 逐元素容差 / matched_ratio 分桶匹配率 / MERE 平均相对误差。
     """
-    golden_f = golden.float()
-    actual_f = actual.float()
-
-    sv_thr, sv_err, rel_thr = _get_limits(data_type)
-    atol, rtol = _get_allclose_tols(data_type)
-
     abs_diff = (actual_f - golden_f).abs()
     abs_golden = golden_f.abs()
 
-    # 分桶（用于 #2 matched_ratio）
+    # 分桶（小值域 vs 正常值域）
     small_mask = abs_golden < sv_thr
     normal_mask = ~small_mask
 
-    # 元素级 matched（#2 口径）
+    # 元素级 matched（分桶判定）
     small_ok = abs_diff <= sv_err
     rel_err = abs_diff / (abs_golden + 1e-7)
     normal_ok = rel_err <= rel_thr
@@ -330,13 +314,13 @@ def _check_accuracy_npu_benchmark(golden, actual, data_type):
     matched_ratio = matched_count / total_finite if total_finite > 0 else 1.0
     max_abs_diff = abs_diff.max().item() if total_finite > 0 else 0.0
 
-    # #1 allclose：逐元素判定，要求 100% 通过
+    # allclose 逐元素判定
     allclose_bound = atol + rtol * abs_golden
     allclose_mask = abs_diff <= allclose_bound
-    allclose_violation_count = int((~allclose_mask).sum().item()) if total_finite > 0 else 0
-    allclose_ok = allclose_violation_count == 0
+    allclose_violations = int((~allclose_mask).sum().item()) if total_finite > 0 else 0
+    allclose_ok = allclose_violations == 0
 
-    # MERE：对所有 finite 元素计算相对误差再取均值
+    # MERE
     normal_count = int(normal_mask.sum().item())
     small_count = int(small_mask.sum().item())
     if total_finite > 0:
@@ -346,27 +330,50 @@ def _check_accuracy_npu_benchmark(golden, actual, data_type):
         mere = None
         mere_ok = True
 
-    ratio_ok = matched_ratio >= REQUIRED_MATCHED_RATIO
-    is_pass = allclose_ok and ratio_ok and mere_ok
+    return dict(
+        matched_ratio=matched_ratio, max_abs_diff=max_abs_diff,
+        total_finite=total_finite, matched_count=matched_count,
+        small_count=small_count, normal_count=normal_count,
+        allclose_ok=allclose_ok, allclose_violation_count=allclose_violations,
+        mere=mere, mere_ok=mere_ok,
+    )
+
+
+def _check_accuracy_npu_benchmark(golden, actual, data_type):
+    """执行 NPU Benchmark 精度验证（三项判定：allclose, matched_ratio, MERE）。
+
+    Returns:
+        (passed, metrics_dict, message)
+    """
+    golden_f = golden.float()
+    actual_f = actual.float()
+
+    sv_thr, sv_err, rel_thr = _get_limits(data_type)
+    atol, rtol = _get_allclose_tols(data_type)
+
+    d = _compute_benchmark_checks(golden_f, actual_f, sv_thr, sv_err, rel_thr, atol, rtol)
+
+    ratio_ok = d["matched_ratio"] >= REQUIRED_MATCHED_RATIO
+    is_pass = d["allclose_ok"] and ratio_ok and d["mere_ok"]
 
     acc = _AccuracyResult(
         is_pass=is_pass,
-        matched_ratio=matched_ratio,
-        max_abs_diff=max_abs_diff,
-        mere=mere,
+        matched_ratio=d["matched_ratio"],
+        max_abs_diff=d["max_abs_diff"],
+        mere=d["mere"],
         rel_thr=rel_thr,
         sv_thr=sv_thr,
         sv_err=sv_err,
         atol=atol,
         rtol=rtol,
-        allclose_violation_count=allclose_violation_count,
-        total_finite=total_finite,
-        matched_count=matched_count,
-        small_count=small_count,
-        normal_count=normal_count,
-        allclose_ok=allclose_ok,
+        allclose_violation_count=d["allclose_violation_count"],
+        total_finite=d["total_finite"],
+        matched_count=d["matched_count"],
+        small_count=d["small_count"],
+        normal_count=d["normal_count"],
+        allclose_ok=d["allclose_ok"],
         ratio_ok=ratio_ok,
-        mere_ok=mere_ok,
+        mere_ok=d["mere_ok"],
     )
     metrics = _build_accuracy_metrics(acc)
     msg = _format_accuracy_message(acc)
