@@ -70,6 +70,11 @@ quant_matmul_gelu/
   `if ASCEND_IS_AIC / ASCEND_IS_AIV` 分支天然形成（不做 AIV early-return）。
 - `cust_opapi.so` 显式链接 `libopapi.so`（`l0op::Contiguous/ViewCopy` 所在库），
   否则安装校验阶段 dlopen 会报 undefined symbol。
+- **大 shape（每核多 tile）CV 同步修复**：AIV epilogue 在向 AIC 发送“UB 已消费完”
+  的 `CrossCoreSetFlag<PIPE_MTE3>` 之前，必须先 `PipeBarrier<PIPE_ALL>()` 排空所有 AIV 流水。
+  否则当一个核处理多个 tile 时（输出 tile 数 ≫ 核数），AIV 对 `cLocal_`(int32 matmul 结果)
+  的 PIPE_V 读取尚未完成，AIC 下一个 tile 的 `CopyL0C2UB` 就会覆盖该单缓冲 UB → WAR 竞争 →
+  非确定性错乱（单轮/每核单 tile 不触发）。见 `epilogue/scale_gelu_epilogue_regbase.h`。
 
 ## 构建与安装
 
@@ -89,8 +94,12 @@ cd examples
 bash run.sh [M K N]      # 默认 256 256 256
 ```
 
-已验证形状（均 PASS，maxAbsErr ~1e-3 量级，failCount=0）：
-`256x256x256`、`512x256x128`、`128x512x320`、`80x96x64`、`1024x512x256`。
+已验证形状（均 PASS，failCount=0，结果确定性 diff=0）：
+`256³`、`512³`、`1024³`、`1280³`、`1536³`、`2048³`、`2048×256×2048`、`1536×1536×256`、
+`3072×512×1024`、`512×256×128`、`80×96×64` 等（含“每核多 tile”的大 shape）。
+
+> 已知独立问题（与精度无关）：`1792³` 触发 device 端 `L0B exceeds maximum range` 异常崩溃，
+> 属于该特定 shape 的 tiling/L0 缓冲边界问题，非 CV 同步精度问题，待单独修复。
 
 ## ACLNN 接口
 

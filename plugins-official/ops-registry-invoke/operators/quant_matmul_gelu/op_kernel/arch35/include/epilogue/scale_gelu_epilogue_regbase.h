@@ -271,6 +271,9 @@ public:
             stageOffset += rowsThisStage;
         }
 
+        // [实验A] 在通知 AIC“本 tile 已消费完 UB”之前，排空所有 AIV 流水，
+        // 确保对 cLocal_(int32 matmul 结果) 的 V 读取真正完成，避免 AIC 提前覆盖 UB。
+        AscendC::PipeBarrier<PIPE_ALL>();
         AscendC::CrossCoreSetFlag<AIC_SYNC_AIV_MODE_4, PIPE_MTE3>(flagId);
     }
 
