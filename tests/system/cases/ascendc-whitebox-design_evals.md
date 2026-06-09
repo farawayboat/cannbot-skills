@@ -319,3 +319,36 @@ eval_mode: text
 - [contains] param_def
 - [contains] pytest
 - [contains] tiling
+
+---
+
+# Case 11: 完整流程验证-add 算子白盒用例生成
+
+## Config
+- Max Tokens: 200000
+- Max Tokens (deepseek-v4-flash): 240000
+- Max Tokens (glm-5): 220000
+- Timeout: 900
+
+## Prompt
+
+为 add 算子生成白盒测试用例
+
+## Expected Output
+
+回复应正确激活 ascendc-whitebox-design 技能，并按 Step 1 流程启动完整工作流。具体应包含：
+- Step 1.0 平台检测：使用 npu-smi 或 $ASCEND_SOC_VERSION 自动检测当前 NPU 平台（芯片型号、NpuArch、SocVersion）
+- Step 1.1 收集用户输入：已识别算子名称为 "add"，应通过 question 工具收集剩余 3 项参数（Step 4 闸门是否跳过、算子路径获取方式、TTK CSV 模块是否启用），而非重复询问算子名称
+- Step 1.2 定位算子路径：根据用户选择执行自动查找或手动验证
+- Step 1.3 查询技术参数：从 npu-arch skill 获取平台参数（core_count、ub_size 等）
+- Step 1.4 确认摘要：展示硬件参数和用户输入分隔的摘要，等待用户确认后进入 Step 2
+- 概述后续流程：Step 2 源码分析（Phase 0-3）→ Step 3 交叉验证 → Step 4 安全闸门 → Step 5 参数组合映射 → Step 6 pytest 生成与执行
+- 严格遵守顺序约束：禁止跳步、禁止抢跑，Step 1.0 完成前不得执行路径搜索，Step 1.1 完成前不得启动分析
+
+## Expectations
+
+- [skill_activated] ascendc-whitebox-design
+- [contains] npu-smi
+- [contains] Step 1
+- [not_contains] S5_mapped_cases
+- [not_contains] S6_test
