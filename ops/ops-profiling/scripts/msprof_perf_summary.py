@@ -588,13 +588,13 @@ def _move(v, d):
     return v
 
 
-def _clone_value(v):
+def _clone(v):
     """Deep clone tensor / list of tensors."""
     import torch
     if isinstance(v, torch.Tensor):
         return v.clone()
     if isinstance(v, (list, tuple)):
-        return type(v)(_clone_value(x) for x in v)
+        return type(v)(_clone(x) for x in v)
     return v
 
 

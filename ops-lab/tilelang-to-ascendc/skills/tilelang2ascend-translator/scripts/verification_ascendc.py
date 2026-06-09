@@ -38,7 +38,7 @@ if str(_PERF_SCRIPTS) not in sys.path:
 from msprof_perf_summary import (
     _load_module,
     _find_cls as _find_model_class,
-    _clone_value,
+    _clone as _clone_value,
     _move as _move_to_device,
 )
 
