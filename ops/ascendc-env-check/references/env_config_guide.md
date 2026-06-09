@@ -33,14 +33,6 @@ source /usr/local/Ascend/cann/set_env.sh
 export LD_LIBRARY_PATH=${ASCEND_HOME_PATH}/opp/vendors/${vendor_name}/op_api/lib:$LD_LIBRARY_PATH
 ```
 
-### 场景4: Kirin 平台 Simulator 开发
-
-Kirin 平台开发**必须**使用 `mobile-station` 版本的 CANN，改版本提供 Kirin 开发所需的编译器和模拟器，如果不是 `mobile-station` 版本的 CANN，则需停下来告知用户环境缺失。
-
-```bash
-source $HOME/Ascend/cann-mobile/cann/set_env.sh       # 非root
-```
-
 ## 环境变量说明
 
 | 环境变量 | 所属包 | 配置方式 | 必需场景 |
