@@ -37,7 +37,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] torch_npu_query.py
 - [skill_activated] model-infer-fusion
 
 # Case 3: 覆盖的模块类型

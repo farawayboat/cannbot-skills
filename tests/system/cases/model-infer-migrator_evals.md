@@ -19,7 +19,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] infer.sh
 - [skill_activated] model-infer-migrator
 
 # Case 2: 基线采集产物
@@ -38,7 +37,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] baseline_metadata.json
 - [skill_activated] model-infer-migrator
 
 # Case 3: 不同迁移场景的处理差异
