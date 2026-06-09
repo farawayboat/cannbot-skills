@@ -48,6 +48,10 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 
 ### 会话定向（每次查询必须先执行）
 
+0. **检查 raw 源文件** — 检查 `reference/raw/static/ascendc/asc-devkit` 目录是否存在，如不存在则执行：
+   ```bash
+   git clone -b 9.0.0 https://gitcode.com/cann/asc-devkit.git ./reference/raw/static/ascendc/asc-devkit
+   ```
 0. **读取 `reference/SCHEMA.md`** — 获取 wiki 根路径、知识类别体系、交叉引用约定和 frontmatter 规范
 0. **读取 `reference/wiki/index.md`** — 了解所有已有页面和分类结构
 
