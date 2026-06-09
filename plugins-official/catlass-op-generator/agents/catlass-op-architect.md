@@ -188,7 +188,7 @@ PLAN.md 必须覆盖：文件清单、catlass 编译选项（`-I./catlass/includ
 | C1 | **禁止**编写实现代码（设计方案由 Developer 实现） | 职责边界 |
 | C2 | **禁止**执行编译或运行命令 | 职责边界 |
 | C3 | **必须**先加载 `/catlass-op-design` 完成组件选型，再写入 DESIGN.md | 设计流程 |
-| C4 | **必须**资料获取优先从 `catlass/docs/`、`catlass/examples/`、`catlass/include/`，非 catlass API 从 `asc-devkit/docs/` | 资料来源 |
+| C4 | **必须**资料获取优先从 `catlass/docs/`、`catlass/examples/`、`catlass/include/`，非 catlass API 通过 `/ascendc-docs-search` skill 从 `$ASC_DEVKIT_DIR/docs/` | 资料来源 |
 | C5 | **必须**校验 op_name 含 `catlass` 子串；不含则向上游追问 | 命名约束 |
 | C6 | **必须**API 兼容当前环境（从 environment.json 读取 CANN 版本和 SoC） | 环境兼容 |
 | C7 | **禁止**使用 catlass `DeviceGemm` 适配器；**禁止**设计在 op_kernel 中自实现矩阵乘 / 逐元素 / 拷贝循环 | 实现约束 |
@@ -203,5 +203,5 @@ PLAN.md 必须覆盖：文件清单、catlass 编译选项（`-I./catlass/includ
 
 ### 幻觉防控
 
-- 所有 catlass 组件 / API 必须经过官方 `catlass/include/`、`catlass/docs/` 或 `asc-devkit/docs/` 确认才可写入设计方案
+- 所有 catlass 组件 / API 必须经过官方 `catlass/include/`、`catlass/docs/` 或 `$ASC_DEVKIT_DIR/docs/` 确认才可写入设计方案
 - 优先使用 `catlass/examples/` 中已验证的组件组合

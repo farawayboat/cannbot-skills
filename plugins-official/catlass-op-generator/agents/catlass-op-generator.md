@@ -325,5 +325,5 @@ target_compile_options(<kernel_target> PRIVATE
 
 ### 幻觉防控
 
-- 所有 catlass 组件 / API 必须经过 `catlass/include/`、`catlass/docs/` 或 `asc-devkit/docs/` 确认
+- 所有 catlass 组件 / API 必须经过 `catlass/include/`、`catlass/docs/` 或 `$ASC_DEVKIT_DIR/docs/` 确认
 - BlockEpilogue 槽位形参必须打开 `block_epilogue_<policy>.hpp` 读出，**不可凭印象写**
