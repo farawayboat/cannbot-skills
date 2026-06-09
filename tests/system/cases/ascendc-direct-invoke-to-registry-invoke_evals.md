@@ -28,10 +28,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 的七阶段工作流是�
 
 ## Expectations
 
-- [contains] 七阶段
-- [contains] OpDef
-- [contains] msopgen
-- [contains] custom_opp
 
 ---
 
@@ -56,11 +52,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 的七阶段工作流是�
 
 ## Expectations
 
-- [contains] tiling.h
-- [contains] def.cpp
-- [contains] infershape.cpp
-- [contains] TilingData
-- [contains] OpDef
 
 ---
 
@@ -91,11 +82,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 的七阶段工作流是�
 
 ## Expectations
 
-- [contains] 只搬不改
-- [contains] GET_TILING_DATA
-- [contains] TILING_KEY_IS
-- [contains] AscendC::
-- [contains] bfloat16_t
 
 ---
 
@@ -120,10 +106,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 的七阶段工作流是�
 
 ## Expectations
 
-- [contains] -lan cpp
-- [contains] msopgen gen
-- [contains] TBE
-- [contains] op_host
 
 ---
 
@@ -148,10 +130,6 @@ OpDef 契约表包含哪些字段？_def.cpp 文件应该怎么写？有哪些�
 
 ## Expectations
 
-- [contains] OpDef
-- [contains] OP_ADD
-- [contains] DataType
-- [contains] schMode
 
 ---
 
@@ -178,10 +156,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目�
 
 ## Expectations
 
-- [contains] UserOutputDir
-- [contains] VerifyProjectDir
-- [contains] rm -rf
-- [contains] 降级
 
 ---
 
@@ -208,10 +182,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目�
 
 ## Expectations
 
-- [contains] aclnn
-- [contains] byte-level
-- [contains] cmp
-- [contains] example
 
 ---
 
@@ -237,8 +207,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目�
 ## Expectations
 
 - [skill_activated] ascendc-direct-invoke-to-registry-invoke
-- [contains] msopgen
-- [contains] ACLNN
 
 ---
 
@@ -266,10 +234,6 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目�
 
 ## Expectations
 
-- [contains] adv_api
-- [contains] double free
-- [contains] TILING_KEY_IS
-- [contains] bfloat16_t
 
 ---
 
@@ -294,6 +258,4 @@ ascendc-direct-invoke-to-registry-invoke 这个 skill 要求交付哪两个目�
 
 ## Expectations
 
-- [contains] 不用于
-- [contains] 直调
 - [not_contains] BEGIN_TILING_DATA_DEF

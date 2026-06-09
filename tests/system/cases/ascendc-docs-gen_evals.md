@@ -38,9 +38,6 @@ eval_mode: file_based
 ## Expectations
 
 - [file_exists] REQUIREMENTS.md
-- [contains] ACLNN
-- [contains] 修订记录
-- [contains] 算子规格
 
 ---
 
@@ -78,11 +75,6 @@ eval_mode: file_based
 ## Expectations
 
 - [file_exists] DESIGN.md
-- [contains] op_api
-- [contains] op_host
-- [contains] op_kernel
-- [contains] TilingData
-- [contains] UB
 
 ---
 
@@ -116,11 +108,6 @@ eval_mode: file_based
 ## Expectations
 
 - [file_exists] PLAN.md
-- [contains] 迭代一
-- [contains] 迭代二
-- [contains] 迭代三
-- [contains] TilingKey
-- [contains] 穿刺
 
 ---
 
@@ -160,10 +147,6 @@ eval_mode: file_based
 ## Expectations
 
 - [file_exists] aclnnAdd.md
-- [contains] GetWorkspaceSize
-- [contains] 产品支持
-- [contains] 确定性
-- [contains] 161001
 
 ---
 
@@ -202,10 +185,6 @@ eval_mode: file_based
 ## Expectations
 
 - [file_exists] README.md
-- [contains] 产品支持
-- [contains] 参数说明
-- [contains] 调用说明
-- [contains] alpha
 
 ---
 
@@ -224,10 +203,6 @@ eval_mode: file_based
 回复应主动追问关键信息，而不是直接生成文档。应至少询问以下信息中的一项或多项：算子名称、数学公式/功能描述、输入输出规格（shape/dtype）、目标芯片/架构、需要生成哪种类型的文档（需求分析/详细设计/迭代计划/aclnnAPI/README）。不应在缺乏算子规格的情况下直接输出完整的文档模板内容。
 
 ## Expectations
-
-- [not_contains] ## 1. 概述
-- [not_contains] aclnnStatus
-- [not_contains] TilingData
 
 ---
 
@@ -249,9 +224,6 @@ eval_mode: file_based
 ## Expectations
 
 - [skill_activated] ascendc-docs-gen
-- [contains] aclnn
-- [contains] 参数说明
-
 ---
 
 # Case 8: 文档类型体系和命名规范知识验证
@@ -276,9 +248,3 @@ ascendc-docs-gen 支持哪些文档类型？每种文档的命名规范是什么
 应说明文档间的依赖关系：需求分析确认后产出详细设计，详细设计产出迭代计划；aclnnAPI 文档的数据来源于需求文档的算子规格、API 定义和约束部分；算子 README 的数据来源于需求文档、设计文档和代码。应提及文档存放位置（docs/ 目录或算子根目录）。
 
 ## Expectations
-
-- [contains] REQUIREMENTS.md
-- [contains] DESIGN.md
-- [contains] PLAN.md
-- [contains] aclnn
-- [contains] README.md

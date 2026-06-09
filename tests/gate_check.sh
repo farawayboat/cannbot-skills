@@ -23,6 +23,14 @@ TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${BASE_BRANCH:-master}}"
 echo "=== Phase 1: Environment Setup ==="
 echo "Repository root: $REPO_ROOT"
 
+# 预检 opencode CLI（Phase 2 AI 语义评测的前置依赖）
+if ! command -v opencode &> /dev/null; then
+    echo "ERROR: opencode CLI not found in PATH."
+    echo "Phase 2 (AI 语义评测) 需要 opencode，请安装后再运行 gate_check。"
+    exit 1
+fi
+echo "  opencode: $(opencode --version 2>&1 | head -1)"
+
 # =========================================================================
 # Phase 2: 检测变更文件
 # =========================================================================

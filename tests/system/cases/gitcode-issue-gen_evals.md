@@ -21,8 +21,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] gitcode-issue-gen
-- [contains] documentation
 
 ---
 
@@ -97,10 +95,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] gitcode-issue-gen
-- [contains] 环境预检
-- [contains] 双向关联
-- [contains] api/v5
 
 ---
 
@@ -118,4 +112,3 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] 创建

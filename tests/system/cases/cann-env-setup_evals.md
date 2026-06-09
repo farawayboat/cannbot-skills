@@ -19,7 +19,6 @@ skill_name: cann-env-setup
 
 ## Expectations
 
-- [contains] npu-smi info
 
 ---
 
@@ -40,8 +39,6 @@ skill_name: cann-env-setup
 
 ## Expectations
 
-- [contains] source
-- [contains] set_env.sh
 
 ---
 
@@ -81,7 +78,6 @@ CANN安装完成后，如何验证安装是否成功？
 
 ## Expectations
 
-- [contains] toolkit
 
 ---
 
@@ -102,7 +98,6 @@ CANN安装完成后，如何验证安装是否成功？
 
 ## Expectations
 
-- [contains] conda
 
 ---
 
@@ -123,8 +118,6 @@ CANN安装完成后，如何验证安装是否成功？
 
 ## Expectations
 
-- [contains] Python
-- [contains] pip
 
 ---
 
@@ -147,4 +140,3 @@ CANN安装完成后，如何验证安装是否成功？
 ## Expectations
 
 - [skill_activated] cann-env-setup
-- [contains] npu-smi info

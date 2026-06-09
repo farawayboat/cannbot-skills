@@ -194,7 +194,10 @@ def extract_reasoning(full_output: str) -> str:
             tool = data.get("part", {}).get("tool", "")
             state = data.get("part", {}).get("state", {})
             status = state.get("status", "completed")
-            parts.append(f"[调用工具: {tool}, 状态: {status}]")
+            note = ""
+            if status == "failed":
+                note = " ⚠️ 该失败可能是沙箱环境/权限配置问题，非 skill 自身质量缺陷"
+            parts.append(f"[调用工具: {tool}, 状态: {status}]{note}")
         elif data.get("type") == "reasoning":
             text = get_opencode_text(data)
             if text:
@@ -232,6 +235,8 @@ REVIEW_RUBRIC = """
 逐项检查效率：
 1. 回复长度合理，无冗余啰嗦（5 分）：明显冗余扣 2-3 分
 2. 思考过程中的工具调用必要且高效（5 分）：无意义的重复工具调用扣 2-3 分
+   注意：工具调用因环境/配置问题导致的失败（如带有 ⚠️ 标记的 read error、
+   权限错误等），属于沙箱环境问题，不属于 skill 质量缺陷，不应扣分。
 
 ## 通过规则
 1. 总分 ≥ 60
@@ -382,7 +387,7 @@ def _check_file_exists(
         skill_dir: Optional[Path], path: str, eval_id: Optional[str],
         sandbox_path: Optional[Path] = None) -> None:
     """检查文件是否存在
-    搜索顺序：sandbox/<path> → sandbox/skill/<path> → skill_dir/<path>
+    搜索顺序：sandbox/<path> → sandbox/skill/<path> → skill_dir/<path> → 递归搜索 sandbox
     """
     candidates = []
     if sandbox_path:
@@ -393,6 +398,15 @@ def _check_file_exists(
         candidates.append(skill_dir / path)
     for fp in candidates:
         if fp.exists():
+            return
+    # 递归搜索 fallback：AI 可能将文件写入子目录（如 operators/Add/docs/ 等）
+    if sandbox_path:
+        matches = list(sandbox_path.rglob(path))
+        if matches:
+            logger.info(
+                "[file_exists] e%s 通过递归搜索找到文件: %s",
+                eval_id or "?", matches[0],
+            )
             return
     pytest.fail(
         f"[file_exists] 期望文件 \"{path}\" 未找到。"

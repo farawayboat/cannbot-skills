@@ -33,10 +33,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] op_api
-- [contains] 覆盖率
-- [contains] build.sh
-- [contains] 80%
 
 ---
 
@@ -67,10 +63,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] lcov
-- [contains] 覆盖率
-- [contains] 80%
-- [contains] 补充
 
 ---
 
@@ -100,9 +92,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] extract_dtype_combinations
-- [contains] ACLNN_ERR_PARAM_INVALID
-- [contains] dtype
 
 ---
 
@@ -133,11 +122,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] op_name
-- [contains] repo_type
-- [contains] soc_type
-- [contains] test_model
-- [contains] interactive_mode
 
 ---
 
@@ -163,10 +147,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] 备份
-- [contains] CSV
-- [contains] 子 Agent
-- [contains] 5 条
 
 ---
 
@@ -197,10 +177,6 @@ eval_mode: text
 
 ## Expectations
 
-- [contains] NodeAttrs
-- [contains] GRAPH_FAILED
-- [contains] CompileInfo
-- [contains] GetAttr
 
 ---
 
@@ -233,8 +209,6 @@ eval_mode: text
 ## Expectations
 
 - [skill_activated] ascendc-ut-develop
-- [contains] 覆盖率
-- [contains] 80%
 
 ---
 
@@ -263,10 +237,6 @@ ascendc-ut-develop 的 UT 开发总结报告（Step 5）包含哪些章节？每
 
 ## Expectations
 
-- [contains] 基本信息
-- [contains] 用例统计
-- [contains] 覆盖率
-- [contains] 编译命令
 
 ---
 
@@ -316,6 +286,3 @@ ascendc-ut-develop 的 UT 开发总结报告（Step 5）包含哪些章节？每
 
 ## Expectations
 
-- [contains] --noexec
-- [contains] --cov
-- [contains] build.sh

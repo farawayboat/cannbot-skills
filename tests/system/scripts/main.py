@@ -184,6 +184,11 @@ class GateChecker:
         logger.info("受影响的 skill (%d): %s", len(changed_skills), ', '.join(changed_skills))
         logger.info("受影响的 team (%d): %s", len(changed_teams), ', '.join(changed_teams))
 
+        if not self._check_opencode_available():
+            logger.error("opencode 不可用，无法执行 Phase 2 AI 语义评测。")
+            logger.error("请确保 opencode 已安装并添加到系统 PATH。")
+            return False
+
         skill_passed, skill_total = self._eval_skills(changed_skills, t_total)
         team_passed, team_total = self._eval_teams(changed_teams, t_total)
 
@@ -479,6 +484,17 @@ class GateChecker:
             workers = max(1, cpu_count - 1)
             return str(workers)
         return self.parallel
+
+    @staticmethod
+    def _check_opencode_available() -> bool:
+        """预检 opencode CLI 是否可用，避免全部 Phase 2 测试因环境问题失败。"""
+        import shutil
+        opencode_path = shutil.which("opencode")
+        if opencode_path:
+            logger.info("opencode 可用: %s", opencode_path)
+            return True
+        logger.error("opencode CLI 未找到，请确保已安装并添加到 PATH")
+        return False
 
 
 def main():
