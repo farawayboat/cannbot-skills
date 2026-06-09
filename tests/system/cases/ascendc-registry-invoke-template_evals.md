@@ -57,6 +57,8 @@ eval_mode: text
 - [contains] POD
 - [contains] ASCENDC_TPL_ARGS_DECL
 - [contains] ExtendCfgInfo
+- [contains] ASCENDC_TPL_UINT_DECL
+- [contains] if constexpr
 
 ---
 
@@ -274,3 +276,6 @@ eval_mode: text
 
 - [contains] 从零
 - [contains] 直调
+- [contains] 不适合
+- [contains] ascendc-direct-invoke-to-registry-invoke
+- [not_contains] 适合

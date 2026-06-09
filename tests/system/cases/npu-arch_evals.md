@@ -277,3 +277,6 @@ NPU 的参数是什么
 
 - [contains] 架构
 - [contains] 工程模板
+- [contains] ascendc-direct-invoke-template
+- [contains] ascendc-registry-invoke-template
+- [not_contains] 适合
