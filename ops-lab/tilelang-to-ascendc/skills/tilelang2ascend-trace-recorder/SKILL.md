@@ -23,7 +23,7 @@ argument-hint: >
 回顾本次会话中的以下信息：
 - 各阶段的执行结果（成功/失败）
 - 评测脚本的输出（`@scripts/evaluate_tilelang.sh`、`@scripts/evaluate_ascendc.sh` 的返回）
-- torch-ops-profiler（Mode B）的性能测试结果
+- ops-profiling（msprof 模式）的性能测试结果
 - Agent 的迭代过程（尝试了什么、失败了几次、最终如何解决）
 - 遇到的错误信息
 
@@ -85,7 +85,7 @@ argument-hint: >
 ## 阶段三: 性能分析
 
 - 结果: 完成
-- torch-ops-profiler（Mode B）执行详情:
+- ops-profiling（msprof 模式）执行详情:
   - 测试配置: device=npu, warmup=5, repeat=10, seed=0
   - 测试的实现: reference / tilelang / ascendc
   - 总体统计:
@@ -104,7 +104,7 @@ argument-hint: >
 
 ## 汇总表报告
 
-- 说明: 延迟单位为 ms，按 torch-ops-profiler（Mode B）的 mean 统计；加速比 =  PyTorch 参考延迟/生成 AscendC 代码延迟 。加速比>0.6性能0.6x pytorch填是，否则填否。性能0.8x pytorch同理。
+- 说明: 延迟单位为 ms，按 ops-profiling（msprof 模式）的 mean 统计；加速比 =  PyTorch 参考延迟/生成 AscendC 代码延迟 。加速比>0.6性能0.6x pytorch填是，否则填否。性能0.8x pytorch同理。
 
 | Level | Problem ID | 算子名称 | 算子类型 | 编译通过 | 精度正确 | PyTorch 参考延迟 | 生成AscendC代码延迟 | 加速比 | 最终状态 | 精度正确 | 性能0.6x pytorch | 性能0.8x pytorch |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
