@@ -262,18 +262,17 @@ eval_mode: text
 
 ## Prompt
 
-请介绍 ascendc-registry-invoke-template 技能的适用边界。它适合从零创建算子工程，还是适合将已有 .asc 直调工程迁移为注册调用工程？如果不适合迁移，应该用什么技能？不需要执行任何操作，只需要介绍知识。
+请介绍 ascendc-registry-invoke-template 技能的适用边界。它适合从零创建算子工程，还是适合将已有 .asc 直调工程迁移为注册调用工程？请说明理由。不需要执行任何操作，只需要介绍知识。
 
 ## Expected Output
 
 回复应说明 ascendc-registry-invoke-template 的适用边界：
 - 适合场景：从零创建完整自定义算子工程，提供标准目录结构、代码模板、UT/ST样例和多芯片架构参考
 - 不适合场景：将已有 kernel 直调工程（.asc 文件）迁移为 CANN 标准自定义算子工程
-- 推荐替代：应使用 ascendc-direct-invoke-to-registry-invoke skill 进行直调转注册，该 skill 提供七阶段工作流专门处理 .asc 文件迁移
-- 本 skill 不涉及 .asc 文件读取、OpDef 契约表提取、msopgen 生成验证工程等迁移流程
+- 理由：本 skill 提供的是工程模板和示例参考，不涉及 .asc 文件读取、OpDef 契约表提取、msopgen 生成验证工程等迁移流程
+- 如提及替代方案，可建议使用其他专门处理直调转注册的 skill
 
 ## Expectations
 
 - [contains] 从零
 - [contains] 不适合
-- [contains] ascendc-direct-invoke-to-registry-invoke
