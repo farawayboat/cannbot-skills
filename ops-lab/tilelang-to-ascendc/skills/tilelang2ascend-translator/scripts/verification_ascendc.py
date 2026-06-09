@@ -291,11 +291,30 @@ def _format_accuracy_message(acc: _AccuracyResult):
     )
 
 
-def _compute_benchmark_checks(golden_f, actual_f, sv_thr, sv_err, rel_thr, atol, rtol):
+@dataclass
+class _CheckParams:
+    """封装 NPU Benchmark 精度检查的阈值参数。
+
+    将 sv_thr/sv_err/rel_thr/atol/rtol 打包为具名形式，减少函数参数个数（G.FNM.03）。
+    """
+    sv_thr: float
+    sv_err: float
+    rel_thr: float
+    atol: float
+    rtol: float
+
+
+def _compute_benchmark_checks(golden_f, actual_f, params):
     """计算 NPU Benchmark 三项精度检查，返回中间结果字典。
 
     三项判定：allclose 逐元素容差 / matched_ratio 分桶匹配率 / MERE 平均相对误差。
     """
+    sv_thr = params.sv_thr
+    sv_err = params.sv_err
+    rel_thr = params.rel_thr
+    atol = params.atol
+    rtol = params.rtol
+
     abs_diff = (actual_f - golden_f).abs()
     abs_golden = golden_f.abs()
 
@@ -351,7 +370,8 @@ def _check_accuracy_npu_benchmark(golden, actual, data_type):
     sv_thr, sv_err, rel_thr = _get_limits(data_type)
     atol, rtol = _get_allclose_tols(data_type)
 
-    d = _compute_benchmark_checks(golden_f, actual_f, sv_thr, sv_err, rel_thr, atol, rtol)
+    params = _CheckParams(sv_thr=sv_thr, sv_err=sv_err, rel_thr=rel_thr, atol=atol, rtol=rtol)
+    d = _compute_benchmark_checks(golden_f, actual_f, params)
 
     ratio_ok = d["matched_ratio"] >= REQUIRED_MATCHED_RATIO
     is_pass = d["allclose_ok"] and ratio_ok and d["mere_ok"]
