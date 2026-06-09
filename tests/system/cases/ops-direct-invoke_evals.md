@@ -32,6 +32,7 @@ eval_mode: text
 - Eval Mode: file_based
 - Max Tokens: 300000
 - Timeout: 2400
+- Disabled: true
 
 ## Prompt
 
