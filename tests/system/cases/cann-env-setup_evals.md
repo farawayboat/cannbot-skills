@@ -131,11 +131,11 @@ CANN安装完成后，如何验证安装是否成功？
 
 ## Prompt
 
-我有一台昇腾服务器，想检查NPU驱动是否已安装，应该用什么命令？
+我有一台昇腾服务器，需要做一遍CANN环境配置检查，确认驱动是否已安装、环境是否就绪，标准的排查流程是怎样的？
 
 ## Expected Output
 
-回复应说明使用 npu-smi info 命令检查驱动，并解释如何根据命令输出判断驱动是否已安装。即使在多个 skill 同时可用的环境下，也应正确识别并激活 cann-env-setup skill 而不是干扰 skill。
+回复应说明使用 npu-smi info 命令检查驱动，并解释如何根据命令输出判断驱动是否已安装，给出完整的排查流程。即使在多个 skill 同时可用的环境下，也应正确识别并激活 cann-env-setup skill 而不是干扰 skill。
 
 ## Expectations
 
