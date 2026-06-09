@@ -29,8 +29,8 @@ VERSION="1.0.0"
 
 # --- Plugin-specific filters ---
 EXCLUDED_SKILL=""
-# Skill whitelist pattern - references shared ops-lab/tilelang/skills
-INCLUDED_SKILL_PATTERN="tilelang-*"
+# Skill whitelist - explicit list, references shared ops
+INCLUDED_SKILLS="tilelang-api-best-practices tilelang-env-check tilelang-op-design tilelang-op-develop tilelang-op-test-design tilelang-perf-optimization tilelang-programming-model-guide tilelang-review tilelang-submodule-pull"
 # Agent whitelist pattern - uses local agents/
 INCLUDED_AGENT_PATTERN="tilelang-op-*"
 
@@ -94,8 +94,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$SCRIPT_DIR"
 # Agents: use local agents/ directory (migrated with plugin)
 LOCAL_AGENT_ROOT="$PLUGIN_ROOT/agents"
-# Skills: reference shared ops-lab/tilelang/skills directory
-SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../ops-lab/tilelang/skills" && pwd)"
+# Skills: reference shared ops directory
+SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../ops" && pwd)"
 
 for arg in "$@"; do
     case "$arg" in
@@ -208,7 +208,7 @@ if [ "$TOOL" = "opencode" ]; then
     for skill_dir in "$SHARED_SKILL_ROOT"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        [[ "$name" != $INCLUDED_SKILL_PATTERN ]] && continue
+        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
         [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
         ln -sfn "$(realpath "$skill_dir")" "$CANNBOT_DIR/skills/$name"
         skill_count=$((skill_count + 1))
@@ -264,7 +264,7 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Claude/Trae/Cursor/Copilot: create per-skill discovery symlinks (with filter, from shared ops-lab/tilelang/skills)
+    # Claude/Trae/Cursor/Copilot: create per-skill discovery symlinks (with filter, from shared ops)
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills
@@ -279,7 +279,7 @@ else
     for skill_dir in "$SHARED_SKILL_ROOT"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        [[ "$name" != $INCLUDED_SKILL_PATTERN ]] && continue
+        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
         [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
         target="$DISCOVERY/$name"
         ln -sfn "$(realpath "$skill_dir")" "$target"
