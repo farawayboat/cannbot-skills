@@ -1,5 +1,4 @@
-# coding=utf-8
-# Copyright (c) 2025, HUAWEI CORPORATION.  All rights reserved.
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -16,7 +15,8 @@
 # Copyright 2022-2023 Huawei Technologies Co., Ltd
 import numpy as np
 
-#迁移算子修改点：对于不同的算子，请自行修改
+
+# Operator migration modification points: For different operators, please modify accordingly.
 def gen_golden_data_simple():
     input_x = np.random.uniform(1, 100, [8, 2048]).astype(np.float16)
     input_y = np.random.uniform(1, 100, [8, 2048]).astype(np.float16)
