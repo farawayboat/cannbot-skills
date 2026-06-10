@@ -1,19 +1,30 @@
 #!/usr/bin/env python3
+# -----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# -----------------------------------------------------------------------------------------------------------
+
 """批量评测执行器。
 
-读取 eval config, 遍历每个算子, 用提示词模板生成 prompt.txt,
+读取 eval config 或自动扫描 cann-bench, 遍历每个算子, 用提示词模板生成 prompt.txt,
 通过 opencode 执行算子开发任务, 收集结果。
 
 架构: runner → opencode (code generator)
 
 用法:
+  python tests/benchmark/runner/run_eval.py --all
   python tests/benchmark/runner/run_eval.py -c tests/benchmark/config/eval_config_mini.yaml
-  OPS_FILTER="level1/exp" python tests/benchmark/runner/run_eval.py -c tests/benchmark/config/eval_config_mini.yaml
+  OPS_FILTER="level2/softmax" python tests/benchmark/runner/run_eval.py -c tests/benchmark/config/eval_config_mini.yaml
 """
 
 import argparse
 import datetime
-import json
+import glob
 import os
 import shutil
 import subprocess
@@ -28,7 +39,8 @@ from isolation_check import verify_isolation
 from setup_cann_bench import ensure_cann_bench, CANN_BENCH_DIR
 
 BENCHMARK_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_CONFIG = os.path.join(BENCHMARK_ROOT, "config", "eval_config.yaml")
+DEFAULT_PROMPT_TEMPLATE = "prompts/op_dev_prompt.txt"
+DEFAULT_EXAMPLE = "cann-bench/examples/aclnn_launch_example"
 RESULTS_DIR = os.path.join(BENCHMARK_ROOT, "results")
 
 
@@ -64,6 +76,37 @@ def prepare_isolated_example(example_path_abs: str, op_name: str, run_id: str) -
 def load_config(config_path: str) -> dict:
     with open(config_path, "r") as f:
         return yaml.safe_load(f)
+
+
+def read_category(proto_path: str) -> str:
+    """从 proto.yaml 读取算子 category。"""
+    if not os.path.isfile(proto_path):
+        return ""
+    with open(proto_path, "r") as f:
+        proto = yaml.safe_load(f)
+    return proto.get("operator", {}).get("category", "")
+
+
+def scan_all_ops(cann_bench_root: str) -> list[dict]:
+    """扫描 cann-bench/tasks/level*/ 目录, 自动构建算子列表。"""
+    ops = []
+    pattern = os.path.join(cann_bench_root, "tasks", "level*", "*")
+
+    for op_path in sorted(glob.glob(pattern)):
+        if not os.path.isdir(op_path):
+            continue
+
+        parts = op_path.split(os.sep)
+        level, op_name = parts[-2], parts[-1]
+        proto_path = os.path.join(op_path, "proto.yaml")
+
+        ops.append({
+            "op_name": f"cann-bench/tasks/{level}/{op_name}",
+            "category": read_category(proto_path),
+            "example_path": DEFAULT_EXAMPLE,
+        })
+
+    return ops
 
 
 def resolve_paths(op: dict, cann_bench_root: str) -> dict:
@@ -112,7 +155,8 @@ def run_single_op(op_name: str, prompt: str, output_dir: str) -> dict:
 
     try:
         proc = subprocess.run(
-            ["opencode", "run", "--prompt-file", prompt_file],
+            ["opencode", "run", "请按照附件中的指令完成算子开发任务。",
+             "-f", prompt_file],
             cwd=output_dir,
             capture_output=True,
             text=True,
@@ -156,8 +200,10 @@ def print_summary(results: list[dict]):
 
 def main():
     parser = argparse.ArgumentParser(description="批量算子评测执行器")
-    parser.add_argument("-c", "--config", default=DEFAULT_CONFIG,
-                        help="评测配置文件路径 (默认: config/eval_config.yaml)")
+    parser.add_argument("-c", "--config",
+                        help="评测配置文件路径 (如: config/eval_config_mini.yaml)")
+    parser.add_argument("--all", action="store_true",
+                        help="自动扫描 cann-bench 全量算子 (无需配置文件)")
     parser.add_argument("--keep-isolated", action="store_true",
                         help="保留每个算子的隔离 example 副本 (用于调试)")
     parser.add_argument("--skip-isolation-check", action="store_true",
@@ -168,14 +214,22 @@ def main():
                         help="强制更新 cann-bench")
     args = parser.parse_args()
 
+    if not args.config and not args.all:
+        parser.error("请指定 -c/--config 或 --all")
+
     cann_bench_root = ensure_cann_bench(
         branch=args.cann_bench_branch,
         force_update=args.update_cann_bench,
     )
 
-    config = load_config(args.config)
-    template_path = os.path.join(BENCHMARK_ROOT, config["prompt_template"])
-    ops = config["ops"]
+    if args.all:
+        ops = scan_all_ops(cann_bench_root)
+        template_path = os.path.join(BENCHMARK_ROOT, DEFAULT_PROMPT_TEMPLATE)
+        print(f"自动扫描: 发现 {len(ops)} 个算子")
+    else:
+        config = load_config(args.config)
+        template_path = os.path.join(BENCHMARK_ROOT, config["prompt_template"])
+        ops = config["ops"]
 
     ops_filter = os.environ.get("OPS_FILTER", "")
     if ops_filter:
