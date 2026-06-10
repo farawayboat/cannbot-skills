@@ -60,7 +60,7 @@ readarray -t changed_files_array <<< "$CHANGED_FILES"
 # Phase 3: 安装依赖
 # =========================================================================
 echo "=== Phase 3: Install Dependencies ==="
-pip install -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet
+pip install -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet --break-system-packages
 
 # =========================================================================
 # Phase 4: 执行门禁检查
