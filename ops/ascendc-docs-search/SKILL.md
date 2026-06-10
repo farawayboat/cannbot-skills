@@ -13,7 +13,7 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 
 ## Wiki 根目录
 
-`./reference/`
+`./references/`
 
 ## Wiki 知识资源路径
 
@@ -48,14 +48,14 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 
 ### 会话定向（每次查询必须先执行）
 
-0. **检查 raw 源文件** — 检查 `reference/raw/static/ascendc/asc-devkit` 目录是否存在，如不存在则执行：
+0. **检查 raw 源文件** — 检查 `references/raw/static/ascendc/asc-devkit` 目录是否存在，如不存在则执行：
    ```bash
-   git clone -b 9.0.0 https://gitcode.com/cann/asc-devkit.git ./reference/raw/static/ascendc/asc-devkit
+   git clone -b 9.0.0 https://gitcode.com/cann/asc-devkit.git ./references/raw/static/ascendc/asc-devkit
    ```
-0. **读取 `reference/SCHEMA.md`** — 获取 wiki 根路径、知识类别体系、交叉引用约定和 frontmatter 规范
-0. **读取 `reference/wiki/index.md`** — 了解所有已有页面和分类结构
+0. **读取 `references/SCHEMA.md`** — 获取 wiki 根路径、知识类别体系、交叉引用约定和 frontmatter 规范
+0. **读取 `references/wiki/index.md`** — 了解所有已有页面和分类结构
 
-如 Wiki 不存在（无 `reference/SCHEMA.md`），提示用户："请先运行 wiki-init 初始化 Wiki。"
+如 Wiki 不存在（无 `references/SCHEMA.md`），提示用户："请先运行 wiki-init 初始化 Wiki。"
 
 ### Phase A: 问题解析与范围定位
 
@@ -76,7 +76,7 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 
 ### Phase B: JSONL 索引检索
 
-3. **读取 JSONL 索引** — 读取 `reference/wiki/guide/static_index.jsonl`：
+3. **读取 JSONL 索引** — 读取 `references/wiki/guide/static_index.jsonl`：
    - 利用 `summary` 和 `tags` 字段快速筛选候选页面
    - 关键词匹配：在 summary、tags、content_path 中做大小写不敏感的子串匹配
    - 计算相关性评分：
@@ -86,11 +86,11 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
      ```
    - 按 score 倒序取前 10 条候选
 
-4. **Index.md 补充检索** — 在 `reference/wiki/index.md` 中扫描与问题关键词匹配的条目，补充 JSONL 未覆盖的页面
+4. **Index.md 补充检索** — 在 `references/wiki/index.md` 中扫描与问题关键词匹配的条目，补充 JSONL 未覆盖的页面
 
 ### Phase C: 页面深度阅读
 
-5. **阅读候选页面** — 对 Phase B 检出的每个候选页面，读取 `reference/` 下对应的全文内容
+5. **阅读候选页面** — 对 Phase B 检出的每个候选页面，读取 `references/` 下对应的全文内容
 
 6. **跟踪交叉链接** — 对页面中的 `[[wiki/static/ascendc/<knowledge_class>/[<sub_class>/]<slug>.md]]` 交叉引用，如果与问题相关，跟踪读取一层链接页面（不要无限递归）
 
@@ -111,8 +111,8 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 
 对每种示例，按 Wiki 查询协议执行：
 
-1. **会话定向** — 读取 `reference/SCHEMA.md` 和 `reference/wiki/index.md`
-2. **JSONL 索引检索** — 在 `reference/wiki/guide/static_index.jsonl` 中用示例关键词筛选候选页面
+1. **会话定向** — 读取 `references/SCHEMA.md` 和 `references/wiki/index.md`
+2. **JSONL 索引检索** — 在 `references/wiki/guide/static_index.jsonl` 中用示例关键词筛选候选页面
 3. **阅读候选 Wiki 页面** — 读取检出的 Wiki 页面全文，获取示例说明和代码片段
 4. **跟踪链接进一步检索** — 通过 Wiki 页面中的交叉链接 `[[wiki/...]]` 跳转关联页面，通过参考文档链接 `[[raw/...]]` 溯源到原始示例代码（如 `asc-devkit/examples/` 中的源文件）
 
@@ -129,7 +129,7 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 | 矢量计算 | `vectoradd`、`矢量` | `wiki/static/ascendc/guide/practice/vector_add_end_to_end.md` | `asc-devkit/examples/00_introduction/11_vectoradd/vector_add_custom.asc` |
 | Tiling 参数配置 | `tiling`、`分片` | `wiki/static/ascendc/guide/concepts/tiling_and_dataflow.md`、`wiki/static/ascendc/guide/api/util_tiling.md` | `asc-devkit/impl/adv_api/tiling/` |
 
-**注意**：Wiki 页面中的代码片段为摘要说明，完整源码需通过页面末尾"参考文档"章节的 `[[raw/...]]` 链接溯源到 `reference/raw/static/ascendc/asc-devkit/` 下的原始文件获取。
+**注意**：Wiki 页面中的代码片段为摘要说明，完整源码需通过页面末尾"参考文档"章节的 `[[raw/...]]` 链接溯源到 `references/raw/static/ascendc/asc-devkit/` 下的原始文件获取。
 
 ## ⚠️ API 变体搜索指南（重要）
 
@@ -144,10 +144,10 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 1. **通过 JSONL 索引检索**：
    ```bash
    # 在 static_index.jsonl 中搜索某个 API 的所有相关页面
-   grep -i "APIName" reference/wiki/guide/static_index.jsonl
+   grep -i "APIName" references/wiki/guide/static_index.jsonl
 
    # 示例：搜索 Add 相关的所有 Wiki 页面
-   grep -i "add" reference/wiki/guide/static_index.jsonl
+   grep -i "add" references/wiki/guide/static_index.jsonl
    ```
 
 2. **阅读相关 Wiki 页面**：读取 JSONL 检索出的候选 Wiki 页面全文内容，了解 API 的详细说明
@@ -181,13 +181,13 @@ description: Ascend C 开发资源检索技能。通过 Wiki 知识库索引检�
 **使用方式**：
 ```
 使用 Task 工具，subagent_type=Explore
-提供明确的搜索目标和范围（限定在 reference/wiki/ 目录下）
+提供明确的搜索目标和范围（限定在 references/wiki/ 目录下）
 ```
 
 **示例提示词**：
-- "在 reference/wiki/static/ascendc/guide/api/ 中搜索 Exp API 的使用说明"
-- "在 reference/wiki/ 中查找双缓冲的实现参考"
-- "在 reference/wiki/static/ascendc/operators/ 中搜索三角函数算子实现"
+- "在 references/wiki/static/ascendc/guide/api/ 中搜索 Exp API 的使用说明"
+- "在 references/wiki/ 中查找双缓冲的实现参考"
+- "在 references/wiki/static/ascendc/operators/ 中搜索三角函数算子实现"
 
 ## 在线搜索
 
@@ -227,8 +227,8 @@ pip install -r skills/ascendc-docs-search/requirements.txt
 
 ## 参考资料
 
-- [Wiki 全局索引](reference/wiki/index.md)
-- [Wiki JSONL 索引](reference/wiki/guide/static_index.jsonl)
-- [Wiki 综合概述](reference/wiki/overview.md)
+- [Wiki 全局索引](references/wiki/index.md)
+- [Wiki JSONL 索引](references/wiki/guide/static_index.jsonl)
+- [Wiki 综合概述](references/wiki/overview.md)
 - [示例代码目录](references/example-catalog.md)
 - [环境兼容性表](references/compatibility.md)
