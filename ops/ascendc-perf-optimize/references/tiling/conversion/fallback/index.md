@@ -1,18 +1,27 @@
-# Conversion 数据转换类 — 兜底算法
+# Conversion 数据转换类 — 兜底算法（Small-Channel Transpose）
 
-> 当前为占位文档，内容待补充。
-
-## 适用算子
-
-Transpose, Concat, Split
-
-## 待补充内容
-
-- 多核切分策略（Transpose 沿输出维度 / Concat 按输入段 / Split 按输出段）
-- 单核切分策略（block 为单位搬移，考虑跨 stride 对齐）
-- Buffer 规划
-- 分支覆盖
+> Conversion 族 Transpose/Permute 的 small-channel 分支 Tiling 算法。
+>
+> 将转置问题建模为 [C, N] → [N, C]，C ≤ 16 为小通道维。
 
 ---
 
-> 当前返回：「Conversion Tiling 建模暂未收录。」
+## 1. 适用算子
+
+Transpose, Permute, NCHW↔NHWC 等数据重排算子（C ≤ 16）
+
+## 2. 路由
+
+```
+给定: input_shape, perm
+  ├─ C ≤ 16 → small-channel transpose (本算法)
+  └─ C > 16 → 回退通用 transpose（暂未收录）
+```
+
+## 3. 索引
+
+| 文档 | 内容 |
+|------|------|
+| [conversion_tiling.py](script/conversion_tiling.py) | Python 参考实现（合轴 + tile计算 + offset表） |
+| [tiling-flow.md](tiling-flow.md) | Tiling 推导流程 + Kernel执行骨架 |
+| [tiling-fields.md](tiling-fields.md) | TilingData 字段语义 + 约束检查 |
