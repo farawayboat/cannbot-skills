@@ -59,7 +59,6 @@ if [ ! -f "$VENV_DIR/bin/activate" ]; then
     python3 -m venv "$VENV_DIR"
 fi
 # 激活虚拟环境并安装依赖
-# shellcheck disable=SC1091
 source "$VENV_DIR/bin/activate"
 pip install -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet
 
