@@ -35,7 +35,7 @@ convolution/
 │   ├── fallback-algorithm.md
 │   ├── tiling-flow.md
 │   ├── tiling-fields.md
-│   └── demo/
+│   └── script/
 └── <算法名>/             # 社区贡献
     └── algorithm.md
 ```

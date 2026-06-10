@@ -59,7 +59,7 @@ Step 0 — 算子分类：
 | Elementwise | [elewise/](elewise/) | [fallback/](elewise/fallback/)（占位） | — | — |
 | Broadcast | [broadcast/](broadcast/) | [fallback/](broadcast/fallback/)（占位） | — | — |
 | Conversion | [conversion/](conversion/) | [fallback/](conversion/fallback/)（占位） | — | — |
-| FA | [fa/](fa/) | [fallback/](fa/fallback/)（占位） | — | — |
+| FA | [fa/](fa/) | [fallback/](fa/fallback/)（HOST_OPT: 三层可改区域） | — | — |
 
 ### 贡献新算法
 

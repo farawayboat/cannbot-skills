@@ -1,18 +1,12 @@
-# FA FlashAttention 类 — 兜底算法
+# FA 族 — 兜底算法
 
-> 当前为占位文档，内容待补充。
-
-## 适用算子
-
-FlashAttention, GroupNorm
-
-## 待补充内容
-
-- 多核切分策略（FlashAttention: Batch × Head / GroupNorm: Batch 切分 + Group 内归约）
-- 单核切分策略
-- Buffer 规划
-- 分支覆盖
+> 本目录为 FA 族兜底算法入口。详细文档请见 [fallback-algorithm.md](fallback-algorithm.md)。
 
 ---
 
-> 当前返回：「FA Tiling 建模暂未收录。」
+| 文档 | 内容 |
+|------|------|
+| [fallback-algorithm.md](fallback-algorithm.md) | 算法概览：三层可改区域路由 + 调度原则 + 反模式 |
+| [tiling-flow.md](tiling-flow.md) | Tiling 优化工作流 SOP（Step A-I） |
+| [tiling-fields.md](tiling-fields.md) | TilingData 字段分类与语义 |
+| [script/](script/) | Wall-clock 验证 harness |
