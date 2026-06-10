@@ -22,6 +22,8 @@ TARGET_BRANCH="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${BASE_BRANCH:-master}}"
 # =========================================================================
 echo "=== Phase 1: Environment Setup ==="
 echo "Repository root: $REPO_ROOT"
+echo "Current user: $(whoami)"
+echo "OpenCode version: $(opencode --version 2>/dev/null || echo 'N/A')"
 
 # =========================================================================
 # Phase 2: 检测变更文件
