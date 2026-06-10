@@ -18,6 +18,7 @@
 | **Scalar 优化** | 减少冗余 scalar 计算，合并条件分支 | 降低 scalar 指令数 |
 | **循环展开** | 展开小循环减少分支代价 | 提升 IPC |
 | **减少循环轴** | 根据tiling最简化循环轴 | 降低scalar |
+| **TilingData 常量化** | 将固定 shape 下的 tiling 字段改为编译期常量（constexpr/模板参数），避免运行时读取 TilingData 并参与地址/循环计算 | 消除 tiling 相关 scalar 计算与访存，循环边界可被编译器优化展开 |
 | **指令选择** | 使用高效 scalar 指令替代低效序列 | 缩短关键路径 |
 | **减少标量-向量转换** | 避免不必要的 Scalar ↔ Vector 数据搬移 | 减少搬移开销 |
 | **使用性能友好的API** | 使用set_flag和wait_flag代替Queue，使用LocalTensor代替Tbuffer，去除Tpipe | 减少封装带来的scalar |
