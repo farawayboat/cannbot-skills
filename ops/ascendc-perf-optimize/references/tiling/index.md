@@ -17,6 +17,7 @@
 | Conversion 数据转换类 | Transpose, Concat, Split | [conversion/](conversion/) |
 | Convolution 卷积类 | Conv2D, DepthwiseConv | [convolution/](convolution/) |
 | FA FlashAttention 类 | FlashAttention, GroupNorm | [fa/](fa/) |
+| Sort 排序类 | Sort, TopK | [sort/](sort/) |
 
 ## 路由流程
 
@@ -31,6 +32,7 @@ Step 0 — 算子分类：
   ├─ Conversion 族 → conversion/
   ├─ Convolution 族 → convolution/
   ├─ FA 族 → fa/
+  ├─ Sort 族 → sort/
   └─ 未匹配 → 返回「该算子 pattern 暂未收录，请提供更多信息」
 ```
 
@@ -60,6 +62,7 @@ Step 0 — 算子分类：
 | Broadcast | [broadcast/](broadcast/) | [fallback/](broadcast/fallback/)（占位） | — | — |
 | Conversion | [conversion/](conversion/) | [fallback/](conversion/fallback/)（占位） | — | — |
 | FA | [fa/](fa/) | [fallback/](fa/fallback/)（占位） | — | — |
+| Sort | [sort/](sort/) | [fallback/](sort/fallback/)（M-way Merge Sort） | — | — |
 
 ### 贡献新算法
 
