@@ -761,7 +761,7 @@ def _compare_float_tensors(ctx: _TensorCmpCtx, lhs):
     passed, metrics, msg = _check_accuracy_npu_benchmark(rhs_finite, lhs_finite, lhs_finite.dtype)
     if passed:
         return True, f"{path}: matched, {msg} ({finite_count}/{total_numel} finite)"
-    return False, f"{path}: {_tensor_diff_summary(lhs, rhs)}"
+    return False, f"{path}: {_tensor_diff_summary(lhs, rhs_finite)}"
 
 
 def _compare_tensors(lhs, rhs, path, input_type=None, non_compute=False):

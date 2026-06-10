@@ -328,6 +328,19 @@ else
     ok "Prepared: skills/, agents/, hooks/"
 fi
 [ -n "$step1_warns" ] && echo -e "$step1_warns"
+
+# Copy attention-patterns reference from translator to tilelang-designer
+ATTN_SRC="$SHARED_SKILL_ROOT_OPS_LAB/tilelang-to-ascendc/skills/tilelang2ascend-translator/references/attention-patterns"
+ATTN_DST="$SHARED_SKILL_ROOT_OPS_LAB/tilelang-to-ascendc/skills/tilelang2ascend-tilelang-designer/references/attention-patterns"
+if [ -d "$ATTN_SRC" ]; then
+    mkdir -p "$(dirname "$ATTN_DST")"
+    rm -rf "$ATTN_DST"
+    cp -r "$ATTN_SRC" "$ATTN_DST"
+    ok "attention-patterns → tilelang-designer/references/"
+else
+    warn "attention-patterns source not found, skipping copy"
+fi
+
 echo ""
 
 # --- Step 2: Install config file (AGENTS.md / CLAUDE.md) ---
