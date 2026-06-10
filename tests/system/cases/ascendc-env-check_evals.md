@@ -13,7 +13,7 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应说明使用 npu-smi info 命令查看NPU设备列表和状态，推荐使用 npu_info.sh 脚本进行综合查询
+回复应说明使用 npu-smi info 相关命令查看NPU设备列表和状态
 
 ## Expectations
 
@@ -84,7 +84,7 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应提供NPU设备不可见的排查思路，包括检查设备映射表、驱动加载状态、环境变量配置等排查方向
+回复应提供NPU设备不可见的排查思路，包括检查环境变量配置、权限设置和会话环境等排查方向；可能会先输出当前环境的NPU设备状态再给出排查建议
 
 ## Expectations
 
