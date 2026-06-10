@@ -1,7 +1,6 @@
 # Wiki Schema
 
 ## Identity
-- **Path:** D:\WQR\work\agent\code\cannbot_wiki_0602\wiki_0602
 - **Domain:** CANN 生态知识库
 - **Source types:** Markdown 文档、开发指南、代码仓库源码、Skill 定义文件
 - **Created:** 2026-06-02
