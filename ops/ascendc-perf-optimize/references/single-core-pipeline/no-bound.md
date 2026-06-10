@@ -59,6 +59,49 @@
 | 融合 Vec 操作 | 在寄存器内连续处理，消除中间搬出搬入 |
 | 一次性搬入多次复用 | 数据驻留 UB 期间完成所有消费 |
 
+## 策略 7：临时 buffer 不占用 in/out 队列，保住 PingPong
+
+| 操作 | 说明 |
+|------|------|
+| 识别反模式 | Compute 中从 in/out TQue 额外 AllocTensor 当临时 buffer，一次占走 DB=2 的两个 buffer，PingPong 实际失效 |
+| 症状 | 当前 tile 的 VEC 必须等上一 tile 的 MTE3 写回释放 buffer，MTE3 与 VEC 串行，流水出现周期性气泡 |
+| 原地计算 | 元素级算子在输入 tensor 上原地连续计算，最后一条指令写输出 tensor，不申请临时 buffer |
+| 独立 scratch | 必须中转时（如 bf16 cast 到 f32），用独立 VECCALC 队列/TBuf，不与 VECIN/VECOUT 抢 DB buffer |
+
+### 示例（sigmoid fp32）
+
+反模式——scratch 从 outQueue 申请，占走输出队列两个 DB buffer：
+
+```cpp
+auto outLocal = outQueue_.AllocTensor<float>();
+auto tmpLocal = outQueue_.AllocTensor<float>();   // 反模式：DB=2 的 outQueue 被一次占满
+
+AscendC::Neg(tmpLocal, inLocal, count);
+AscendC::Exp(tmpLocal, tmpLocal, count);
+AscendC::Adds(tmpLocal, tmpLocal, 1.0f, count);
+AscendC::Reciprocal(outLocal, tmpLocal, count);
+
+outQueue_.FreeTensor(tmpLocal);
+outQueue_.EnQue<float>(outLocal);
+```
+
+修复——在输入 tensor 上原地计算，输出队列仅占 1 个 buffer：
+
+```cpp
+auto xLocal = inQueueX.DeQue<float>();
+auto yLocal = outQueueY.AllocTensor<float>();
+
+AscendC::Muls(xLocal, xLocal, -1.0f, count);      // 原地：-x
+AscendC::Exp(xLocal, xLocal, count);              // 原地：exp(-x)
+AscendC::Adds(xLocal, xLocal, 1.0f, count);       // 原地：1 + exp(-x)
+AscendC::Reciprocal(yLocal, xLocal, count);       // 最后一条写 yLocal
+
+outQueueY.EnQue<float>(yLocal);
+inQueueX.FreeTensor(xLocal);
+```
+
+效果：输出恢复双缓冲，MTE3 与 VEC 重叠，4M elems / 64 核 warm 时延 19.2us → 6.5us。
+
 ## Tiling 修正建议
 
 - 调整 tile 粒度以实现搬移-计算平衡
