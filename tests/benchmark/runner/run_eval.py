@@ -122,8 +122,8 @@ def run_single_op(op_name: str, prompt: str, output_dir: str) -> dict:
 
     try:
         proc = subprocess.run(
-            ["opencode", "run", "-f", prompt_file,
-             "请按照附件中的指令完成算子开发任务。"],
+            ["opencode", "run", "请按照附件中的指令完成算子开发任务。",
+             "-f", prompt_file],
             cwd=output_dir,
             capture_output=True,
             text=True,
