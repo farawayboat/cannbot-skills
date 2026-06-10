@@ -60,6 +60,7 @@ skill_name: ascendc-env-check
 
 ## Config
 - Max Tokens: 100000
+- Disabled: true
 
 ## Prompt
 
