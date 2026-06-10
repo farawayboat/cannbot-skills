@@ -1,6 +1,6 @@
 ---
 name: ops-simulator
-description: NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真、流水线分析。当需要在无 NPU 硬件环境下验证算子功能、分析性能瓶颈、定位精度问题时使用。
+description: NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真、流水线分析。当需要在无 NPU 硬件环境下验证算子功能、分析性能瓶颈、定位精度问题时使用。也用于分析已有的 cannsim 性能报告（summary.json）并给出优化建议 / Also use when analyzing an existing cannsim performance report (summary.json) to identify the bottleneck and recommend optimizations.
 ---
 
 # NPU 仿真器使用指南
@@ -87,6 +87,8 @@ cannsim_output/
 
 cannsim 生成的 `trace_core*.json` 是 Chrome Trace Format，包含每个 core 各 pipeline（SCALAR/VECTOR/MTE2/CUBE 等）的指令级周期事件。按 `references/pipeline-bubble-analysis.md` 的判定标准自主分析：
 
+> 提示：trace 分析成本高。建议先用 `summary.json` 做快速诊断（见下方 Performance Analysis 章节），仅在需要确认根因时下钻到 trace。
+
 **分析目标**：定位主 pipeline（VECTOR/CUBE）idle 空泡的根因。
 
 **核心方法**：
@@ -155,3 +157,62 @@ cannsim report -e ./cannsim_Ascend950_* -n all -o ./report_output
 | `references/troubleshooting.md` | 问题排查指南 | 仿真失败或报告未生成时 |
 | `references/pipeline-bubble-analysis.md` | 指令流水空泡分类、因果归因、周期性模式检测 | 生成 trace 后，定位性能瓶颈根因时 |
 | `scripts/trace_bubble_analyzer.py` | 自动化空泡分析脚本（兼容 msprof/cannsim 双格式） | 批量分析多核 trace 或获取预分析报告时 |
+| `references/performance-metrics-reference.md` | summary.json 字段、阈值、Analysis Priority | 分析 summary.json 时 |
+| `references/performance-issues-general.md` | 多核负载不均衡 | 分析 summary.json 时 |
+| `references/performance-issues-aic.md` | AIC: CUBE/MTE2/MTE1/FIXPIPE/SCALAR + L0C→UB | 分析 summary.json 时 |
+| `references/performance-issues-aiv.md` | AIV: VECTOR/MTE2/MTE3/SCALAR + SIMT | 分析 summary.json 时 |
+| `references/performance-issues-template.md` | 新增 issue 条目的规范 | 维护 |
+
+---
+
+## Performance Analysis
+
+分析已有 `summary.json`（无需重跑），定位瓶颈并给出优化方向。
+
+> **summary.json vs trace — which to use**: start here. `summary.json` is cheap (a few KB of aggregated metrics) and the Quick Diagnosis below resolves most cases. Drop down to trace-level bubble analysis (§4 above, `references/pipeline-bubble-analysis.md`) only when the summary names a bound type but not its cause — e.g. overlap is low yet double buffering is already enabled in the source, or you need to see *which* instruction stalls the pipe and when. Summary first, trace to confirm causality.
+
+### Analysis Workflow
+
+1. **Generate Report** — run `cannsim record --gen-report` or `cannsim report`
+2. **Read `summary.json`** — located at `sim_output/cannsim_*/report/summary.json`
+3. **Check `top_level_diagnosis`** — read `dominant_pipeline` and `imbalance_ratio` for immediate orientation
+4. **Identify Bound type** — follow the quick diagnosis table below, then consult the relevant reference
+5. **Recommend Fixes** — apply concrete actions from the issue reference
+6. **Iterate & Verify** — re-run simulation, compare metric changes
+
+### summary.json Structure
+
+`summary.json` has 8 sections; six are always present and two (`cache`, `bandwidth`) may be absent. Full field definitions, thresholds, and the canonical "Analysis Priority" ordering are in [performance-metrics-reference.md](references/performance-metrics-reference.md) — single source of truth.
+
+### Quick Diagnosis
+
+**Step 0 — Core count**: check `kernel_info.ai_core_active`. If `== 1` on a multi-core chip, the kernel is single-core — launching all cores is the primary fix and outranks every bound-type rule below. `imbalance_ratio` will read `1.0` (only one core traced) and **must not** be taken as "balanced"; all overlaps near zero here are a single-core artifact, not a double-buffer problem. Go to [general §1.1](references/performance-issues-general.md) and do not proceed to the bound-type table until the kernel is multi-core.
+
+**Step 1 — Multi-core balance**: check `top_level_diagnosis.imbalance_ratio`
+- `> 1.3` → load-balancing tiling needed
+- `> 2.0` → severe imbalance, treat as primary bottleneck before anything else
+
+**Step 1.5 — Kernel utilization sanity check**: if `dominant_pipeline_util < 0.50` **AND** all `pipeline_overlap.*` near zero **AND** the compute pipe is idle — for a **Cube** kernel `AIC_CUBE.mean < 0.10`, for a **pure-vector** kernel `AIVx_SIMD.mean` **and** `AIVx_SIMT.mean` both `< 0.05` — the kernel isn't doing enough work to analyse (likely `blockDim` too large for shape, or shape too small). `imbalance_ratio` is **not** required (a balanced too-small shape still qualifies). Go to [general §2 Kernel Underutilization](references/performance-issues-general.md); do not proceed to Step 2 — bound-type rules will misfire.
+
+**Step 2 — Identify Bound type** from `top_level_diagnosis.dominant_pipeline` (table derived from [performance-metrics-reference.md](references/performance-metrics-reference.md) §2 Utilization interpretation / §3 — that file is the single source of truth for thresholds):
+
+| Dominant Pipeline | Bound Type | Key Metric to Check Next | Primary Action |
+|-------------------|------------|--------------------------|----------------|
+| `AIC_CUBE` (mean > 0.80) | CUBE Bound | `pipeline_overlap.AIC_MTE2_vs_AIC_CUBE`, `AIC_MTE1_vs_AIC_CUBE` | Stagger Cube/Vector inter-core; double buffer L0A/L0B and L1 |
+| `AIVx_SIMD` (mean > 0.50) | VECTOR Bound | `aiv_vector_instructions.ub_traffic_ratio` | Use VF RegAPI if `ub_traffic_ratio ≥ 1.0` |
+| `AIVx_SIMT` (highest) | SIMT Bound | `SIMT_ExecIPC`, `SIMT_BranchIPC` | Already SIMT; if branch-divergent (low `SIMT_BranchIPC`) reduce divergence. See [aiv §5](references/performance-issues-aiv.md) |
+| `AIC_MTE2` / `AIVx_MTE2` | MTE2 Bound | `bandwidth.*.avg_transaction_gbps` | Double buffer; UB batching if DMA granularity is small |
+| `AIC_MTE1` | MTE1 Bound | `pipeline_overlap.AIC_MTE1_vs_AIC_CUBE` | Double buffer on L0A/L0B |
+| `AIC_FIXP` | FIXPIPE Bound | `pipeline_overlap.AIC_FIXP_vs_AIC_CUBE` | If < 0.30: CUBE stalls draining L0C → increase N-axis tile size |
+| `AIC_SCALAR` / `AIVx_SCALAR` | SCALAR Bound | `scalar_instructions.*.load_store_ratio`, `pipeline_overlap.AIC_SCALAR_vs_AIC_CUBE` | Spill if ratio ≥ 0.30; backpressure if SCALAR_vs_CUBE overlap high |
+
+**Step 3 — Bandwidth / transport cross-check** (independent of `dominant_pipeline`):
+- If `bandwidth` is present: scan for *redundant* transports — most commonly `AIC_FIXPIPE_L0C_TO_OUT` + `AIVx_MTE2_OUT_TO_UB` carrying the same payload. That signature means the matmul tile is being round-tripped through GM and can be eliminated with an L0C→UB direct Fixpipe.
+- If `bandwidth` is absent: use the fallback signals — `pipe_utilization.AIVx_MTE2.mean > 0` in a kernel that should not need any AIV-side GM input, plus `pipeline_overlap.AIC_CUBE_vs_AIVx_VEC = 0`. Same root cause, same fix.
+
+See [performance-issues-aic.md §5](references/performance-issues-aic.md).
+
+Detailed diagnosis trees and fix methods:
+- [performance-issues-general.md](references/performance-issues-general.md) — multi-core load imbalance
+- [performance-issues-aic.md](references/performance-issues-aic.md) — CUBE / MTE2 / MTE1 / FIXPIPE Bound (AIC), Cube→Vector L0C→UB direct, SCALAR Bound (AIC)
+- [performance-issues-aiv.md](references/performance-issues-aiv.md) — VECTOR Bound, MTE2/MTE3 Bound (AIV), pipeline overlap

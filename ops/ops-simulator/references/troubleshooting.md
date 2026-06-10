@@ -54,6 +54,29 @@ target_compile_options(ascendc_kernels_bbit PRIVATE
 
 ---
 
+### Q5: 改用 RegAPI（VF MicroAPI）优化后编译报错
+
+应用 VECTOR Bound 的 RegAPI 优化（见 [performance-issues-aiv.md](performance-issues-aiv.md) §1.1）后常见。
+
+**错误信息**（例）：
+```
+no member named 'MicroAPI' in namespace 'AscendC'
+unknown type '__local_mem__'
+```
+
+**原因**：未包含 reg-compute 头文件，或使用了当前 SDK 不暴露的命名空间别名。`AscendC::Reg::*` 与 `AscendC::MicroAPI::*` 是同一组 VF-safe API 的**版本相关别名**；`__local_mem__` 是 `__ubuf__` 的别名，**只有包含 reg-compute 公共头后才会被定义**。两类报错通常都源于缺少这个 `#include`。
+
+**解决方案**：
+1. 确认包含了 reg-compute 头文件（典型路径，以安装的 SDK 为准）：
+```cpp
+#include "kernel_operator.h"
+#include "platform/platform_ascendc.h"
+#include "basic_api/reg_compute/kernel_reg_compute_utils.h"   // 提供 AscendC::Reg::*、掩码、LoadDist/StoreDist，以及 __local_mem__ 别名
+```
+2. 使用当前 SDK 暴露的命名空间（多数为 `AscendC::Reg::*`）；**不要靠猜测**在 `Reg` 与 `MicroAPI`、`__local_mem__` 与 `__ubuf__` 之间切换——以安装的 SDK 头文件或参考实现为准。
+
+---
+
 ## 日志分析
 
 ### 日志位置
