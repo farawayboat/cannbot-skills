@@ -18,3 +18,5 @@ tests/test-ut-report.html
 # Benchmark 框架
 tests/benchmark/results/
 tests/benchmark/cann-bench/
+# OpenCode 配置
+.opencode/
