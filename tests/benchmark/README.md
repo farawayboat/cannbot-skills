@@ -3,7 +3,7 @@
 批量评测框架：通过 opencode 执行算子生成任务，对 cann-bench 中的算子进行定向评测。
 
 ```
-提示词模板 → opencode run --prompt-file → 算子生成 → 收集评测结果
+提示词模板 → opencode run -f prompt.txt → 算子生成 → 收集评测结果
 ```
 
 ## 目录结构
