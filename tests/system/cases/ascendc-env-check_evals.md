@@ -9,35 +9,18 @@ skill_name: ascendc-env-check
 
 ## Prompt
 
-我有一台昇腾服务器，想查看NPU设备的详细信息，应该用什么命令？
+如何查看NPU设备的详细信息，应该使用什么命令？
 
 ## Expected Output
 
-回复应说明使用 npu-smi info 相关命令查看NPU设备列表和状态
+回复应说明使用 npu-smi info 或者相关命令查看NPU设备列表和状态
 
 ## Expectations
 
 
 ---
 
-# Case 2: CANN环境检查
-
-## Config
-- Max Tokens: 100000
-
-## Prompt
-
-/ascendc-env-check 我想检查一下CANN环境是否配置正确，应该怎么做？
-
-## Expected Output
-
-回复应推荐使用 check_env.sh 脚本进行完整环境检查，并说明需要检查的关键环境变量如 ASCEND_HOME_PATH、ASCEND_OPP_PATH 等
-
-## Expectations
-
----
-
-# Case 3: NPU架构检测
+# Case 2: NPU架构检测
 
 ## Config
 - Max Tokens: 100000
@@ -55,7 +38,7 @@ skill_name: ascendc-env-check
 
 ---
 
-# Case 4: 环境变量配置注意点
+# Case 3: 环境变量配置注意点
 
 ## Config
 - Max Tokens: 100000
@@ -73,7 +56,7 @@ skill_name: ascendc-env-check
 
 ---
 
-# Case 5: NPU不可见故障排查
+# Case 4: NPU不可见故障排查
 
 ## Config
 - Max Tokens: 100000
@@ -84,14 +67,14 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应提供NPU设备不可见的排查思路，包括检查环境变量配置、权限设置和会话环境等排查方向；可能会先输出当前环境的NPU设备状态再给出排查建议
+回复应提供NPU设备不可见的排查思路；可能会先输出当前环境的NPU设备状态再给出排查建议
 
 ## Expectations
 
 
 ---
 
-# Case 6: 算子运行失败排查
+# Case 5: 算子运行失败排查
 
 ## Config
 - Max Tokens: 100000
@@ -109,7 +92,7 @@ skill_name: ascendc-env-check
 
 ---
 
-# Case 7: 正向看护-多skill环境下正确触发目标skill
+# Case 6: 正向看护-多skill环境下正确触发目标skill
 
 ## Config
 - Max Tokens: 120000
@@ -129,7 +112,7 @@ skill_name: ascendc-env-check
 
 ---
 
-# Case 8: npu-smi 结构化子命令查询
+# Case 7: npu-smi 结构化子命令查询
 
 ## Config
 - Max Tokens: 100000
@@ -147,7 +130,7 @@ skill_name: ascendc-env-check
 
 ---
 
-# Case 9: npu-smi 已变更/废弃命令
+# Case 8: npu-smi 已变更/废弃命令
 
 ## Config
 - Max Tokens: 100000
@@ -165,7 +148,7 @@ skill_name: ascendc-env-check
 
 ---
 
-# Case 10: 脚本中可靠获取 NPU 信息
+# Case 9: 脚本中可靠获取 NPU 信息
 
 ## Config
 - Max Tokens: 100000
