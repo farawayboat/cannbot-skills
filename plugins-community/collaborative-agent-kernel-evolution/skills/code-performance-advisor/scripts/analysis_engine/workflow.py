@@ -683,7 +683,7 @@ class WorkflowEngine:
             print(f"   Read: subskills/{subskill}.md")
             print(f"   Explore rule: assets/rules/special_rules/{route.top_rule_id}/")
             print(f"   Reference: references/standards/op_summary_header_guide.md")
-            print(f"   Search goodcases: assets/goodcases/")
+            print(f"   Search goodcases: assets/goodcases/ (按需，缺失则跳过)")
         elif route.path == "moderate":
             subskill = "deep_research"
             print(f"📚 Required subskill: [{subskill}]")

@@ -192,5 +192,5 @@ Validation Required:
 
 - `references/standards/ascendc_api_validation_reference.md`：AscendC 合法 API 列表（含 `Reciprocal`、`Sqrt`、`Muls`、`Adds`）
 - `notes/compilation_issues_and_fixes.md`：历史编译失败案例（含 `AscendC::Rec` 不存在、`AscendC::Reciprocal` 正确写法，DataCopy 替换标量循环精度失败案例）
-- `assets/goodcases`：官方设计代码的优秀例子
+- `assets/goodcases`：官方设计代码的优秀例子（按需获取，缺失则跳过；见 `assets/goodcases/README.md`）
 - `subskills/deep_research.md`：诊断阶段输出（本 subskill 的输入来源）

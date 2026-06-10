@@ -10,9 +10,9 @@
 |---|---|---|
 | 了解整体架构与模块关系 | `architeture/` | 架构总览、模块边界、流程图类文档 |
 | 查看规则、入库标准、规则写法 | `standards/` | 入库规则、规则模板、规则示例 |
-| 查芯片硬件差异与平台特征 | `externel_refs/hardware/` | `Ascend*.md`、`CUDA_A100.md` |
-| 查官方算子 API / 调用与开发文档 | `externel_refs/official_operator_api_introduction/` | 各域 `docs/zh/op_api_list.md`、`op_list.md`、`context/*` |
-| 查历史算子分析结论与专家建议 | `externel_refs/IdeaPool/IdeaPool/<op_name>/` | `diff_analysis.md`、`expert_ideas.md`（及对应 `.json`） |
+| 查芯片硬件差异与平台特征（`externel_refs` **按需获取**，见 `externel_refs/README.md`） | `externel_refs/hardware/` | `Ascend*.md`、`CUDA_A100.md` |
+| 查官方算子 API / 调用与开发文档（按需获取） | `externel_refs/official_operator_api_introduction/` | 各域 `docs/zh/op_api_list.md`、`op_list.md`、`context/*` |
+| 查历史算子分析结论与专家建议（按需获取） | `externel_refs/IdeaPool/IdeaPool/<op_name>/` | `diff_analysis.md`、`expert_ideas.md`（及对应 `.json`） |
 | **查 CSV profiling 数据解读方法** | `standards/` | `csv_systematic_analysis_framework.md`, `op_summary_header_guide.md` |
 | **查流水图分析方法** | `standards/` + `../subskills/` | `msprof_usage_guide.md`, `flowchart_analysis.md` |
 

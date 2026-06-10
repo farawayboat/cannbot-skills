@@ -131,7 +131,8 @@ class DependencyValidator:
         """Discover all top-level SKILL.md files in the repository.
 
         Only considers SKILL.md files that are direct children of recognized
-        skill root directories (ops/, graph/, model/, ops-lab/*/skills/).
+        skill root directories (ops/, graph/, model/, ops-lab/*/skills/), or
+        self-contained plugin skills under plugins-{community,official}/<plugin>/skills/.
         Skips nested SKILL.md files inside team directories or sub-skills.
         Also discovers skills that are renamed at install time via init.sh.
         """
@@ -155,10 +156,14 @@ class DependencyValidator:
 
             top_dir = parts[0]
 
-            if top_dir in ("plugins-official", "plugins-community", "infra"):
+            if top_dir == "infra":
                 continue
 
-            if top_dir in skill_root_dirs:
+            if top_dir in ("plugins-official", "plugins-community"):
+                # Self-contained plugin skills: plugins-*/<plugin>/skills/<skill>/SKILL.md
+                if len(parts) != 4 or parts[2] != "skills":
+                    continue
+            elif top_dir in skill_root_dirs:
                 if len(parts) != 2:
                     continue
             elif top_dir == "ops-lab":

@@ -110,7 +110,7 @@ INIT → TAG → SCORE → ROUTE → SUGGEST → APPLY → BUILD → EVALUATE �
 
 | 路径 | 子技能 | 触发条件 | 说明 |
 |------|--------|----------|------|
-| Fast | `suggest` | `max_score ≥ 0.7` | 读 top-1 规则 + 搜 goodcases，输出代码逐行修改方案 |
+| Fast | `suggest` | `max_score ≥ 0.7` | 读 top-1 规则 + 搜 goodcases（按需，缺失则跳过），输出代码逐行修改方案 |
 | Moderate | `deep_research` | `0.3 ≤ max_score < 0.7` | 规则匹配弱，切换 5步分析法（Bound→Memory→Pipeline→Tiling→Sync），结合规则排名辅助佐证 |
 | Deep | `flowchart_analysis`，无 flowchart 则退化 `deep_research` | `max_score < 0.3` | 规则无关，从流水线结构诊断（Wait-Wait / Starvation 等模式） |
 | Scalar-Locked | `algorithm_redesign` | `aiv_scalar_ratio > 0.35` 且经历过 ≥1 次 APPLY→EVALUATE 循环后 `max_score < 0.40` | 规则已穷举，瓶颈在算法本身的标量依赖链；提出等价但无分支/无 GetValue 的数学替代方案 |

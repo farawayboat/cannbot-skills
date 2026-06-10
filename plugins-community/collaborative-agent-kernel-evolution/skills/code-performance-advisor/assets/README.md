@@ -15,7 +15,7 @@
 | 找规则写作模板/字段规范 | `templates/` | `rule_template.md` |
 | 写/补算子描述模板 | `templates/` | `op_description_template.md` |
 | 写/补 profiling 解读模板 | `templates/` | `profiling_interpretation_template.md` |
-| 查已有“优质案例”库（KernelStorm） | `goodcases/` | `goodcases/kernelstorm_cases/level*/**/api_desc.md` |
+| 查已有“优质案例”库（KernelStorm，**按需获取**，默认不分发） | `goodcases/` | `goodcases/README.md`（获取指引）；启用后 `goodcases/kernelstorm_cases/level*/**/api_desc.md` |
 | 放（或取）LLM 提示词资产 | `llm_prompts/` |（当前为空，预留）|
 | 放运行日志/中间产物 | `logs/` |（当前为空，预留）|
 | 放配置文件 | `conifgs/` |（当前为空，注意目录名拼写为 conifgs）|
@@ -57,9 +57,9 @@
 
 ### 2.4 `goodcases/`
 
-沉淀“可复用的优秀案例描述”（当前为 KernelStorm 案例库）。
+沉淀“可复用的优秀案例描述”（KernelStorm 案例库）。**按需获取，默认不随仓库分发**——获取与启用方式见 `goodcases/README.md`；缺失时 `suggest`/`algorithm_redesign` 会跳过「搜相似优质案例」环节并优雅降级。
 
-- 目录形态：`goodcases/kernelstorm_cases/level{1,2,3}/<Category>/<OpName>/api_desc.md`
+- 目录形态（启用后）：`goodcases/kernelstorm_cases/level{1,2,3}/<Category>/<OpName>/api_desc.md`
 - 适用：
 	- 想快速找同类算子/模式的参考描述
 	- 想让 LLM 基于相似案例给出更稳的建议

@@ -97,8 +97,8 @@ class ProfilingContext:
 def msprof_info_gen(path_prefix, path_suffix):
     """解析msprof性能信息，生成profiling汇总文件 - op_summary_*.csv"""
     try:
-        command = f"msprof --export=on --output={path_suffix}"
-        subprocess.run(command, shell=True, check=True, cwd=path_prefix)
+        command = ["msprof", "--export=on", f"--output={path_suffix}"]
+        subprocess.run(command, shell=False, check=True, cwd=path_prefix)
     except subprocess.CalledProcessError as e:
         print(f"msprof 命令执行失败，退出码: {e.returncode}")
     except FileNotFoundError:
