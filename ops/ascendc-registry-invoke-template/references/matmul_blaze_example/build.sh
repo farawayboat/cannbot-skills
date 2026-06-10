@@ -43,6 +43,9 @@ usage() {
   echo "Examples:"
   echo "  bash build.sh --soc=ascend950 -j8"
   echo "  bash build.sh --make_clean"
+  echo "  bash build.sh --soc=ascend950 -u        # Run UT tests"
+  echo "  bash build.sh --soc=ascend950 -s        # Run ST tests (requires NPU)"
+  echo "  bash build.sh --soc=ascend950 -a        # Run all tests (UT + ST)"
 }
 
 check_compute_unit() {
@@ -213,6 +216,51 @@ echo "[INFO] Build completed successfully!"
 echo "[INFO] Kernel binary: ${KERNEL_O}"
 echo "[INFO] Package: ${PKG_PATH}"
 
+# Run UT tests
+if [ "$RUN_UT" = true ]; then
+  echo "----------------------------------------------------------------"
+  echo "[INFO] Running UT tests..."
+  cd "${BASE_PATH}/tests/ut"
+  chmod +x run.sh
+  ./run.sh
+  UT_RESULT=$?
+  cd - > /dev/null
+  if [ $UT_RESULT -ne 0 ]; then
+    echo "[ERROR] UT tests failed"
+    exit 1
+  fi
+  echo "[INFO] UT tests completed successfully!"
+fi
+
+# Run ST tests
+if [ "$RUN_ST" = true ]; then
+  echo "----------------------------------------------------------------"
+  echo "[INFO] Installing operator package for ST tests..."
+  if [ ! -f "$PKG_PATH" ]; then
+    echo "[ERROR] Package not found: ${PKG_PATH}"
+    exit 1
+  fi
+  ${PKG_PATH}
+  if [ $? -ne 0 ]; then
+    echo "[ERROR] Failed to install operator package"
+    exit 1
+  fi
+  echo "[INFO] Operator package installed successfully!"
+
+  echo "----------------------------------------------------------------"
+  echo "[INFO] Running ST tests (Real mode)..."
+  cd "${BASE_PATH}/tests/st"
+  chmod +x run.sh
+  ./run.sh
+  ST_RESULT=$?
+  cd - > /dev/null
+  if [ $ST_RESULT -ne 0 ]; then
+    echo "[ERROR] ST tests failed"
+    exit 1
+  fi
+  echo "[INFO] ST tests completed successfully!"
+fi
+
 # Run examples
 if [ "$RUN_EXAMPLE" = true ]; then
   echo "----------------------------------------------------------------"
@@ -239,4 +287,9 @@ if [ "$RUN_EXAMPLE" = true ]; then
     exit 1
   fi
   echo "[INFO] Example completed successfully!"
+fi
+
+if [ "$RUN_UT" = true ] || [ "$RUN_ST" = true ] || [ "$RUN_EXAMPLE" = true ]; then
+  echo "----------------------------------------------------------------"
+  echo "[INFO] All tests completed successfully!"
 fi
