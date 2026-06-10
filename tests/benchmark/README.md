@@ -3,7 +3,7 @@
 批量评测框架：通过 opencode 执行算子生成任务，对 cann-bench 中的算子进行定向评测。
 
 ```
-提示词模板 → opencode run --prompt-file → 算子生成 → 收集评测结果
+提示词模板 → opencode run -f prompt.txt → 算子生成 → 收集评测结果
 ```
 
 ## 目录结构
@@ -12,7 +12,7 @@
 tests/benchmark/
 ├── config/
 │   ├── eval_config.yaml         # 全量评测配置 (58个算子)
-│   └── eval_config_mini.yaml    # Mini子集配置 (14个算子)
+│   └── eval_config_mini.yaml    # Mini子集配置 (16个算子)
 ├── prompts/
 │   └── op_dev_prompt.txt        # 提示词模板
 ├── runner/
@@ -84,4 +84,4 @@ python tests/benchmark/runner/archive_run.py --dry-run
 - **算子目录**: `cann-bench/tasks/level{N}/{op_name}/`，含 cases, desc, golden, proto
 - **参考工程**: `direct_launch_example` (算子直调, 产出 .whl)
 - **交付件**: `cann_bench-xxx.whl`，需放到算子目录的 `dist/` 下
-- **算子类别**: Elementwise / Broadcast / Reduction / SortSelect / LayoutTransform / Contraction
+- **算子类别**: Elementwise / FusedComposite / Normalization / Reduction / ScatterUpdate / IndexGather / Contraction / SortSelect / LayoutTransform

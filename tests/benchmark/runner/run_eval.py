@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+# -----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# -----------------------------------------------------------------------------------------------------------
+
 """批量评测执行器。
 
 读取 eval config, 遍历每个算子, 用提示词模板生成 prompt.txt,
@@ -8,12 +18,11 @@
 
 用法:
   python tests/benchmark/runner/run_eval.py -c tests/benchmark/config/eval_config_mini.yaml
-  OPS_FILTER="level1/exp" python tests/benchmark/runner/run_eval.py -c tests/benchmark/config/eval_config_mini.yaml
+  OPS_FILTER="level2/softmax" python tests/benchmark/runner/run_eval.py -c tests/benchmark/config/eval_config_mini.yaml
 """
 
 import argparse
 import datetime
-import json
 import os
 import shutil
 import subprocess
@@ -112,7 +121,8 @@ def run_single_op(op_name: str, prompt: str, output_dir: str) -> dict:
 
     try:
         proc = subprocess.run(
-            ["opencode", "run", "--prompt-file", prompt_file],
+            ["opencode", "run", "请按照附件中的指令完成算子开发任务。",
+             "-f", prompt_file],
             cwd=output_dir,
             capture_output=True,
             text=True,
