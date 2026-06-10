@@ -24,6 +24,7 @@ echo "=== Phase 1: Environment Setup ==="
 echo "Repository root: $REPO_ROOT"
 echo "Current user: $(whoami)"
 echo "OpenCode version: $(opencode --version 2>/dev/null || echo 'N/A')"
+echo "OpenCode path: $(command -v opencode 2>/dev/null || echo 'not in PATH')"
 
 # =========================================================================
 # Phase 2: 检测变更文件
