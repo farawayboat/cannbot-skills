@@ -55,15 +55,9 @@ readarray -t changed_files_array <<< "$CHANGED_FILES"
 # Phase 3: 安装依赖
 # =========================================================================
 echo "=== Phase 3: Install Dependencies ==="
-# 检测是否存在虚拟环境，若不存在则创建
-VENV_DIR="$REPO_ROOT/.venv-gate"
-if [ ! -f "$VENV_DIR/bin/activate" ]; then
-    echo "[setup] Creating virtual environment at $VENV_DIR"
-    python3 -m venv "$VENV_DIR"
-fi
-# 激活虚拟环境并安装依赖
-source "$VENV_DIR/bin/activate"
-pip install -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet
+# 使用 --break-system-packages 方式安装系统级依赖（不使用虚拟环境）
+echo "[setup] Installing dependencies with --break-system-packages"
+pip install --break-system-packages -r "$FRAMEWORK_DIR/scripts/requirements.txt" --quiet
 
 # =========================================================================
 # Phase 4: 执行门禁检查
