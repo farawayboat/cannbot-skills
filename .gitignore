@@ -11,6 +11,9 @@ tests/system/results
 tests/system/sandboxes
 tests/test-ut-report.html
 
+# 虚拟环境（门禁脚本自动创建）
+.venv-gate/
+
 # 算子编译输出
 **/output/
 **/.orchestrator_state.json
