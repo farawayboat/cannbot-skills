@@ -241,7 +241,7 @@ def _patch_write_report():
     except ImportError:
         return
 
-    original_write_report = BaseReport._write_report
+    original_write_report = getattr(BaseReport, '_write_report')
 
     def patched_write_report(self, rendered_report):
         footer_html = _build_footer_html()

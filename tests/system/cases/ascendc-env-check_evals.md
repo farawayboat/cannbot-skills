@@ -13,7 +13,7 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应说明使用 npu-smi info 命令查看NPU设备列表和状态，推荐优先使用 `npu-smi info -m` 获取设备映射，使用 `npu-smi info -t <type> -i <device_id>` 进行结构化查询
+回复应说明使用 npu-smi info 命令查看NPU设备列表和状态，推荐使用 npu_info.sh 脚本进行综合查询
 
 ## Expectations
 
@@ -84,7 +84,7 @@ skill_name: ascendc-env-check
 
 ## Expected Output
 
-回复应建议使用 npu-smi info -m 检查设备映射表，并排查驱动是否安装正确
+回复应提供NPU设备不可见的排查思路，包括检查设备映射表、驱动加载状态、环境变量配置等排查方向
 
 ## Expectations
 

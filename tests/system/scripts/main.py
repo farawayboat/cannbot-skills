@@ -56,6 +56,17 @@ class GateChecker:
                     return int(t)
         return None
 
+    @staticmethod
+    def _check_opencode_available() -> bool:
+        """预检 opencode CLI 是否可用，避免全部 Phase 2 测试因环境问题失败。"""
+        import shutil
+        opencode_path = shutil.which("opencode")
+        if opencode_path:
+            logger.info("opencode 可用: %s", opencode_path)
+            return True
+        logger.error("opencode CLI 未找到，请确保已安装并添加到 PATH")
+        return False
+
     def get_skill_dir(self, skill_name: str) -> Optional[Path]:
         for skill_dir_rel in self.config.get("skill_dirs", ["skills"]):
             candidate = self.repo_root / skill_dir_rel / skill_name
@@ -484,17 +495,6 @@ class GateChecker:
             workers = max(1, cpu_count - 1)
             return str(workers)
         return self.parallel
-
-    @staticmethod
-    def _check_opencode_available() -> bool:
-        """预检 opencode CLI 是否可用，避免全部 Phase 2 测试因环境问题失败。"""
-        import shutil
-        opencode_path = shutil.which("opencode")
-        if opencode_path:
-            logger.info("opencode 可用: %s", opencode_path)
-            return True
-        logger.error("opencode CLI 未找到，请确保已安装并添加到 PATH")
-        return False
 
 
 def main():
